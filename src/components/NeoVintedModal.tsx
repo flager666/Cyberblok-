@@ -1,0 +1,261 @@
+import { useState } from 'react';
+import { NEO_VINTED_SHOP } from '../game/rules';
+import type { GameState } from '../game/types';
+
+interface NeoVintedModalProps {
+  state: GameState;
+  onBuy: (itemId: string) => void;
+  onSellDdr4: () => void;
+  onTradeDdr4ForPotato: () => void;
+  onInspectGpuAlert?: () => void;
+  onLaunchPubg: () => void;
+  onClose: () => void;
+}
+
+export function NeoVintedModal({
+  state,
+  onBuy,
+  onSellDdr4,
+  onTradeDdr4ForPotato,
+  onInspectGpuAlert,
+  onLaunchPubg,
+  onClose,
+}: NeoVintedModalProps) {
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const ownedPotatoes =
+    state.inventory.find((i) => i.id === 'organic_potato')?.quantity ?? 0;
+
+  const visibleItems = NEO_VINTED_SHOP.filter((item) => item.minAct <= state.act);
+  const canLaunchPubg = state.act === 1 && state.flags.routerFixed;
+  const discountFactor = state.flags.terminalOverclocked ? 0.85 : 1;
+  const ddr4Price = state.stats.gadane >= 4 ? 50 : 35;
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Terminal Kapsuły — Neo-Vinted i Gry"
+      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
+          <div>
+            <div className="text-xs font-mono text-[#38bdf8]">
+              TERMINAL FAGATKI <span aria-hidden="true">·</span> POZIOM -2
+              {state.flags.terminalOverclocked && (
+                <span className="text-emerald-400"> · OVERCLOCK (-15% CENY)</span>
+              )}
+            </div>
+            <h2 className="font-display font-bold text-3xl text-white tracking-wide mt-0.5">
+              NEO-VINTED &amp; SYSTEM
+            </h2>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <div className="text-[11px] font-mono text-slate-400">SALDO KONTA</div>
+              <div className="font-display font-bold text-2xl text-amber-400 tabular-nums">
+                {state.stats.kredyty.toLocaleString('pl-PL')} K
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-2 bg-[#161e29] hover:bg-[#1f2a39] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
+            >
+              Zamknij
+            </button>
+          </div>
+        </div>
+
+        {feedback && (
+          <div className="mt-4 px-3.5 py-2 bg-[#101c26] border border-[#38bdf8]/60 text-xs font-mono text-[#7dd3fc]">
+            {feedback}
+          </div>
+        )}
+
+        {/* Primary Story Action in Act I after fixing router */}
+        {canLaunchPubg && (
+          <div className="mt-5 p-4 bg-[#101824] border border-[#38bdf8] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-xs font-mono text-[#38bdf8]">
+                SIEĆ PRZYWRÓCONA · PING {state.stats.ping} MS
+              </div>
+              <div className="text-base font-semibold text-white mt-0.5">
+                Wbij do lobby (PUBG — Samolot Transportowy)
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                Rozpoczyna Akt II: Nieproszony Gość. Możesz najpierw sprzedać DDR4 lub kupić tabletki.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLaunchPubg}
+              className="px-5 py-2.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-display font-bold text-lg tracking-wider uppercase cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Wbij do lobby
+            </button>
+          </div>
+        )}
+
+        {/* Act II+ Neo-Vinted Alert: Side Quest „Relikt 1080 Ti” */}
+        {state.act >= 2 &&
+          state.flags.logsInspected &&
+          !state.flags.gpuQuestCompleted &&
+          !state.flags.gpuAcquired &&
+          !state.flags.rysiekClosed &&
+          onInspectGpuAlert && (
+            <div
+              data-testid="neo-vinted-gpu-alert"
+              className="mt-5 p-4 bg-[#171126] border border-purple-400/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_0_24px_rgba(168,85,247,0.2)]"
+            >
+              <div>
+                <div className="text-xs font-mono text-purple-300 tracking-wider">
+                  ALERT NEO-VINTED · NOWA OFERTA Z ZAUŁKA (2017)
+                </div>
+                <div className="text-base font-semibold text-white mt-0.5">
+                  „ZABYTEK 2017 — GTX 1080 Ti 11GB, TRZY WENTYLATORY. PŁACZĘ JAK SPRZEDAJĘ.”
+                </div>
+                <div className="text-xs text-slate-300 mt-0.5">
+                  Odbiór osobisty w zaułku za CyberBlokiem 4 (Kram „BGA” Ryśka). 150 Kredytów. Bez marudzenia.
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="inspect-gpu-alert-btn"
+                onClick={onInspectGpuAlert}
+                className="px-4 py-2.5 bg-purple-500 hover:bg-purple-400 text-[#0c0617] font-display font-bold text-sm tracking-wider uppercase cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {state.flags.gpuQuestStarted ? 'Odsłuchaj cynk Flagera' : 'Sprawdź cynk (Zaułek)'}
+              </button>
+            </div>
+          )}
+
+        {/* Sell DDR4 Section */}
+        {state.flags.neoVintedUnlocked && (
+          <div className="mt-5">
+            <div className="text-xs font-mono text-slate-400 mb-2">TWOJE OGŁOSZENIA SPRZEDAŻY</div>
+            <div className="p-3.5 bg-[#121821] border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-semibold text-slate-100">
+                  Skrzynka starych pamięci DDR4
+                </div>
+                <div className="text-xs text-slate-400">
+                  {state.flags.potatoTradedForDdr4
+                    ? 'Wymieniono u kolekcjonera na przemyconego Organicznego Ziemniaka.'
+                    : state.flags.soldDdr4
+                      ? `Sprzedane kolekcjonerowi za ${ddr4Price} K.`
+                      : state.flags.collectedDdr4
+                        ? state.stats.gadane >= 4
+                          ? 'Gotowe do wystawienia (+50 K · premia GADANE 4+) lub wymiany na Organicznego Ziemniaka.'
+                          : 'Gotowe do wystawienia (+35 K) lub wymiany barterowej na Organicznego Ziemniaka.'
+                        : 'Nie znaleziono jeszcze w kapsule (sprawdź karton pod biurkiem).'}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {state.flags.collectedDdr4 && !state.flags.soldDdr4 && (
+                  <button
+                    type="button"
+                    data-testid="trade-ddr4-potato-btn"
+                    onClick={() => {
+                      onTradeDdr4ForPotato();
+                      setFeedback('Wymieniono Skrzynkę DDR4 na Organicznego Ziemniaka!');
+                    }}
+                    className="px-3.5 py-2 text-xs font-mono whitespace-nowrap bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-400 text-emerald-200 font-semibold cursor-pointer"
+                  >
+                    Wymień na Ziemniaka
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!state.flags.collectedDdr4 || state.flags.soldDdr4}
+                  onClick={() => {
+                    onSellDdr4();
+                    setFeedback(`Sprzedano Skrzynkę DDR4 za +${ddr4Price} Kredytów!`);
+                  }}
+                  className={`px-4 py-2 text-xs font-mono whitespace-nowrap shrink-0 ${
+                    state.flags.collectedDdr4 && !state.flags.soldDdr4
+                      ? 'bg-amber-500 hover:bg-amber-400 text-[#0c0a04] font-semibold cursor-pointer'
+                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                  }`}
+                >
+                  {state.flags.potatoTradedForDdr4
+                    ? 'Wymieniono'
+                    : state.flags.soldDdr4
+                      ? 'Sprzedano'
+                      : `Wystaw za +${ddr4Price} K`}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Shop Catalog */}
+        <div className="mt-5">
+          <div className="text-xs font-mono text-slate-400 mb-2">
+            RYNEK NEO-VINTED — SPRZĘT I ZAOPATRZENIE
+          </div>
+          {!state.flags.neoVintedUnlocked ? (
+            <div className="p-4 bg-[#11161f] border border-slate-800 text-sm text-slate-400">
+              Brak połączenia z rynkiem Neo-Vinted. Najpierw napraw światłowód w piwnicy CyberBloku 4.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {visibleItems.map((item) => {
+                const finalPrice = Math.floor(item.price * discountFactor);
+                const alreadyOwned = Boolean(item.once && item.purchasedFlag && state.flags[item.purchasedFlag]);
+                const alreadyCured = item.id === 'tabletka' && !state.flags.nuggetsyDebuff;
+                const canAfford = state.stats.kredyty >= finalPrice;
+                const disabled = alreadyOwned || alreadyCured || !canAfford;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 bg-[#111720] border border-slate-800 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-slate-100">{item.name}</h3>
+                        <span className="font-mono text-sm text-amber-400 tabular-nums shrink-0">
+                          {finalPrice} K
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                        {item.description}
+                      </p>
+                      <div className="text-[11px] font-mono text-[#38bdf8] mt-2">
+                        {item.effectLabel}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid={`shop-buy-${item.id}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        onBuy(item.id);
+                        setFeedback(`Zrealizowano zakup: ${item.name} (${finalPrice} K)`);
+                      }}
+                      className={`w-full py-2 text-xs font-mono uppercase tracking-wider transition-colors ${
+                        disabled
+                          ? 'bg-slate-800/80 text-slate-500 cursor-not-allowed'
+                          : 'bg-[#1a2737] hover:bg-[#23354b] border border-slate-600 text-slate-100 cursor-pointer'
+                      }`}
+                    >
+                      {alreadyOwned
+                        ? 'Zainstalowano'
+                        : alreadyCured
+                          ? 'Żołądek stabilny'
+                          : canAfford
+                            ? item.id === 'organic_potato' && ownedPotatoes > 0
+                              ? `Kup kolejnego (${finalPrice} K · masz ×${ownedPotatoes})`
+                              : `Kup (${finalPrice} K)`
+                            : 'Za mało kredytów'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

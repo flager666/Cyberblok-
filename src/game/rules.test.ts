@@ -1,0 +1,1212 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ARCHETYPES,
+  CYBER_MILK_HUD_TOAST,
+  KARTOFEL_BANK_ICON,
+  KARTOFEL_EMPTY_ITEM,
+  KARTOFEL_HUD_TOAST,
+  ORGANIC_POTATO_ITEM,
+  STREAM_CALLERS,
+  applyDialogueEffect,
+  applyStatDelta,
+  buyShopItem,
+  calculate2d6Chance,
+  calculateStreamAuditSummary,
+  canBypassCheckWithKartofel,
+  canSelectChoice,
+  chargeKartofelBank,
+  consumeCyberMilk,
+  createInitialState,
+  dischargeKartofelBank,
+  evaluatePassiveChecks,
+  evaluateRouterConnections,
+  evaluateStreamChoice,
+  getAct1BlikReward,
+  getCurrentObjective,
+  getHepPercent,
+  getLevelForXp,
+  getPlayerMoveSpeed,
+  getTotalXpForLevel,
+  getXpForLevelStep,
+  getXpProgress,
+  getXpRank,
+  grantXp,
+  hasNegativeStatus,
+  isJulkizacjaActive,
+  migrateSavedState,
+  resolveEnding,
+  resolveSkillCheck,
+  resolveStreamOptionChoice,
+  sellDdr4InShop,
+  spendSkillPoint,
+  tradeDdr4ForPotato,
+} from './rules';
+import { MAPS } from './maps';
+import { DIALOGUES } from './script';
+import type { DialogueNode, SkillCheckDef } from './types';
+
+test('initial state spawns cleanly with nuggetsy debuff and Act 1', () => {
+  const state = createInitialState(true);
+  assert.equal(state.shell, 'playing');
+  assert.equal(state.act, 1);
+  assert.equal(state.mapId, 'capsule');
+  assert.equal(state.flags.nuggetsyDebuff, true);
+  assert.equal(state.activeDialogueId, 'act1_intro_1');
+});
+
+test('character build applies signature +1 bonus and respects cap 6', () => {
+  const arch = ARCHETYPES[0]; // Dłubacz: lutownica 4 + signature +1 = 5
+  const state = createInitialState(true, {
+    archetypeId: arch.id,
+    signatureStat: arch.signatureStat,
+    coreStats: arch.coreStats,
+  });
+  assert.equal(state.archetypeId, 'dlubacz');
+  assert.equal(state.signatureStat, 'lutownica');
+  assert.equal(state.stats.lutownica, 5);
+  assert.equal(state.stats.cwaniactwo, 3);
+});
+
+test('2d6 exact probability calculator handles bounds (3% to 97%) and normal sums', () => {
+  // Impossible target still has Boxcars (6,6) = 1/36 = 3%
+  assert.equal(calculate2d6Chance(1, 0, 25), 3);
+  // Trivial target still fails on Snake Eyes (1,1) = 35/36 = 97%
+  assert.equal(calculate2d6Chance(6, 5, 2), 97);
+  // stat 3 + mod 0 vs difficulty 10 => need dice >= 7 (21/36 = 58%)
+  assert.equal(calculate2d6Chance(3, 0, 10), 58);
+});
+
+test('resolveSkillCheck enforces Snake Eyes auto-fail, Boxcars auto-success, and flag modifiers', () => {
+  const check: SkillCheckDef = {
+    id: 'skrypty:vending_hack',
+    stat: 'skrypty',
+    difficulty: 11,
+    kind: 'white',
+    modifiers: [
+      { flag: 'hasBasementPassword', bonus: 2, label: 'Hasło od sąsiada' },
+    ],
+    successNodeId: 'win',
+    failureNodeId: 'fail',
+  };
+
+  const base = createInitialState(true);
+  const stats = { ...base.stats, skrypty: 3 };
+  const flagsWithBonus = { ...base.flags, hasBasementPassword: true };
+
+  // Dice 3+3=6 + 3 stat + 2 mod = 11 >= 11 => success
+  const normalWin = resolveSkillCheck(check, stats, flagsWithBonus, [3, 3]);
+  assert.equal(normalWin.success, true);
+  assert.equal(normalWin.modifierTotal, 2);
+  assert.equal(normalWin.total, 11);
+
+  // Snake Eyes (1,1) auto-fails even with huge stat
+  const snakeEyes = resolveSkillCheck(check, { ...stats, skrypty: 6 }, flagsWithBonus, [1, 1]);
+  assert.equal(snakeEyes.success, false);
+  assert.equal(snakeEyes.isCritFail, true);
+
+  // Boxcars (6,6) auto-succeeds even against impossible difficulty
+  const boxcars = resolveSkillCheck({ ...check, difficulty: 30 }, stats, base.flags, [6, 6]);
+  assert.equal(boxcars.success, true);
+  assert.equal(boxcars.isCritSuccess, true);
+});
+
+test('White Check locks after failure and unlocks when raising stat via spendSkillPoint', () => {
+  let state = createInitialState(true);
+  state = {
+    ...state,
+    stats: { ...state.stats, lutownica: 2 },
+    skillPoints: 1,
+    failedWhiteChecks: { 'lutownica:vending_smash': 2 },
+  };
+  const whiteChoice = {
+    id: 'smash',
+    label: 'Rozwal automat',
+    skillCheck: {
+      id: 'lutownica:vending_smash',
+      stat: 'lutownica' as const,
+      difficulty: 10,
+      kind: 'white' as const,
+      successNodeId: 'win',
+      failureNodeId: 'fail',
+    },
+  };
+
+  assert.equal(
+    canSelectChoice(whiteChoice, state.stats, state.flags, state.failedWhiteChecks, {}).allowed,
+    false
+  );
+
+  const upgraded = spendSkillPoint(state, 'lutownica');
+  assert.equal(upgraded.nextState.stats.lutownica, 3);
+  assert.equal(upgraded.unlockedChecks, 1);
+  assert.equal(
+    canSelectChoice(
+      whiteChoice,
+      upgraded.nextState.stats,
+      upgraded.nextState.flags,
+      upgraded.nextState.failedWhiteChecks,
+      {}
+    ).allowed,
+    true
+  );
+});
+
+test('Red Check permanently locks after a single attempt', () => {
+  const state = createInitialState(true);
+  const redChoice = {
+    id: 'haggle',
+    label: 'Negocjuj stawkę',
+    skillCheck: {
+      id: 'gadane:act1_blik',
+      stat: 'gadane' as const,
+      difficulty: 10,
+      kind: 'red' as const,
+      successNodeId: 'win',
+      failureNodeId: 'fail',
+    },
+  };
+  assert.equal(canSelectChoice(redChoice, state.stats, state.flags, {}, {}).allowed, true);
+  assert.equal(
+    canSelectChoice(redChoice, state.stats, state.flags, {}, { 'gadane:act1_blik': true }).allowed,
+    false
+  );
+});
+
+test('evaluatePassiveChecks triggers when stat + 6 >= difficulty', () => {
+  const node: DialogueNode = {
+    id: 'test_node',
+    speaker: 'system',
+    text: 'Test',
+    passiveChecks: [
+      { id: 'p_easy', stat: 'cwaniactwo', difficulty: 9, text: 'Widzisz kratkę.' },
+      { id: 'p_hard', stat: 'cwaniactwo', difficulty: 12, text: 'Widzisz ukryty mikrokod.' },
+    ],
+  };
+  const stats = { ...createInitialState().stats, cwaniactwo: 3 }; // 3 + 6 = 9
+  const voices = evaluatePassiveChecks(node, stats);
+  assert.equal(voices.length, 1);
+  assert.equal(voices[0].id, 'p_easy');
+});
+
+test('grantXp follows progressive curve (100, 130, 160...) and awards Skill Points', () => {
+  assert.equal(getXpForLevelStep(1), 100);
+  assert.equal(getXpForLevelStep(2), 130);
+  assert.equal(getXpForLevelStep(3), 160);
+  assert.equal(getTotalXpForLevel(1), 0);
+  assert.equal(getTotalXpForLevel(2), 100);
+  assert.equal(getTotalXpForLevel(3), 230);
+  assert.equal(getTotalXpForLevel(4), 390);
+  assert.equal(getTotalXpForLevel(8), 1330);
+
+  let state = createInitialState(true);
+  state = grantXp(state, 60, { label: 'Wstęp' });
+  assert.equal(state.level, 1);
+  assert.equal(state.skillPoints, 0);
+  assert.equal(state.lastXpEvent?.amount, 60);
+  assert.equal(state.lastXpEvent?.leveledUp, false);
+
+  state = grantXp(state, 50, { label: 'Test' }); // total 110 -> level 2 (10 / 130)
+  assert.equal(state.level, 2);
+  assert.equal(state.skillPoints, 1);
+  assert.equal(state.lastXpEvent?.leveledUp, true);
+
+  const prog = getXpProgress(state.xp);
+  assert.equal(prog.level, 2);
+  assert.equal(prog.xpInLevel, 10);
+  assert.equal(prog.xpForNextLevel, 130);
+
+  // Multi-level jump in one grant (110 + 300 = 410 -> level 4, +2 skill points)
+  state = grantXp(state, 300);
+  assert.equal(state.level, 4);
+  assert.equal(state.skillPoints, 3);
+  assert.equal(getLevelForXp(state.xp), 4);
+});
+
+test('migrateSavedState upgrades legacy saves without crashing', () => {
+  const legacy = {
+    act: 2,
+    mapId: 'capsule',
+    stats: { lutownica: 3, skrypty: 4, antyJulek: 2, ping: 20, kredyty: 80, autonomia: 1 },
+    flags: { routerFixed: true },
+  };
+  const migrated = migrateSavedState(legacy);
+  assert.ok(migrated);
+  assert.equal(migrated.stats.gadane, 3);
+  assert.equal(migrated.stats.cwaniactwo, 3);
+  assert.equal(migrated.flags.vendingState, 'intact');
+  assert.equal(migrated.flags.routerFixed, true);
+  assert.equal(migrated.level, 1);
+});
+
+test('nuggetsy debuff lowers player move speed by 20%', () => {
+  const base = createInitialState();
+  const slowSpeed = getPlayerMoveSpeed(base.flags, base.stats);
+  const normalSpeed = getPlayerMoveSpeed({ ...base.flags, nuggetsyDebuff: false }, base.stats);
+  assert.ok(slowSpeed < normalSpeed);
+  assert.equal(Number((slowSpeed / normalSpeed).toFixed(2)), 0.8);
+});
+
+test('Julkizacja activates at 0 ANTY-JULEK and blocks assertive choices unless immune', () => {
+  const state = createInitialState();
+  const brokenStats = { ...state.stats, antyJulek: 0 };
+  assert.equal(isJulkizacjaActive(brokenStats, state.flags), true);
+
+  const check = canSelectChoice(
+    { id: 'c1', label: 'Postaw się', assertive: true },
+    brokenStats,
+    state.flags
+  );
+  assert.equal(check.allowed, false);
+
+  const immuneFlags = { ...state.flags, pionizedFlager: true };
+  assert.equal(isJulkizacjaActive(brokenStats, immuneFlags), false);
+  const checkImmune = canSelectChoice(
+    { id: 'c1', label: 'Postaw się', assertive: true },
+    brokenStats,
+    immuneFlags
+  );
+  assert.equal(checkImmune.allowed, true);
+});
+
+test('stat requirement blocks choice when below threshold and allows when met', () => {
+  const state = createInitialState();
+  const reqChoice = {
+    id: 'pionizuj',
+    label: 'Pionizuj Flagera',
+    req: { stat: 'autonomia' as const, min: 2, label: 'AUTONOMIA' },
+  };
+  assert.equal(canSelectChoice(reqChoice, state.stats, state.flags).allowed, false);
+  assert.equal(
+    canSelectChoice(reqChoice, { ...state.stats, autonomia: 2 }, state.flags).allowed,
+    true
+  );
+});
+
+test('Act 1 Blik reward accounts for talking back and GADANE negotiation', () => {
+  assert.equal(getAct1BlikReward(false, false), 50);
+  assert.equal(getAct1BlikReward(true, false), 40);
+  assert.equal(getAct1BlikReward(false, true), 80);
+});
+
+test('Router minigame validates 3 fiber pairs and detects red wire short', () => {
+  const required = { A: '1', B: '2', C: '3' };
+  const partial = evaluateRouterConnections({ A: '1', B: '2' }, required, false);
+  assert.equal(partial.complete, false);
+  assert.equal(partial.matchedCount, 2);
+
+  const complete = evaluateRouterConnections({ A: '1', B: '2', C: '3' }, required, false);
+  assert.equal(complete.complete, true);
+  assert.equal(complete.shorted, false);
+
+  const shorted = evaluateRouterConnections({ A: '1', B: '2', C: '3' }, required, true);
+  assert.equal(shorted.complete, false);
+  assert.equal(shorted.shorted, true);
+});
+
+test('Neo-Vinted selling DDR4 and buying Gastro-Fix cures debuff and applies GADANE/overclock perks', () => {
+  let state = createInitialState(true);
+  state = applyDialogueEffect(state, {
+    flags: { collectedDdr4: true },
+    addItem: {
+      id: 'ddr4_box',
+      name: 'Skrzynka starych pamięci DDR4',
+      description: 'Stare kości RAM.',
+      category: 'quest',
+    },
+  });
+  const sold = sellDdr4InShop(state);
+  assert.equal(sold.nextState.flags.soldDdr4, true);
+  assert.equal(sold.nextState.stats.kredyty, 50); // 15 + 35 (gadane 3)
+
+  const bought = buyShopItem(sold.nextState, 'tabletka');
+  assert.equal(bought.nextState.flags.nuggetsyDebuff, false);
+  assert.equal(bought.nextState.stats.kredyty, 25); // 50 - 25
+});
+
+test('Stream duel clamps Julkizacja and engagement cleanly', () => {
+  const t1 = evaluateStreamChoice(100, 50, -35, 20, 'Mocno!');
+  assert.equal(t1.julkizacja, 65);
+  assert.equal(t1.engagement, 70);
+  assert.equal(t1.success, true);
+
+  const t2 = evaluateStreamChoice(20, 95, -45, 35, 'Przełamanie!');
+  assert.equal(t2.julkizacja, 0);
+  assert.equal(t2.engagement, 100);
+});
+
+test('4 distinct STREAM_CALLERS have unique handles, topics, skill checks, and zero outcome spoilers in option text', () => {
+  assert.equal(STREAM_CALLERS.length, 4);
+  const handles = new Set(STREAM_CALLERS.map((c) => c.handle));
+  const topics = new Set(STREAM_CALLERS.map((c) => c.topic));
+  assert.equal(handles.size, 4);
+  assert.equal(topics.size, 4);
+
+  for (const caller of STREAM_CALLERS) {
+    assert.ok(caller.turns.length >= 2);
+    for (const turn of caller.turns) {
+      assert.equal(turn.options.length, 3);
+      const hasSkillCheck = turn.options.some((o) => Boolean(o.skillCheck));
+      assert.equal(hasSkillCheck, true, `Turn in ${caller.handle} should have a 2d6 skill check`);
+      for (const opt of turn.options) {
+        // Ensure option text never spoils Julkizacja delta, engagement delta, or win/lose label
+        assert.equal(/Julkizacj|Zaangażowani|Przegrywasz|Wygrywasz/i.test(opt.text), false);
+      }
+    }
+  }
+});
+
+test('resolveStreamOptionChoice handles 2d6 skill check win/fail and trap options', () => {
+  const state = createInitialState(true);
+  const caller = STREAM_CALLERS[0];
+  const checkOpt = caller.turns[0].options.find((o) => Boolean(o.skillCheck))!;
+
+  // High roll [5, 5] => success, reduces Julkizacja
+  const winRes = resolveStreamOptionChoice(checkOpt, 80, 65, state.stats, state.flags, [5, 5]);
+  assert.ok(winRes.roll?.success);
+  assert.ok(winRes.julkizacja < 80);
+
+  // Snake eyes [1, 1] => fail, increases Julkizacja
+  const failRes = resolveStreamOptionChoice(checkOpt, 80, 65, state.stats, state.flags, [1, 1]);
+  assert.equal(failRes.roll?.success, false);
+  assert.ok(failRes.julkizacja > 80);
+
+  // Trap option triggers instantFail
+  const trapOpt = caller.turns[1].options.find((o) => o.instantFail)!;
+  const trapRes = resolveStreamOptionChoice(trapOpt, 40, 70, state.stats, state.flags);
+  assert.equal(trapRes.instantFail, true);
+});
+
+test('calculateStreamAuditSummary scales payout down on failed callers and rewards full 4/4 pionizacja', () => {
+  const state = createInitialState(true);
+
+  const allFailed = STREAM_CALLERS.map((c) => ({
+    callerId: c.id,
+    callerHandle: c.handle,
+    callerSector: c.sector,
+    topic: c.topic,
+    pionized: false,
+    finalJulkizacja: 95,
+    payout: 0,
+    summaryNote: 'Porażka (0 K)',
+  }));
+  const failSummary = calculateStreamAuditSummary(allFailed, 25, state.flags);
+  assert.equal(failSummary.pionizedCount, 0);
+  assert.equal(failSummary.totalPayout, 1500);
+  assert.equal(failSummary.antyJulekDelta, -1);
+
+  const allPionized = STREAM_CALLERS.map((c) => ({
+    callerId: c.id,
+    callerHandle: c.handle,
+    callerSector: c.sector,
+    topic: c.topic,
+    pionized: true,
+    finalJulkizacja: 0,
+    payout: c.baseReward,
+    summaryNote: 'Spionizowany',
+  }));
+  const winSummary = calculateStreamAuditSummary(allPionized, 95, {
+    ...state.flags,
+    negotiated7030: true,
+  });
+  assert.equal(winSummary.pionizedCount, 4);
+  assert.ok(winSummary.totalPayout >= 15000);
+  assert.equal(winSummary.autonomiaDelta, 2);
+  assert.equal(winSummary.antyJulekDelta, 1);
+});
+
+test('applyStatDelta keeps ping within 8..250 and stats non-negative', () => {
+  const next = applyStatDelta(createInitialState().stats, {
+    ping: -100,
+    antyJulek: -10,
+    kredyty: 167000,
+  });
+  assert.equal(next.ping, 8);
+  assert.equal(next.antyJulek, 0);
+  assert.equal(next.kredyty, 167015);
+});
+
+test('resolveEnding and getCurrentObjective produce non-empty Polish guidance including canonical Cisza Radiowa', () => {
+  const state = createInitialState(true);
+  assert.ok(getCurrentObjective(1, 'capsule', state.flags).includes('kurtkę'));
+  assert.ok(getCurrentObjective(5, 'server_room', state.flags).includes('Cisza Radiowa'));
+  const ending = resolveEnding(
+    { ...state.flags, pionizedFlager: true, neighborState: 'awakened' },
+    state.stats,
+    'architekt'
+  );
+  assert.ok(ending.title.includes('Architekt'));
+  assert.ok(ending.summary.includes('167 000 K'));
+  assert.ok(ending.summary.includes('Sąsiad z 4B'));
+
+  const canonEnding = resolveEnding(state.flags, state.stats, 'cisza_radiowa');
+  assert.ok(canonEnding.title.includes('Cisza Radiowa'));
+  assert.ok(canonEnding.summary.includes('Flager_Fagatka_DualSign'));
+});
+
+test('Act V transition exits cyberspace back to physical 3D server_room and validates all dialogue skill check links', () => {
+  let state = createInitialState(true);
+  state = { ...state, act: 4, mode: 'cyberspace', mapId: 'server_room' };
+
+  const freeze3 = DIALOGUES.act5_freeze_3;
+  assert.ok(freeze3);
+  state = applyDialogueEffect(state, freeze3.effects);
+  assert.equal(state.act, 5);
+  assert.equal(state.mode, 'physical');
+  assert.equal(state.mapId, 'server_room');
+  assert.equal(state.flags.flagerVisorOff, true);
+  assert.equal(state.flags.bossDefeated, true);
+
+  // Verify every nextNodeId and skillCheck target node in DIALOGUES exists
+  for (const [nodeId, node] of Object.entries(DIALOGUES)) {
+    if (node.nextNodeId) {
+      assert.ok(
+        DIALOGUES[node.nextNodeId],
+        `Missing nextNodeId ${node.nextNodeId} referenced from ${nodeId}`
+      );
+    }
+    for (const choice of node.choices ?? []) {
+      if (choice.nextNodeId) {
+        assert.ok(
+          DIALOGUES[choice.nextNodeId],
+          `Missing choice.nextNodeId ${choice.nextNodeId} in ${nodeId}`
+        );
+      }
+      if (choice.skillCheck) {
+        assert.ok(
+          DIALOGUES[choice.skillCheck.successNodeId],
+          `Missing skillCheck.successNodeId ${choice.skillCheck.successNodeId} in ${nodeId}`
+        );
+        assert.ok(
+          DIALOGUES[choice.skillCheck.failureNodeId],
+          `Missing skillCheck.failureNodeId ${choice.skillCheck.failureNodeId} in ${nodeId}`
+        );
+      }
+    }
+  }
+});
+
+test('Sygnał pod latarnią: getHepPercent, migration defaults, Red 2d6 warning penalty, Reset Biologiczny & Liść', () => {
+  const base = createInitialState(true);
+  // Base has nuggetsyDebuff = true => 80%
+  assert.equal(getHepPercent(1, base.flags), 80);
+  // Clean flags => 100%
+  assert.equal(getHepPercent(1, { ...base.flags, nuggetsyDebuff: false }), 100);
+  // Reset Biologiczny => 115%
+  assert.equal(
+    getHepPercent(1, { ...base.flags, nuggetsyDebuff: false, biologicalReset: true }),
+    115
+  );
+  // Liść pod latarnią => 85%
+  assert.equal(
+    getHepPercent(1, { ...base.flags, nuggetsyDebuff: false, melciSlapped: true }),
+    85
+  );
+
+  // Legacy migration populates Melci defaults cleanly
+  const migrated = migrateSavedState({
+    act: 1,
+    mapId: 'corridor',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 50, autonomia: 1 },
+    flags: { tookJacket: true },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.melciState, 'unmet');
+  assert.equal(migrated.flags.melciWarned, false);
+  assert.equal(migrated.flags.biologicalReset, false);
+  assert.equal(migrated.flags.melciSlapped, false);
+
+  // Step 2 warned Red 2d6 check applies -2 penalty for complaining in Step 1
+  const warnChoice = DIALOGUES.street_melci_2_warn.choices?.[0];
+  assert.ok(warnChoice?.skillCheck);
+  const warnedRoll = resolveSkillCheck(
+    warnChoice.skillCheck,
+    { ...base.stats, gadane: 3 },
+    { ...base.flags, melciWarned: true, tookJacket: false, routerFixed: false },
+    [4, 4]
+  );
+  assert.equal(warnedRoll.modifierTotal, -2);
+  assert.equal(warnedRoll.total, 9); // 8 + 3 - 2 = 9 < 10
+  assert.equal(warnedRoll.success, false);
+
+  // Reset Biologiczny outcome applies permanent perk, clears nuggetsy debuff & boosts stats
+  const afterSuccess = applyDialogueEffect(base, DIALOGUES.street_melci_success_2.effects);
+  assert.equal(afterSuccess.flags.biologicalReset, true);
+  assert.equal(afterSuccess.flags.melciState, 'success');
+  assert.equal(afterSuccess.flags.nuggetsyDebuff, false);
+  assert.equal(afterSuccess.stats.antyJulek, base.stats.antyJulek + 1);
+  assert.equal(afterSuccess.stats.gadane, base.stats.gadane + 1);
+  assert.equal(afterSuccess.stats.autonomia, base.stats.autonomia + 1);
+  assert.equal(getHepPercent(1, afterSuccess.flags), 115);
+
+  // Liść outcome applies trauma flag, -1 ANTY-JULEK, +15 ms PING
+  const cleanState = { ...base, flags: { ...base.flags, nuggetsyDebuff: false } };
+  const afterSlap = applyDialogueEffect(cleanState, DIALOGUES.street_melci_slap_1.effects);
+  assert.equal(afterSlap.flags.melciState, 'slapped');
+  assert.equal(afterSlap.flags.melciSlapped, true);
+  assert.equal(afterSlap.stats.antyJulek, cleanState.stats.antyJulek - 1);
+  assert.equal(afterSlap.stats.ping, cleanState.stats.ping + 15);
+  assert.equal(getHepPercent(1, afterSlap.flags), 85);
+
+  // Street objective copy works cleanly
+  assert.ok(getCurrentObjective(1, 'street', base.flags).includes('Myszki Melci'));
+});
+
+test('grantXp anti-farming deduplicates claimedXpSources while allowing distinct win/fail keys', () => {
+  let state = createInitialState(true);
+  state = grantXp(state, 15, { sourceId: 'check_fail:lutownica:vent_pry', label: 'Próba' });
+  assert.equal(state.xp, 15);
+  assert.equal(state.claimedXpSources['check_fail:lutownica:vent_pry'], true);
+
+  // Repeating the same failed White Check MUST NOT award more XP
+  const afterRetryFail = grantXp(state, 15, {
+    sourceId: 'check_fail:lutownica:vent_pry',
+    label: 'Próba',
+  });
+  assert.equal(afterRetryFail.xp, 15);
+
+  // Passing the same check later grants the success reward once
+  const afterWin = grantXp(afterRetryFail, 50, {
+    sourceId: 'check_win:lutownica:vent_pry',
+    label: 'Sukces',
+  });
+  assert.equal(afterWin.xp, 65);
+  const afterRepeatWin = grantXp(afterWin, 50, {
+    sourceId: 'check_win:lutownica:vent_pry',
+    label: 'Sukces',
+  });
+  assert.equal(afterRepeatWin.xp, 65);
+});
+
+test('Neo-Vinted milestones grant one-time XP for DDR4 sale and Gastro-Fix cure', () => {
+  let state = createInitialState(true);
+  state = {
+    ...state,
+    stats: { ...state.stats, kredyty: 100 },
+    flags: { ...state.flags, collectedDdr4: true, nuggetsyDebuff: true },
+    inventory: [
+      ...state.inventory,
+      { id: 'ddr4_box', name: 'DDR4', description: 'RAM', category: 'quest', quantity: 1 },
+    ],
+  };
+
+  const sold = sellDdr4InShop(state);
+  assert.equal(sold.nextState.xp, 20);
+  assert.equal(sold.nextState.claimedXpSources['milestone:vinted_ddr4'], true);
+
+  const cured = buyShopItem(sold.nextState, 'tabletka');
+  assert.equal(cured.nextState.flags.nuggetsyDebuff, false);
+  assert.equal(cured.nextState.xp, 45);
+  assert.equal(cured.nextState.claimedXpSources['milestone:vinted_gastrofix'], true);
+
+  // Buying a second tabletka after curing MUST NOT re-grant XP
+  const secondTablet = buyShopItem(cured.nextState, 'tabletka');
+  assert.equal(secondTablet.nextState.xp, 45);
+});
+
+test('XP ranks, legacy save migration under progressive curve, and victory snapshot XP work cleanly', () => {
+  assert.equal(getXpRank(0).title, 'Świeżak z Kapsuły');
+  assert.equal(getXpRank(230).title, 'Technik Korytarzowy');
+  assert.equal(getXpRank(580).title, 'Operator CyberBloku');
+  assert.equal(getXpRank(1050).title, 'Architekt Pionizacji');
+  assert.equal(getXpRank(1330).title, 'Legenda Rdzenia');
+
+  // Legacy save with 450 XP (was Lv 5 under flat 100 XP) migrates to Lv 4 under progressive curve
+  const migrated = migrateSavedState({
+    act: 3,
+    mapId: 'capsule',
+    xp: 450,
+    level: 5,
+    skillPoints: 2,
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 200, autonomia: 2 },
+    flags: { routerFixed: true, soldDdr4: true, nuggetsyDebuff: false },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.level, 4);
+  assert.equal(migrated.skillPoints, 2);
+  assert.equal(migrated.claimedXpSources['milestone:vinted_ddr4'], true);
+  assert.equal(migrated.claimedXpSources['milestone:vinted_gastrofix'], true);
+  assert.equal(migrated.claimedXpSources['milestone:router_flawless'], true);
+
+  // Victory snapshot populates level, xp, and xpRankTitle after final effect XP is applied
+  const nearWin = { ...createInitialState(true), xp: 1290, level: 7 };
+  const afterVictory = applyDialogueEffect(nearWin, {
+    xp: 60,
+    triggerVictory: 'cisza_radiowa',
+  });
+  assert.equal(afterVictory.shell, 'gameover');
+  assert.equal(afterVictory.snapshot?.xp, 1350);
+  assert.equal(afterVictory.snapshot?.level, 8);
+  assert.equal(afterVictory.snapshot?.xpRankTitle, 'Legenda Rdzenia');
+});
+
+test('Biały Szum: HEP damage, agitated goat -2 modifier, Cyber-Mleko full debuff purge, and legacy migration', () => {
+  const base = createInitialState(true);
+  // Initial state has nuggetsyDebuff = true (80% HEP)
+  assert.equal(hasNegativeStatus(base), true);
+  assert.equal(getHepPercent(1, base.flags), 80);
+
+  // Electrostatic kick (-10 HEP) reduces HEP down to 70%
+  const shocked = applyDialogueEffect(base, { hepDelta: -10 });
+  assert.equal(shocked.flags.hepDamage, 10);
+  assert.equal(getHepPercent(1, shocked.flags), 70);
+
+  // Forced shed door sets goatAgitated => -2 penalty on Cyber-Koza skill checks
+  const goatHackChoice = DIALOGUES.shed_goat_intro.choices?.find((c) => c.id === 'goat_path_hack');
+  assert.ok(goatHackChoice?.skillCheck);
+  const calmRoll = resolveSkillCheck(
+    goatHackChoice.skillCheck,
+    { ...base.stats, skrypty: 3 },
+    { ...base.flags, goatAgitated: false },
+    [4, 3]
+  );
+  const agitatedRoll = resolveSkillCheck(
+    goatHackChoice.skillCheck,
+    { ...base.stats, skrypty: 3 },
+    { ...base.flags, goatAgitated: true },
+    [4, 3]
+  );
+  assert.equal(calmRoll.total, 10);
+  assert.equal(calmRoll.success, true);
+  assert.equal(agitatedRoll.modifierTotal, -2);
+  assert.equal(agitatedRoll.total, 8);
+  assert.equal(agitatedRoll.success, false);
+
+  // Drinking Cyber-Mleko removes item, purges ALL debuffs (nuggets, slap, HEP damage, Julkizacja, ping) & emits exact HUD toast
+  const debuffedWithMilk = {
+    ...shocked,
+    stats: { ...shocked.stats, antyJulek: 0, ping: 48 },
+    flags: {
+      ...shocked.flags,
+      nuggetsyDebuff: true,
+      melciSlapped: true,
+      hepDamage: 15,
+      cyberMilkObtained: true,
+    },
+    inventory: [
+      ...shocked.inventory,
+      {
+        id: 'cyber_milk',
+        name: 'Cyber-Mleko',
+        description:
+          'Gęsty, lekko fosforyzujący na niebiesko płyn w brudnym słoiku. Śmierdzi miedzią i miętą, ale stawia na nogi szybciej niż twardy restart systemu.',
+        category: 'consumable' as const,
+        quantity: 1,
+      },
+    ],
+  };
+  assert.equal(hasNegativeStatus(debuffedWithMilk), true);
+  const consumeRes = consumeCyberMilk(debuffedWithMilk);
+  assert.equal(consumeRes.consumed, true);
+  const cleansed = consumeRes.nextState;
+  assert.equal(cleansed.flags.nuggetsyDebuff, false);
+  assert.equal(cleansed.flags.melciSlapped, false);
+  assert.equal(cleansed.flags.hepDamage, 0);
+  assert.equal(cleansed.flags.cyberMilkDrunk, true);
+  assert.equal(cleansed.stats.antyJulek, 1);
+  assert.equal(cleansed.stats.ping, 38);
+  assert.equal(hasNegativeStatus(cleansed), false);
+  assert.equal(getHepPercent(1, cleansed.flags), 100);
+  assert.equal(cleansed.inventory.some((i) => i.id === 'cyber_milk'), false);
+  assert.equal(cleansed.toast?.text, CYBER_MILK_HUD_TOAST);
+
+  // Legacy migration populates shed defaults cleanly
+  const migrated = migrateSavedState({
+    act: 1,
+    mapId: 'street',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 50, autonomia: 1 },
+    flags: { tookJacket: true },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.shedDoorOpen, false);
+  assert.equal(migrated.flags.goatState, 'locked');
+  assert.equal(migrated.flags.hepDamage, 0);
+  assert.equal(migrated.flags.cyberMilkObtained, false);
+  assert.ok(getCurrentObjective(1, 'shed', migrated.flags).includes('Cyber-Mleka'));
+});
+
+test('Ziemniak bez adresu MAC: DDR4 barter, repeatable potato shop, analog charge/recharge, silent bypass, Julka easter egg & migration', () => {
+  let state = createInitialState(true);
+  state = {
+    ...state,
+    stats: { ...state.stats, kredyty: 120 },
+    flags: { ...state.flags, collectedDdr4: true, nuggetsyDebuff: false },
+    inventory: [
+      ...state.inventory,
+      { id: 'ddr4_box', name: 'DDR4', description: 'RAM', category: 'quest', quantity: 1 },
+      { ...KARTOFEL_EMPTY_ITEM, quantity: 1 },
+    ],
+  };
+
+  // 1. DDR4 barter path grants Organic Potato + one-time +25 XP
+  const traded = tradeDdr4ForPotato(state);
+  assert.equal(traded.nextState.flags.soldDdr4, true);
+  assert.equal(traded.nextState.flags.potatoTradedForDdr4, true);
+  assert.equal(traded.nextState.xp, 25);
+  assert.equal(
+    traded.nextState.inventory.find((i) => i.id === 'organic_potato')?.quantity,
+    1
+  );
+  assert.equal(traded.nextState.inventory.some((i) => i.id === 'ddr4_box'), false);
+
+  // 2. Shop purchase of organic_potato stacks quantity and does not double-grant XP
+  const bought = buyShopItem(traded.nextState, 'organic_potato');
+  assert.equal(bought.nextState.stats.kredyty, 80);
+  assert.equal(
+    bought.nextState.inventory.find((i) => i.id === 'organic_potato')?.quantity,
+    2
+  );
+  assert.equal(bought.nextState.xp, 25);
+
+  // 3. First charge awards +30 K, +45 XP, journal entry, icon, exact HUD toast & decrements potato count
+  const charged1 = chargeKartofelBank(bought.nextState);
+  assert.equal(charged1.charged, true);
+  assert.equal(charged1.firstTime, true);
+  assert.equal(charged1.nextState.flags.kartofelCharged, true);
+  assert.equal(charged1.nextState.flags.kartofelQuestCompleted, true);
+  assert.equal(charged1.nextState.stats.kredyty, 110);
+  assert.equal(charged1.nextState.xp, 70);
+  assert.equal(charged1.nextState.toast?.text, KARTOFEL_HUD_TOAST);
+  const chargedItem = charged1.nextState.inventory.find(
+    (i) => i.id === 'kartofel_bank_charged'
+  );
+  assert.ok(chargedItem);
+  assert.equal(chargedItem.icon, KARTOFEL_BANK_ICON);
+  assert.equal(
+    charged1.nextState.inventory.find((i) => i.id === 'organic_potato')?.quantity,
+    1
+  );
+
+  // 4. Silent hacking bypass allowed on SKRYPTY & LUTOWNICA checks, rejected on GADANE & CWANIACTWO
+  const skryptyCheck: SkillCheckDef = {
+    id: 'skrypty:test',
+    stat: 'skrypty',
+    difficulty: 11,
+    kind: 'white',
+    successNodeId: 'a',
+    failureNodeId: 'b',
+  };
+  const lutownicaCheck: SkillCheckDef = { ...skryptyCheck, id: 'lutownica:test', stat: 'lutownica' };
+  const gadaneCheck: SkillCheckDef = { ...skryptyCheck, id: 'gadane:test', stat: 'gadane' };
+  const cwaniactwoCheck: SkillCheckDef = { ...skryptyCheck, id: 'cwaniactwo:test', stat: 'cwaniactwo' };
+  assert.equal(canBypassCheckWithKartofel(skryptyCheck, charged1.nextState.flags), true);
+  assert.equal(canBypassCheckWithKartofel(lutownicaCheck, charged1.nextState.flags), true);
+  assert.equal(canBypassCheckWithKartofel(gadaneCheck, charged1.nextState.flags), false);
+  assert.equal(canBypassCheckWithKartofel(cwaniactwoCheck, charged1.nextState.flags), false);
+
+  // 5. Discharging returns reusable empty 0% Kartofel-Bank and disables bypass until recharged
+  const dischargeRes = dischargeKartofelBank(charged1.nextState, KARTOFEL_HUD_TOAST);
+  assert.equal(dischargeRes.discharged, true);
+  const discharged = dischargeRes.nextState;
+  assert.equal(discharged.flags.kartofelCharged, false);
+  assert.equal(discharged.inventory.some((i) => i.id === 'kartofel_bank_empty'), true);
+  assert.equal(discharged.inventory.some((i) => i.id === 'kartofel_bank_charged'), false);
+  assert.equal(canBypassCheckWithKartofel(skryptyCheck, discharged.flags), false);
+
+  // 6. Recharging with the second potato succeeds WITHOUT duplicate +30 K or +45 XP
+  const recharged = chargeKartofelBank(discharged);
+  assert.equal(recharged.charged, true);
+  assert.equal(recharged.firstTime, false);
+  assert.equal(recharged.nextState.flags.kartofelCharged, true);
+  assert.equal(recharged.nextState.stats.kredyty, 110);
+  assert.equal(recharged.nextState.xp, 70);
+  assert.equal(recharged.nextState.inventory.some((i) => i.id === 'organic_potato'), false);
+
+  // 7. Julka nugget Easter Egg applies -5 HEP damage & sets kartofelNuggetTried
+  const nuggetChoice = DIALOGUES.act1_vending.choices?.find(
+    (c) => c.nextNodeId === 'kartofel_nugget_fail'
+  );
+  assert.ok(nuggetChoice);
+  assert.equal(nuggetChoice.showIfFlag, 'kartofelFound');
+  const afterNugget = applyDialogueEffect(
+    { ...createInitialState(true), flags: { ...createInitialState(true).flags, nuggetsyDebuff: false } },
+    nuggetChoice.effects
+  );
+  assert.equal(afterNugget.flags.kartofelNuggetTried, true);
+  assert.equal(getHepPercent(1, afterNugget.flags), 95);
+
+  // 8. Legacy migration populates all 7 Kartofel-Bank flags cleanly & street objective highlights Paulina crate
+  const migrated = migrateSavedState({
+    act: 1,
+    mapId: 'street',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 50, autonomia: 1 },
+    flags: { tookJacket: true, kartofelFound: true },
+    inventory: [{ ...ORGANIC_POTATO_ITEM, quantity: 1 }],
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.kartofelFound, true);
+  assert.equal(migrated.flags.kartofelCharged, false);
+  assert.equal(migrated.flags.paulinaCrateOpened, false);
+  assert.equal(migrated.flags.potatoTradedForDdr4, false);
+  assert.ok(
+    getCurrentObjective(1, 'street', {
+      ...migrated.flags,
+      kartofelQuestStarted: true,
+      paulinaCrateOpened: false,
+    }).includes('skrzynka Pauliny')
+  );
+});
+
+test('Echa z 2020: Skrytka Fifiego — migration, 4 locker paths, HEP damage, Klucz Anomalii rewards, Act II/V modifiers & objectives', () => {
+  const base = createInitialState(true);
+
+  // 1. Legacy save migration defaults all 5 Fifi quest flags to false
+  const migrated = migrateSavedState({
+    act: 2,
+    mapId: 'capsule',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 50, autonomia: 2 },
+    flags: { routerFixed: true, logsInspected: true },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.fifiQuestStarted, false);
+  assert.equal(migrated.flags.fifiLockerDamaged, false);
+  assert.equal(migrated.flags.fifiLockerOpened, false);
+  assert.equal(migrated.flags.fifiDriveFound, false);
+  assert.equal(migrated.flags.fifiQuestCompleted, false);
+
+  // 2. Stage 2 Locker 404 paths: tech fail deals -5 HEP, force fail deals -10 HEP & marks locker damaged
+  const cleanState = {
+    ...base,
+    flags: { ...base.flags, nuggetsyDebuff: false, fifiQuestStarted: true },
+  };
+  const techChoice = DIALOGUES.street_inpost_inspect.choices?.find((c) => c.id === 'fifi_tech_usb');
+  const forceChoice = DIALOGUES.street_inpost_inspect.choices?.find((c) => c.id === 'fifi_force_pry');
+  assert.ok(techChoice?.skillCheck?.failureEffects);
+  assert.ok(forceChoice?.skillCheck?.failureEffects);
+
+  const afterTechFail = applyDialogueEffect(cleanState, techChoice.skillCheck.failureEffects);
+  assert.equal(afterTechFail.flags.hepDamage, 5);
+  assert.equal(getHepPercent(2, afterTechFail.flags), 95);
+
+  const afterForceFail = applyDialogueEffect(cleanState, forceChoice.skillCheck.failureEffects);
+  assert.equal(afterForceFail.flags.hepDamage, 10);
+  assert.equal(afterForceFail.flags.fifiLockerDamaged, true);
+  assert.equal(getHepPercent(2, afterForceFail.flags), 90);
+
+  // 3. Deduction code 202004 opens locker cleanly, grants +10 XP & fifi_ssd item
+  const codeChoice = DIALOGUES.street_inpost_keypad.choices?.find((c) => c.id === 'fifi_code_202004');
+  assert.ok(codeChoice?.effects);
+  const afterCode = applyDialogueEffect(cleanState, codeChoice.effects);
+  assert.equal(afterCode.flags.fifiLockerOpened, true);
+  assert.equal(afterCode.flags.fifiDriveFound, true);
+  assert.equal(afterCode.xp, 10);
+  assert.equal(afterCode.inventory.some((i) => i.id === 'fifi_ssd'), true);
+
+  // 4. Stage 3 offline decryption swaps fifi_ssd -> klucz_anomalii, grants +15 Autonomii & +120 XP
+  const afterDecrypt = applyDialogueEffect(afterCode, DIALOGUES.fifi_decrypt_3.effects);
+  assert.equal(afterDecrypt.flags.fifiQuestCompleted, true);
+  assert.equal(afterDecrypt.inventory.some((i) => i.id === 'fifi_ssd'), false);
+  assert.equal(afterDecrypt.inventory.some((i) => i.id === 'klucz_anomalii'), true);
+  assert.equal(afterDecrypt.stats.autonomia, afterCode.stats.autonomia + 15);
+  assert.equal(afterDecrypt.xp, 130);
+
+  // 5. Mechanical impact: +1 bonus on Act II Kondzio negotiation & Act V DualSign log analysis
+  const kondzioChoice = DIALOGUES.act2_kondzio_choice.choices?.find(
+    (c) => c.id === 'a2_enter_7030'
+  );
+  assert.ok(kondzioChoice?.skillCheck);
+  const kondzioNoKey = resolveSkillCheck(
+    kondzioChoice.skillCheck,
+    { ...base.stats, gadane: 3 },
+    { ...base.flags, fifiQuestCompleted: false, paulinaRoute: false, rustTraceFound: false },
+    [4, 3]
+  );
+  const kondzioWithKey = resolveSkillCheck(
+    kondzioChoice.skillCheck,
+    { ...base.stats, gadane: 3 },
+    { ...base.flags, fifiQuestCompleted: true, paulinaRoute: false, rustTraceFound: false },
+    [4, 3]
+  );
+  assert.equal(kondzioNoKey.success, false);
+  assert.equal(kondzioWithKey.modifierTotal, kondzioNoKey.modifierTotal + 1);
+  assert.equal(kondzioWithKey.success, true);
+
+  const act5LogChoice = DIALOGUES.act5_cisza_4.choices?.find(
+    (c) => c.id === 'a5_check_dualsign'
+  );
+  assert.ok(act5LogChoice?.skillCheck);
+  const act5WithKey = resolveSkillCheck(
+    act5LogChoice.skillCheck,
+    { ...base.stats, skrypty: 3 },
+    { ...base.flags, fifiQuestCompleted: true, rustTraceFound: false },
+    [4, 3]
+  );
+  assert.equal(act5WithKey.modifierTotal, 1);
+
+  // 6. Unique Act V Flager dialogue gated by fifiQuestCompleted
+  const act5FifiChoice = DIALOGUES.act5_cisza_8.choices?.find(
+    (c) => c.id === 'a5_fifi_drive_reveal'
+  );
+  assert.ok(act5FifiChoice);
+  assert.equal(act5FifiChoice.showIfFlag, 'fifiQuestCompleted');
+  assert.equal(act5FifiChoice.nextNodeId, 'act5_fifi_drive_1');
+
+  // 7. Objectives point player to InPost Locker 404 on Street and local terminal in Capsule
+  assert.ok(
+    getCurrentObjective(2, 'street', {
+      ...base.flags,
+      fifiQuestStarted: true,
+      fifiLockerOpened: false,
+    }).includes('Skrytka 404')
+  );
+  assert.ok(
+    getCurrentObjective(2, 'capsule', {
+      ...base.flags,
+      fifiQuestStarted: true,
+      fifiDriveFound: true,
+      fifiQuestCompleted: false,
+    }).includes('offline')
+  );
+});
+
+test('Relikt 1080 Ti: migration, thermal paste shop, negotiations, Flager monologue, 3 outcomes, Stream Duel +1 & Cyberspace perks', async () => {
+  const { createCyberWorld, stepCyberWorld } = await import('./cyberspaceEngine');
+  const base = createInitialState(true);
+
+  // 1. Legacy save migration defaults all 12 GPU quest flags cleanly
+  const migrated = migrateSavedState({
+    act: 2,
+    mapId: 'capsule',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 120, autonomia: 2 },
+    flags: { routerFixed: true, logsInspected: true },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.gpuQuestStarted, false);
+  assert.equal(migrated.flags.gpuDefectFound, false);
+  assert.equal(migrated.flags.gpuNegotiatedPrice, 150);
+  assert.equal(migrated.flags.gpuBluffFailed, false);
+  assert.equal(migrated.flags.gpuAcquired, false);
+  assert.equal(migrated.flags.gpuBoughtBlind, false);
+  assert.equal(migrated.flags.gpuServiced, false);
+  assert.equal(migrated.flags.gpuOverheatingFault, false);
+  assert.equal(migrated.flags.gpuOutcome, 'none');
+  assert.equal(migrated.flags.gpuQuestCompleted, false);
+  assert.equal(migrated.flags.rysiekClosed, false);
+  assert.equal(migrated.flags.boughtThermalPaste, false);
+
+  // 2. Neo-Vinted thermal_paste (25 K) sets boughtThermalPaste flag
+  const pasteRes = buyShopItem(migrated, 'thermal_paste');
+  assert.equal(pasteRes.nextState.flags.boughtThermalPaste, true);
+  assert.equal(pasteRes.nextState.stats.kredyty, 95);
+
+  // 3. Miner auto-success drops negotiated price to 50 K and grants +25 XP
+  const minerChoice = DIALOGUES.street_rysiek_intro.choices?.find(
+    (c) => c.id === 'gpu_inspect_miner_auto'
+  );
+  assert.ok(minerChoice?.effects);
+  assert.equal(minerChoice.showIfFlag, 'minerDiscovered');
+  const afterMinerInspect = applyDialogueEffect(migrated, minerChoice.effects);
+  assert.equal(afterMinerInspect.flags.gpuNegotiatedPrice, 50);
+  assert.equal(afterMinerInspect.flags.gpuDefectFound, true);
+  assert.equal(afterMinerInspect.xp, 25);
+
+  // 4. Failed CWANIACTWO bluff inflates price to 180 K
+  const bluffChoice = DIALOGUES.street_rysiek_intro.choices?.find(
+    (c) => c.id === 'gpu_bluff_drone'
+  );
+  assert.ok(bluffChoice?.skillCheck?.failureEffects);
+  const afterBluffFail = applyDialogueEffect(migrated, bluffChoice.skillCheck.failureEffects);
+  assert.equal(afterBluffFail.flags.gpuBluffFailed, true);
+  assert.equal(afterBluffFail.flags.gpuNegotiatedPrice, 180);
+
+  // 5. Flager monologue technical reaction awards +5 Autonomii
+  const techReact = DIALOGUES.gpu_capsule_monologue_2.choices?.find(
+    (c) => c.id === 'gpu_react_tech'
+  );
+  assert.ok(techReact?.effects);
+  const afterTechReact = applyDialogueEffect(migrated, techReact.effects);
+  assert.equal(afterTechReact.stats.autonomia, migrated.stats.autonomia + 5);
+
+  // 6. All 3 Stage 3 endings apply exact rewards & remove raw gtx_1080_ti item
+  const withCard = {
+    ...migrated,
+    flags: { ...migrated.flags, gpuAcquired: true, gpuServiced: true, gpuOverheatingFault: true },
+    inventory: [
+      ...migrated.inventory,
+      { id: 'gtx_1080_ti', name: 'GTX 1080 Ti', description: 'GPU', category: 'hardware' as const, quantity: 1 },
+    ],
+  };
+
+  const mountChoice = DIALOGUES.gpu_capsule_decision.choices?.find(
+    (c) => c.id === 'gpu_decide_mount'
+  );
+  const sellChoice = DIALOGUES.gpu_capsule_decision.choices?.find(
+    (c) => c.id === 'gpu_decide_sell'
+  );
+  const flagerChoice = DIALOGUES.gpu_capsule_decision.choices?.find(
+    (c) => c.id === 'gpu_decide_flager'
+  );
+  assert.ok(mountChoice?.effects && sellChoice?.effects && flagerChoice?.effects);
+
+  const mounted = applyDialogueEffect(withCard, mountChoice.effects);
+  assert.equal(mounted.flags.gpuOutcome, 'mounted');
+  assert.equal(mounted.flags.gpuQuestCompleted, true);
+  assert.equal(mounted.stats.autonomia, withCard.stats.autonomia + 10);
+  assert.equal(mounted.xp, 100);
+  assert.equal(mounted.inventory.some((i) => i.id === 'gtx_1080_ti'), false);
+  assert.equal(mounted.inventory.some((i) => i.id === 'perk_zlota_era_krzemu'), true);
+
+  const sold = applyDialogueEffect(withCard, sellChoice.effects);
+  assert.equal(sold.flags.gpuOutcome, 'sold');
+  assert.equal(sold.flags.gpuOverheatingFault, false);
+  assert.equal(sold.flags.gpuQuestCompleted, true);
+  assert.equal(sold.stats.kredyty, withCard.stats.kredyty + 300);
+  assert.equal(sold.xp, 80);
+
+  const gifted = applyDialogueEffect(withCard, flagerChoice.effects);
+  assert.equal(gifted.flags.gpuOutcome, 'gifted_flager');
+  assert.equal(gifted.flags.gpuOverheatingFault, false);
+  assert.equal(gifted.flags.gpuQuestCompleted, true);
+  assert.equal(gifted.stats.autonomia, withCard.stats.autonomia + 15);
+  assert.equal(gifted.xp, 90);
+  assert.equal(gifted.inventory.some((i) => i.id === 'perk_flager_1080ti_uplink'), true);
+
+  // 7. Act III Stream Duel +1 modifier from Złota Era Krzemu (mounted)
+  const callerOptWithCheck = STREAM_CALLERS.flatMap((c) => c.turns)
+    .flatMap((t) => t.options)
+    .find((o) => Boolean(o.skillCheck));
+  assert.ok(callerOptWithCheck?.skillCheck);
+  const resNoGpu = resolveStreamOptionChoice(
+    callerOptWithCheck,
+    50,
+    50,
+    { ...base.stats, [callerOptWithCheck.skillCheck.stat]: 3 },
+    { ...base.flags, gpuOutcome: 'none' },
+    [3, 3]
+  );
+  const resWithGpu = resolveStreamOptionChoice(
+    callerOptWithCheck,
+    50,
+    50,
+    { ...base.stats, [callerOptWithCheck.skillCheck.stat]: 3 },
+    { ...base.flags, gpuOutcome: 'mounted' },
+    [3, 3]
+  );
+  assert.ok(resNoGpu.roll && resWithGpu.roll);
+  assert.equal(resWithGpu.roll.modifierTotal, resNoGpu.roll.modifierTotal + 1);
+  assert.equal(resWithGpu.roll.total, resNoGpu.roll.total + 1);
+
+  // 8. Act IV Cyberspace perks: -15% cooldown (goldenSilicon) & 1st-hit shield (flagerGpuAegis)
+  const wNormal = createCyberWorld(3, false, false, false, {
+    goldenSilicon: false,
+    flagerGpuAegis: false,
+  });
+  const wGolden = createCyberWorld(3, false, false, false, {
+    goldenSilicon: true,
+    flagerGpuAegis: false,
+  });
+  stepCyberWorld(wNormal, 0.016, { left: false, right: false, up: false, down: false, fireHeld: true, bombPressed: false });
+  stepCyberWorld(wGolden, 0.016, { left: false, right: false, up: false, down: false, fireHeld: true, bombPressed: false });
+  assert.ok(wGolden.player.fireCooldown < wNormal.player.fireCooldown);
+  assert.ok(Math.abs(wGolden.player.fireCooldown / wNormal.player.fireCooldown - 0.85) < 0.03);
+
+  const wFlager = createCyberWorld(3, false, false, false, {
+    goldenSilicon: false,
+    flagerGpuAegis: true,
+  });
+  assert.equal(wFlager.player.flagerAegisCharges, 1);
+  wFlager.player.invulnTimer = 0;
+  const startShield = wFlager.player.shield;
+  const startLives = wFlager.player.lives;
+  // Spawn an enemy bullet directly on the player to trigger damagePlayer()
+  wFlager.bullets.push({
+    id: 999,
+    x: wFlager.player.x,
+    y: wFlager.player.y,
+    vx: 0,
+    vy: 0,
+    radius: 10,
+    damage: 1,
+    fromPlayer: false,
+    kind: 'enemy_orb',
+    life: 2,
+  });
+  stepCyberWorld(wFlager, 0.016, { left: false, right: false, up: false, down: false, fireHeld: false, bombPressed: false });
+  assert.equal(wFlager.player.flagerAegisCharges, 0);
+  assert.equal(wFlager.player.shield, startShield);
+  assert.equal(wFlager.player.lives, startLives);
+
+  // 9. Act II Objectives reflect Relikt 1080 Ti on Street and Capsule
+  assert.ok(
+    getCurrentObjective(2, 'street', {
+      ...base.flags,
+      gpuQuestStarted: true,
+      gpuAcquired: false,
+    }).includes('Ryśka')
+  );
+  assert.ok(
+    getCurrentObjective(2, 'capsule', {
+      ...base.flags,
+      gpuQuestStarted: true,
+      gpuAcquired: true,
+      gpuQuestCompleted: false,
+    }).includes('1080 Ti')
+  );
+});
+
+test('Zaułek za CyberBlokiem 4: separate alley map holds Rysiek, InPost 404, Paulina crate and connects cleanly to Street', () => {
+  const streetIds = new Set(MAPS.street.interactables.map((o) => o.id));
+  const alleyIds = new Set(MAPS.alley.interactables.map((o) => o.id));
+
+  // Street road is cleared of alley props and exposes the eastern passage
+  assert.equal(streetIds.has('street_to_alley'), true);
+  assert.equal(streetIds.has('street_rysiek_stall'), false);
+  assert.equal(streetIds.has('street_inpost_locker'), false);
+  assert.equal(streetIds.has('street_paulina_crate'), false);
+  assert.equal(streetIds.has('street_shed_door'), true);
+  assert.equal(streetIds.has('street_transformer'), true);
+
+  // Alley contains the return passage + all 3 moved alley props
+  assert.equal(alleyIds.has('alley_to_street'), true);
+  assert.equal(alleyIds.has('street_rysiek_stall'), true);
+  assert.equal(alleyIds.has('street_inpost_locker'), true);
+  assert.equal(alleyIds.has('street_paulina_crate'), true);
+
+  // Spawn tiles for both transitions are open walkable floor
+  assert.equal(MAPS.alley.grid[3][2], 0);
+  assert.equal(MAPS.street.grid[6][12], 0);
+
+  // Objectives guide player cleanly on both Street and Alley
+  const base = createInitialState(true);
+  assert.ok(
+    getCurrentObjective(2, 'street', {
+      ...base.flags,
+      gpuQuestStarted: true,
+    }).includes('Zaułka')
+  );
+  assert.ok(
+    getCurrentObjective(2, 'alley', {
+      ...base.flags,
+      gpuQuestStarted: true,
+    }).includes('Ryśka')
+  );
+  assert.ok(
+    getCurrentObjective(2, 'alley', {
+      ...base.flags,
+      fifiQuestStarted: true,
+    }).includes('InPost-2026')
+  );
+  assert.ok(
+    getCurrentObjective(1, 'alley', {
+      ...base.flags,
+      kartofelQuestStarted: true,
+    }).includes('Hydroponika')
+  );
+
+  // Save migration preserves mapId === 'alley'
+  const migrated = migrateSavedState({
+    ...base,
+    act: 2,
+    mapId: 'alley',
+    playerX: 4.5,
+    playerY: 3.5,
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.mapId, 'alley');
+});
+
+
+
+
+
+

@@ -1,0 +1,1050 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  attachRoomEnvironment,
+  createStudioRenderer,
+  detectSoftwareWebGL,
+  disposeObject3DGeometryAndMaterials,
+  scheduleAfterDraw,
+} from '../three/glUtils';
+import {
+  getCustomGlbVersion,
+  subscribeCustomGlbRegistry,
+} from '../three/customGlbRegistry';
+import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
+import { createTextureBank } from '../three/textures';
+import { buildPhysicalWorld3D, type BuiltWorldScene } from '../three/worldScene';
+import { MobileTouchControls } from './MobileTouchControls';
+import { sound } from '../game/audio';
+import {
+  pollGamepadState,
+  triggerGamepadRumble,
+  useGamepadStatus,
+} from '../game/gamepad';
+import { isTileWalkable, MAPS } from '../game/maps';
+import { getPlayerMoveSpeed } from '../game/rules';
+import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
+import type { ActNumber, MapId, MapInteractable, PlayerStats, StoryFlags } from '../game/types';
+
+interface TopDown3DViewportProps {
+  mapId: MapId;
+  act: ActNumber;
+  initialX: number;
+  initialY: number;
+  stats: PlayerStats;
+  flags: StoryFlags;
+  inputLocked: boolean;
+  touchControlsEnabled?: boolean;
+  onPlayerMoveSync: (x: number, y: number) => void;
+  onInteract: (obj: MapInteractable) => void;
+}
+
+function getVisibleInteractables(
+  mapId: MapId,
+  act: ActNumber,
+  flags: StoryFlags
+): MapInteractable[] {
+  const map = MAPS[mapId];
+  return map.interactables.filter((obj) => {
+    if (obj.minAct && act < obj.minAct) return false;
+    if (obj.maxAct && act > obj.maxAct) return false;
+    if (obj.hideIfFlag && flags[obj.hideIfFlag]) return false;
+    if (obj.showIfFlag && !flags[obj.showIfFlag]) return false;
+    return true;
+  });
+}
+
+function getVisualSignature(mapId: MapId, act: ActNumber, flags: StoryFlags): string {
+  return [
+    mapId,
+    act,
+    flags.collectedDdr4 ? 1 : 0,
+    flags.tookJacket ? 1 : 0,
+    flags.kondzioArrived ? 1 : 0,
+    flags.routerFixed ? 1 : 0,
+    flags.thermalCrisisActive ? 1 : 0,
+    flags.ventStashDiscovered ? 1 : 0,
+    flags.ventStashLooted ? 1 : 0,
+    flags.vendingState,
+    flags.neighborState,
+    flags.minerDiscovered ? 1 : 0,
+    flags.minerState,
+    flags.kondzioExposed ? 1 : 0,
+    flags.kondzioSniffed ? 1 : 0,
+    flags.serverCooled ? 1 : 0,
+    flags.bossDefeated ? 1 : 0,
+    flags.flagerVisorOff ? 1 : 0,
+    flags.sharedLastCig ? 1 : 0,
+    flags.melciState,
+    flags.biologicalReset ? 1 : 0,
+    flags.shedDoorOpen ? 1 : 0,
+    flags.shedDoorMethod,
+    flags.goatState,
+    flags.shedGrassTaken ? 1 : 0,
+    flags.shedCablesTaken ? 1 : 0,
+    flags.cyberMilkObtained ? 1 : 0,
+    flags.kartofelFound ? 1 : 0,
+    flags.paulinaCrateOpened ? 1 : 0,
+  ].join('|');
+}
+
+export function TopDown3DViewport({
+  mapId,
+  act,
+  initialX,
+  initialY,
+  stats,
+  flags,
+  inputLocked,
+  touchControlsEnabled = false,
+  onPlayerMoveSync,
+  onInteract,
+}: TopDown3DViewportProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const floatLabelRef = useRef<HTMLDivElement | null>(null);
+  const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [nearest, setNearest] = useState<MapInteractable | null>(null);
+  const [cramping, setCramping] = useState(false);
+  const [cameraMode, setCameraMode] = useState<'iso' | 'cinematic'>('iso');
+  const gamepadStatus = useGamepadStatus();
+
+  const handleTouchMove = useCallback((x: number, y: number) => {
+    touchMoveRef.current.x = x;
+    touchMoveRef.current.y = y;
+  }, []);
+
+  const propsRef = useRef({
+    mapId,
+    act,
+    stats,
+    flags,
+    inputLocked,
+    onPlayerMoveSync,
+    onInteract,
+  });
+  propsRef.current = { mapId, act, stats, flags, inputLocked, onPlayerMoveSync, onInteract };
+
+  const cameraModeRef = useRef<'iso' | 'cinematic'>('iso');
+  cameraModeRef.current = cameraMode;
+
+  const zoomRef = useRef(1.0);
+
+  const playerRef = useRef({
+    x: initialX,
+    y: initialY,
+    yaw: 0,
+    walkDist: 0,
+    stepAccum: 0,
+  });
+
+  // Reset player coordinates only when switching rooms
+  const prevMapRef = useRef<MapId>(mapId);
+  useEffect(() => {
+    if (prevMapRef.current !== mapId) {
+      prevMapRef.current = mapId;
+      playerRef.current.x = initialX;
+      playerRef.current.y = initialY;
+      playerRef.current.walkDist = 0;
+    }
+  }, [mapId, initialX, initialY]);
+
+  // Periodic subtle stomach cramp when Przydziałowe Nuggetsy debuff is active
+  useEffect(() => {
+    if (!flags.nuggetsyDebuff || inputLocked) return;
+    const id = window.setInterval(() => {
+      setCramping(true);
+      window.setTimeout(() => setCramping(false), 300);
+    }, 28000);
+    return () => window.clearInterval(id);
+  }, [flags.nuggetsyDebuff, inputLocked]);
+
+  const nearestRef = useRef<MapInteractable | null>(null);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = detectSoftwareWebGL();
+    const renderer = createStudioRenderer(container, isSoftwareGl);
+    const canvas = renderer.domElement;
+    canvas.setAttribute('data-testid', 'physical-map-canvas');
+    canvas.className = 'block w-full h-full cursor-pointer outline-none';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0f18);
+    scene.fog = new THREE.FogExp2(0x0a0f18, 0.042);
+    const envTex = attachRoomEnvironment(renderer, scene);
+    const texBank = createTextureBank(renderer);
+
+    const rectInit = container.getBoundingClientRect();
+    const initW = Math.max(320, Math.floor(rectInit.width));
+    const initH = Math.max(240, Math.floor(rectInit.height));
+    const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.2, 90);
+
+    // Post-processing selective emissive bloom (threshold 0.85 so only emissives glow)
+    const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(initW, initH);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.6, 0.4, 0.85);
+    composer.addPass(bloomPass);
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // Build Fagatka composite articulated 3D character + subtle dynamic local bounce light
+    let lastJacketFlag = propsRef.current.flags.tookJacket;
+    let lastBleedingFlag =
+      propsRef.current.act === 5 || Boolean(propsRef.current.flags.bossDefeated);
+    let lastCustomGlbVer = getCustomGlbVersion();
+    let liveCustomGlbVer = lastCustomGlbVer;
+    const unsubscribeGlb = subscribeCustomGlbRegistry(() => {
+      liveCustomGlbVer = getCustomGlbVersion();
+    });
+    let playerRig: CharacterRig = buildFagatkaCharacter(
+      texBank,
+      lastJacketFlag,
+      lastBleedingFlag
+    );
+    scene.add(playerRig.group);
+
+    const playerGlow = new THREE.PointLight(0x38bdf8, 0.72, 3.8, 1.85);
+    playerGlow.position.set(0, 1.35, 0.15);
+    playerRig.group.add(playerGlow);
+
+    // Pulsing floor selection ring highlighting the nearest interactable (boosted for selective bloom)
+    const ringGeo = new THREE.RingGeometry(0.46, 0.57, 28);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const selectRing = new THREE.Mesh(ringGeo, ringMat);
+    selectRing.rotation.x = -Math.PI / 2;
+    selectRing.position.y = 0.04;
+    selectRing.visible = false;
+    scene.add(selectRing);
+
+    // Room builder state (rebuilds room geometry cleanly on map, flag, or custom GLB changes without resetting WebGL)
+    let builtWorld: BuiltWorldScene | null = null;
+    let builtSig = '';
+    let visibleObjs: MapInteractable[] = [];
+
+    const rebuildRoomIfNeeded = () => {
+      const { mapId: curMapId, act: curAct, flags: curFlags } = propsRef.current;
+      const sig = `${getVisualSignature(curMapId, curAct, curFlags)}|glb:${liveCustomGlbVer}`;
+      if (sig === builtSig && builtWorld) return;
+
+      if (builtWorld) {
+        scene.remove(builtWorld.root);
+        builtWorld.dispose();
+        builtWorld = null;
+      }
+
+      const map = MAPS[curMapId];
+      visibleObjs = getVisibleInteractables(curMapId, curAct, curFlags);
+      builtWorld = buildPhysicalWorld3D(
+        map,
+        visibleObjs,
+        texBank,
+        curAct,
+        curFlags,
+        isSoftwareGl
+      );
+      scene.add(builtWorld.root);
+      builtSig = sig;
+
+      // Update deep neo-noir exponential fog color & density per room
+      const bgHex =
+        curMapId === 'street'
+          ? 0x0a0f18
+          : curMapId === 'alley'
+            ? 0x080914
+            : curMapId === 'shed'
+              ? 0x080c14
+              : curMapId === 'server_room' && curAct === 5
+                ? curFlags.sharedLastCig
+                  ? 0x080408
+                  : 0x15060a
+                : curMapId === 'server_room' && curFlags.thermalCrisisActive
+                  ? 0x130808
+                  : curAct === 2 && curFlags.kondzioArrived && curMapId === 'capsule'
+                    ? 0x0b0816
+                    : 0x0a0f18;
+      if (scene.background instanceof THREE.Color) {
+        scene.background.setHex(bgHex);
+      }
+      if (scene.fog instanceof THREE.FogExp2) {
+        scene.fog.color.setHex(bgHex);
+        scene.fog.density =
+          curMapId === 'street'
+            ? 0.034
+            : curMapId === 'alley'
+              ? 0.044
+              : curMapId === 'shed'
+                ? 0.052
+                : 0.044;
+      }
+
+      // Rebuild Fagatka rig when jacket, bleeding status, or custom Google Drive GLB changes
+      const curBleeding = curAct === 5 || Boolean(curFlags.bossDefeated);
+      if (
+        curFlags.tookJacket !== lastJacketFlag ||
+        curBleeding !== lastBleedingFlag ||
+        liveCustomGlbVer !== lastCustomGlbVer
+      ) {
+        lastJacketFlag = curFlags.tookJacket;
+        lastBleedingFlag = curBleeding;
+        lastCustomGlbVer = liveCustomGlbVer;
+        playerRig.group.remove(playerGlow);
+        scene.remove(playerRig.group);
+        disposeObject3DGeometryAndMaterials(playerRig.group);
+        playerRig = buildFagatkaCharacter(texBank, curFlags.tookJacket, curBleeding);
+        playerRig.group.add(playerGlow);
+        scene.add(playerRig.group);
+      }
+    };
+
+    rebuildRoomIfNeeded();
+
+    // Camera initial placement (3/4 isometric diagonal corner angle matching concept art)
+    const initMap = MAPS[propsRef.current.mapId];
+    const camTarget = new THREE.Vector3(
+      playerRef.current.x * 0.45 + (initMap.cols / 2) * 0.55,
+      0.55,
+      playerRef.current.y * 0.45 + (initMap.rows / 2) * 0.55
+    );
+    camera.position.set(camTarget.x - 4.2, camTarget.y + 7.2, camTarget.z + 6.5);
+    camera.lookAt(camTarget);
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    // Input & Raycaster
+    const keys = new Set<string>();
+    let justInteract = false;
+    const raycaster = new THREE.Raycaster();
+    const mouseNdc = new THREE.Vector2();
+    const projWorldPos = new THREE.Vector3();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (!propsRef.current.inputLocked) {
+          keys.add(k);
+        }
+      }
+      if ((k === 'e' || k === 'enter' || k === ' ') && !propsRef.current.inputLocked && !e.repeat) {
+        if (nearestRef.current) {
+          e.preventDefault();
+          justInteract = true;
+        }
+      }
+      if (k === 'v' && !propsRef.current.inputLocked && !e.repeat) {
+        setCameraMode((prev) => (prev === 'iso' ? 'cinematic' : 'iso'));
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      keys.delete(e.key.toLowerCase());
+    };
+
+    const clearKeys = () => {
+      keys.clear();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (propsRef.current.inputLocked) return;
+      zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + e.deltaY * 0.0008));
+    };
+
+    const onCanvasClick = (e: MouseEvent) => {
+      if (propsRef.current.inputLocked || !builtWorld) return;
+      const r = canvas.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      mouseNdc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      mouseNdc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+      raycaster.setFromCamera(mouseNdc, camera);
+      const hits = raycaster.intersectObjects(builtWorld.hitProxies, false);
+      const hitId = hits[0]?.object.userData?.interactableId as string | undefined;
+      if (hitId) {
+        const obj = visibleObjs.find((o) => o.id === hitId);
+        if (obj) {
+          propsRef.current.onInteract(obj);
+        }
+      }
+    };
+
+    canvas.addEventListener('click', onCanvasClick);
+    canvas.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearKeys);
+    document.addEventListener('visibilitychange', clearKeys);
+
+    // Scratch vector for animated cigarette smoke tip tracking (zero per-frame allocations)
+    const cigTipPos = new THREE.Vector3();
+
+    // ResizeObserver keeping Three.js viewport and bloom composer crisp
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.max(320, Math.floor(entry.contentRect.width));
+      const h = Math.max(240, Math.floor(entry.contentRect.height));
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+    });
+    ro.observe(container);
+
+    let contextLost = false;
+    const onContextLost = (ev: Event) => {
+      ev.preventDefault();
+      contextLost = true;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    let disposed = false;
+    let rafId = 0;
+    const timers = new Set<number>();
+    const registerTimer = (id: number) => {
+      timers.add(id);
+    };
+
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let lastNearestId: string | null = null;
+    let syncTimer = 0;
+    let prevGpA = false;
+    let prevGpCam = false;
+
+    const tick = () => {
+      if (disposed) return;
+
+      const now = performance.now();
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      elapsed += dt;
+
+      rebuildRoomIfNeeded();
+
+      const {
+        mapId: curMapId,
+        act: curAct,
+        stats: curStats,
+        flags: curFlags,
+        inputLocked: locked,
+        onInteract: handleInteract,
+        onPlayerMoveSync: syncPos,
+      } = propsRef.current;
+
+      const map = MAPS[curMapId];
+      const pl = playerRef.current;
+      const gp = pollGamepadState();
+
+      // 1. Movement & tile collision (Keyboard WASD/Arrows + Gamepad Left Analog Stick / D-Pad)
+      let isMoving = false;
+      if (locked) {
+        keys.clear();
+        justInteract = false;
+        prevGpA = gp.a;
+        prevGpCam = gp.x || gp.r3;
+      } else {
+        if (gp.a && !prevGpA) {
+          justInteract = true;
+        }
+        prevGpA = gp.a;
+
+        const gpCamHeld = gp.x || gp.r3;
+        if (gpCamHeld && !prevGpCam) {
+          setCameraMode((prev) => (prev === 'iso' ? 'cinematic' : 'iso'));
+        }
+        prevGpCam = gpCamHeld;
+
+        if (Math.abs(gp.lookY) > 0.05) {
+          zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + gp.lookY * dt * 0.75));
+        } else if (gp.lb || gp.rb) {
+          const zoomDir = (gp.lb ? 1 : 0) - (gp.rb ? 1 : 0);
+          zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + zoomDir * dt * 0.65));
+        }
+
+        let kbX = 0;
+        let kbY = 0;
+        if (keys.has('w') || keys.has('arrowup')) kbY -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) kbY += 1;
+        if (keys.has('a') || keys.has('arrowleft')) kbX -= 1;
+        if (keys.has('d') || keys.has('arrowright')) kbX += 1;
+
+        const tx = touchMoveRef.current.x;
+        const ty = touchMoveRef.current.y;
+        const analogX = Math.abs(tx) > Math.abs(gp.moveX) ? tx : gp.moveX;
+        const analogY = Math.abs(ty) > Math.abs(gp.moveY) ? ty : gp.moveY;
+        let dx = Math.abs(kbX) > Math.abs(analogX) ? kbX : analogX;
+        let dy = Math.abs(kbY) > Math.abs(analogY) ? kbY : analogY;
+
+        if (dx !== 0 || dy !== 0) {
+          isMoving = true;
+          const len = Math.hypot(dx, dy);
+          const analogThrottle = Math.min(1, len);
+          dx /= len;
+          dy /= len;
+
+          const targetYaw = Math.atan2(dx, dy);
+          let diff = targetYaw - pl.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          pl.yaw += diff * (1 - Math.exp(-14 * dt));
+
+          const speed = getPlayerMoveSpeed(curFlags, curStats) * analogThrottle;
+          const margin = 0.28;
+          const tryX = pl.x + dx * speed * dt;
+          const tryY = pl.y + dy * speed * dt;
+
+          const flagRecord = curFlags as unknown as Record<string, unknown>;
+          const canWalk = (nx: number, ny: number) =>
+            isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny - margin), curAct, flagRecord) &&
+            isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny - margin), curAct, flagRecord) &&
+            isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny + margin), curAct, flagRecord) &&
+            isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny + margin), curAct, flagRecord);
+
+          const oldX = pl.x;
+          const oldY = pl.y;
+          if (canWalk(tryX, pl.y)) pl.x = tryX;
+          if (canWalk(pl.x, tryY)) pl.y = tryY;
+
+          const moved = Math.hypot(pl.x - oldX, pl.y - oldY);
+          pl.walkDist += moved;
+          pl.stepAccum += moved;
+          if (pl.stepAccum > 0.72) {
+            pl.stepAccum = 0;
+            sound.playStep();
+          }
+
+          syncTimer += dt;
+          if (syncTimer > 0.25) {
+            syncTimer = 0;
+            syncPos(pl.x, pl.y);
+          }
+        }
+      }
+
+      // 2. Nearest interactable detection & 3D floor highlight ring
+      let closest: MapInteractable | null = null;
+      let bestDist = 1.65;
+      for (const obj of visibleObjs) {
+        const cx = obj.tileX + (obj.width ?? 1) / 2;
+        const cy = obj.tileY + (obj.height ?? 1) / 2;
+        const d = Math.hypot(pl.x - cx, pl.y - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          closest = obj;
+        }
+      }
+
+      // 3. Animate Fagatka multi-joint 3D articulated character (or custom Google Drive GLB character)
+      playerRig.group.position.set(pl.x, 0, pl.y);
+      playerRig.bodyPivot.rotation.y = pl.yaw;
+      if (playerRig.isCustomGlb) {
+        if (playerRig.animator) {
+          playerRig.animator.update(dt, isMoving);
+          playerRig.bodyPivot.position.y = 0;
+        } else {
+          playerRig.bodyPivot.position.y = isMoving
+            ? Math.abs(Math.cos(pl.walkDist * 8.5)) * 0.042
+            : Math.sin(elapsed * 2.2) * 0.008;
+        }
+      } else {
+        if (isMoving) {
+          const phase = pl.walkDist * 8.5;
+          const swing = Math.sin(phase);
+          const oppSwing = -swing;
+
+          // Hip swing + realistic knee bend during back-to-forward stride recovery
+          playerRig.leftLeg.rotation.x = swing * 0.58;
+          playerRig.rightLeg.rotation.x = oppSwing * 0.58;
+          playerRig.leftShin.rotation.x = Math.max(0, -Math.sin(phase - 0.5)) * 0.72;
+          playerRig.rightShin.rotation.x = Math.max(0, Math.sin(phase - 0.5)) * 0.72;
+
+          // Counter-swinging shoulders + natural elbow flexion
+          playerRig.leftArm.rotation.x = oppSwing * 0.46;
+          playerRig.rightArm.rotation.x = swing * 0.46;
+          playerRig.leftArm.rotation.z = 0.07;
+          playerRig.rightArm.rotation.z = -0.07;
+          playerRig.leftForearm.rotation.x = -0.25 - Math.max(0, oppSwing) * 0.38;
+          playerRig.rightForearm.rotation.x = -0.25 - Math.max(0, swing) * 0.38;
+
+          // Torso lean & counter-twist + vertical stride bounce (preserving torsoBaseY = 0.56 so legs never enter torso!)
+          playerRig.torsoGroup.rotation.x = 0.08;
+          playerRig.torsoGroup.rotation.y = swing * 0.09;
+          playerRig.torsoGroup.position.y = playerRig.torsoBaseY;
+          playerRig.bodyPivot.position.y = Math.abs(Math.cos(phase)) * 0.048;
+
+          // Head stabilizes forward while walking
+          playerRig.headGroup.rotation.y = -swing * 0.06;
+          playerRig.headGroup.rotation.x = -0.04;
+        } else {
+          const damp = 1 - Math.exp(-10 * dt);
+          playerRig.leftLeg.rotation.x *= 1 - damp;
+          playerRig.rightLeg.rotation.x *= 1 - damp;
+          playerRig.leftShin.rotation.x *= 1 - damp;
+          playerRig.rightShin.rotation.x *= 1 - damp;
+          playerRig.leftArm.rotation.x *= 1 - damp;
+          playerRig.rightArm.rotation.x *= 1 - damp;
+
+          // Subtle idle breathing & cyber-deck forearm glance
+          const breath = Math.sin(elapsed * 2.4);
+          playerRig.bodyPivot.position.y = breath * 0.012;
+          playerRig.torsoGroup.position.y = playerRig.torsoBaseY + breath * 0.008;
+          playerRig.torsoGroup.rotation.x *= 1 - damp;
+          playerRig.torsoGroup.rotation.y = Math.sin(elapsed * 1.1) * 0.03;
+          playerRig.leftArm.rotation.z = 0.06 + breath * 0.025;
+          playerRig.rightArm.rotation.z = -0.06 - breath * 0.025;
+          playerRig.leftForearm.rotation.x += (-0.28 - playerRig.leftForearm.rotation.x) * damp;
+          playerRig.rightForearm.rotation.x += (-0.22 - playerRig.rightForearm.rotation.x) * damp;
+
+          // Dynamic head tracking toward nearest interactable object
+          let desiredHeadYaw = Math.sin(elapsed * 0.9) * 0.08;
+          let desiredHeadPitch = Math.sin(elapsed * 1.5) * 0.03;
+          if (closest) {
+            const cx = closest.tileX + (closest.width ?? 1) / 2;
+            const cz = closest.tileY + (closest.height ?? 1) / 2;
+            const worldAngle = Math.atan2(cx - pl.x, cz - pl.y);
+            let relYaw = worldAngle - pl.yaw;
+            while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+            while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+            desiredHeadYaw = THREE.MathUtils.clamp(relYaw, -0.68, 0.68);
+            desiredHeadPitch = 0.08;
+          }
+          playerRig.headGroup.rotation.y += (desiredHeadYaw - playerRig.headGroup.rotation.y) * damp;
+          playerRig.headGroup.rotation.x += (desiredHeadPitch - playerRig.headGroup.rotation.x) * damp;
+        }
+
+        // 3b. Animate subtle rising & fading cigarette smoke wisps above Fagatka's lit ember
+        playerRig.group.updateMatrixWorld(true);
+        playerRig.cigEmber.getWorldPosition(cigTipPos);
+        playerRig.group.worldToLocal(cigTipPos);
+        const smokeGeo = playerRig.cigSmokePoints.geometry;
+        const smokePosAttr = smokeGeo.getAttribute('position') as THREE.BufferAttribute;
+        const smokeColAttr = smokeGeo.getAttribute('color') as THREE.BufferAttribute;
+        const smokePosArr = smokePosAttr.array as Float32Array;
+        const smokeColArr = smokeColAttr.array as Float32Array;
+        const phases = playerRig.cigSmokePhases;
+        for (let i = 0; i < phases.length; i++) {
+          const life = (phases[i] + elapsed * 0.42) % 1;
+          const sway = life * 0.055;
+          smokePosArr[i * 3] = cigTipPos.x + Math.sin(elapsed * 2.2 + i * 1.9) * sway;
+          smokePosArr[i * 3 + 1] = cigTipPos.y + 0.015 + life * 0.44;
+          smokePosArr[i * 3 + 2] = cigTipPos.z + Math.cos(elapsed * 1.8 + i * 2.3) * sway;
+
+          const fade = Math.sin(life * Math.PI) * (1 - life * 0.35) * 0.62;
+          smokeColArr[i * 3] = 0.74 * fade;
+          smokeColArr[i * 3 + 1] = 0.82 * fade;
+          smokeColArr[i * 3 + 2] = 0.92 * fade;
+        }
+        smokePosAttr.needsUpdate = true;
+        smokeColAttr.needsUpdate = true;
+      }
+
+      nearestRef.current = closest;
+      const nextNearestId = closest?.id ?? null;
+      if (nextNearestId !== lastNearestId) {
+        lastNearestId = nextNearestId;
+        setNearest(closest);
+      }
+
+      if (justInteract && closest && !locked) {
+        justInteract = false;
+        triggerGamepadRumble(0.25, 0.4, 65);
+        handleInteract(closest);
+      }
+
+      if (closest && !locked) {
+        const cx = closest.tileX + (closest.width ?? 1) / 2;
+        const cz = closest.tileY + (closest.height ?? 1) / 2;
+        selectRing.visible = true;
+        selectRing.position.set(cx, 0.045, cz);
+        const pulse = 1 + Math.sin(elapsed * 5.2) * 0.08;
+        selectRing.scale.set(pulse, pulse, 1);
+        ringMat.color.set(closest.accent ?? '#38bdf8').multiplyScalar(1.45);
+      } else {
+        selectRing.visible = false;
+      }
+
+      // 4. Animate dynamic lights & detailed prop sub-parts (cooling fans, holo rings, NPC breathing/head turns, steam)
+      if (builtWorld) {
+        for (const fl of builtWorld.flickerLights) {
+          if (fl.mode === 'steady_red') {
+            fl.light.intensity = fl.baseIntensity;
+          } else if (fl.mode === 'alarm') {
+            fl.light.intensity =
+              fl.baseIntensity * (0.55 + Math.abs(Math.sin(elapsed * 4.5 + fl.phase)) * 0.75);
+          } else if (fl.mode === 'holo') {
+            fl.light.intensity =
+              fl.baseIntensity * (0.82 + Math.sin(elapsed * 7.2 + fl.phase) * 0.22);
+          } else if (fl.mode === 'lamp_flicker') {
+            // Buzzing streetlamp fluorescent: steady cold light that sputters and dims every few seconds
+            const cycle = (elapsed + fl.phase) % 4.6;
+            const stutter =
+              cycle > 3.9 && cycle < 4.35
+                ? Math.sin(elapsed * 52) > 0
+                  ? 0.28
+                  : 0.72
+                : 0.96 + Math.sin(elapsed * 9.5) * 0.04;
+            fl.light.intensity = fl.baseIntensity * stutter;
+          } else if (fl.mode === 'spark') {
+            const burst = Math.sin(elapsed * 14.3 + fl.phase) > 0.91 ? 1.85 : 0.22;
+            fl.light.intensity = fl.baseIntensity * burst;
+          } else {
+            const glitch = Math.sin(elapsed * 19 + fl.phase) > 0.94 ? 0.58 : 1;
+            fl.light.intensity =
+              fl.baseIntensity * (0.94 + Math.sin(elapsed * 3.1 + fl.phase) * 0.06) * glitch;
+          }
+        }
+
+        builtWorld.propsById.forEach((prop) => {
+          const parts = prop.animatedParts;
+          if (!parts) return;
+
+          if (parts.holoGroup) {
+            parts.holoGroup.rotation.y = elapsed * 1.15;
+            parts.holoGroup.position.y = Math.sin(elapsed * 2.8) * 0.08;
+          }
+          if (parts.holoRings) {
+            parts.holoRings.forEach((ring, idx) => {
+              ring.rotation.z = elapsed * (idx % 2 === 0 ? 2.4 : -1.9);
+              ring.rotation.y = Math.sin(elapsed * 2.1 + idx) * 0.22;
+            });
+          }
+          if (parts.beaconMesh) {
+            const mat = parts.beaconMesh.material as THREE.MeshStandardMaterial;
+            if (mat && typeof mat.emissiveIntensity === 'number') {
+              mat.emissiveIntensity = 1.4 + Math.sin(elapsed * 6.5) * 1.1;
+            }
+          }
+          if (parts.rotors) {
+            for (const rotor of parts.rotors) {
+              rotor.rotation.z = elapsed * 9.5;
+            }
+          }
+          if (parts.npcTorso) {
+            const baseY = (parts.npcTorso.userData?.baseY as number | undefined) ?? 0.42;
+            parts.npcTorso.position.y = baseY + Math.sin(elapsed * 2.2) * 0.012;
+            parts.npcTorso.rotation.z = Math.sin(elapsed * 1.1) * 0.02;
+          }
+          if (parts.npcHead) {
+            parts.npcHead.rotation.y = Math.sin(elapsed * 1.35) * 0.22;
+            parts.npcHead.rotation.x = Math.sin(elapsed * 2.1) * 0.06;
+          }
+          if (parts.steamGroup) {
+            parts.steamGroup.position.y = (elapsed * 0.14) % 0.12;
+            parts.steamGroup.rotation.y = elapsed * 1.4;
+          }
+        });
+
+        // Spin wall-mounted exhaust fans (e.g., worn fan inside the corrugated shed)
+        if (builtWorld.wallRotors) {
+          for (const rotor of builtWorld.wallRotors) {
+            rotor.rotation.z = elapsed * 4.4;
+          }
+        }
+
+        // Advance embedded GLTF/GLB skeletal or keyframe animations on loaded Drive 3D models
+        if (builtWorld.animators) {
+          for (const animator of builtWorld.animators) {
+            animator.update(dt, false);
+          }
+        }
+
+        // Gently drift atmospheric dust motes
+        builtWorld.dustPoints.position.y = Math.sin(elapsed * 0.65) * 0.09;
+
+        // Animate fast-falling acid rain droplets over the wet street & alley
+        if (builtWorld.rainPoints) {
+          const posAttr = builtWorld.rainPoints.geometry.getAttribute(
+            'position'
+          ) as THREE.BufferAttribute;
+          const arr = posAttr.array as Float32Array;
+          for (let i = 0; i < arr.length; i += 3) {
+            arr[i + 1] -= dt * 11.2;
+            arr[i] += dt * 0.85;
+            if (arr[i + 1] < 0) {
+              arr[i + 1] += 6.0;
+              arr[i] -= 0.85;
+            }
+          }
+          posAttr.needsUpdate = true;
+        }
+
+        // Patrol distant transport drones with red positional beacons across the smog
+        if (builtWorld.droneLights) {
+          for (const d of builtWorld.droneLights) {
+            d.group.position.x += d.speed * dt;
+            d.group.position.z = d.baseZ + Math.sin(elapsed * 0.7 + d.baseZ) * 0.28;
+            if (d.speed > 0 && d.group.position.x > d.maxX) {
+              d.group.position.x = d.minX;
+            } else if (d.speed < 0 && d.group.position.x < d.minX) {
+              d.group.position.x = d.maxX;
+            }
+          }
+        }
+      }
+
+      // 5. Smooth Damped 3D Camera Tracking (3/4 Isometric Diagonal Corner Cutaway angle in iso mode)
+      const isSmallRoom = map.cols <= 7;
+      const blendCenter = isSmallRoom ? 0.52 : 0.24;
+      const desiredTx = pl.x * (1 - blendCenter) + (map.cols / 2) * blendCenter;
+      const desiredTz =
+        pl.y * (1 - blendCenter) + (map.rows / 2) * blendCenter + (locked ? 0.65 : 0.1);
+      const camDamp = 1 - Math.exp(-6.5 * dt);
+      camTarget.x += (desiredTx - camTarget.x) * camDamp;
+      camTarget.z += (desiredTz - camTarget.z) * camDamp;
+
+      const zScale = zoomRef.current;
+      const isCinematic = cameraModeRef.current === 'cinematic';
+      const offsetX = (isCinematic ? -1.4 : isSmallRoom ? -3.6 : -4.6) * zScale;
+      const offsetY = (isCinematic ? 5.1 : isSmallRoom ? 7.2 : 8.2) * zScale;
+      const offsetZ = (isCinematic ? 5.2 : isSmallRoom ? 6.2 : 7.0) * zScale;
+
+      camera.position.x += (camTarget.x + offsetX - camera.position.x) * camDamp;
+      camera.position.y += (camTarget.y + offsetY - camera.position.y) * camDamp;
+      camera.position.z += (camTarget.z + offsetZ - camera.position.z) * camDamp;
+      camera.lookAt(camTarget);
+
+      if (!contextLost) {
+        if (isSoftwareGl) {
+          renderer.render(scene, camera);
+        } else {
+          composer.render();
+        }
+      }
+
+      // 6. Project floating 3D [E] tag over nearest interactable
+      const labelEl = floatLabelRef.current;
+      if (labelEl) {
+        if (closest && !locked) {
+          const cx = closest.tileX + (closest.width ?? 1) / 2;
+          const cz = closest.tileY + (closest.height ?? 1) / 2;
+          projWorldPos.set(cx, 1.82, cz).project(camera);
+          const rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0 && projWorldPos.z < 1) {
+            const sx = (projWorldPos.x * 0.5 + 0.5) * rect.width;
+            const sy = (-projWorldPos.y * 0.5 + 0.5) * rect.height;
+            labelEl.style.opacity = '1';
+            labelEl.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0) translate(-50%, -100%)`;
+          } else {
+            labelEl.style.opacity = '0';
+          }
+        } else {
+          labelEl.style.opacity = '0';
+        }
+      }
+
+      if (isSoftwareGl) {
+        scheduleAfterDraw(renderer, tick, registerTimer);
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    if (isSoftwareGl) {
+      tick();
+    } else {
+      rafId = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      disposed = true;
+      unsubscribeGlb();
+      cancelAnimationFrame(rafId);
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+      ro.disconnect();
+
+      canvas.removeEventListener('click', onCanvasClick);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearKeys);
+      document.removeEventListener('visibilitychange', clearKeys);
+
+      if (builtWorld) {
+        scene.remove(builtWorld.root);
+        builtWorld.dispose();
+      }
+      ringGeo.dispose();
+      ringMat.dispose();
+      disposeObject3DGeometryAndMaterials(playerRig.group);
+      texBank.dispose();
+      envTex.dispose();
+      bloomPass.dispose();
+      composer.dispose();
+      renderer.dispose();
+      if (canvas.parentNode === container) {
+        container.removeChild(canvas);
+      }
+    };
+  }, []);
+
+  const visibleInteractables = getVisibleInteractables(mapId, act, flags);
+  const floorLevelTag =
+    mapId === 'street'
+      ? 'Level 0'
+      : mapId === 'alley'
+        ? 'Level 0 · Zaułek'
+        : mapId === 'shed'
+          ? 'Level 0 · Szopa'
+          : mapId === 'server_room' || mapId === 'basement'
+            ? 'Level -2'
+            : 'Level -1';
+
+  return (
+    <div
+      className={`relative w-full h-full bg-[#070a0f] overflow-hidden ${cramping ? 'animate-cramp' : ''}`}
+    >
+      {/* Isolated WebGL mount container */}
+      <div ref={mountRef} className="w-full h-full" />
+
+      {/* 3D Projected Diegetic Floating Prompt above nearest object */}
+      <div
+        ref={floatLabelRef}
+        style={{ opacity: 0, willChange: 'transform' }}
+        className="fixed left-0 top-0 z-10 pointer-events-none transition-opacity duration-100"
+      >
+        {nearest && !inputLocked && (
+          <div className="px-2.5 py-1 bg-[#080d14]/95 border border-[#38bdf8] text-[11px] font-mono text-slate-100 whitespace-nowrap shadow-lg">
+            <span className="text-[#38bdf8] font-bold mr-1.5">[E / Pad A]</span>
+            {nearest.label}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom-left contextual interactable trigger button (hidden when touch controls show bottom-right Action Button) */}
+      {!inputLocked && nearest && !touchControlsEnabled && (
+        <div className="fixed left-4 bottom-40 z-20 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => {
+              triggerTouchHaptic(HAPTIC_PATTERNS.interact);
+              onInteract(nearest);
+            }}
+            className="px-4 py-2 bg-[#0d141d]/95 hover:bg-[#162333] border border-[#38bdf8] text-left shadow-xl transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2 text-xs font-mono text-[#38bdf8]">
+              <span>[E / Pad A] INTERAKCJA</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-slate-300">{nearest.hint}</span>
+            </div>
+            <div className="text-sm font-semibold text-white mt-0.5">{nearest.label}</div>
+          </button>
+        </div>
+      )}
+
+      {/* Concept-Art Bottom-Right TERMINAL / Interactive Target List + Camera Toggle */}
+      {!inputLocked && (
+        <div
+          className={`fixed right-4 z-10 flex flex-col items-end gap-2 ${
+            touchControlsEnabled ? 'bottom-36' : 'bottom-4'
+          }`}
+        >
+          <div
+            data-testid="concept-terminal-box"
+            className="pointer-events-auto hidden sm:block w-56 bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
+          >
+            <div className="flex items-center justify-between border-b border-[#38bdf8]/35 pb-1 mb-1.5 font-mono">
+              <span className="text-[11px] font-bold tracking-widest text-slate-100">
+                TERMINAL
+              </span>
+              <span className="text-[10px] text-[#38bdf8]">{floorLevelTag}</span>
+            </div>
+            <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5 font-mono text-[11px]">
+              <div className="flex items-center justify-between text-cyan-300/90 px-1 py-0.5">
+                <span className="truncate">« FAGATKA</span>
+                <span className="text-[9px] text-emerald-400">ONLINE</span>
+              </div>
+              {visibleInteractables.map((item) => {
+                const isNear = nearest?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onInteract(item)}
+                    className={`w-full text-left flex items-center justify-between px-1 py-0.5 transition-colors cursor-pointer ${
+                      isNear
+                        ? 'bg-[#38bdf8]/20 text-white border-l-2 border-[#38bdf8]'
+                        : 'text-slate-300 hover:text-[#38bdf8] hover:bg-slate-800/40'
+                    }`}
+                  >
+                    <span className="truncate">« {item.label.toUpperCase()}</span>
+                    {isNear && (
+                      <span className="text-[9px] text-[#38bdf8] font-bold shrink-0 ml-1">
+                        [E]
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!touchControlsEnabled && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCameraMode((m) => (m === 'iso' ? 'cinematic' : 'iso'))}
+                className="pointer-events-auto text-xs font-mono text-[#38bdf8] hover:text-white bg-[#0b0f15]/90 border border-slate-700 hover:border-[#38bdf8] px-2.5 py-1.5 transition-colors cursor-pointer"
+              >
+                [V / Pad X] Kamera: {cameraMode === 'iso' ? 'Izometryczna 3/4' : 'Kinowa 3D'}
+              </button>
+              <div className="pointer-events-none hidden md:block text-xs font-mono text-slate-400 bg-[#0b0f15]/90 border border-slate-800 px-3 py-1.5">
+                {gamepadStatus.connected ? (
+                  <>
+                    <span className="text-emerald-400 font-semibold">{gamepadStatus.shortName}</span>{' '}
+                    <span aria-hidden="true">·</span> Lewy Analog Ruch <span aria-hidden="true">·</span> A Interakcja
+                  </>
+                ) : (
+                  <>
+                    WASD / Pad Analog <span aria-hidden="true">·</span> E / Pad A <span aria-hidden="true">·</span> Scroll Zoom
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Optional Translucent Mobile Touch Overlay (Virtual Joystick + Bottom-Right Action Button) */}
+      {touchControlsEnabled && !inputLocked && (
+        <MobileTouchControls
+          mode="physical"
+          onMoveVector={handleTouchMove}
+          onPrimaryAction={() => {
+            const target = nearestRef.current ?? nearest;
+            if (!target) return false;
+            onInteract(target);
+            return true;
+          }}
+          actionHint={nearest ? nearest.label : null}
+          actionReady={Boolean(nearest)}
+          accentHex={nearest?.accent ?? '#38bdf8'}
+          onToggleCamera={() => setCameraMode((m) => (m === 'iso' ? 'cinematic' : 'iso'))}
+        />
+      )}
+    </div>
+  );
+}

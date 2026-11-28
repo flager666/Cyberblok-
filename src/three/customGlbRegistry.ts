@@ -1,0 +1,614 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { applyToonAndOutlines } from './celStyle';
+import { disposeObject3DGeometryAndMaterials } from './glUtils';
+import type { TextureBank } from './textures';
+
+export type GlbTargetSlot =
+  | 'showcase'
+  | 'player'
+  | 'rysiek_stall'
+  | 'inpost_locker'
+  | 'npc_melci'
+  | 'npc'
+  | 'terminal'
+  | 'vending'
+  | 'cyber_goat'
+  | 'streetlamp'
+  | 'router'
+  | 'bed';
+
+export type GlbAnimationMode = 'auto' | 'loop' | 'paused';
+
+export interface GlbSlotDescriptor {
+  slot: GlbTargetSlot;
+  label: string;
+  locationHint: string;
+  defaultHeight: number;
+  celMode: 'character' | 'prop';
+}
+
+export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
+  {
+    slot: 'showcase',
+    label: 'Podgląd 3D w pokoju (obok gracza)',
+    locationHint: 'Widoczny od razu w każdej lokacji',
+    defaultHeight: 1.55,
+    celMode: 'prop',
+  },
+  {
+    slot: 'player',
+    label: 'Fagatka (Postać gracza)',
+    locationHint: 'Główny bohater w całej grze',
+    defaultHeight: 1.54,
+    celMode: 'character',
+  },
+  {
+    slot: 'rysiek_stall',
+    label: 'Kram Ryśka (Stragan)',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 2.05,
+    celMode: 'prop',
+  },
+  {
+    slot: 'inpost_locker',
+    label: 'Paczkomat InPost-2026 (404)',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 2.1,
+    celMode: 'prop',
+  },
+  {
+    slot: 'npc_melci',
+    label: 'Myszka Melci (NPC)',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 1.52,
+    celMode: 'character',
+  },
+  {
+    slot: 'npc',
+    label: 'Sąsiad 4B / NPC (Flager / Kondzio)',
+    locationHint: 'Korytarz / Kapsuła / Serwerownia',
+    defaultHeight: 1.56,
+    celMode: 'character',
+  },
+  {
+    slot: 'terminal',
+    label: 'Terminal CRT Fagatki',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 1.38,
+    celMode: 'prop',
+  },
+  {
+    slot: 'vending',
+    label: 'Automat z Nuggetsami',
+    locationHint: 'Korytarz CyberBloku',
+    defaultHeight: 1.98,
+    celMode: 'prop',
+  },
+  {
+    slot: 'cyber_goat',
+    label: 'Cyber-Koza',
+    locationHint: 'Blaszana Szopa',
+    defaultHeight: 1.15,
+    celMode: 'character',
+  },
+  {
+    slot: 'streetlamp',
+    label: 'Latarnia Uliczna',
+    locationHint: 'Ulica / Zaułek',
+    defaultHeight: 2.9,
+    celMode: 'prop',
+  },
+  {
+    slot: 'router',
+    label: 'Router w Piwnicy',
+    locationHint: 'Piwnica Sieciowa',
+    defaultHeight: 1.35,
+    celMode: 'prop',
+  },
+  {
+    slot: 'bed',
+    label: 'Koja / Łóżko',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 0.95,
+    celMode: 'prop',
+  },
+];
+
+export interface CustomGlbOptions {
+  scale: number;
+  rotationYDeg: number;
+  applyCelShading: boolean;
+  lockRootMotion?: boolean;
+  animationMode?: GlbAnimationMode;
+}
+
+export interface CustomGlbSlotSummary {
+  slot: GlbTargetSlot;
+  fileId: string;
+  fileName: string;
+  scale: number;
+  rotationYDeg: number;
+  applyCelShading: boolean;
+  lockRootMotion: boolean;
+  animationMode: GlbAnimationMode;
+  hasAnimations: boolean;
+  animationCount: number;
+  animationNames: string[];
+  loadedAt: number;
+}
+
+interface StoredCustomGlbEntry extends CustomGlbSlotSummary {
+  template: THREE.Group;
+  animations: THREE.AnimationClip[];
+}
+
+export interface CustomGlbAnimator {
+  update: (dt: number, isMoving: boolean) => void;
+  hasWalkAnimation: boolean;
+}
+
+const slotEntries = new Map<GlbTargetSlot, StoredCustomGlbEntry>();
+const listeners = new Set<() => void>();
+let registryVersion = 0;
+
+function bumpVersion(): void {
+  registryVersion += 1;
+  listeners.forEach((fn) => fn());
+}
+
+export function getCustomGlbVersion(): number {
+  return registryVersion;
+}
+
+export function subscribeCustomGlbRegistry(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getSlotDescriptor(slot: GlbTargetSlot): GlbSlotDescriptor {
+  return (
+    GLB_TARGET_SLOTS.find((d) => d.slot === slot) ?? {
+      slot,
+      label: slot,
+      locationHint: '',
+      defaultHeight: 1.5,
+      celMode: 'prop',
+    }
+  );
+}
+
+export function hasCustomGlbSlot(slot: string): boolean {
+  return slotEntries.has(slot as GlbTargetSlot);
+}
+
+export function getCustomGlbSlotSummary(slot: GlbTargetSlot): CustomGlbSlotSummary | null {
+  const entry = slotEntries.get(slot);
+  if (!entry) return null;
+  const { template: _t, animations: _a, ...summary } = entry;
+  return summary;
+}
+
+export function getAllCustomGlbSummaries(): CustomGlbSlotSummary[] {
+  return Array.from(slotEntries.values()).map(({ template: _t, animations: _a, ...summary }) => summary);
+}
+
+/**
+ * Strips horizontal world-space (X/Z) root-motion drift from an AnimationClip while
+ * preserving vertical (Y) walking bounce and all bone rotations, regardless of whether
+ * the GLB rig is Y-up, Z-up, or Mixamo 90-deg Armature-rotated.
+ */
+function createInPlaceClip(
+  sourceClip: THREE.AnimationClip,
+  rootObject: THREE.Object3D
+): THREE.AnimationClip {
+  const clonedClip = sourceClip.clone();
+  rootObject.updateMatrixWorld(true);
+
+  const nodeByName = new Map<string, THREE.Object3D>();
+  rootObject.traverse((obj) => {
+    if (obj.name) {
+      nodeByName.set(obj.name, obj);
+      const sanitized = THREE.PropertyBinding.sanitizeNodeName(obj.name);
+      if (sanitized) nodeByName.set(sanitized, obj);
+    }
+  });
+
+  const parentWorldQuat = new THREE.Quaternion();
+  const invParentWorldQuat = new THREE.Quaternion();
+  const deltaLocal = new THREE.Vector3();
+  const deltaWorld = new THREE.Vector3();
+
+  for (const track of clonedClip.tracks) {
+    if (!track.name.endsWith('.position')) continue;
+    const vals = track.values;
+    if (vals.length < 6) continue;
+
+    const rawNodeName = track.name.slice(0, -'.position'.length);
+    const shortNodeName = rawNodeName.includes('/')
+      ? rawNodeName.slice(rawNodeName.lastIndexOf('/') + 1)
+      : rawNodeName;
+    const targetNode =
+      nodeByName.get(rawNodeName) ??
+      nodeByName.get(shortNodeName) ??
+      nodeByName.get(THREE.PropertyBinding.sanitizeNodeName(shortNodeName));
+
+    const x0 = vals[0];
+    const y0 = vals[1];
+    const z0 = vals[2];
+    const anchorX = targetNode ? targetNode.position.x : x0;
+    const anchorY = targetNode ? targetNode.position.y : y0;
+    const anchorZ = targetNode ? targetNode.position.z : z0;
+
+    let maxDrift = 0;
+    for (let i = 0; i < vals.length; i += 3) {
+      const dist = Math.hypot(vals[i] - anchorX, vals[i + 1] - anchorY, vals[i + 2] - anchorZ);
+      if (dist > maxDrift) maxDrift = dist;
+    }
+
+    const isRootBone =
+      targetNode instanceof THREE.Bone && !(targetNode.parent instanceof THREE.Bone);
+    const isRootNamed = /root|hips|pelvis|armature|bip01|character/i.test(shortNodeName);
+
+    if (!isRootBone && !isRootNamed && maxDrift < 0.08) {
+      continue;
+    }
+
+    if (targetNode?.parent) {
+      targetNode.parent.getWorldQuaternion(parentWorldQuat);
+    } else {
+      parentWorldQuat.identity();
+    }
+    invParentWorldQuat.copy(parentWorldQuat).invert();
+
+    for (let i = 0; i < vals.length; i += 3) {
+      deltaLocal.set(vals[i] - anchorX, vals[i + 1] - anchorY, vals[i + 2] - anchorZ);
+      deltaWorld.copy(deltaLocal).applyQuaternion(parentWorldQuat);
+      // Lock horizontal X/Z travel so the character walks cleanly in place; preserve vertical Y bob
+      deltaWorld.x = 0;
+      deltaWorld.z = 0;
+      deltaLocal.copy(deltaWorld).applyQuaternion(invParentWorldQuat);
+      vals[i] = anchorX + deltaLocal.x;
+      vals[i + 1] = anchorY + deltaLocal.y;
+      vals[i + 2] = anchorZ + deltaLocal.z;
+    }
+  }
+
+  return clonedClip;
+}
+
+function buildAnimator(
+  slot: GlbTargetSlot,
+  cloned: THREE.Group,
+  rawClips: THREE.AnimationClip[],
+  lockRootMotion: boolean,
+  animationMode: GlbAnimationMode
+): CustomGlbAnimator | undefined {
+  if (rawClips.length === 0) return undefined;
+
+  const clips = lockRootMotion
+    ? rawClips.map((c) => createInPlaceClip(c, cloned))
+    : rawClips;
+
+  const mixer = new THREE.AnimationMixer(cloned);
+
+  const idleClip =
+    clips.find((c) => /idle|stand|breath|wait|rest|stoi/i.test(c.name)) ?? null;
+  const walkClip =
+    clips.find((c) => /walk|run|jog|move|stride|chod|bieg/i.test(c.name)) ??
+    (clips.length > 1 ? clips.find((c) => c !== idleClip) ?? clips[0] : clips[0]);
+
+  const primaryClip = idleClip ?? walkClip ?? clips[0];
+
+  const skinnedMeshes: THREE.SkinnedMesh[] = [];
+  cloned.traverse((obj) => {
+    if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+      skinnedMeshes.push(obj as THREE.SkinnedMesh);
+    }
+  });
+
+  const resetBindPose = () => {
+    for (const sm of skinnedMeshes) {
+      sm.skeleton?.pose();
+    }
+  };
+
+  if (animationMode === 'paused') {
+    resetBindPose();
+    return {
+      hasWalkAnimation: false,
+      update: () => {
+        // Stay cleanly in bind pose
+      },
+    };
+  }
+
+  // Non-player props/showcase or forced 'loop' mode: loop idle/primary clip cleanly in place
+  if (animationMode === 'loop' || slot !== 'player') {
+    const loopClip = slot === 'player' ? primaryClip : idleClip ?? clips[0];
+    const loopAction = mixer.clipAction(loopClip);
+    loopAction.reset().play();
+    return {
+      hasWalkAnimation: true,
+      update: (dt: number) => {
+        mixer.update(dt);
+      },
+    };
+  }
+
+  // 'auto' mode for player character:
+  // Case 1: Model has BOTH separate Idle and Walk/Run clips -> smooth crossfade!
+  if (idleClip && walkClip && idleClip !== walkClip) {
+    const idleAction = mixer.clipAction(idleClip);
+    const walkAction = mixer.clipAction(walkClip);
+    idleAction.reset().play();
+    walkAction.reset().play();
+    idleAction.setEffectiveWeight(1);
+    walkAction.setEffectiveWeight(0);
+
+    let activeState: 'idle' | 'walk' = 'idle';
+
+    return {
+      hasWalkAnimation: true,
+      update: (dt: number, isMoving: boolean) => {
+        const desired: 'idle' | 'walk' = isMoving ? 'walk' : 'idle';
+        if (desired !== activeState) {
+          activeState = desired;
+          if (desired === 'walk') {
+            walkAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
+            idleAction.crossFadeTo(walkAction, 0.18, false);
+          } else {
+            idleAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
+            walkAction.crossFadeTo(idleAction, 0.22, false);
+          }
+        }
+        mixer.update(dt);
+      },
+    };
+  }
+
+  // Case 2: Model has ONLY ONE clip (typical single walk/run animation from Meshy/Mixamo)
+  // Play smoothly while walking, and smoothly settle back to standing bind pose when idle!
+  const walkAction = mixer.clipAction(walkClip);
+  walkAction.reset().play();
+  walkAction.setEffectiveWeight(0);
+  walkAction.paused = true;
+  mixer.update(0);
+
+  let currentWeight = 0;
+
+  return {
+    hasWalkAnimation: true,
+    update: (dt: number, isMoving: boolean) => {
+      if (isMoving) {
+        walkAction.paused = false;
+        currentWeight = Math.min(1, currentWeight + dt * 10);
+        walkAction.setEffectiveWeight(currentWeight);
+        mixer.update(dt);
+      } else {
+        if (currentWeight > 0.001) {
+          currentWeight = Math.max(0, currentWeight - dt * 9);
+          walkAction.setEffectiveWeight(currentWeight);
+          // Blend smoothly toward original standing pose without taking extra steps
+          walkAction.paused = true;
+          mixer.update(0);
+          if (currentWeight <= 0.001) {
+            walkAction.time = 0;
+            walkAction.setEffectiveWeight(0);
+            mixer.update(0);
+            resetBindPose();
+          }
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Parses a binary .glb or JSON .gltf ArrayBuffer with Three.js GLTFLoader
+ * and registers it in memory for the requested in-game target slot.
+ */
+export async function registerCustomGlbFromBuffer(
+  slot: GlbTargetSlot,
+  fileId: string,
+  fileName: string,
+  buffer: ArrayBuffer,
+  options: CustomGlbOptions
+): Promise<CustomGlbSlotSummary> {
+  const loader = new GLTFLoader();
+
+  const gltf = await new Promise<GLTF>((resolve, reject) => {
+    loader.parse(
+      buffer,
+      '',
+      (parsed) => resolve(parsed),
+      (err) => {
+        const msg = err instanceof Error ? err.message : String(err ?? 'Nieznany błąd parsera GLTF');
+        reject(new Error(`Nie udało się wczytać modelu 3D „${fileName}”: ${msg}`));
+      }
+    );
+  });
+
+  const previous = slotEntries.get(slot);
+  if (previous) {
+    disposeObject3DGeometryAndMaterials(previous.template);
+  }
+
+  const template = new THREE.Group();
+  template.name = `CustomGLB_Template_${slot}`;
+  template.add(gltf.scene);
+
+  const anims = gltf.animations ?? [];
+  const entry: StoredCustomGlbEntry = {
+    slot,
+    fileId,
+    fileName,
+    scale: THREE.MathUtils.clamp(options.scale, 0.25, 4.0),
+    rotationYDeg: ((options.rotationYDeg % 360) + 360) % 360,
+    applyCelShading: options.applyCelShading,
+    lockRootMotion: options.lockRootMotion ?? true,
+    animationMode: options.animationMode ?? 'auto',
+    hasAnimations: anims.length > 0,
+    animationCount: anims.length,
+    animationNames: anims.map((c, idx) => c.name || `Klip ${idx + 1}`),
+    loadedAt: Date.now(),
+    template,
+    animations: anims,
+  };
+
+  slotEntries.set(slot, entry);
+  bumpVersion();
+
+  const { template: _t, animations: _a, ...summary } = entry;
+  return summary;
+}
+
+export function updateCustomGlbOptions(
+  slot: GlbTargetSlot,
+  patch: Partial<CustomGlbOptions>
+): void {
+  const entry = slotEntries.get(slot);
+  if (!entry) return;
+  if (typeof patch.scale === 'number') {
+    entry.scale = THREE.MathUtils.clamp(patch.scale, 0.25, 4.0);
+  }
+  if (typeof patch.rotationYDeg === 'number') {
+    entry.rotationYDeg = ((patch.rotationYDeg % 360) + 360) % 360;
+  }
+  if (typeof patch.applyCelShading === 'boolean') {
+    entry.applyCelShading = patch.applyCelShading;
+  }
+  if (typeof patch.lockRootMotion === 'boolean') {
+    entry.lockRootMotion = patch.lockRootMotion;
+  }
+  if (patch.animationMode) {
+    entry.animationMode = patch.animationMode;
+  }
+  bumpVersion();
+}
+
+export function clearCustomGlbSlot(slot: GlbTargetSlot): void {
+  const existing = slotEntries.get(slot);
+  if (!existing) return;
+  disposeObject3DGeometryAndMaterials(existing.template);
+  slotEntries.delete(slot);
+  bumpVersion();
+}
+
+export function clearAllCustomGlbSlots(): void {
+  if (slotEntries.size === 0) return;
+  slotEntries.forEach((entry) => {
+    disposeObject3DGeometryAndMaterials(entry.template);
+  });
+  slotEntries.clear();
+  bumpVersion();
+}
+
+export interface InstantiatedGlb {
+  root: THREE.Group;
+  animator?: CustomGlbAnimator;
+  footprintRadius: number;
+  height: number;
+}
+
+/**
+ * Clones a registered custom GLB template using SkeletonUtils.clone (safe for both static and rigged/skinned models),
+ * auto-normalizes its scale to match the target slot height, centers it on X/Z, rests its base cleanly on y = 0,
+ * optionally applies CyberBlok's neo-noir cel-shading, strips horizontal root motion (In-Place),
+ * and sets up smart Idle/Walk animation control.
+ */
+export function instantiateCustomGlb(
+  slot: GlbTargetSlot,
+  tex: TextureBank,
+  overrideTargetHeight?: number
+): InstantiatedGlb | null {
+  const entry = slotEntries.get(slot);
+  if (!entry) return null;
+
+  const descriptor = getSlotDescriptor(slot);
+  const targetHeight = (overrideTargetHeight ?? descriptor.defaultHeight) * entry.scale;
+
+  const cloned = SkeletonUtils.clone(entry.template) as THREE.Group;
+
+  // Ensure cloned meshes cast/receive shadows cleanly, disable frustum culling on SkinnedMesh,
+  // and clone materials so cel-shading toggles never mutate the cached template.
+  cloned.traverse((obj) => {
+    if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+      const sm = obj as THREE.SkinnedMesh;
+      sm.frustumCulled = false;
+      sm.skeleton?.pose();
+    }
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map((m) => m.clone());
+      } else if (mesh.material) {
+        mesh.material = mesh.material.clone();
+      }
+      if (!entry.applyCelShading) {
+        mesh.userData.keepStandardPBR = true;
+        mesh.userData.celStyled = true;
+      } else {
+        delete mesh.userData.celStyled;
+        delete mesh.userData.keepStandardPBR;
+      }
+    }
+  });
+
+  // Compute unscaled bounding box to normalize height and ground base at y = 0
+  cloned.updateMatrixWorld(true);
+  const rawBox = new THREE.Box3().setFromObject(cloned);
+  const rawSize = new THREE.Vector3();
+  const rawCenter = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  rawBox.getCenter(rawCenter);
+
+  const safeHeight = rawSize.y > 0.0001 ? rawSize.y : Math.max(rawSize.x, rawSize.z, 1);
+  const scaleFactor = targetHeight / safeHeight;
+
+  const pivot = new THREE.Group();
+  pivot.name = `CustomGLB_Instance_${slot}`;
+
+  const inner = new THREE.Group();
+  inner.scale.setScalar(scaleFactor);
+  inner.position.set(
+    -rawCenter.x * scaleFactor,
+    -rawBox.min.y * scaleFactor,
+    -rawCenter.z * scaleFactor
+  );
+  inner.add(cloned);
+
+  const rotWrapper = new THREE.Group();
+  rotWrapper.rotation.y = THREE.MathUtils.degToRad(entry.rotationYDeg);
+  rotWrapper.add(inner);
+  pivot.add(rotWrapper);
+
+  if (entry.applyCelShading) {
+    applyToonAndOutlines(rotWrapper, tex.toonGradient, descriptor.celMode);
+  }
+
+  // Update world matrices after placement so createInPlaceClip reads exact parent orientations
+  pivot.updateMatrixWorld(true);
+  const animator = buildAnimator(
+    slot,
+    cloned,
+    entry.animations,
+    entry.lockRootMotion,
+    entry.animationMode
+  );
+
+  const finalWidth = Math.max(rawSize.x * scaleFactor, rawSize.z * scaleFactor, 0.5);
+  const footprintRadius = THREE.MathUtils.clamp(finalWidth * 0.42, 0.34, 1.35);
+
+  return {
+    root: pivot,
+    animator,
+    footprintRadius,
+    height: targetHeight,
+  };
+}

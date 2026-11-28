@@ -1,0 +1,495 @@
+// Procedural Web Audio API synthesizer for industrial cyberpunk & PC Engine arcade feedback
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+
+  private epilogueNodes: {
+    phase: 'day' | 'evening' | 'horizon';
+    ducked: boolean;
+    masterGain: GainNode;
+    windGain: GainNode;
+    windFilter: BiquadFilterNode;
+    genGain: GainNode;
+    droneGain: GainNode;
+    sources: AudioScheduledSourceNode[];
+    crackleTimer: number | null;
+  } | null = null;
+
+  public setMuted(m: boolean) {
+    this.muted = m;
+    if (this.epilogueNodes && this.ctx) {
+      const target = m ? 0.0001 : this.epilogueNodes.ducked ? 0.36 : 0.92;
+      this.epilogueNodes.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
+    }
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  private ensureContext(allowMuted = false): AudioContext | null {
+    if ((!allowMuted && this.muted) || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private tone(
+    freq: number,
+    duration: number,
+    type: OscillatorType = 'sine',
+    gainVal = 0.08,
+    slideTo?: number
+  ) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const jitter = 1 + (Math.random() - 0.5) * 0.06;
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq * jitter, now);
+    if (slideTo) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainVal, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  private noiseBurst(duration: number, gainVal = 0.09, filterFreq = 700) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFreq, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+  }
+
+  public startEpilogueAmbience(phase: 'day' | 'evening' | 'horizon'): void {
+    const ctx = this.ensureContext(true);
+    if (!ctx) return;
+
+    if (!this.epilogueNodes) {
+      const now = ctx.currentTime;
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.connect(ctx.destination);
+
+      // 4-second looping warm brown/pink noise buffer for Dead Zone wind & polytunnel rustle
+      const bufLen = ctx.sampleRate * 4;
+      const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const ch = noiseBuf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufLen; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.045 * white) / 1.045;
+        ch[i] = lastOut * 2.6;
+      }
+
+      const windSrc = ctx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = 'bandpass';
+      windFilter.frequency.setValueAtTime(420, now);
+      windFilter.Q.setValueAtTime(0.85, now);
+
+      const windLfo = ctx.createOscillator();
+      windLfo.type = 'sine';
+      windLfo.frequency.setValueAtTime(0.16, now);
+      const windLfoDepth = ctx.createGain();
+      windLfoDepth.gain.setValueAtTime(185, now);
+      windLfo.connect(windLfoDepth);
+      windLfoDepth.connect(windFilter.frequency);
+
+      const windGain = ctx.createGain();
+      windGain.gain.setValueAtTime(0.065, now);
+
+      windSrc.connect(windFilter);
+      windFilter.connect(windGain);
+      windGain.connect(masterGain);
+
+      // Distant old combustion generator (no ICs: chugging 46Hz fundamental + 92Hz harmonic)
+      const genOsc1 = ctx.createOscillator();
+      genOsc1.type = 'sawtooth';
+      genOsc1.frequency.setValueAtTime(46, now);
+
+      const genOsc2 = ctx.createOscillator();
+      genOsc2.type = 'triangle';
+      genOsc2.frequency.setValueAtTime(92, now);
+
+      const genFilter = ctx.createBiquadFilter();
+      genFilter.type = 'lowpass';
+      genFilter.frequency.setValueAtTime(145, now);
+
+      const genPulseLfo = ctx.createOscillator();
+      genPulseLfo.type = 'sine';
+      genPulseLfo.frequency.setValueAtTime(6.8, now);
+      const genPulseDepth = ctx.createGain();
+      genPulseDepth.gain.setValueAtTime(0.014, now);
+
+      const genGain = ctx.createGain();
+      genGain.gain.setValueAtTime(0.028, now);
+      genPulseLfo.connect(genPulseDepth);
+      genPulseDepth.connect(genGain.gain);
+
+      genOsc1.connect(genFilter);
+      genOsc2.connect(genFilter);
+      genFilter.connect(genGain);
+      genGain.connect(masterGain);
+
+      // Distant cold scanning-drone sub-hum over Nowa Warszawa (Act 3 horizon)
+      const droneOsc = ctx.createOscillator();
+      droneOsc.type = 'sawtooth';
+      droneOsc.frequency.setValueAtTime(58, now);
+
+      const droneFilter = ctx.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.setValueAtTime(190, now);
+
+      const droneLfo = ctx.createOscillator();
+      droneLfo.type = 'sine';
+      droneLfo.frequency.setValueAtTime(0.32, now);
+      const droneLfoGain = ctx.createGain();
+      droneLfoGain.gain.setValueAtTime(75, now);
+      droneLfo.connect(droneLfoGain);
+      droneLfoGain.connect(droneFilter.frequency);
+
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.0001, now);
+
+      droneOsc.connect(droneFilter);
+      droneFilter.connect(droneGain);
+      droneGain.connect(masterGain);
+
+      const sources: AudioScheduledSourceNode[] = [
+        windSrc,
+        windLfo,
+        genOsc1,
+        genOsc2,
+        genPulseLfo,
+        droneOsc,
+        droneLfo,
+      ];
+      sources.forEach((s) => s.start(now));
+
+      const crackleTimer = window.setInterval(() => {
+        if (!this.epilogueNodes || this.muted || this.epilogueNodes.phase !== 'evening') return;
+        if (Math.random() < 0.42) {
+          this.noiseBurst(0.028, 0.018, 2200 + Math.random() * 1400);
+        }
+      }, 680);
+
+      this.epilogueNodes = {
+        phase,
+        ducked: false,
+        masterGain,
+        windGain,
+        windFilter,
+        genGain,
+        droneGain,
+        sources,
+        crackleTimer,
+      };
+    }
+
+    const nodes = this.epilogueNodes;
+    nodes.phase = phase;
+    const now = ctx.currentTime;
+    const masterTarget = this.muted ? 0.0001 : nodes.ducked ? 0.36 : 0.92;
+    nodes.masterGain.gain.setTargetAtTime(masterTarget, now, 0.25);
+
+    if (phase === 'day') {
+      nodes.windFilter.frequency.setTargetAtTime(430, now, 0.45);
+      nodes.windGain.gain.setTargetAtTime(0.072, now, 0.45);
+      nodes.genGain.gain.setTargetAtTime(0.032, now, 0.45);
+      nodes.droneGain.gain.setTargetAtTime(0.0001, now, 0.45);
+    } else if (phase === 'evening') {
+      nodes.windFilter.frequency.setTargetAtTime(240, now, 0.5);
+      nodes.windGain.gain.setTargetAtTime(0.024, now, 0.5);
+      nodes.genGain.gain.setTargetAtTime(0.003, now, 0.5);
+      nodes.droneGain.gain.setTargetAtTime(0.0001, now, 0.5);
+    } else {
+      nodes.windFilter.frequency.setTargetAtTime(340, now, 0.5);
+      nodes.windGain.gain.setTargetAtTime(0.056, now, 0.5);
+      nodes.genGain.gain.setTargetAtTime(0.0001, now, 0.5);
+      nodes.droneGain.gain.setTargetAtTime(0.036, now, 0.65);
+    }
+  }
+
+  public setEpilogueAmbienceDucked(ducked: boolean): void {
+    if (!this.epilogueNodes || !this.ctx) return;
+    this.epilogueNodes.ducked = ducked;
+    const target = this.muted ? 0.0001 : ducked ? 0.36 : 0.92;
+    this.epilogueNodes.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.16);
+  }
+
+  public stopEpilogueAmbience(): void {
+    if (!this.epilogueNodes) return;
+    const nodes = this.epilogueNodes;
+    this.epilogueNodes = null;
+    if (nodes.crackleTimer !== null) {
+      window.clearInterval(nodes.crackleTimer);
+    }
+    const ctx = this.ctx;
+    if (ctx) {
+      const now = ctx.currentTime;
+      try {
+        nodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+      } catch {
+        // Ignore ramp error
+      }
+      window.setTimeout(() => {
+        nodes.sources.forEach((s) => {
+          try {
+            s.stop();
+            s.disconnect();
+          } catch {
+            // Ignore already-stopped nodes
+          }
+        });
+        try {
+          nodes.masterGain.disconnect();
+        } catch {
+          // Ignore disconnect error
+        }
+      }, 220);
+    }
+  }
+
+  public playEpilogueCue(
+    cue: 'lighter' | 'gravel_bike' | 'notebook_thud' | 'soldering_tap' | 'lamp_out'
+  ): void {
+    if (this.muted) return;
+    switch (cue) {
+      case 'lighter':
+        // Metallic Zippo flick + brief warm flame whoosh
+        this.tone(1840, 0.035, 'square', 0.045, 920);
+        setTimeout(() => this.noiseBurst(0.11, 0.055, 1650), 55);
+        break;
+      case 'gravel_bike':
+        // Gravel tire crunch + faint rusty bicycle hub click
+        this.noiseBurst(0.32, 0.065, 1200);
+        setTimeout(() => this.tone(680, 0.03, 'triangle', 0.035, 520), 140);
+        setTimeout(() => this.noiseBurst(0.24, 0.05, 950), 210);
+        break;
+      case 'notebook_thud':
+        // Heavy paper notebook slapping onto wooden table
+        this.tone(118, 0.12, 'triangle', 0.085, 52);
+        this.noiseBurst(0.09, 0.075, 540);
+        break;
+      case 'soldering_tap':
+        // Crisp metallic tap of rusty soldering iron on wood
+        this.tone(980, 0.045, 'triangle', 0.06, 620);
+        setTimeout(() => this.tone(240, 0.06, 'sine', 0.05, 120), 15);
+        break;
+      case 'lamp_out':
+        // Soft breath whoosh extinguishing the kerosene wick
+        this.noiseBurst(0.38, 0.06, 860);
+        this.tone(190, 0.28, 'sine', 0.03, 72);
+        break;
+    }
+  }
+
+  public playStep() {
+    this.tone(110, 0.045, 'triangle', 0.035, 62);
+  }
+
+  public playUiClick() {
+    this.tone(540, 0.045, 'square', 0.04, 720);
+  }
+
+  public playDialogueBlip(speaker: string) {
+    const map: Record<string, number> = {
+      fagatka: 310,
+      flager: 170,
+      kondzio: 440,
+      witek: 120,
+      melci: 465,
+      sasiad: 260,
+      ghost88: 380,
+      system: 620,
+    };
+    const freq = map[speaker] ?? 320;
+    this.tone(freq, 0.035, speaker === 'witek' ? 'sawtooth' : 'triangle', 0.03);
+  }
+
+  public playBlik() {
+    this.tone(660, 0.09, 'sine', 0.07);
+    setTimeout(() => this.tone(990, 0.16, 'sine', 0.08), 80);
+  }
+
+  public playGlitch() {
+    this.tone(145, 0.12, 'sawtooth', 0.07, 48);
+    setTimeout(() => this.tone(420, 0.08, 'square', 0.05, 90), 55);
+  }
+
+  public playFirewall() {
+    this.tone(240, 0.18, 'triangle', 0.09, 680);
+    setTimeout(() => this.tone(520, 0.12, 'sine', 0.06, 860), 40);
+  }
+
+  public playDeflect() {
+    this.tone(720, 0.1, 'square', 0.07, 1180);
+  }
+
+  public playHit() {
+    this.tone(125, 0.16, 'sawtooth', 0.1, 42);
+    this.noiseBurst(0.14, 0.08, 600);
+  }
+
+  public playNodeCapture() {
+    this.tone(440, 0.09, 'triangle', 0.07);
+    setTimeout(() => this.tone(554, 0.09, 'triangle', 0.07), 70);
+    setTimeout(() => this.tone(659, 0.18, 'sine', 0.08), 140);
+  }
+
+  // Raiden PC Engine arcade shmup sounds
+  public playVulcanShot() {
+    this.tone(760, 0.055, 'square', 0.032, 240);
+  }
+
+  public playLaserShot() {
+    this.tone(1120, 0.07, 'sawtooth', 0.03, 460);
+  }
+
+  public playExplosion(big = false) {
+    if (big) {
+      this.tone(110, 0.36, 'sawtooth', 0.11, 28);
+      this.noiseBurst(0.38, 0.14, 920);
+      setTimeout(() => this.noiseBurst(0.24, 0.09, 520), 90);
+    } else {
+      this.tone(165, 0.16, 'sawtooth', 0.065, 48);
+      this.noiseBurst(0.16, 0.075, 850);
+    }
+  }
+
+  public playPowerup() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, idx) => {
+      setTimeout(() => this.tone(f, 0.08, 'square', 0.05), idx * 45);
+    });
+  }
+
+  public playSmartBomb() {
+    this.tone(200, 0.55, 'sawtooth', 0.12, 32);
+    this.noiseBurst(0.55, 0.16, 1400);
+    setTimeout(() => this.tone(440, 0.25, 'triangle', 0.08, 90), 80);
+  }
+
+  public playBossWarning() {
+    [0, 260, 520].forEach((delay) => {
+      setTimeout(() => {
+        this.tone(420, 0.14, 'sawtooth', 0.075, 290);
+      }, delay);
+    });
+  }
+
+  public playStageClear() {
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((f, idx) => {
+      setTimeout(() => this.tone(f, 0.14, 'square', 0.06), idx * 80);
+    });
+  }
+
+  public playVictory() {
+    const notes = [392, 493.88, 587.33, 783.99];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.tone(n, 0.22, 'triangle', 0.08), idx * 110);
+    });
+  }
+
+  public playDiceRoll() {
+    [220, 310, 270, 390].forEach((f, idx) => {
+      setTimeout(() => this.tone(f, 0.04, 'triangle', 0.045, f * 1.12), idx * 65);
+    });
+  }
+
+  public playCheckSuccess() {
+    this.tone(523.25, 0.09, 'triangle', 0.08);
+    setTimeout(() => this.tone(659.25, 0.1, 'triangle', 0.08), 80);
+    setTimeout(() => this.tone(783.99, 0.2, 'sine', 0.09), 160);
+  }
+
+  public playCheckFail() {
+    this.tone(210, 0.14, 'sawtooth', 0.075, 130);
+    setTimeout(() => this.tone(135, 0.22, 'sawtooth', 0.075, 82), 110);
+  }
+
+  public playLevelUp() {
+    [440, 554.37, 659.25, 880].forEach((f, idx) => {
+      setTimeout(() => this.tone(f, 0.18, 'triangle', 0.085), idx * 90);
+    });
+  }
+
+  public playDefeat() {
+    const notes = [311, 277, 220, 146];
+    notes.forEach((n, idx) => {
+      setTimeout(() => this.tone(n, 0.24, 'sawtooth', 0.07, n * 0.8), idx * 120);
+    });
+  }
+
+  public playSlap() {
+    this.noiseBurst(0.11, 0.16, 2600);
+    this.tone(185, 0.12, 'triangle', 0.12, 48);
+    setTimeout(() => {
+      this.tone(880, 0.08, 'sawtooth', 0.055, 190);
+    }, 65);
+  }
+
+  public playBioReset() {
+    const chord = [293.66, 369.99, 440, 587.33];
+    chord.forEach((f, idx) => {
+      setTimeout(() => this.tone(f, 0.34, 'sine', 0.06), idx * 95);
+    });
+  }
+
+  public playShock() {
+    this.noiseBurst(0.14, 0.17, 3400);
+    this.tone(920, 0.08, 'sawtooth', 0.09, 260);
+    setTimeout(() => {
+      this.tone(310, 0.16, 'square', 0.065, 225);
+    }, 70);
+  }
+
+  public playRadioChirp() {
+    this.noiseBurst(0.06, 0.07, 1900);
+    this.tone(1120, 0.05, 'sine', 0.045, 840);
+  }
+}
+
+export const sound = new SoundEngine();

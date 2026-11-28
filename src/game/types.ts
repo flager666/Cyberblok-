@@ -1,0 +1,424 @@
+import type { SpeakerId } from '../assets/portraits';
+
+export type ShellState =
+  | 'title'
+  | 'character_creation'
+  | 'playing'
+  | 'paused'
+  | 'epilogue'
+  | 'gameover';
+
+export type ActNumber = 1 | 2 | 3 | 4 | 5;
+
+export type MapId = 'capsule' | 'corridor' | 'basement' | 'server_room' | 'street' | 'alley' | 'shed';
+
+export type ActiveModal =
+  | null
+  | 'router_minigame'
+  | 'neo_vinted'
+  | 'predictive_logs'
+  | 'stream_duel'
+  | 'inventory';
+
+export type CoreStatKey = 'lutownica' | 'skrypty' | 'antyJulek' | 'gadane' | 'cwaniactwo';
+
+export type ArchetypeId = 'dlubacz' | 'netrunner' | 'cwaniak' | 'custom';
+
+export interface PlayerStats {
+  lutownica: number;
+  skrypty: number;
+  antyJulek: number;
+  gadane: number;
+  cwaniactwo: number;
+  ping: number;
+  kredyty: number;
+  autonomia: number;
+}
+
+export interface CharacterBuild {
+  archetypeId: ArchetypeId;
+  signatureStat: CoreStatKey;
+  coreStats: Record<CoreStatKey, number>;
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  description: string;
+  category: 'quest' | 'consumable' | 'hardware' | 'perk';
+  quantity: number;
+  icon?: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  title: string;
+  body: string;
+  act: ActNumber;
+}
+
+export type VendingState = 'intact' | 'hacked_free' | 'smashed' | 'alarmed';
+export type NeighborState = 'meditating' | 'awakened' | 'reprogrammed' | 'fled';
+export type MinerState = 'running' | 'cut' | 'hijacked';
+export type MelciState = 'unmet' | 'success' | 'dismissed' | 'slapped';
+export type ShedDoorMethod = 'locked' | 'tech' | 'forced';
+export type GoatState = 'locked' | 'hacked' | 'calmed' | 'forced';
+export type GpuOutcome = 'none' | 'mounted' | 'sold' | 'gifted_flager';
+
+export interface StoryFlags {
+  nuggetsyDebuff: boolean;
+  talkedBackAct1: boolean;
+  tookJacket: boolean;
+  collectedDdr4: boolean;
+  soldDdr4: boolean;
+  talkedNeighbor: boolean;
+  routerFixed: boolean;
+  rustTraceFound: boolean;
+  neoVintedUnlocked: boolean;
+  kondzioArrived: boolean;
+  logsInspected: boolean;
+  paulinaRoute: boolean;
+  act2Complete: boolean;
+  boughtFirewall: boolean;
+  boughtCooling: boolean;
+  streamDone: boolean;
+  thermalCrisisActive: boolean;
+  pionizedFlager: boolean;
+  bossDefeated: boolean;
+  endingId: 'cisza_radiowa' | 'salata' | 'architekt' | 'symbioza' | null;
+
+  // Disco Elysium-style local world & narrative consequence flags
+  ventStashDiscovered: boolean;
+  ventStashLooted: boolean;
+  terminalOverclocked: boolean;
+  vendingState: VendingState;
+  neighborState: NeighborState;
+  hasBasementPassword: boolean;
+  minerDiscovered: boolean;
+  minerState: MinerState;
+  flagerSecretKnown: boolean;
+  negotiatedHigherBlik: boolean;
+  kondzioExposed: boolean;
+  kondzioSniffed: boolean;
+  negotiated7030: boolean;
+  serverCooled: boolean;
+  witek2025Defied: boolean;
+  droneInspected: boolean;
+  fifiBackstoryKnown: boolean;
+  dualSignAnalyzed: boolean;
+  sharedLastCig: boolean;
+  flagerVisorOff: boolean;
+
+  // Side Quest: „Sygnał pod latarnią” (Ulica przed CyberBlokiem 4)
+  melciState: MelciState;
+  melciWarned: boolean;
+  biologicalReset: boolean;
+  melciSlapped: boolean;
+
+  // Side Quest: „Biały Szum” (Szopa przy ulicy & Cyber-Koza)
+  shedQuestStarted: boolean;
+  shedFlagerHintSeen: boolean;
+  shedDoorOpen: boolean;
+  shedDoorMethod: ShedDoorMethod;
+  goatAgitated: boolean;
+  goatState: GoatState;
+  shedGrassTaken: boolean;
+  shedCablesTaken: boolean;
+  cyberMilkObtained: boolean;
+  cyberMilkDrunk: boolean;
+  hepDamage: number;
+
+  // Side Quest: „Ziemniak bez adresu MAC” (Bio-Pendrive „Kartofel-Bank”)
+  kartofelQuestStarted: boolean;
+  kartofelFound: boolean;
+  kartofelCharged: boolean;
+  kartofelQuestCompleted: boolean;
+  kartofelNuggetTried: boolean;
+  paulinaCrateOpened: boolean;
+  potatoTradedForDdr4: boolean;
+
+  // Side Quest (Akt II): „Echa z 2020: Skrytka Fifiego”
+  fifiQuestStarted: boolean;
+  fifiLockerDamaged: boolean;
+  fifiLockerOpened: boolean;
+  fifiDriveFound: boolean;
+  fifiQuestCompleted: boolean;
+
+  // Side Quest (Akt II): „Relikt 1080 Ti” (Kram „BGA” & GTX 1080 Ti)
+  gpuQuestStarted: boolean;
+  gpuDefectFound: boolean;
+  gpuNegotiatedPrice: number;
+  gpuBluffFailed: boolean;
+  gpuAcquired: boolean;
+  gpuBoughtBlind: boolean;
+  gpuServiced: boolean;
+  gpuOverheatingFault: boolean;
+  gpuOutcome: GpuOutcome;
+  gpuQuestCompleted: boolean;
+  rysiekClosed: boolean;
+  boughtThermalPaste: boolean;
+}
+
+export type StatKey = keyof PlayerStats;
+
+export interface StatRequirement {
+  stat: StatKey;
+  min: number;
+  label: string;
+}
+
+export interface SkillCheckModifier {
+  flag: keyof StoryFlags;
+  equals?: string | boolean;
+  bonus: number;
+  label: string;
+}
+
+export interface SkillCheckDef {
+  id: string;
+  stat: CoreStatKey;
+  difficulty: number;
+  kind: 'white' | 'red';
+  title?: string;
+  modifiers?: SkillCheckModifier[];
+  successNodeId: string;
+  failureNodeId: string;
+  successEffects?: DialogueEffect;
+  failureEffects?: DialogueEffect;
+  xpOnSuccess?: number;
+  xpOnFailure?: number;
+}
+
+export interface SkillRollResult {
+  checkId: string;
+  stat: CoreStatKey;
+  kind: 'white' | 'red';
+  d1: number;
+  d2: number;
+  statValue: number;
+  modifierTotal: number;
+  modifierLabels: string[];
+  total: number;
+  difficulty: number;
+  chancePercent: number;
+  success: boolean;
+  isCritSuccess: boolean;
+  isCritFail: boolean;
+  bypassedWithKartofel?: boolean;
+}
+
+export interface PassiveCheckDef {
+  id: string;
+  stat: CoreStatKey;
+  difficulty: number;
+  text: string;
+  unlockFlag?: keyof StoryFlags;
+  xpReward?: number;
+}
+
+export interface DialogueEffect {
+  stats?: Partial<PlayerStats>;
+  flags?: Partial<StoryFlags>;
+  xp?: number;
+  addItem?: Omit<InventoryItem, 'quantity'>;
+  removeItem?: string;
+  addJournal?: JournalEntry;
+  toast?: string;
+  setAct?: ActNumber;
+  setMap?: { mapId: MapId; x: number; y: number };
+  openModal?: ActiveModal;
+  startCyberspace?: boolean;
+  exitCyberspace?: boolean;
+  visualFx?: 'fade_reset' | 'slap_glitch' | 'shock_glitch';
+  hepDelta?: number;
+  consumeCyberMilk?: boolean;
+  triggerVictory?: 'cisza_radiowa' | 'salata' | 'architekt' | 'symbioza';
+}
+
+export interface DialogueChoice {
+  id: string;
+  label: string;
+  sublabel?: string;
+  assertive?: boolean;
+  req?: StatRequirement;
+  flagReq?: keyof StoryFlags;
+  flagReqValue?: string | boolean;
+  showIfFlag?: keyof StoryFlags;
+  hideIfFlag?: keyof StoryFlags;
+  skillCheck?: SkillCheckDef;
+  nextNodeId?: string;
+  effects?: DialogueEffect;
+}
+
+export interface DialogueNode {
+  id: string;
+  speaker: SpeakerId;
+  text: string;
+  stageNote?: string;
+  passiveChecks?: PassiveCheckDef[];
+  nextNodeId?: string;
+  effects?: DialogueEffect;
+  choices?: DialogueChoice[];
+}
+
+export interface ShopItem {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  minAct: ActNumber;
+  once?: boolean;
+  purchasedFlag?: keyof StoryFlags;
+  effectLabel: string;
+}
+
+export interface XpGainEvent {
+  id: number;
+  amount: number;
+  label: string;
+  leveledUp: boolean;
+  newLevel: number;
+}
+
+export interface XpProgressInfo {
+  level: number;
+  xpInLevel: number;
+  xpForNextLevel: number;
+  progressPercent: number;
+  totalXp: number;
+  currentLevelTotalXp: number;
+  nextLevelTotalXp: number;
+}
+
+export interface XpRankInfo {
+  title: string;
+  tier: 1 | 2 | 3 | 4 | 5;
+}
+
+export interface GameSnapshot {
+  outcome: 'victory' | 'defeat';
+  endingTitle: string;
+  endingSummary: string;
+  actReached: ActNumber;
+  level: number;
+  xp: number;
+  xpRankTitle: string;
+  stats: PlayerStats;
+  playTimeSeconds: number;
+  bossPhaseReached?: number;
+  bossHpPercent?: number;
+  flags: StoryFlags;
+}
+
+export interface GameState {
+  shell: ShellState;
+  act: ActNumber;
+  mapId: MapId;
+  mode: 'physical' | 'cyberspace';
+  playerX: number;
+  playerY: number;
+  facing: 'up' | 'down' | 'left' | 'right';
+  archetypeId: ArchetypeId;
+  signatureStat: CoreStatKey;
+  stats: PlayerStats;
+  xp: number;
+  level: number;
+  skillPoints: number;
+  failedWhiteChecks: Record<string, number>;
+  attemptedRedChecks: Record<string, boolean>;
+  seenPassives: Record<string, boolean>;
+  claimedXpSources: Record<string, boolean>;
+  flags: StoryFlags;
+  inventory: InventoryItem[];
+  journal: JournalEntry[];
+  activeDialogueId: string | null;
+  activeModal: ActiveModal;
+  toast: { id: number; text: string; tone: 'info' | 'credit' | 'warn' | 'rust' } | null;
+  lastXpEvent: XpGainEvent | null;
+  playTimeSeconds: number;
+  muted: boolean;
+  snapshot: GameSnapshot | null;
+}
+
+export interface MapInteractable {
+  id: string;
+  label: string;
+  hint: string;
+  tileX: number;
+  tileY: number;
+  width?: number;
+  height?: number;
+  kind:
+    | 'terminal'
+    | 'bed'
+    | 'ddr4'
+    | 'bigos'
+    | 'jacket'
+    | 'door'
+    | 'npc'
+    | 'vending'
+    | 'router'
+    | 'camera'
+    | 'hologram'
+    | 'console'
+    | 'flager_desk'
+    | 'vent_stash'
+    | 'crypto_miner'
+    | 'coolant_valve'
+    | 'streetlamp'
+    | 'npc_melci'
+    | 'ewaste_pile'
+    | 'street_junction'
+    | 'shed_door'
+    | 'transformer_station'
+    | 'cyber_goat'
+    | 'synth_grass'
+    | 'copper_wires'
+    | 'kartofel_scrap'
+    | 'paulina_crate'
+    | 'inpost_locker'
+    | 'rysiek_stall'
+    | 'alley_passage';
+  solid: boolean;
+  minAct?: ActNumber;
+  maxAct?: ActNumber;
+  hideIfFlag?: keyof StoryFlags;
+  showIfFlag?: keyof StoryFlags;
+  accent?: string;
+}
+
+export interface TileMapDef {
+  id: MapId;
+  title: string;
+  subtitle: string;
+  cols: number;
+  rows: number;
+  ambientHex: string;
+  floorHex: string;
+  wallHex: string;
+  grid: number[][]; // 0 = floor, 1 = wall, 2 = cable/pipe floor detail, 3 = vent/grate
+  interactables: MapInteractable[];
+}
+
+export interface StreamCallerOutcome {
+  callerId: string;
+  callerHandle: string;
+  callerSector: string;
+  topic: string;
+  pionized: boolean;
+  finalJulkizacja: number;
+  payout: number;
+  summaryNote: string;
+}
+
+export interface StreamAuditSummary {
+  callerOutcomes: StreamCallerOutcome[];
+  pionizedCount: number;
+  totalCallers: number;
+  finalEngagement: number;
+  totalPayout: number;
+  xpEarned: number;
+  autonomiaDelta: number;
+  antyJulekDelta: number;
+}
+

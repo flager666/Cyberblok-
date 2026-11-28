@@ -1,0 +1,287 @@
+import type { SpeakerId } from '../assets/portraits';
+
+export type NarratorStatus = 'idle' | 'loading' | 'playing' | 'error';
+
+export interface NarratorSnapshot {
+  status: NarratorStatus;
+  activeKey: string | null;
+  error: string | null;
+  endedKey: string | null;
+}
+
+const NARRATOR_PREF_KEY = 'cyberblok4_ai_narrator_v1';
+const MAX_CLIENT_CACHE = 48;
+
+export function resolveInitialNarratorEnabled(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const saved = window.localStorage.getItem(NARRATOR_PREF_KEY);
+    if (saved === '0') return false;
+    if (saved === '1') return true;
+  } catch {
+    // Ignore storage access errors
+  }
+  return true;
+}
+
+export function persistNarratorEnabled(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(NARRATOR_PREF_KEY, enabled ? '1' : '0');
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+/**
+ * Cleans dialogue text for natural TTS narration (collapses excessive whitespace
+ * and trims decorative brackets while preserving Polish diacritics & punctuation).
+ */
+export function prepareDialogueSpeechText(rawText: string): string {
+  return rawText
+    .replace(/\r\n/g, '\n')
+    .replace(/([.!?…:;])\s*\n{2,}/g, '$1 ')
+    .replace(/\n{2,}/g, '. ')
+    .replace(/\n/g, ' ')
+    .replace(/[*`~]/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+export function buildSpeechCacheKey(speaker: SpeakerId, text: string): string {
+  return `${speaker}:${prepareDialogueSpeechText(text)}`;
+}
+
+type NarratorListener = (snapshot: NarratorSnapshot) => void;
+
+class DialogueNarratorController {
+  private audio: HTMLAudioElement | null = null;
+  private abortController: AbortController | null = null;
+  private cache = new Map<string, string>();
+  private inFlightPrefetches = new Map<string, Promise<string | null>>();
+  private listeners = new Set<NarratorListener>();
+  private requestSeq = 0;
+  private snapshot: NarratorSnapshot = {
+    status: 'idle',
+    activeKey: null,
+    error: null,
+    endedKey: null,
+  };
+
+  getSnapshot(): NarratorSnapshot {
+    return this.snapshot;
+  }
+
+  subscribe(listener: NarratorListener): () => void {
+    this.listeners.add(listener);
+    listener(this.snapshot);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(next: NarratorSnapshot): void {
+    this.snapshot = next;
+    this.listeners.forEach((fn) => fn(next));
+  }
+
+  private putCache(key: string, objectUrl: string): void {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    }
+    this.cache.set(key, objectUrl);
+    if (this.cache.size > MAX_CLIENT_CACHE) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const oldUrl = this.cache.get(oldestKey);
+        if (oldUrl && typeof URL !== 'undefined') {
+          URL.revokeObjectURL(oldUrl);
+        }
+        this.cache.delete(oldestKey);
+      }
+    }
+  }
+
+  /**
+   * Warms the client TTS cache in the background for an upcoming epilogue beat.
+   */
+  prefetch(rawText: string, speaker: SpeakerId): void {
+    const cleanText = prepareDialogueSpeechText(rawText);
+    if (!cleanText || typeof fetch === 'undefined') return;
+    const cacheKey = `${speaker}:${cleanText}`;
+    if (this.cache.has(cacheKey) || this.inFlightPrefetches.has(cacheKey)) {
+      return;
+    }
+
+    const task = fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: cleanText, speaker }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const wavBlob = await res.blob();
+        const objectUrl = URL.createObjectURL(wavBlob);
+        this.putCache(cacheKey, objectUrl);
+        return objectUrl;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.inFlightPrefetches.delete(cacheKey);
+      });
+
+    this.inFlightPrefetches.set(cacheKey, task);
+  }
+
+  pause(): void {
+    if (this.audio && !this.audio.paused) {
+      this.audio.pause();
+    }
+  }
+
+  resume(): void {
+    if (this.audio && this.audio.paused && this.snapshot.status === 'playing') {
+      this.audio.play().catch(() => {});
+    }
+  }
+
+  stop(): void {
+    this.requestSeq += 1;
+    if (this.abortController) {
+      this.abortController.abort();
+      this.abortController = null;
+    }
+    if (this.audio) {
+      this.audio.onended = null;
+      this.audio.onerror = null;
+      this.audio.pause();
+      try {
+        this.audio.currentTime = 0;
+      } catch {
+        // Ignore seek errors on unready audio elements
+      }
+      this.audio = null;
+    }
+    if (
+      this.snapshot.status !== 'idle' ||
+      this.snapshot.error !== null ||
+      this.snapshot.endedKey !== null
+    ) {
+      this.emit({ status: 'idle', activeKey: null, error: null, endedKey: null });
+    }
+  }
+
+  async speak(key: string, rawText: string, speaker: SpeakerId): Promise<void> {
+    const cleanText = prepareDialogueSpeechText(rawText);
+    if (!cleanText) {
+      this.stop();
+      return;
+    }
+
+    this.stop();
+    const seq = this.requestSeq;
+    const cacheKey = `${speaker}:${cleanText}`;
+
+    const cachedUrl = this.cache.get(cacheKey);
+    if (cachedUrl) {
+      await this.playObjectUrl(cachedUrl, key, seq);
+      return;
+    }
+
+    const pendingPrefetch = this.inFlightPrefetches.get(cacheKey);
+    if (pendingPrefetch) {
+      this.emit({ status: 'loading', activeKey: key, error: null, endedKey: null });
+      const prefetchedUrl = await pendingPrefetch;
+      if (seq !== this.requestSeq) return;
+      if (prefetchedUrl) {
+        await this.playObjectUrl(prefetchedUrl, key, seq);
+        return;
+      }
+    }
+
+    const controller = new AbortController();
+    this.abortController = controller;
+    this.emit({ status: 'loading', activeKey: key, error: null, endedKey: null });
+
+    try {
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, speaker }),
+        signal: controller.signal,
+      });
+
+      if (seq !== this.requestSeq) return;
+
+      if (!res.ok) {
+        let errMessage = 'Lektor AI chwilowo niedostępny.';
+        try {
+          const errJson = (await res.json()) as { error?: string };
+          if (errJson?.error) errMessage = errJson.error;
+        } catch {
+          // Use fallback message
+        }
+        this.emit({ status: 'error', activeKey: key, error: errMessage, endedKey: null });
+        return;
+      }
+
+      const wavBlob = await res.blob();
+      if (seq !== this.requestSeq) return;
+
+      const objectUrl = URL.createObjectURL(wavBlob);
+      this.putCache(cacheKey, objectUrl);
+      await this.playObjectUrl(objectUrl, key, seq);
+    } catch (err) {
+      if (seq !== this.requestSeq) return;
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
+      this.emit({
+        status: 'error',
+        activeKey: key,
+        error: 'Brak połączenia z usługą lektora AI.',
+        endedKey: null,
+      });
+    } finally {
+      if (this.abortController === controller) {
+        this.abortController = null;
+      }
+    }
+  }
+
+  private async playObjectUrl(url: string, key: string, seq: number): Promise<void> {
+    if (seq !== this.requestSeq) return;
+    const audio = new Audio(url);
+    audio.volume = 0.92;
+    this.audio = audio;
+
+    audio.onended = () => {
+      if (seq !== this.requestSeq) return;
+      this.audio = null;
+      this.emit({ status: 'idle', activeKey: null, error: null, endedKey: key });
+    };
+
+    audio.onerror = () => {
+      if (seq !== this.requestSeq) return;
+      this.audio = null;
+      this.emit({
+        status: 'error',
+        activeKey: key,
+        error: 'Nie udało się odtworzyć nagrania lektora.',
+        endedKey: null,
+      });
+    };
+
+    try {
+      this.emit({ status: 'playing', activeKey: key, error: null, endedKey: null });
+      await audio.play();
+    } catch {
+      if (seq !== this.requestSeq) return;
+      // Browser autoplay policy may block before user gesture; let caller handle fallback
+      this.audio = null;
+      this.emit({ status: 'idle', activeKey: null, error: null, endedKey: null });
+    }
+  }
+}
+
+export const narrator = new DialogueNarratorController();

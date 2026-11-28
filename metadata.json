@@ -1,0 +1,6 @@
+{
+  "name": "CyberBlok 4: Protokół Pionizacja",
+  "description": "Cyberpunkowe top-down narrative RPG osadzone na Poziomie -2. Pięć aktów, gęste dialogi, minigry techniczne, handel na Neo-Vinted oraz walka z WITEK-OMEGA w cyberprzestrzeni.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

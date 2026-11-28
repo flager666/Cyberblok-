@@ -1,0 +1,307 @@
+import { getXpProgress, getXpRank } from '../game/rules';
+import type { GameSnapshot } from '../game/types';
+
+interface PauseModalProps {
+  touchControlsEnabled: boolean;
+  narratorEnabled: boolean;
+  isFullscreen: boolean;
+  onToggleTouchControls: () => void;
+  onToggleNarrator: () => void;
+  onToggleFullscreen: () => void;
+  onOpenSaveSlots: () => void;
+  onOpenDriveModels: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onTitle: () => void;
+}
+
+export function PauseModal({
+  touchControlsEnabled,
+  narratorEnabled,
+  isFullscreen,
+  onToggleTouchControls,
+  onToggleNarrator,
+  onToggleFullscreen,
+  onOpenSaveSlots,
+  onOpenDriveModels,
+  onResume,
+  onRestart,
+  onTitle,
+}: PauseModalProps) {
+  return (
+    <div
+      role="dialog"
+      aria-label="Gra wstrzymana"
+      className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-md bg-[#0b1016] border border-slate-700 p-6 shadow-2xl">
+        <div className="text-xs font-mono text-[#38bdf8] tracking-widest">SYSTEM WSTRZYMANY</div>
+        <h2 className="font-display font-bold text-4xl text-white tracking-wide mt-1 mb-5">
+          PAUZA
+        </h2>
+
+        <div className="space-y-2.5">
+          <button
+            type="button"
+            onClick={onResume}
+            className="w-full py-3 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-display font-bold text-xl tracking-wider uppercase cursor-pointer"
+          >
+            Wznów grę
+          </button>
+          <button
+            type="button"
+            data-testid="pause-save-slots-btn"
+            onClick={onOpenSaveSlots}
+            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+          >
+            <span>Zapisz / Wczytaj grę</span>
+            <span className="font-mono text-xs text-[#7dd3fc]">F5 / F9</span>
+          </button>
+          <button
+            type="button"
+            data-testid="pause-drive-models-btn"
+            onClick={onOpenDriveModels}
+            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+          >
+            <span>Modele 3D z Dysku Google</span>
+            <span className="font-mono text-xs text-[#7dd3fc]">.GLB</span>
+          </button>
+          <a
+            href="/cyberblok-4-projekt.zip"
+            download="cyberblok-4-projekt.zip"
+            data-testid="pause-download-zip-btn"
+            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-slate-700 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+          >
+            <span>Pobierz wszystkie pliki projektu</span>
+            <span className="font-mono text-xs text-[#7dd3fc]">.ZIP</span>
+          </a>
+          <button
+            type="button"
+            data-testid="pause-narrator-toggle-btn"
+            aria-pressed={narratorEnabled}
+            onClick={onToggleNarrator}
+            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+              narratorEnabled
+                ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
+                : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
+            }`}
+          >
+            <span>Lektor AI (czytanie dialogów [N])</span>
+            <span
+              className={`font-mono text-xs font-bold ${
+                narratorEnabled ? 'text-[#38bdf8]' : 'text-slate-400'
+              }`}
+            >
+              {narratorEnabled ? 'WŁĄCZONY' : 'WYŁĄCZONY'}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="pause-touch-toggle-btn"
+            aria-pressed={touchControlsEnabled}
+            onClick={onToggleTouchControls}
+            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+              touchControlsEnabled
+                ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
+                : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
+            }`}
+          >
+            <span>Sterowanie dotykowe (joystick + akcja)</span>
+            <span
+              className={`font-mono text-xs font-bold ${
+                touchControlsEnabled ? 'text-[#38bdf8]' : 'text-slate-400'
+              }`}
+            >
+              {touchControlsEnabled ? 'WŁĄCZONE' : 'WYŁĄCZONE'}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="pause-fullscreen-btn"
+            aria-pressed={isFullscreen}
+            onClick={onToggleFullscreen}
+            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+              isFullscreen
+                ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
+                : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
+            }`}
+          >
+            <span>Tryb pełnoekranowy [F]</span>
+            <span
+              className={`font-mono text-xs font-bold ${
+                isFullscreen ? 'text-[#38bdf8]' : 'text-slate-400'
+              }`}
+            >
+              {isFullscreen ? 'WŁĄCZONY' : 'WYŁĄCZONY'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onRestart}
+            className="w-full py-2.5 bg-[#141c27] hover:bg-[#1d293a] border border-slate-700 text-slate-100 text-sm font-medium cursor-pointer"
+          >
+            Zacznij od nowa
+          </button>
+          <button
+            type="button"
+            onClick={onTitle}
+            className="w-full py-2.5 bg-[#0e131b] hover:bg-[#161e2b] border border-slate-800 text-slate-300 text-sm font-medium cursor-pointer"
+          >
+            Wróć do ekranu tytułowego
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface GameOverModalProps {
+  snapshot: GameSnapshot;
+  onRetryBoss?: () => void;
+  onReplayEpilogue?: () => void;
+  onRestart: () => void;
+  onTitle: () => void;
+}
+
+export function GameOverModal({
+  snapshot,
+  onRetryBoss,
+  onReplayEpilogue,
+  onRestart,
+  onTitle,
+}: GameOverModalProps) {
+  const isVictory = snapshot.outcome === 'victory';
+  const mins = Math.floor(snapshot.playTimeSeconds / 60);
+  const secs = Math.floor(snapshot.playTimeSeconds % 60);
+  const xpProgress = getXpProgress(snapshot.xp ?? 0);
+  const rankTitle = snapshot.xpRankTitle || getXpRank(snapshot.xp ?? 0, snapshot.level).title;
+
+  return (
+    <div
+      role="dialog"
+      aria-label={isVictory ? 'Ukończono grę' : 'Przegrana — Synapsy przepalone'}
+      className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4"
+    >
+      <div
+        className={`w-full max-w-xl bg-[#0a0f15] border ${
+          isVictory ? 'border-[#38bdf8]' : 'border-orange-600'
+        } p-6 md:p-8 shadow-2xl`}
+      >
+        <div
+          className={`text-xs font-mono tracking-widest ${
+            isVictory ? 'text-[#38bdf8]' : 'text-orange-400'
+          }`}
+        >
+          {isVictory ? 'PROTOKÓŁ ZAKOŃCZONY · AKT V' : 'PRZECIĄŻENIE KORY PRZEDCZOŁOWEJ · AKT IV'}
+        </div>
+        <h2 className="font-display font-bold text-4xl text-white tracking-wide mt-1">
+          {snapshot.endingTitle}
+        </h2>
+        <p className="text-sm md:text-base text-slate-300 leading-relaxed mt-3">
+          {snapshot.endingSummary}
+        </p>
+
+        {/* Level, Total XP & Earned Rank summary strip */}
+        <div
+          data-testid="gameover-xp-summary"
+          className="mt-5 p-3.5 bg-[#0e1520] border border-slate-800 space-y-2"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-2.5">
+              <span className="text-[11px] font-mono text-slate-400">RANGA EXP</span>
+              <span className="font-display font-bold text-xl text-[#38bdf8] tracking-wide">
+                {rankTitle}
+              </span>
+            </div>
+            <div className="font-mono text-xs text-slate-300 tabular-nums">
+              POZIOM {snapshot.level ?? xpProgress.level}
+              <span aria-hidden="true" className="mx-1.5 text-slate-600">·</span>
+              <span className="text-amber-400 font-semibold">
+                {xpProgress.totalXp.toLocaleString('pl-PL')} XP
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex-1 h-1.5 bg-[#070b10] border border-slate-800 overflow-hidden">
+              <div
+                className="h-full w-full origin-left bg-[#38bdf8]"
+                style={{ transform: `scaleX(${xpProgress.progressPercent / 100})` }}
+              />
+            </div>
+            <span className="text-[10px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
+              {xpProgress.xpInLevel} / {xpProgress.xpForNextLevel} do POZ {xpProgress.level + 1}
+            </span>
+          </div>
+        </div>
+
+        {/* 3 crisp tabular-nums stat tiles */}
+        <div className="grid grid-cols-3 gap-3 mt-3">
+          <div className="p-3 bg-[#101620] border border-slate-800">
+            <div className="text-[11px] font-mono text-slate-400">KREDYTY</div>
+            <div className="font-display font-bold text-2xl text-amber-400 tabular-nums mt-0.5">
+              {snapshot.stats.kredyty.toLocaleString('pl-PL')} K
+            </div>
+          </div>
+          <div className="p-3 bg-[#101620] border border-slate-800">
+            <div className="text-[11px] font-mono text-slate-400">
+              {isVictory ? 'AUTONOMIA / SKRYPTY' : 'SEKTOR / POZIOM'}
+            </div>
+            <div className="font-display font-bold text-2xl text-[#38bdf8] tabular-nums mt-0.5">
+              {isVictory
+                ? `${snapshot.stats.autonomia} / ${snapshot.stats.skrypty}`
+                : `${snapshot.bossPhaseReached ?? 1} / 3`}
+            </div>
+          </div>
+          <div className="p-3 bg-[#101620] border border-slate-800">
+            <div className="text-[11px] font-mono text-slate-400">CZAS SESJI</div>
+            <div className="font-display font-bold text-2xl text-slate-100 tabular-nums mt-0.5">
+              {mins}:{secs.toString().padStart(2, '0')}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {!isVictory && onRetryBoss && (
+            <button
+              type="button"
+              data-start="true"
+              onClick={onRetryBoss}
+              className="px-6 py-3 bg-[#ea580c] hover:bg-[#f97316] text-white font-display font-bold text-xl tracking-wider uppercase cursor-pointer whitespace-nowrap"
+            >
+              Powtórz walkę z WITEK-OMEGA
+            </button>
+          )}
+          {isVictory && onReplayEpilogue && (
+            <button
+              type="button"
+              data-testid="gameover-replay-epilogue-btn"
+              onClick={onReplayEpilogue}
+              className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-[#090b0f] font-display font-bold text-xl tracking-wider uppercase cursor-pointer whitespace-nowrap"
+            >
+              Obejrzyj epilog ponownie
+            </button>
+          )}
+          <button
+            type="button"
+            data-start={isVictory ? 'true' : undefined}
+            onClick={onRestart}
+            className={`px-6 py-3 font-display font-bold text-xl tracking-wider uppercase cursor-pointer whitespace-nowrap ${
+              isVictory
+                ? 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018]'
+                : 'bg-[#161f2b] hover:bg-[#202d3f] border border-slate-700 text-slate-100'
+            }`}
+          >
+            Zagraj ponownie
+          </button>
+          <button
+            type="button"
+            onClick={onTitle}
+            className="px-5 py-3 bg-[#0e131b] hover:bg-[#17202e] border border-slate-800 text-slate-300 text-sm font-medium cursor-pointer whitespace-nowrap"
+          >
+            Ekran tytułowy
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

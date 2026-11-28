@@ -1,0 +1,517 @@
+import { useState } from 'react';
+import {
+  ARCHETYPES,
+  CORE_STATS_META,
+  CORE_STATS_ORDER,
+  getStatCap,
+  getXpProgress,
+  getXpRank,
+} from '../game/rules';
+import type { CoreStatKey, GameState } from '../game/types';
+
+interface InventoryDrawerProps {
+  state: GameState;
+  onSpendSkillPoint: (stat: CoreStatKey) => void;
+  onConsumeCyberMilk: () => void;
+  onChargeKartofelBank: () => void;
+  onClose: () => void;
+}
+
+export function InventoryDrawer({
+  state,
+  onSpendSkillPoint,
+  onConsumeCyberMilk,
+  onChargeKartofelBank,
+  onClose,
+}: InventoryDrawerProps) {
+  const [tab, setTab] = useState<'stats' | 'items' | 'journal'>('stats');
+  const [upgradeNote, setUpgradeNote] = useState<string | null>(null);
+  const [brokenIcons, setBrokenIcons] = useState<Record<string, boolean>>({});
+
+  const archetypeLabel =
+    ARCHETYPES.find((a) => a.id === state.archetypeId)?.name ?? 'Własny profil';
+  const sigMeta = CORE_STATS_META[state.signatureStat];
+  const xpProgress = getXpProgress(state.xp);
+  const xpRank = getXpRank(state.xp, xpProgress.level);
+
+  const worldEvents: { label: string; status: string; accent: string }[] = [];
+  if (state.flags.ventStashLooted) {
+    worldEvents.push({
+      label: 'Kratka w Kapsule',
+      status: 'Skrytka otwarta i opróżniona',
+      accent: 'text-emerald-400',
+    });
+  } else if (state.flags.ventStashDiscovered) {
+    worldEvents.push({
+      label: 'Kratka w Kapsule',
+      status: 'Zauważono ukrytą kasetkę',
+      accent: 'text-amber-300',
+    });
+  }
+  if (state.flags.terminalOverclocked) {
+    worldEvents.push({
+      label: 'Terminal Kapsuły',
+      status: 'Podkręcony (-15% na Neo-Vinted)',
+      accent: 'text-[#38bdf8]',
+    });
+  }
+  if (state.flags.vendingState !== 'intact') {
+    const mapLabel =
+      state.flags.vendingState === 'hacked_free'
+        ? 'Tryb FREE MODE (zielone diody)'
+        : state.flags.vendingState === 'smashed'
+          ? 'Rozbity i iskrzący'
+          : 'Alarm bezpieczeństwa aktywny';
+    worldEvents.push({
+      label: 'Automat z Nuggetsami',
+      status: mapLabel,
+      accent: state.flags.vendingState === 'hacked_free' ? 'text-emerald-400' : 'text-amber-400',
+    });
+  }
+  if (state.flags.neighborState !== 'meditating') {
+    const mapLabel =
+      state.flags.neighborState === 'awakened'
+        ? 'Obudzony (odłożył słuchawki, oddał hasło)'
+        : state.flags.neighborState === 'reprogrammed'
+          ? 'Przeprogramowany strumień audio (cyjan)'
+          : 'Uciekł z korytarza (zostawił notatkę)';
+    worldEvents.push({
+      label: 'Sąsiad z 4B',
+      status: mapLabel,
+      accent: state.flags.neighborState === 'fled' ? 'text-rose-400' : 'text-[#38bdf8]',
+    });
+  }
+  if (state.flags.minerDiscovered) {
+    const mapLabel =
+      state.flags.minerState === 'cut'
+        ? 'Odłączona od prądu (-10 ms PING)'
+        : state.flags.minerState === 'hijacked'
+          ? 'Przekierowana na portfel Fagatki'
+          : 'Zlokalizowana (pracuje w kącie piwnicy)';
+    worldEvents.push({
+      label: 'Lewe Koparki Flagera',
+      status: mapLabel,
+      accent: 'text-amber-300',
+    });
+  }
+  if (state.flags.kondzioExposed || state.flags.kondzioSniffed) {
+    worldEvents.push({
+      label: 'Hologram Kondzia',
+      status: state.flags.kondzioExposed
+        ? 'Zdemaskowane kłamstwo (dźwignia w Akcie II)'
+        : 'Podpięty sniffer pakietów',
+      accent: 'text-violet-300',
+    });
+  }
+  if (state.flags.serverCooled) {
+    worldEvents.push({
+      label: 'Serwerownia Poziomu -2',
+      status: 'Awaryjne chłodzenie azotem aktywne',
+      accent: 'text-cyan-300',
+    });
+  }
+  if (
+    state.flags.shedQuestStarted ||
+    state.flags.shedDoorOpen ||
+    state.flags.cyberMilkObtained ||
+    state.flags.cyberMilkDrunk
+  ) {
+    const goatStatus = state.flags.cyberMilkDrunk
+      ? 'Cyber-Mleko wypite (układ biologiczny zresetowany)'
+      : state.flags.cyberMilkObtained
+        ? 'Cyber-Mleko w ekwipunku (gotowe do wypicia)'
+        : state.flags.goatState === 'hacked'
+          ? 'DRM obejście aktywne (zielona dioda)'
+          : state.flags.goatState === 'calmed'
+            ? 'Uspokojona przekąską (optyka bursztynowa)'
+            : state.flags.shedDoorOpen
+              ? 'Szopa otwarta (Cyber-Koza: blokada DRM)'
+              : 'Szopa przy ulicy zlokalizowana';
+    worldEvents.push({
+      label: 'Szopa i Cyber-Koza („Biały Szum”)',
+      status: goatStatus,
+      accent: state.flags.cyberMilkDrunk
+        ? 'text-emerald-400'
+        : state.flags.cyberMilkObtained
+          ? 'text-cyan-300'
+          : 'text-amber-300',
+    });
+  }
+  if (
+    state.flags.kartofelQuestStarted ||
+    state.flags.kartofelFound ||
+    state.flags.kartofelCharged ||
+    state.flags.paulinaCrateOpened
+  ) {
+    const kartofelStatus = state.flags.kartofelCharged
+      ? 'Naładowany 100% (gotowy do cichego hakowania / Powerbanku [Q])'
+      : state.flags.kartofelQuestCompleted
+        ? 'Rozładowany (0% — doładuj kolejnym Organicznym Ziemniakiem)'
+        : state.flags.paulinaCrateOpened
+          ? 'Skrzynka Pauliny otwarta · połącz ziemniaka z Kartofel-Bankiem'
+          : state.flags.kartofelFound
+            ? 'Prototyp znaleziony (0% — szukaj Organicznego Ziemniaka)'
+            : 'Trop hydroponiki aktywny';
+    worldEvents.push({
+      label: 'Kartofel-Bank („Ziemniak bez adresu MAC”)',
+      status: kartofelStatus,
+      accent: state.flags.kartofelCharged
+        ? 'text-emerald-400'
+        : state.flags.kartofelQuestCompleted
+          ? 'text-cyan-300'
+          : 'text-amber-300',
+    });
+  }
+
+  const hasEmptyKartofel = state.inventory.some(
+    (i) => i.id === 'kartofel_bank_empty' && i.quantity > 0
+  );
+  const hasOrganicPotato = state.inventory.some(
+    (i) => i.id === 'organic_potato' && i.quantity > 0
+  );
+
+  return (
+    <div
+      role="dialog"
+      data-testid="inventory-drawer"
+      aria-label="Karta Postaci, Ekwipunek i Dziennik"
+      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
+    >
+      <div className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-5 sm:p-6 max-h-[90vh] flex flex-col">
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-800">
+          <div>
+            <div className="text-xs font-mono text-[#38bdf8]">
+              IMPLANT FAGATKI <span aria-hidden="true">·</span> AKT {state.act}{' '}
+              <span aria-hidden="true">·</span> {archetypeLabel.toUpperCase()}
+            </div>
+            <h2 className="font-display font-bold text-3xl text-white tracking-wide">
+              KARTA POSTACI I ARCHIWUM
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 bg-[#161e29] hover:bg-[#202c3c] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
+          >
+            Zamknij [I]
+          </button>
+        </div>
+
+        {/* Clean segmented tabs */}
+        <div className="flex items-center gap-1 p-1 bg-[#080c11] border border-slate-800 mt-4">
+          <button
+            type="button"
+            onClick={() => setTab('stats')}
+            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
+              tab === 'stats'
+                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Karta Postaci {state.skillPoints > 0 ? `(+${state.skillPoints})` : ''}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('items')}
+            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
+              tab === 'items'
+                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Ekwipunek ({state.inventory.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('journal')}
+            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
+              tab === 'journal'
+                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Dziennik ({state.journal.length})
+          </button>
+        </div>
+
+        <div className="mt-4 overflow-y-auto flex-1 pr-1">
+          {tab === 'stats' && (
+            <div className="space-y-4">
+              {/* XP & Skill Points header */}
+              <div className="p-3.5 bg-[#0e1520] border border-slate-700/80 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex-1 min-w-[200px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono mb-1.5">
+                    <span className="text-slate-200 font-semibold">
+                      POZIOM {xpProgress.level} · <span className="text-[#38bdf8]">{xpRank.title}</span> · SYGNATURA:{' '}
+                      <span style={{ color: sigMeta.colorHex }}>{sigMeta.label}</span>
+                    </span>
+                    <span data-testid="drawer-xp-readout" className="text-slate-400 tabular-nums">
+                      {xpProgress.xpInLevel} / {xpProgress.xpForNextLevel} XP (Łącznie {xpProgress.totalXp})
+                    </span>
+                  </div>
+                  <div className="h-2 w-full bg-[#070b10] border border-slate-800 overflow-hidden">
+                    <div
+                      className="h-full w-full origin-left bg-[#38bdf8] transition-transform duration-200 motion-reduce:transition-none"
+                      style={{ transform: `scaleX(${xpProgress.progressPercent / 100})` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="text-right font-mono shrink-0">
+                  <div className="text-[11px] text-slate-400">PUNKTY ROZWOJU</div>
+                  <div
+                    data-testid="drawer-skill-points"
+                    className={`text-xl font-bold tabular-nums ${
+                      state.skillPoints > 0 ? 'text-amber-400' : 'text-slate-400'
+                    }`}
+                  >
+                    {state.skillPoints}
+                  </div>
+                </div>
+              </div>
+
+              {upgradeNote && (
+                <div className="px-3.5 py-2 bg-[#101c26] border border-[#38bdf8]/60 text-xs font-mono text-[#7dd3fc]">
+                  {upgradeNote}
+                </div>
+              )}
+
+              {/* 5 Core Stats with Upgrade Controls */}
+              <div className="space-y-2.5">
+                {CORE_STATS_ORDER.map((key) => {
+                  const meta = CORE_STATS_META[key];
+                  const val = state.stats[key];
+                  const cap = getStatCap(key, state.signatureStat);
+                  const canUpgrade = state.skillPoints > 0 && val < cap;
+                  const lockedWhites = Object.keys(state.failedWhiteChecks).filter((id) =>
+                    id.startsWith(`${key}:`)
+                  ).length;
+
+                  return (
+                    <div
+                      key={key}
+                      className="p-3.5 bg-[#10161f] border border-slate-800 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <span
+                              className="font-display font-bold text-lg tracking-wide"
+                              style={{ color: meta.colorHex }}
+                            >
+                              {meta.label}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-400">
+                              {meta.domain}
+                              {state.signatureStat === key ? ' · SYGNATURA' : ''}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-400 mt-0.5">{meta.description}</div>
+                          {lockedWhites > 0 && (
+                            <div className="text-[11px] font-mono text-amber-400 mt-1">
+                              Podniesienie tej cechy odblokuje {lockedWhites} nieudany Biały Test.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div
+                            className="font-mono text-xl font-bold tabular-nums"
+                            style={{ color: meta.colorHex }}
+                          >
+                            {val}
+                            <span className="text-xs text-slate-500">/{cap}</span>
+                          </div>
+                          <button
+                            type="button"
+                            data-testid={`upgrade-stat-${key}`}
+                            disabled={!canUpgrade}
+                            onClick={() => {
+                              onSpendSkillPoint(key);
+                              setUpgradeNote(
+                                `Zwiększono ${meta.label} do ${val + 1}${
+                                  lockedWhites > 0 ? ' · Odblokowano zablokowane Białe Testy!' : ''
+                                }`
+                              );
+                            }}
+                            className={`px-3 py-1.5 text-xs font-mono uppercase border transition-colors ${
+                              canUpgrade
+                                ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400 text-amber-300 cursor-pointer'
+                                : 'bg-[#0b1016] border-slate-800 text-slate-600 cursor-not-allowed'
+                            }`}
+                          >
+                            +1
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-6 gap-1.5" aria-hidden="true">
+                        {[1, 2, 3, 4, 5, 6].map((slot) => (
+                          <div
+                            key={slot}
+                            className="h-1.5"
+                            style={{
+                              backgroundColor:
+                                slot <= val
+                                  ? meta.colorHex
+                                  : slot > cap
+                                    ? '#0a0f16'
+                                    : '#1e293b',
+                              opacity: slot <= val ? 0.9 : 0.4,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Secondary Readouts */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="p-3 bg-[#0e141d] border border-slate-800">
+                  <div className="text-[11px] font-mono text-slate-400">PING</div>
+                  <div className="font-mono text-lg font-bold text-[#38bdf8] tabular-nums">
+                    {state.stats.ping} ms
+                  </div>
+                </div>
+                <div className="p-3 bg-[#0e141d] border border-slate-800">
+                  <div className="text-[11px] font-mono text-slate-400">KREDYTY</div>
+                  <div className="font-mono text-lg font-bold text-amber-400 tabular-nums">
+                    {state.stats.kredyty.toLocaleString('pl-PL')} K
+                  </div>
+                </div>
+                <div className="p-3 bg-[#0e141d] border border-slate-800">
+                  <div className="text-[11px] font-mono text-slate-400">AUTONOMIA</div>
+                  <div className="font-mono text-lg font-bold text-emerald-400 tabular-nums">
+                    {state.stats.autonomia}
+                  </div>
+                </div>
+              </div>
+
+              {/* Local World Consequences */}
+              {worldEvents.length > 0 && (
+                <div className="p-3.5 bg-[#0d131b] border border-slate-800">
+                  <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
+                    STAN CYBERBLOKU 4 (LOKALNE KONSEKWENCJE 3D)
+                  </div>
+                  <div className="space-y-1.5">
+                    {worldEvents.map((ev) => (
+                      <div
+                        key={ev.label}
+                        className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+                      >
+                        <span className="text-slate-300">{ev.label}</span>
+                        <span className={ev.accent}>{ev.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'items' && (
+            <div className="space-y-2.5">
+              {state.inventory.length === 0 ? (
+                <p className="text-sm text-slate-400">Brak przedmiotów w ekwipunku.</p>
+              ) : (
+                state.inventory.map((item) => {
+                  const canChargeHere =
+                    (item.id === 'kartofel_bank_empty' || item.id === 'organic_potato') &&
+                    hasEmptyKartofel &&
+                    hasOrganicPotato;
+
+                  return (
+                    <div
+                      key={item.id}
+                      data-testid={`inventory-item-${item.id}`}
+                      className="p-3.5 bg-[#10161f] border border-slate-800 flex items-center justify-between gap-3"
+                    >
+                      {item.icon && (
+                        <div className="w-14 h-14 shrink-0 border border-emerald-500/70 bg-[#0b1016] overflow-hidden flex items-center justify-center">
+                          {!brokenIcons[item.id] ? (
+                            <img
+                              src={item.icon}
+                              alt={item.name}
+                              data-testid={`item-icon-${item.id}`}
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setBrokenIcons((prev) => ({ ...prev, [item.id]: true }))
+                              }
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <svg viewBox="0 0 48 48" className="w-10 h-10" aria-hidden="true">
+                              <ellipse cx="26" cy="29" rx="14" ry="10" fill="#a67c52" stroke="#d97706" strokeWidth="1.5" />
+                              <rect x="8" y="10" width="16" height="10" fill="#1e293b" stroke="#22c55e" strokeWidth="1.5" />
+                              <line x1="20" y1="20" x2="23" y2="25" stroke="#d97706" strokeWidth="2" />
+                              <line x1="14" y1="20" x2="18" y2="26" stroke="#cbd5e1" strokeWidth="2" />
+                              <circle cx="12" cy="15" r="2" fill="#22c55e" />
+                            </svg>
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-slate-100">{item.name}</div>
+                        <div className="text-xs text-slate-400 mt-0.5">{item.description}</div>
+                        {item.id === 'kartofel_bank_charged' && (
+                          <div className="text-[11px] font-mono text-emerald-400 mt-1">
+                            ZASILANIE ORGANICZNE 100% · Ciche hakowanie 2k6 (SKRYPTY/LUTOWNICA) lub Powerbank [Q] w walce z bossem
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        {item.id === 'cyber_milk' && item.quantity > 0 && (
+                          <button
+                            type="button"
+                            data-testid="use-cyber-milk-btn"
+                            onClick={onConsumeCyberMilk}
+                            className="min-h-[40px] px-3.5 py-2 bg-[#0c273b] hover:bg-[#133b57] border border-[#38bdf8] text-xs font-mono font-semibold text-[#7dd3fc] uppercase tracking-wider cursor-pointer transition-colors"
+                          >
+                            Wypij
+                          </button>
+                        )}
+                        {canChargeHere && (
+                          <button
+                            type="button"
+                            data-testid={
+                              item.id === 'kartofel_bank_empty'
+                                ? 'charge-kartofel-btn'
+                                : 'charge-kartofel-potato-btn'
+                            }
+                            onClick={onChargeKartofelBank}
+                            className="min-h-[40px] px-3.5 py-2 bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-400 text-xs font-mono font-semibold text-emerald-200 uppercase tracking-wider cursor-pointer transition-colors"
+                          >
+                            Naładuj ziemniakiem
+                          </button>
+                        )}
+                        <span className="font-mono text-xs text-amber-400 tabular-nums">
+                          ×{item.quantity}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {tab === 'journal' && (
+            <div className="space-y-2.5">
+              {state.journal.map((entry) => (
+                <div key={entry.id} className="p-3.5 bg-[#10161f] border border-slate-800">
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono text-slate-400">
+                    <span className="text-[#38bdf8] font-semibold">{entry.title}</span>
+                    <span>AKT {entry.act}</span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{entry.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
