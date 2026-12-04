@@ -13,6 +13,9 @@ import {
   RUN_ANIM_SPEED_THRESHOLD,
   SPRINT_DEBUFF_MULTIPLIER,
   SPRINT_SPEED_MULTIPLIER,
+  stepCharacterVelocity,
+  stepYawTowards,
+  WALK_PACE_FACTOR,
 } from './locomotion';
 import {
   ARCHETYPES,
@@ -1467,19 +1470,70 @@ test('TPP locomotion: computeCameraRelativeMove rotates screen input by camera y
   assert.ok(Math.abs(right90.dz - -1) < 1e-6);
 });
 
-test('TPP locomotion: computeTargetSpeed provides slow walk, normal walk, and sprint tiers', () => {
+test('TPP locomotion: computeTargetSpeed provides slow walk, natural walk, and jog tiers', () => {
   const base = 2.2;
+  const walk = base * WALK_PACE_FACTOR;
   const slowWalk = computeTargetSpeed(base, 0.3, false, false);
   const fullWalk = computeTargetSpeed(base, 1.0, false, false);
   const fullSprint = computeTargetSpeed(base, 1.0, true, false);
   const debuffSprint = computeTargetSpeed(base, 1.0, true, true);
 
-  assert.ok(slowWalk > 0.8 && slowWalk < fullWalk);
-  assert.ok(Math.abs(fullWalk - base) < 1e-6);
-  assert.ok(Math.abs(fullSprint - base * SPRINT_SPEED_MULTIPLIER) < 1e-6);
+  assert.ok(slowWalk > 0.6 && slowWalk < fullWalk);
+  assert.ok(Math.abs(fullWalk - walk) < 1e-6);
+  // Natural walking pace for a 1.54-tile-tall character (UE5 walk cadence), below the jog threshold
+  assert.ok(fullWalk > 1.2 && fullWalk < 1.6);
+  assert.ok(fullWalk < RUN_ANIM_SPEED_THRESHOLD);
+  assert.ok(Math.abs(fullSprint - walk * SPRINT_SPEED_MULTIPLIER) < 1e-6);
   assert.ok(fullSprint > RUN_ANIM_SPEED_THRESHOLD);
-  assert.ok(Math.abs(debuffSprint - base * SPRINT_DEBUFF_MULTIPLIER) < 1e-6);
+  assert.ok(Math.abs(debuffSprint - walk * SPRINT_DEBUFF_MULTIPLIER) < 1e-6);
   assert.ok(debuffSprint < fullSprint);
+});
+
+test('TPP locomotion: stepCharacterVelocity accelerates, caps and brakes like UE5 CharacterMovement', () => {
+  const dt = 1 / 60;
+  let v = { vx: 0, vz: 0 };
+  let t = 0;
+  while (Math.hypot(v.vx, v.vz) < 1.4 - 1e-6 && t < 2) {
+    v = stepCharacterVelocity(v.vx, v.vz, 0, -1, 1.4, dt);
+    t += dt;
+  }
+  // Reaches walking speed quickly (~0.2 s) and never exceeds it
+  assert.ok(t > 0.1 && t < 0.35, `accel time ${t}`);
+  for (let i = 0; i < 30; i++) v = stepCharacterVelocity(v.vx, v.vz, 0, -1, 1.4, dt);
+  assert.ok(Math.abs(Math.hypot(v.vx, v.vz) - 1.4) < 1e-6);
+  assert.ok(v.vz < 0 && Math.abs(v.vx) < 1e-9);
+
+  // Turning 90 degrees: friction swings velocity toward the new input without overshooting speed
+  let turn = { ...v };
+  for (let i = 0; i < 20; i++) turn = stepCharacterVelocity(turn.vx, turn.vz, 1, 0, 1.4, dt);
+  assert.ok(turn.vx > 1.2 && Math.abs(turn.vz) < 0.15);
+  assert.ok(Math.hypot(turn.vx, turn.vz) <= 1.4 + 1e-9);
+
+  // Releasing input brakes to a full stop in a short, deterministic time
+  let stop = { ...v };
+  let stopT = 0;
+  while (Math.hypot(stop.vx, stop.vz) > 0 && stopT < 2) {
+    stop = stepCharacterVelocity(stop.vx, stop.vz, 0, 0, 0, dt);
+    stopT += dt;
+  }
+  assert.ok(stopT > 0.05 && stopT < 0.25, `stop time ${stopT}`);
+
+  // Releasing sprint brakes down to the walk cap instead of snapping
+  const slowed = stepCharacterVelocity(0, -2.9, 0, -1, 1.4, dt);
+  const slowedSpeed = Math.hypot(slowed.vx, slowed.vz);
+  assert.ok(slowedSpeed < 2.9 && slowedSpeed > 1.4);
+});
+
+test('TPP locomotion: stepYawTowards turns at a constant rate along the shortest arc', () => {
+  const rate = 9;
+  const dt = 0.05;
+  const step = stepYawTowards(0, Math.PI / 2, rate, dt);
+  assert.ok(Math.abs(step - rate * dt) < 1e-9);
+  // Wraps across +/-PI instead of spinning the long way round
+  const wrapped = stepYawTowards(Math.PI - 0.1, -Math.PI + 0.1, rate, dt);
+  assert.ok(wrapped > Math.PI - 0.1 || wrapped < -Math.PI + 0.2);
+  // Snaps exactly onto the target when within one step
+  assert.equal(stepYawTowards(0.2, 0.25, rate, dt), 0.25);
 });
 
 test('TPP chase camera: auto-follow avoids 180-spin when walking back and spring-arm clamps against walls', () => {

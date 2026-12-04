@@ -690,7 +690,7 @@ export class PrologueSceneController {
       if (glbStand) {
         this.clearAnchorModels(this.standingAnchor);
         this.standingAnchor.add(glbStand.root);
-        this.standingAnimator = glbStand.animator;
+        this.standingAnimator = glbStand.animator ?? null;
         this.hasGlbStanding = true;
       } else if (this.standingAnchor.children.length === 0) {
         const rig = buildFagatkaCharacter(this.texBank, false, false);

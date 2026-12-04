@@ -1,0 +1,814 @@
+import * as THREE from 'three';
+
+/**
+ * Procedural, UE5-mannequin-style locomotion cycles (walk / jog) baked into regular
+ * THREE.AnimationClips for humanoid GLB rigs (Tripo `L_Thigh` style, Mixamo, UE `thigh_l`).
+ *
+ * The cycle is authored the way a mocap-cleaned UE5 `MM_Walk_Fwd` / `MM_Jog_Fwd` loop behaves:
+ * - feet are planted with analytic 2-bone leg IK (heel strike -> foot flat -> heel-off -> toe-off),
+ *   so the stance foot slides backward at exactly stride / cycle-time and never skates,
+ * - pelvis bob, lateral weight shift, transverse rotation and frontal list,
+ * - thorax counter-rotation, forward lean and a stabilised head,
+ * - relaxed arms hanging close to the body that counter-swing the legs with a slight lag,
+ *   soft elbows, small wrist follow-through and a relaxed finger curl.
+ *
+ * All motion is defined as model-space rotation deltas on top of the rig's rest pose, so it does
+ * not depend on each bone's local axis convention.
+ */
+
+export type GaitKind = 'walk' | 'jog';
+
+export interface GaitProfile {
+  name: string;
+  kind: GaitKind;
+  /** Seconds for one full cycle (left heel strike -> next left heel strike) at reference speed. */
+  cycleDuration: number;
+  /** Full-cycle stride length (two steps) measured in leg lengths (hip joint -> ankle). */
+  strideLegs: number;
+  /** Fraction of the cycle a foot is on the ground (walk ~0.6, jog < 0.5 gives a flight phase). */
+  stanceFraction: number;
+  /** Forward offset of the stance footprint relative to the hip, in leg lengths. */
+  footAnchorOffset: number;
+  heelStrikePitch: number;
+  toeOffPitch: number;
+  /** Fraction of stance at which the foot is flat after heel strike. */
+  heelRockerEnd: number;
+  /** Fraction of stance at which the heel starts to rise. */
+  heelOffStart: number;
+  /** Peak ankle lift during swing, in leg lengths. */
+  swingLift: number;
+  footWidthScale: number;
+  toeOutYaw: number;
+  /** Constant pelvis lowering (soft knees), in leg lengths. */
+  pelvisDrop: number;
+  /** Vertical pelvis oscillation amplitude, in leg lengths. */
+  pelvisBob: number;
+  /** Walk vaults over a straight leg (highest at mid-stance); a jog is lowest at mid-stance. */
+  bobHighAtMidstance: boolean;
+  pelvisSway: number;
+  pelvisYaw: number;
+  pelvisList: number;
+  pelvisTilt: number;
+  spineLean: number;
+  /** Thorax yaw amplitude in the opposite direction to the pelvis (radians). */
+  thoraxYaw: number;
+  headPitch: number;
+  /** Desired angle of the upper arm away from the body in the frontal plane (radians). */
+  armHang: number;
+  armSwing: number;
+  armSwingForwardBias: number;
+  /** Phase lag of the arms behind the legs (fraction of the cycle). */
+  armLag: number;
+  elbowFlex: number;
+  elbowFlexSwing: number;
+  wristFlex: number;
+  fingerCurl: number;
+}
+
+const DEG = Math.PI / 180;
+
+/** UE5 Quinn/Manny-like relaxed walk (~1.0 s cycle). */
+export const UE5_WALK_PROFILE: GaitProfile = {
+  name: 'ue5_walk_fwd',
+  kind: 'walk',
+  cycleDuration: 1.04,
+  strideLegs: 1.66,
+  stanceFraction: 0.61,
+  footAnchorOffset: -0.07,
+  heelStrikePitch: 14 * DEG,
+  toeOffPitch: 34 * DEG,
+  heelRockerEnd: 0.14,
+  heelOffStart: 0.58,
+  swingLift: 0.115,
+  footWidthScale: 0.78,
+  toeOutYaw: 7 * DEG,
+  pelvisDrop: 0.06,
+  pelvisBob: 0.02,
+  bobHighAtMidstance: true,
+  pelvisSway: 0.04,
+  pelvisYaw: 6 * DEG,
+  pelvisList: 4.5 * DEG,
+  pelvisTilt: 3 * DEG,
+  spineLean: 3.5 * DEG,
+  thoraxYaw: 5 * DEG,
+  headPitch: 3 * DEG,
+  armHang: 9 * DEG,
+  armSwing: 19 * DEG,
+  armSwingForwardBias: 3 * DEG,
+  armLag: 0.04,
+  elbowFlex: 14 * DEG,
+  elbowFlexSwing: 20 * DEG,
+  wristFlex: 6 * DEG,
+  fingerCurl: 22 * DEG,
+};
+
+/** UE5 Quinn/Manny-like jog (~0.68 s cycle, short flight phase). */
+export const UE5_JOG_PROFILE: GaitProfile = {
+  name: 'ue5_jog_fwd',
+  kind: 'jog',
+  cycleDuration: 0.68,
+  strideLegs: 2.55,
+  stanceFraction: 0.4,
+  footAnchorOffset: -0.11,
+  heelStrikePitch: 10 * DEG,
+  toeOffPitch: 40 * DEG,
+  heelRockerEnd: 0.18,
+  heelOffStart: 0.45,
+  swingLift: 0.27,
+  footWidthScale: 0.72,
+  toeOutYaw: 5 * DEG,
+  pelvisDrop: 0.1,
+  pelvisBob: 0.03,
+  bobHighAtMidstance: false,
+  pelvisSway: 0.022,
+  pelvisYaw: 9 * DEG,
+  pelvisList: 3.5 * DEG,
+  pelvisTilt: 6 * DEG,
+  spineLean: 9 * DEG,
+  thoraxYaw: 9 * DEG,
+  headPitch: -3 * DEG,
+  armHang: 14 * DEG,
+  armSwing: 27 * DEG,
+  armSwingForwardBias: 3 * DEG,
+  armLag: 0.03,
+  elbowFlex: 70 * DEG,
+  elbowFlexSwing: 12 * DEG,
+  wristFlex: 4 * DEG,
+  fingerCurl: 48 * DEG,
+};
+
+interface SideBones {
+  thigh: THREE.Bone;
+  calf: THREE.Bone;
+  foot: THREE.Bone;
+  toe: THREE.Bone | null;
+  upperarm: THREE.Bone;
+  forearm: THREE.Bone;
+  hand: THREE.Bone;
+  fingers: THREE.Bone[][];
+  thumb: THREE.Bone[] | null;
+}
+
+export interface HumanoidRig {
+  hips: THREE.Bone;
+  spine: THREE.Bone[];
+  neck: THREE.Bone[];
+  head: THREE.Bone;
+  left: SideBones;
+  right: SideBones;
+}
+
+function compactName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/^mixamorig\d*[:_]?/, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function sideNames(base: string[], side: 'l' | 'r'): string[] {
+  const word = side === 'l' ? 'left' : 'right';
+  const out: string[] = [];
+  for (const b of base) {
+    out.push(`${side}${b}`, `${b}${side}`, `${word}${b}`, `${b}${word}`);
+  }
+  return out;
+}
+
+const NAME_TABLE = {
+  thigh: ['thigh', 'upleg', 'upperleg'],
+  calf: ['calf', 'leg', 'shin', 'lowerleg', 'knee'],
+  foot: ['foot', 'ankle'],
+  toe: ['toebase', 'toe', 'ball', 'toes'],
+  upperarm: ['upperarm', 'arm'],
+  forearm: ['forearm', 'lowerarm', 'elbow'],
+  hand: ['hand', 'wrist'],
+};
+
+function findBone(bones: Map<string, THREE.Bone>, candidates: string[]): THREE.Bone | null {
+  for (const c of candidates) {
+    const hit = bones.get(c);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function boneChildren(bone: THREE.Object3D): THREE.Bone[] {
+  return bone.children.filter((c): c is THREE.Bone => (c as THREE.Bone).isBone === true);
+}
+
+function ancestorsUntil(bone: THREE.Object3D, stop: THREE.Object3D): THREE.Bone[] | null {
+  const chain: THREE.Bone[] = [];
+  let cur: THREE.Object3D | null = bone.parent;
+  while (cur && cur !== stop) {
+    if (!(cur as THREE.Bone).isBone) return null;
+    chain.unshift(cur as THREE.Bone);
+    cur = cur.parent;
+  }
+  return cur === stop ? chain : null;
+}
+
+function isAncestor(maybeAncestor: THREE.Object3D, node: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = node.parent;
+  while (cur) {
+    if (cur === maybeAncestor) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function collectFingerChains(hand: THREE.Bone): { fingers: THREE.Bone[][]; thumb: THREE.Bone[] | null } {
+  const fingers: THREE.Bone[][] = [];
+  let thumb: THREE.Bone[] | null = null;
+  for (const start of boneChildren(hand)) {
+    const chain: THREE.Bone[] = [];
+    let cur: THREE.Bone | undefined = start;
+    while (cur && chain.length < 4) {
+      chain.push(cur);
+      cur = boneChildren(cur)[0];
+    }
+    if (chain.length < 2) continue;
+    if (/thumb/i.test(start.name)) thumb = chain;
+    else if (/index|mid|middle|ring|pinky|little/i.test(start.name)) fingers.push(chain);
+  }
+  return { fingers, thumb };
+}
+
+/**
+ * Resolves the humanoid bones needed for procedural locomotion. Returns null for rigs that
+ * are not recognisably humanoid (props, animals), so callers can fall back to baked clips.
+ */
+export function resolveHumanoidRig(root: THREE.Object3D): HumanoidRig | null {
+  const bones = new Map<string, THREE.Bone>();
+  root.traverse((obj) => {
+    if ((obj as THREE.Bone).isBone) {
+      const key = compactName(obj.name);
+      if (!bones.has(key)) bones.set(key, obj as THREE.Bone);
+    }
+  });
+  if (bones.size < 15) return null;
+
+  const resolveSide = (side: 'l' | 'r'): SideBones | null => {
+    const thigh = findBone(bones, sideNames(NAME_TABLE.thigh, side));
+    const calf = findBone(bones, sideNames(NAME_TABLE.calf, side));
+    const foot = findBone(bones, sideNames(NAME_TABLE.foot, side));
+    const toe = findBone(bones, sideNames(NAME_TABLE.toe, side));
+    const upperarm = findBone(bones, sideNames(NAME_TABLE.upperarm, side));
+    const forearm = findBone(bones, sideNames(NAME_TABLE.forearm, side));
+    const hand = findBone(bones, sideNames(NAME_TABLE.hand, side));
+    if (!thigh || !calf || !foot || !upperarm || !forearm || !hand) return null;
+    if (calf.parent !== thigh || foot.parent !== calf || forearm.parent !== upperarm || hand.parent !== forearm) {
+      return null;
+    }
+    const { fingers, thumb } = collectFingerChains(hand);
+    return {
+      thigh,
+      calf,
+      foot,
+      toe: toe && toe.parent === foot ? toe : null,
+      upperarm,
+      forearm,
+      hand,
+      fingers,
+      thumb,
+    };
+  };
+
+  const left = resolveSide('l');
+  const right = resolveSide('r');
+  const head = findBone(bones, ['head']);
+  if (!left || !right || !head) return null;
+
+  // Hips = deepest common ancestor of both thighs and the head (owns the spine and the legs).
+  let hips: THREE.Object3D | null = left.thigh.parent;
+  while (hips && !(isAncestor(hips, right.thigh) && isAncestor(hips, head))) {
+    hips = hips.parent;
+  }
+  if (!hips || !(hips as THREE.Bone).isBone) return null;
+
+  const armChain = ancestorsUntil(left.upperarm, hips);
+  const headChain = ancestorsUntil(head, hips);
+  if (!armChain || !headChain) return null;
+
+  // Spine = bones shared by the head chain and the arm chain (waist -> chest).
+  const spine = headChain.filter((b) => armChain.includes(b));
+  const neck = headChain.filter((b) => !spine.includes(b));
+  if (spine.length === 0) return null;
+
+  return { hips: hips as THREE.Bone, spine, neck, head, left, right };
+}
+
+interface RestInfo {
+  worldPos: THREE.Vector3;
+  worldQuat: THREE.Quaternion;
+  parentWorldQuat: THREE.Quaternion;
+  localQuat: THREE.Quaternion;
+}
+
+interface GaitFrame {
+  fwd: THREE.Vector3;
+  up: THREE.Vector3;
+  left: THREE.Vector3;
+}
+
+const _v = new THREE.Vector3();
+
+function axisAngle(axis: THREE.Vector3, angle: number): THREE.Quaternion {
+  return new THREE.Quaternion().setFromAxisAngle(axis, angle);
+}
+
+function smoothstep01(x: number): number {
+  const t = THREE.MathUtils.clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Piecewise smooth interpolation through sorted [t, value] keys. */
+function smoothKeys(keys: ReadonlyArray<readonly [number, number]>, t: number): number {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, v1] = keys[i];
+    const [t0, v0] = keys[i - 1];
+    if (t <= t1) {
+      const f = smoothstep01((t - t0) / Math.max(1e-6, t1 - t0));
+      return v0 + (v1 - v0) * f;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+
+function hermite(p0: number, p1: number, m0: number, m1: number, s: number): number {
+  const s2 = s * s;
+  const s3 = s2 * s;
+  return (
+    (2 * s3 - 3 * s2 + 1) * p0 + (s3 - 2 * s2 + s) * m0 + (-2 * s3 + 3 * s2) * p1 + (s3 - s2) * m1
+  );
+}
+
+function snapToAxis(dir: THREE.Vector3): THREE.Vector3 {
+  const ax = Math.abs(dir.x);
+  const ay = Math.abs(dir.y);
+  const az = Math.abs(dir.z);
+  if (ay >= ax && ay >= az) return new THREE.Vector3(0, Math.sign(dir.y), 0);
+  if (ax >= az) return new THREE.Vector3(Math.sign(dir.x), 0, 0);
+  return new THREE.Vector3(0, 0, Math.sign(dir.z));
+}
+
+function wrap01(x: number): number {
+  return ((x % 1) + 1) % 1;
+}
+
+export interface GaitClipInfo {
+  clip: THREE.AnimationClip;
+  /** Full-cycle stride length in the rig's model units (before instance scaling). */
+  strideLength: number;
+  /** Highest leg-extension ratio reached (|hip->ankle| / (thigh + calf)), for diagnostics. */
+  maxLegExtension: number;
+  /** Foot phase (0 = heel strike) at which the leg is most extended. */
+  maxLegExtensionAt: number;
+}
+
+interface LegSolveResult {
+  footPitch: number;
+  toePitch: number;
+  ankle: THREE.Vector3;
+}
+
+/**
+ * Bakes one looping, in-place locomotion cycle for the given rig.
+ * `modelRoot` must be the object the AnimationMixer will be bound to (all bones in rest pose).
+ */
+export function bakeGaitClip(
+  modelRoot: THREE.Object3D,
+  rig: HumanoidRig,
+  profile: GaitProfile,
+  fps = 30
+): GaitClipInfo {
+  modelRoot.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(modelRoot.matrixWorld).invert();
+
+  // --- Rest pose in model space ---------------------------------------------------------
+  const allBones: THREE.Bone[] = [];
+  rig.hips.traverse((o) => {
+    if ((o as THREE.Bone).isBone) allBones.push(o as THREE.Bone);
+  });
+
+  const rest = new Map<THREE.Object3D, RestInfo>();
+  const tmpM = new THREE.Matrix4();
+  const tmpS = new THREE.Vector3();
+  const restOf = (obj: THREE.Object3D): RestInfo => {
+    let info = rest.get(obj);
+    if (info) return info;
+    tmpM.multiplyMatrices(rootInv, obj.matrixWorld);
+    const worldPos = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    tmpM.decompose(worldPos, worldQuat, tmpS);
+    const parentWorldQuat = new THREE.Quaternion();
+    if (obj.parent && obj.parent !== modelRoot) {
+      tmpM.multiplyMatrices(rootInv, obj.parent.matrixWorld);
+      tmpM.decompose(_v, parentWorldQuat, tmpS);
+    }
+    info = { worldPos, worldQuat, parentWorldQuat, localQuat: obj.quaternion.clone() };
+    rest.set(obj, info);
+    return info;
+  };
+  for (const b of allBones) restOf(b);
+
+  const P = (b: THREE.Object3D) => restOf(b).worldPos;
+
+  // --- Body frame: up, forward, left (left = character's own left) ---------------------
+  const hipsPos = P(rig.hips);
+  // Ground normal: the model axis closest to hips -> head (spines lean, gravity does not).
+  const spineDir = new THREE.Vector3().subVectors(P(rig.head), hipsPos).normalize();
+  const up = snapToAxis(spineDir);
+  const left = new THREE.Vector3().subVectors(P(rig.left.thigh), P(rig.right.thigh));
+  left.addScaledVector(up, -left.dot(up)).normalize();
+  const fwd = new THREE.Vector3().crossVectors(left, up).normalize();
+  const frame: GaitFrame = { fwd, up, left };
+
+  const yawQ = (a: number) => axisAngle(frame.up, a);
+  const pitchQ = (a: number) => axisAngle(frame.left, a); // + = top goes forward / bottom goes back
+  const rollQ = (a: number) => axisAngle(frame.fwd, a); // + = left side up
+
+  const along = (v: THREE.Vector3, axis: THREE.Vector3) => v.dot(axis);
+
+  const thighLen = P(rig.left.calf).distanceTo(P(rig.left.thigh));
+  const calfLen = P(rig.left.foot).distanceTo(P(rig.left.calf));
+  const legLen = thighLen + calfLen;
+  const stride = profile.strideLegs * legLen;
+
+  // Ground plane height measured along `up` (lowest foot / toe joint, minus a small sole).
+  const footJointH = Math.min(along(P(rig.left.foot), up), along(P(rig.right.foot), up));
+  const toeJointH = rig.left.toe ? along(P(rig.left.toe), up) : footJointH * 0.25;
+  const groundH = Math.max(0, toeJointH - (footJointH - toeJointH) * 0.25);
+
+  // --- Per-frame pose solve ---------------------------------------------------------------
+  const C = new Map<THREE.Object3D, THREE.Quaternion>();
+  const animPos = new Map<THREE.Object3D, THREE.Vector3>();
+
+  const getC = (b: THREE.Object3D): THREE.Quaternion => C.get(b) ?? IDENTITY;
+
+  /** Forward-kinematics position of `bone` given C of its ancestors (from hips down). */
+  const fkPos = (bone: THREE.Object3D): THREE.Vector3 => {
+    const cached = animPos.get(bone);
+    if (cached) return cached;
+    const parent = bone.parent!;
+    const pp = fkPos(parent);
+    const offset = new THREE.Vector3().subVectors(P(bone), P(parent)).applyQuaternion(getC(parent));
+    const pos = pp.clone().add(offset);
+    animPos.set(bone, pos);
+    return pos;
+  };
+
+  const legState = (side: 1 | -1, u: number): LegSolveResult => {
+    const bones = side === 1 ? rig.left : rig.right;
+    const beta = profile.stanceFraction;
+    const restAnkle = P(bones.foot);
+    const restToe = bones.toe ? P(bones.toe) : restAnkle.clone().addScaledVector(fwd, legLen * 0.15);
+    const footLen = Math.max(0.05 * legLen, along(_v.subVectors(restToe, restAnkle), fwd));
+
+    // Rest-relative pivot offsets (from the ankle) for heel and ball contacts.
+    const ankleH = along(restAnkle, up) - groundH;
+    const heelOff = new THREE.Vector3().addScaledVector(up, -ankleH).addScaledVector(fwd, -footLen * 0.42);
+    const ballOff = new THREE.Vector3()
+      .addScaledVector(up, -ankleH)
+      .addScaledVector(fwd, along(_v.subVectors(restToe, restAnkle), fwd));
+
+    const lateral = along(_v.subVectors(restAnkle, hipsPos), left) * profile.footWidthScale;
+    const baseFlat = (anchor: number) =>
+      new THREE.Vector3()
+        .copy(hipsPos)
+        .addScaledVector(up, -along(hipsPos, up) + along(restAnkle, up))
+        .addScaledVector(left, lateral)
+        .addScaledVector(fwd, anchor);
+
+    const stanceAnchor = (uu: number) => profile.footAnchorOffset * legLen - (uu - beta / 2) * stride;
+
+    const pitchAt = (uu: number) => {
+      const st = uu / beta;
+      if (st <= profile.heelRockerEnd) {
+        return profile.heelStrikePitch * (1 - smoothstep01(st / profile.heelRockerEnd));
+      }
+      if (st < profile.heelOffStart) return 0;
+      const k = (st - profile.heelOffStart) / (1 - profile.heelOffStart);
+      return -profile.toeOffPitch * k * k;
+    };
+
+    const stanceAnkle = (uu: number, pitch: number) => {
+      const flat = baseFlat(stanceAnchor(uu));
+      const pivotOff = pitch >= 0 ? heelOff : ballOff;
+      const pivot = flat.clone().add(pivotOff);
+      const rel = pivotOff.clone().negate().applyQuaternion(pitchQ(-pitch));
+      return pivot.add(rel);
+    };
+
+    if (u < beta) {
+      const pitch = pitchAt(u);
+      const ankle = stanceAnkle(u, pitch);
+      return { footPitch: pitch, toePitch: Math.max(0, pitch), ankle };
+    }
+
+    // Swing: Hermite from toe-off to the next heel strike, with an early-swing lift peak.
+    const s = (u - beta) / (1 - beta);
+    const a0 = stanceAnkle(beta, -profile.toeOffPitch);
+    const a1 = stanceAnkle(0, profile.heelStrikePitch);
+    const stanceVel = -stride * (1 - beta) * 0.5;
+    const z0 = along(a0, fwd);
+    const z1 = along(a1, fwd);
+    const z = hermite(z0, z1, stanceVel, stanceVel, s);
+    const h0 = along(a0, up);
+    const h1 = along(a1, up);
+    const lift = Math.sin(Math.PI * Math.pow(s, 0.72)) * profile.swingLift * legLen;
+    const h = h0 + (h1 - h0) * smoothstep01(s) + lift;
+    const x = along(a0, left) + (along(a1, left) - along(a0, left)) * smoothstep01(s);
+    const ankle = new THREE.Vector3()
+      .addScaledVector(fwd, z)
+      .addScaledVector(up, h)
+      .addScaledVector(left, x);
+    const footPitch = smoothKeys(
+      [
+        [0, -profile.toeOffPitch],
+        [0.32, -profile.toeOffPitch * 0.3],
+        [0.72, profile.heelStrikePitch * 0.35],
+        [1, profile.heelStrikePitch],
+      ],
+      s
+    );
+    const toePitch = footPitch < 0 ? footPitch * smoothstep01(s / 0.35) : footPitch;
+    return { footPitch, toePitch, ankle };
+  };
+
+  let maxLegExtension = 0;
+  let maxLegExtensionAt = 0;
+
+  const solveLeg = (side: 1 | -1, u: number, pelvisYaw: number) => {
+    const bones = side === 1 ? rig.left : rig.right;
+    const { footPitch, toePitch, ankle } = legState(side, u);
+    const hip = fkPos(bones.thigh);
+    const parentC = getC(bones.thigh.parent!);
+
+    const d = new THREE.Vector3().subVectors(ankle, hip);
+    let dist = d.length();
+    const reach = (thighLen + calfLen) * 0.9985;
+    const extension = dist / (thighLen + calfLen);
+    if (extension > maxLegExtension) {
+      maxLegExtension = extension;
+      maxLegExtensionAt = u;
+    }
+    dist = THREE.MathUtils.clamp(dist, Math.abs(thighLen - calfLen) + 1e-4, reach);
+    const dHat = d.normalize();
+
+    // Knee points forward (following pelvis yaw + toe-out) and slightly outward.
+    const pole = fwd
+      .clone()
+      .applyQuaternion(yawQ(pelvisYaw * 0.6 + side * profile.toeOutYaw * 0.5))
+      .addScaledVector(left, side * 0.08);
+    pole.addScaledVector(dHat, -pole.dot(dHat)).normalize();
+
+    const a = (thighLen * thighLen - calfLen * calfLen + dist * dist) / (2 * dist);
+    const h = Math.sqrt(Math.max(0, thighLen * thighLen - a * a));
+    const knee = hip.clone().addScaledVector(dHat, a).addScaledVector(pole, h);
+    const target = hip.clone().addScaledVector(dHat, dist);
+
+    const restThighDir = new THREE.Vector3().subVectors(P(bones.calf), P(bones.thigh)).normalize();
+    const restCalfDir = new THREE.Vector3().subVectors(P(bones.foot), P(bones.calf)).normalize();
+
+    const thighFrom = restThighDir.clone().applyQuaternion(parentC);
+    const thighTo = new THREE.Vector3().subVectors(knee, hip).normalize();
+    const cThigh = new THREE.Quaternion().setFromUnitVectors(thighFrom, thighTo).multiply(parentC);
+    C.set(bones.thigh, cThigh);
+
+    const calfFrom = restCalfDir.clone().applyQuaternion(cThigh);
+    const calfTo = new THREE.Vector3().subVectors(target, knee).normalize();
+    const cCalf = new THREE.Quaternion().setFromUnitVectors(calfFrom, calfTo).multiply(cThigh);
+    C.set(bones.calf, cCalf);
+
+    const footYaw = yawQ(side * profile.toeOutYaw + pelvisYaw * 0.25);
+    C.set(bones.foot, footYaw.clone().multiply(pitchQ(-footPitch)));
+    if (bones.toe) C.set(bones.toe, footYaw.clone().multiply(pitchQ(-toePitch)));
+  };
+
+  // Arm rest geometry for adduction toward the body.
+  const armAdduct = (side: 1 | -1) => {
+    const bones = side === 1 ? rig.left : rig.right;
+    const dir = new THREE.Vector3().subVectors(P(bones.forearm), P(bones.upperarm)).normalize();
+    const out = along(dir, left) * side;
+    const down = -along(dir, up);
+    const restAngle = Math.atan2(out, down);
+    return -side * (restAngle - profile.armHang);
+  };
+  const adductL = armAdduct(1);
+  const adductR = armAdduct(-1);
+
+  // Finger curl axes (across the palm) and curl direction toward the palm.
+  const fingerCurlSetup = (side: 1 | -1) => {
+    const bones = side === 1 ? rig.left : rig.right;
+    if (bones.fingers.length < 2) return null;
+    const first = bones.fingers[0][0];
+    const last = bones.fingers[bones.fingers.length - 1][0];
+    const across = new THREE.Vector3().subVectors(P(first), P(last));
+    const fingerDir = new THREE.Vector3()
+      .subVectors(P(bones.fingers[0][1] ?? first), P(bones.hand))
+      .normalize();
+    across.addScaledVector(fingerDir, -across.dot(fingerDir));
+    if (across.lengthSq() < 1e-10) return null;
+    across.normalize();
+    const towardMidline = left.clone().multiplyScalar(-side);
+    const motion = new THREE.Vector3().crossVectors(across, fingerDir);
+    const sign = motion.dot(towardMidline) >= 0 ? 1 : -1;
+    return { axis: across, sign };
+  };
+  const curlL = fingerCurlSetup(1);
+  const curlR = fingerCurlSetup(-1);
+
+  const solveArm = (side: 1 | -1, p: number, thoraxYaw: number) => {
+    const bones = side === 1 ? rig.left : rig.right;
+    // Left arm swings forward while the right leg is forward (p = 0.5).
+    const armPhase = 2 * Math.PI * (p - profile.armLag);
+    const swingWave = -side * Math.cos(armPhase);
+    const swing = profile.armSwing * swingWave + profile.armSwingForwardBias;
+    const forwardness = Math.max(0, swingWave);
+
+    // Clavicles ride the thorax (inherited); the arm itself hangs like a pendulum in model space,
+    // keeping a little of the chest twist and arcing slightly toward the midline when forward.
+    const adduct = side === 1 ? adductL : adductR;
+    const cUpper = yawQ(thoraxYaw * 0.4 - side * forwardness * 0.12)
+      .multiply(pitchQ(-swing))
+      .multiply(rollQ(adduct));
+    C.set(bones.upperarm, cUpper);
+
+    const flex = profile.elbowFlex + profile.elbowFlexSwing * forwardness;
+    const cFore = cUpper.clone().multiply(pitchQ(-flex));
+    C.set(bones.forearm, cFore);
+
+    // Wrist trails the swing a little (follow-through).
+    const wrist = profile.wristFlex * (1 + 0.6 * side * Math.sin(armPhase));
+    const cHand = cFore.clone().multiply(pitchQ(-wrist));
+    C.set(bones.hand, cHand);
+
+    const curl = side === 1 ? curlL : curlR;
+    if (curl) {
+      for (const chain of bones.fingers) {
+        let parentC = cHand;
+        chain.forEach((bone, idx) => {
+          const amount = profile.fingerCurl * (idx === 0 ? 0.55 : idx === 1 ? 1 : 0.8);
+          const c = parentC.clone().multiply(axisAngle(curl.axis, curl.sign * amount));
+          C.set(bone, c);
+          parentC = c;
+        });
+      }
+      if (bones.thumb) {
+        let parentC = cHand;
+        bones.thumb.forEach((bone, idx) => {
+          const amount = profile.fingerCurl * (idx === 0 ? 0.15 : 0.35);
+          const c = parentC.clone().multiply(axisAngle(curl.axis, curl.sign * amount));
+          C.set(bone, c);
+          parentC = c;
+        });
+      }
+    }
+  };
+
+  const hipsParent = rig.hips.parent!;
+  const hipsParentInv = new THREE.Matrix4();
+  {
+    tmpM.multiplyMatrices(rootInv, hipsParent.matrixWorld);
+    hipsParentInv.copy(tmpM).invert();
+  }
+
+  const frameCount = Math.max(8, Math.round(profile.cycleDuration * fps));
+  const times: number[] = [];
+  const quatValues = new Map<THREE.Bone, number[]>();
+  const hipPosValues: number[] = [];
+  const prevLocal = new Map<THREE.Bone, THREE.Quaternion>();
+  const maxDeviation = new Map<THREE.Bone, number>();
+
+  for (let i = 0; i <= frameCount; i++) {
+    const p = i === frameCount ? 0 : i / frameCount;
+    times.push((i / frameCount) * profile.cycleDuration);
+
+    C.clear();
+    animPos.clear();
+
+    // Pelvis motion.
+    const bobPhase = profile.bobHighAtMidstance
+      ? Math.cos(4 * Math.PI * (p - profile.stanceFraction / 2))
+      : -Math.cos(4 * Math.PI * (p - profile.stanceFraction / 2));
+    const hipY = -profile.pelvisDrop * legLen + profile.pelvisBob * legLen * bobPhase;
+    const hipX = profile.pelvisSway * legLen * Math.cos(2 * Math.PI * (p - profile.stanceFraction / 2));
+    const pelvisYaw = -profile.pelvisYaw * Math.cos(2 * Math.PI * p);
+    const pelvisRoll = profile.pelvisList * Math.cos(2 * Math.PI * (p - 0.15));
+    const cHips = yawQ(pelvisYaw).multiply(rollQ(pelvisRoll)).multiply(pitchQ(profile.pelvisTilt));
+    C.set(rig.hips, cHips);
+    const hipsAnimPos = hipsPos.clone().addScaledVector(up, hipY).addScaledVector(left, hipX);
+    animPos.set(rig.hips, hipsAnimPos);
+
+    // Spine counter-rotation, lean and level shoulders.
+    const thoraxYaw = profile.thoraxYaw * Math.cos(2 * Math.PI * p);
+    const thoraxC = yawQ(thoraxYaw)
+      .multiply(pitchQ(profile.spineLean))
+      .multiply(rollQ(-pelvisRoll * 0.25));
+    rig.spine.forEach((bone, idx) => {
+      const t = (idx + 1) / rig.spine.length;
+      C.set(bone, cHips.clone().slerp(thoraxC, t));
+    });
+    const headC = yawQ(thoraxYaw * 0.15).multiply(pitchQ(profile.headPitch));
+    rig.neck.forEach((bone, idx) => {
+      const t = (idx + 1) / (rig.neck.length + 1);
+      C.set(bone, thoraxC.clone().slerp(headC, t));
+    });
+    C.set(rig.head, headC);
+
+    // Propagate rigid-follow C to every bone that has no explicit value yet (parent-first).
+    const ensure = (b: THREE.Bone) => {
+      if (!C.has(b) && b !== rig.hips) C.set(b, getC(b.parent!).clone());
+    };
+
+    // Legs (need FK positions of the thigh joints, which depend on hips/pelvis C only).
+    allBones.forEach((b) => {
+      if (isAncestor(b, rig.left.thigh) || isAncestor(b, rig.right.thigh)) ensure(b);
+    });
+    solveLeg(1, wrap01(p), pelvisYaw);
+    solveLeg(-1, wrap01(p + 0.5), pelvisYaw);
+
+    // Arms.
+    allBones.forEach((b) => {
+      if (isAncestor(b, rig.left.upperarm) || isAncestor(b, rig.right.upperarm)) ensure(b);
+    });
+    solveArm(1, p, thoraxYaw);
+    solveArm(-1, p, thoraxYaw);
+
+    allBones.forEach(ensure);
+
+    // Convert model-space deltas into local quaternions.
+    for (const b of allBones) {
+      const r = restOf(b);
+      const cSelf = getC(b);
+      const cParent = b === rig.hips ? IDENTITY : getC(b.parent!);
+      // local = Pw^-1 * Cp^-1 * C * Pw * qL
+      const local = r.parentWorldQuat
+        .clone()
+        .invert()
+        .multiply(cParent.clone().invert())
+        .multiply(cSelf)
+        .multiply(r.parentWorldQuat)
+        .multiply(r.localQuat)
+        .normalize();
+      const prev = prevLocal.get(b);
+      if (prev && prev.dot(local) < 0) {
+        local.set(-local.x, -local.y, -local.z, -local.w);
+      }
+      prevLocal.set(b, local);
+      let arr = quatValues.get(b);
+      if (!arr) {
+        arr = [];
+        quatValues.set(b, arr);
+      }
+      arr.push(local.x, local.y, local.z, local.w);
+      const dev = 1 - Math.abs(local.dot(r.localQuat));
+      maxDeviation.set(b, Math.max(maxDeviation.get(b) ?? 0, dev));
+    }
+
+    const localHip = hipsAnimPos.clone().applyMatrix4(hipsParentInv);
+    hipPosValues.push(localHip.x, localHip.y, localHip.z);
+  }
+
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const [bone, values] of quatValues) {
+    if ((maxDeviation.get(bone) ?? 0) < 1e-7) continue;
+    // Make the loop seam use the same hemisphere as the first key.
+    const n = values.length;
+    const dot =
+      values[0] * values[n - 4] + values[1] * values[n - 3] + values[2] * values[n - 2] + values[3] * values[n - 1];
+    if (dot < 0) {
+      for (let k = n - 4; k < n; k++) values[k] = -values[k];
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, times.slice(), values));
+  }
+  tracks.push(new THREE.VectorKeyframeTrack(`${rig.hips.name}.position`, times.slice(), hipPosValues));
+
+  const clip = new THREE.AnimationClip(profile.name, profile.cycleDuration, tracks);
+  clip.userData = {
+    procedural: true,
+    gaitKind: profile.kind,
+    strideLength: stride,
+    cycleDuration: profile.cycleDuration,
+  };
+
+  return { clip, strideLength: stride, maxLegExtension, maxLegExtensionAt };
+}
+
+const IDENTITY = new THREE.Quaternion();
+
+export interface ProceduralGaitSet {
+  walk: GaitClipInfo;
+  jog: GaitClipInfo;
+}
+
+/** Builds the UE5-style walk + jog cycles for a humanoid rig, or null when the rig is not humanoid. */
+export function buildProceduralGaitSet(modelRoot: THREE.Object3D): ProceduralGaitSet | null {
+  const rig = resolveHumanoidRig(modelRoot);
+  if (!rig) return null;
+  return {
+    walk: bakeGaitClip(modelRoot, rig, UE5_WALK_PROFILE),
+    jog: bakeGaitClip(modelRoot, rig, UE5_JOG_PROFILE),
+  };
+}

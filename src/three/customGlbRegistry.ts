@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
+import { buildProceduralGaitSet, type ProceduralGaitSet } from './proceduralGait';
 import type { TextureBank } from './textures';
 
 export type GlbTargetSlot =
@@ -194,6 +195,11 @@ export interface CustomGlbOptions {
   applyCelShading: boolean;
   lockRootMotion?: boolean;
   animationMode?: GlbAnimationMode;
+  /**
+   * Bake UE5-style procedural walk/jog cycles (leg IK, pelvis/spine/arm counter-motion) for humanoid
+   * rigs and drive them with a speed-synced blendspace. Defaults to true for the `player` slot.
+   */
+  proceduralGait?: boolean;
 }
 
 export interface CustomGlbSlotSummary {
@@ -208,18 +214,23 @@ export interface CustomGlbSlotSummary {
   hasAnimations: boolean;
   animationCount: number;
   animationNames: string[];
+  /** True when UE5-style procedural walk/jog cycles were baked for this rig. */
+  hasProceduralGait?: boolean;
   loadedAt: number;
 }
 
 interface StoredCustomGlbEntry extends CustomGlbSlotSummary {
   template: THREE.Group;
   animations: THREE.AnimationClip[];
+  gait: ProceduralGaitSet | null;
 }
 
 export interface CustomGlbAnimator {
   slot?: GlbTargetSlot;
   update: (dt: number, isMoving: boolean, actualSpeed?: number, isRunning?: boolean) => void;
   playOneShot?: (clipPattern: RegExp) => boolean;
+  /** Returns true once per heel strike (animation-synced footsteps), when supported. */
+  consumeFootstep?: () => boolean;
   hasWalkAnimation: boolean;
 }
 
@@ -262,12 +273,14 @@ export function hasCustomGlbSlot(slot: string): boolean {
 export function getCustomGlbSlotSummary(slot: GlbTargetSlot): CustomGlbSlotSummary | null {
   const entry = slotEntries.get(slot);
   if (!entry) return null;
-  const { template: _t, animations: _a, ...summary } = entry;
+  const { template: _t, animations: _a, gait: _g, ...summary } = entry;
   return summary;
 }
 
 export function getAllCustomGlbSummaries(): CustomGlbSlotSummary[] {
-  return Array.from(slotEntries.values()).map(({ template: _t, animations: _a, ...summary }) => summary);
+  return Array.from(slotEntries.values()).map(
+    ({ template: _t, animations: _a, gait: _g, ...summary }) => summary
+  );
 }
 
 /**
@@ -354,14 +367,130 @@ function createInPlaceClip(
   return clonedClip;
 }
 
+/**
+ * UE5-style locomotion state machine for the player: Idle <-> (Walk/Jog 1D blendspace by ground speed).
+ * Walk and jog share one normalised gait phase that advances by distance travelled / stride length
+ * (distance matching), so the planted foot moves exactly with the ground and both cycles stay in sync.
+ */
+function buildGaitBlendAnimator(
+  slot: GlbTargetSlot,
+  mixer: THREE.AnimationMixer,
+  clips: THREE.AnimationClip[],
+  idleClip: THREE.AnimationClip | null,
+  gait: ProceduralGaitSet,
+  worldScale: number
+): CustomGlbAnimator {
+  const walkAction = mixer.clipAction(gait.walk.clip);
+  const jogAction = mixer.clipAction(gait.jog.clip);
+  const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
+
+  for (const action of [walkAction, jogAction]) {
+    action.play();
+    action.paused = true;
+    action.setEffectiveWeight(0);
+  }
+  idleAction?.play().setEffectiveWeight(1);
+
+  const walkDur = gait.walk.clip.duration;
+  const jogDur = gait.jog.clip.duration;
+  const walkStride = gait.walk.strideLength * worldScale;
+  const jogStride = gait.jog.strideLength * worldScale;
+  const walkRefSpeed = walkStride / walkDur;
+  const jogRefSpeed = jogStride / jogDur;
+  const blendLo = walkRefSpeed * 1.2;
+  const blendHi = Math.max(blendLo + 0.1, jogRefSpeed * 0.9);
+  // Never let the legs crawl in slow motion while the blend is still fading in (UE play-rate clamp).
+  const minCadence = 0.62 / walkDur;
+
+  let phase = 0;
+  let moveWeight = 0;
+  let jogWeight = 0;
+  let footstepPending = false;
+  let oneShot: THREE.AnimationAction | null = null;
+  let oneShotWeight = 0;
+  let oneShotTarget = 0;
+
+  mixer.addEventListener('finished', (e: { action?: THREE.AnimationAction }) => {
+    if (oneShot && e.action === oneShot) oneShotTarget = 0;
+  });
+
+  return {
+    slot,
+    hasWalkAnimation: true,
+    consumeFootstep: () => {
+      const pending = footstepPending;
+      footstepPending = false;
+      return pending;
+    },
+    playOneShot: (clipPattern: RegExp) => {
+      const target = clips.find((c) => clipPattern.test(c.name));
+      if (!target) return false;
+      if (oneShot) oneShot.stop();
+      oneShot = mixer.clipAction(target);
+      oneShot.setLoop(THREE.LoopOnce, 1);
+      oneShot.clampWhenFinished = true;
+      oneShot.reset().play();
+      oneShotTarget = 1;
+      return true;
+    },
+    update: (dt: number, isMoving: boolean, actualSpeed = 0) => {
+      const speed = Math.max(0, actualSpeed);
+
+      const moveRate = isMoving ? 10 : 7.5;
+      moveWeight += ((isMoving ? 1 : 0) - moveWeight) * (1 - Math.exp(-moveRate * dt));
+      if (!isMoving && moveWeight < 0.002) moveWeight = 0;
+
+      const t = THREE.MathUtils.clamp((speed - blendLo) / (blendHi - blendLo), 0, 1);
+      const jogTarget = t * t * (3 - 2 * t);
+      jogWeight += (jogTarget - jogWeight) * (1 - Math.exp(-7 * dt));
+
+      if (moveWeight > 0) {
+        const stride = walkStride + (jogStride - walkStride) * jogWeight;
+        let cadence = speed / stride;
+        if (isMoving) cadence = Math.max(cadence, minCadence);
+        const prevPhase = phase;
+        phase = (phase + cadence * dt) % 1;
+        const crossedHalf = prevPhase < 0.5 && phase >= 0.5;
+        const wrapped = phase < prevPhase;
+        if ((crossedHalf || wrapped) && moveWeight > 0.4 && speed > 0.2) {
+          footstepPending = true;
+        }
+      } else {
+        // Restart from a left heel strike so the next start always steps off naturally.
+        phase = 0;
+      }
+
+      walkAction.time = phase * walkDur;
+      jogAction.time = phase * jogDur;
+
+      oneShotWeight += (oneShotTarget - oneShotWeight) * (1 - Math.exp(-10 * dt));
+      if (oneShot && oneShotTarget === 0 && oneShotWeight < 0.01) {
+        oneShot.stop();
+        oneShot = null;
+        oneShotWeight = 0;
+      }
+      oneShot?.setEffectiveWeight(oneShotWeight);
+
+      const base = 1 - oneShotWeight;
+      idleAction?.setEffectiveWeight((1 - moveWeight) * base);
+      walkAction.setEffectiveWeight(moveWeight * (1 - jogWeight) * base);
+      jogAction.setEffectiveWeight(moveWeight * jogWeight * base);
+
+      mixer.update(dt);
+    },
+  };
+}
+
 function buildAnimator(
   slot: GlbTargetSlot,
   cloned: THREE.Group,
   rawClips: THREE.AnimationClip[],
   lockRootMotion: boolean,
-  animationMode: GlbAnimationMode
+  animationMode: GlbAnimationMode,
+  gait: ProceduralGaitSet | null = null,
+  worldScale = 1
 ): CustomGlbAnimator | undefined {
-  if (rawClips.length === 0) return undefined;
+  if (rawClips.length === 0 && !gait) return undefined;
 
   const clips = lockRootMotion
     ? rawClips.map((c) => createInPlaceClip(c, cloned))
@@ -371,6 +500,11 @@ function buildAnimator(
 
   const idleClip =
     clips.find((c) => /idle|stand|breath|wait|rest|stoi|fold_arms/i.test(c.name)) ?? null;
+
+  if (gait && slot === 'player' && animationMode === 'auto') {
+    return buildGaitBlendAnimator(slot, mixer, clips, idleClip, gait, worldScale);
+  }
+  if (clips.length === 0) return undefined;
   const runClip =
     clips.find((c) => /\brun\b|sprint|bieg/i.test(c.name)) ?? null;
   const walkClip =
@@ -634,6 +768,18 @@ export async function registerCustomGlbFromBuffer(
   template.add(gltf.scene);
 
   const anims = gltf.animations ?? [];
+
+  const wantsGait = options.proceduralGait ?? slot === 'player';
+  let gait: ProceduralGaitSet | null = null;
+  if (wantsGait) {
+    try {
+      gait = buildProceduralGaitSet(template);
+    } catch (err) {
+      console.warn(`[customGlbRegistry] Procedural gait skipped for „${fileName}”:`, err);
+      gait = null;
+    }
+  }
+
   const entry: StoredCustomGlbEntry = {
     slot,
     fileId,
@@ -646,15 +792,17 @@ export async function registerCustomGlbFromBuffer(
     hasAnimations: anims.length > 0,
     animationCount: anims.length,
     animationNames: anims.map((c, idx) => c.name || `Klip ${idx + 1}`),
+    hasProceduralGait: gait !== null,
     loadedAt: Date.now(),
     template,
     animations: anims,
+    gait,
   };
 
   slotEntries.set(slot, entry);
   bumpVersion();
 
-  const { template: _t, animations: _a, ...summary } = entry;
+  const { template: _t, animations: _a, gait: _g, ...summary } = entry;
   return summary;
 }
 
@@ -849,7 +997,9 @@ export function instantiateCustomGlb(
     cloned,
     entry.animations,
     entry.lockRootMotion,
-    entry.animationMode
+    entry.animationMode,
+    entry.gait,
+    scaleFactor
   );
 
   const finalWidth = Math.max(rawSize.x * scaleFactor, rawSize.z * scaleFactor, 0.5);
