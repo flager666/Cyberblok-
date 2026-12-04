@@ -8,7 +8,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ### 2026-12-04 — Rebalans mechaniki RPG
 - **Skala trudności (`src/game/script.ts`, `src/game/rules.ts`):** Akt I obniżony do 8–9, Akt II bez zmian, kluczowe testy Aktów III–V podniesione do 11–13 (m.in. `flager_bluff` 13, `server_coolant`/`kevlar_routing_trace`/`dualsign_analysis` 12, `last_cig_farewell` 12); trudniejsze opcje streamu (10–11).
-- **Nowe pasywki:** 4× SKRYPTY (anomalia routera, logi Kondzia, dysk Fifiego, routing WITEK-OMEGA) i 3× ANTY-JULEK (manipulacje Flagera).
+- **Nowe pasywki:** 4× SKRYPTY (anomalia routera, logi Kondzia, dysk Fifiego, routing WITEK-OMEGA) i 3× ANTY-JULEK przy twardych tekstach Flagera — zgodnie z opowiadaniem ANTY-JULEK to „rozumiem, czemu tak gada, i nie pękam”, a nie bunt przeciw mentorowi; w Akcie IV Fagatka sam pionizuje Flagera.
 - **Zakończenia:** „Nowy Architekt” wymaga AUTONOMIA 6 + Czerwonego Testu ANTY-JULEK (11); „Symbioza” wymaga Czerwonego Testu SKRYPTY (11). Porażka zamyka daną ścieżkę, „Cisza Radiowa” zostaje zawsze dostępna.
 - **Lag łącza:** PING ≥ 120 ms → −1, ≥ 180 ms → −2 do testów aktywnych (także w pojedynkach streamowych).
 - **Wycieńczenie:** HEP < 60% → −1 LUTOWNICA i ruch ×0.88.
@@ -59,7 +59,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ### 2026-12-03 — Niema cutscenka prologu 3D
 - **Prolog (`src/components/PrologueCutscene.tsx`, `src/three/prologueScene.ts`, `src/game/audio.ts`, `src/App.tsx`, `src/game/types.ts`):**
-  - Dodano stan `'prologue'` po kreacji postaci: 7 ujęć 3D (deszczowy CyberBlok 4 → korytarz Level -2 → Kapsuła 4A → Fagatka leżąca na łóżku → czerwony błysk w oku z poświatą i wstrząsem → pobudka i przejście do `act1_intro_1`).
+  - Dodano stan `'prologue'` po kreacji postaci: 7 ujęć 3D (deszczowy CyberBlok 4 → korytarz Level -2 → Kapsuła 4A → Fagatka leżący na łóżku → czerwony błysk w oku z poświatą i wstrząsem → pobudka i przejście do `act1_intro_1`).
   - Dodano dedykowaną ścieżkę audio prologu oraz możliwość pominięcia (`Skip` / `Esc` / `Spacja` / `Pad B`).
 
 ### 2026-12-03 — Model Myszki Melci i animacja kopnięcia

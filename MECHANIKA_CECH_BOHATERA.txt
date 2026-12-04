@@ -156,8 +156,8 @@ B. TESTY PASYWNE (Passive Checks)
      kłamstwo, Lutownica słyszy zimne luty) i często odblokowują nowe informacje.
    - SKRYPTY mają pasywki przy terminalach i logach WITEK-OMEGA (anomalia
      routera, logi Kondzia, deszyfracja dysku Fifiego, tablica routingu w Akcie IV);
-     ANTY-JULEK — przy manipulacjach Flagera (groźba z kiblem, „ludzie to
-     debile”, kryzys farmy w Akcie IV).
+     ANTY-JULEK — przy twardych tekstach Flagera (groźba z kiblem, „ludzie to
+     debile”, kryzys farmy w Akcie IV): nie bunt, tylko „nie pękam i wstaję”.
 
 C. TWARDE WYMAGANIA CECHY (Hard Stat Requirements)
    - Niektóre opcje dialogowe wymagają minimalnego poziomu konkretnej cechy
