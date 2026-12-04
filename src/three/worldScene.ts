@@ -10,6 +10,11 @@ import {
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
 import { buildPropModel, createContactShadow, type BuiltProp } from './models';
 import type { TextureBank } from './textures';
+import {
+  addInteriorTppEnclosure,
+  addStreetTppBackdrop,
+  collectLightBeamMaterials,
+} from './tppDetail';
 
 export interface BuiltWorldScene {
   root: THREE.Group;
@@ -32,6 +37,10 @@ export interface BuiltWorldScene {
   }>;
   wallRotors?: THREE.Object3D[];
   animators?: CustomGlbAnimator[];
+  /** Shown only with the TPP chase camera (closed rooms, ceiling, street facades). */
+  tppOnly: THREE.Object3D[];
+  /** Additive light-cone materials with their authored opacity (dimmed in TPP). */
+  lightBeams: Array<{ material: THREE.MeshBasicMaterial; baseOpacity: number }>;
   dispose: () => void;
 }
 
@@ -1383,7 +1392,24 @@ export function buildPhysicalWorld3D(
   //    (already-styled interactables & wet asphalt PBR surfaces are automatically respected)
   applyToonAndOutlines(root, tex.toonGradient, 'architecture');
 
+  // 8. TPP-only detail, added after the cel pass so it gets no ISO outlines
+  const lightBeams = collectLightBeamMaterials(root);
+  const tppOnly: THREE.Object3D[] = [];
+  if (isStreet) {
+    tppOnly.push(...addStreetTppBackdrop(root, map, tex, isSoftwareGl).tppOnly);
+  } else if (!isAlley) {
+    const isCutawayWall = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return false;
+      const innerPillar = isServerRoom && x > 0 && x < map.cols - 1 && y > 0 && y < map.rows - 1;
+      return !innerPillar && (y > lastMainFloorRow || x === 0);
+    };
+    const accent = map.id === 'basement' ? 0xf59e0b : map.id === 'shed' ? 0xfb923c : 0x38bdf8;
+    tppOnly.push(...addInteriorTppEnclosure(root, map, tex, isCutawayWall, accent).tppOnly);
+  }
+
   return {
+    tppOnly,
+    lightBeams,
     root,
     hitProxies,
     propsById,

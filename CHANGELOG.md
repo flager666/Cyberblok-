@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Lokacje dopracowane pod kamerę TPP
+- **Nowy moduł `src/three/tppDetail.ts`:** geometria widoczna tylko w TPP (widok ISO bez zmian, przełączanie w `TopDown3DViewport.tsx` przez `tppOnly`).
+- **Kapsuła, korytarz, piwnica, serwerownia, szopa:** ściany ucięte w ISO (południowa i zachodnia) są w TPP domknięte panelami z cokołem, korytem kablowym i paskiem LED w kolorze lokacji; wyjścia poza mapę mają ciemny otwór z nadprożem i zielonym znakiem WYJŚCIE; dochodzą sufit (2,6 m) i belki stropowe co 3 pola. Bez pustki za postacią i nad nią.
+- **Ulica:** za barierkami południowymi stoi rząd kamienic z oświetlonymi oknami, witrynami i neonami (KEBAB 24/7, LOMBARD, VAPE·CBD, SERWIS GSM, ŻABKA-X, rolety), dachowymi listwami neonowymi i markizami; na końcach jezdni są bloki (PACZKI, BAR MLECZNY), a dalej przeciwległy chodnik z latarniami co 6 pól.
+- **Snopy światła:** addytywne stożki lamp świecą w TPP z 22% jasności, więc nie zasłaniają już widoku mlecznymi klinami z bliska.
+
 ### 2026-12-04 — Interfejs dopasowany do telefonów
 - **Warianty CSS (`src/index.css`, `src/App.tsx`):** `touch:` (klasa `touch-ui` na `<html>`, gdy włączone sterowanie dotykowe) i `phone-land:` (telefon w poziomie, wysokość ≤ 540 px). Desktop bez zmian.
 - **Karta postaci (`src/components/InventoryDrawer.tsx`):** na telefonie pełny ekran z marginesami pod notch, zwarty nagłówek z przyciskiem ✕ (44 px), zakładki „Postać / Ekwipunek / Dziennik” z licznikami, podsumowanie z PING / Kredyty / Autonomia / **HEP** (na czerwono przy lagu ≥ 120 ms i HEP < 60%), przyciski „+1” 44×44 px; w poziomie podsumowanie w jednym rzędzie, a cechy, ekwipunek i dziennik w dwóch kolumnach.

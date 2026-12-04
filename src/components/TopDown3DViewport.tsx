@@ -1107,6 +1107,13 @@ export function TopDown3DViewport({
         camera.lookAt(camTarget);
       }
 
+      // TPP-only room closure / street facades and dimmer light cones; ISO keeps the diorama look
+      if (builtWorld && builtWorld.root.userData.tppApplied !== isTpp) {
+        builtWorld.root.userData.tppApplied = isTpp;
+        for (const o of builtWorld.tppOnly) o.visible = isTpp;
+        for (const b of builtWorld.lightBeams) b.material.opacity = b.baseOpacity * (isTpp ? 0.22 : 1);
+      }
+
       if (!contextLost && !document.hidden) {
         if (isSoftwareGl) {
           renderer.render(scene, camera);
