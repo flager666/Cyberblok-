@@ -6,8 +6,3 @@ coverage/
 *.log
 .env*
 !.env.example
-.aistudio/
-.playwright-cli/
-public/assets/aistudio/
-public/cyberblok-4-projekt.zip
-

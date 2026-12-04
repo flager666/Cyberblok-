@@ -1,3 +1,5 @@
+import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, getBrightness, setBrightness, subscribeBrightness } from '../game/display';
+import { useEffect, useState } from 'react';
 import { useGamepadStatus } from '../game/gamepad';
 import { MAPS } from '../game/maps';
 import {
@@ -14,10 +16,8 @@ interface HudOverlayProps {
   state: GameState;
   touchControlsEnabled: boolean;
   narratorEnabled: boolean;
-  isFullscreen: boolean;
   onToggleTouchControls: () => void;
   onToggleNarrator: () => void;
-  onToggleFullscreen: () => void;
   onToggleInventory: () => void;
   onOpenSaveSlots: () => void;
   onOpenDriveModels: () => void;
@@ -38,10 +38,8 @@ export function HudOverlay({
   state,
   touchControlsEnabled,
   narratorEnabled,
-  isFullscreen,
   onToggleTouchControls,
   onToggleNarrator,
-  onToggleFullscreen,
   onToggleInventory,
   onOpenSaveSlots,
   onOpenDriveModels,
@@ -49,6 +47,10 @@ export function HudOverlay({
   onPause,
   onRestart,
 }: HudOverlayProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [objectiveExpanded, setObjectiveExpanded] = useState(false);
+  const [brightness, setBrightnessState] = useState(getBrightness);
+  useEffect(() => subscribeBrightness(setBrightnessState), []);
   const gamepad = useGamepadStatus();
   const objective =
     state.mode === 'cyberspace'
@@ -70,11 +72,22 @@ export function HudOverlay({
             : 'Level -1';
 
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 md:p-4">
-      {/* Top Perimeter HUD: 2 compact corner clusters keeping center clear */}
+    <div
+      className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between md:p-4"
+      style={{
+        paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.625rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.625rem, env(safe-area-inset-right))',
+      }}
+    >
+      {/* Top Perimeter HUD: compact smartphone header + full desktop corner clusters */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Act, Location & Live Objective */}
-        <div className="pointer-events-auto flex-1 min-w-0 bg-[#0b0f15]/92 border border-slate-700/80 px-3 py-2 sm:px-3.5 sm:py-2.5 max-w-md shadow-lg">
+        <div
+          onClick={() => setObjectiveExpanded((prev) => !prev)}
+          className={`pointer-events-auto ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} flex-1 min-w-0 bg-[#0b0f15]/90 border border-slate-700/80 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 max-w-md shadow-lg cursor-pointer md:cursor-default`}
+        >
           <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono text-[#38bdf8] tracking-wider truncate">
             <span className="shrink-0">{ACT_TITLES[state.act]}</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
@@ -94,26 +107,46 @@ export function HudOverlay({
               </>
             )}
           </div>
-          <div className="text-xs sm:text-sm font-medium text-slate-100 mt-0.5 leading-snug">
+          <div
+            className={`text-[11px] sm:text-sm font-medium text-slate-100 mt-0.5 leading-snug ${
+              objectiveExpanded ? '' : 'line-clamp-2 md:line-clamp-none'
+            }`}
+          >
             {objective}
           </div>
-          <div className="mt-1 flex md:hidden items-center flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
+          <div className="mt-1 flex md:hidden items-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums">
             <span className="text-[#38bdf8] font-semibold">POZ {xpProgress.level}</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-amber-400 font-semibold">
               {state.stats.kredyty.toLocaleString('pl-PL')} K
             </span>
             <span aria-hidden="true" className="text-slate-600">·</span>
-            {CORE_STATS_ORDER.map((k) => (
-              <span key={k} style={{ color: CORE_STATS_META[k].colorHex }}>
-                {CORE_STATS_META[k].short} {state.stats[k]}
-              </span>
-            ))}
+            <span
+              className={`font-semibold ${
+                hepPercent > 100
+                  ? 'text-fuchsia-300'
+                  : state.flags.melciSlapped || state.flags.hepDamage > 0
+                    ? 'text-rose-400'
+                    : 'text-cyan-300'
+              }`}
+            >
+              HEP {hepPercent}%
+            </span>
+            {objectiveExpanded && (
+              <>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                {CORE_STATS_ORDER.map((k) => (
+                  <span key={k} style={{ color: CORE_STATS_META[k].colorHex }}>
+                    {CORE_STATS_META[k].short} {state.stats[k]}
+                  </span>
+                ))}
+              </>
+            )}
           </div>
-          {/* Mobile hairline XP bar integrated inside Top-Left card (0 extra HUD chrome height) */}
+          {/* Mobile hairline XP bar integrated inside Top-Left card */}
           <div
             data-testid="hud-xp-bar-mobile"
-            className="mt-1.5 md:hidden"
+            className="mt-1 md:hidden"
             title={`Poziom ${xpProgress.level}: ${xpProgress.xpInLevel} / ${xpProgress.xpForNextLevel} XP`}
           >
             <div className="h-1 w-full bg-slate-900 overflow-hidden">
@@ -130,40 +163,47 @@ export function HudOverlay({
             state.flags.biologicalReset ||
             state.flags.melciSlapped ||
             state.flags.hepDamage > 0) && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] sm:text-[11px] font-mono">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-[11px] font-mono">
               {state.flags.nuggetsyDebuff && (
                 <span className="text-amber-400">
-                  DEBUFF: Przydziałowe Nuggetsy (-20% ruchu)
+                  <span className="md:hidden">NUGGETSY (-20%)</span>
+                  <span className="hidden md:inline">DEBUFF: Przydziałowe Nuggetsy (-20% ruchu)</span>
                 </span>
               )}
               {julkizacja && (
                 <span className="text-red-400">
-                  DEBUFF: Julkizacja
+                  <span className="md:hidden">JULKIZACJA</span>
+                  <span className="hidden md:inline">DEBUFF: Julkizacja</span>
                 </span>
               )}
               {state.flags.hepDamage > 0 && (
                 <span data-testid="debuff-hep-damage" className="text-sky-300">
-                  URAZ / PORAŻENIE (-{state.flags.hepDamage}% HEP)
+                  <span className="md:hidden">-{state.flags.hepDamage}% HEP</span>
+                  <span className="hidden md:inline">URAZ / PORAŻENIE (-{state.flags.hepDamage}% HEP)</span>
                 </span>
               )}
               {state.flags.biologicalReset && (
                 <span data-testid="perk-biological-reset" className="text-fuchsia-300">
-                  PERK: Reset Biologiczny (+15% HEP · +1 Tarcza)
+                  <span className="md:hidden">RESET BIO (+15%)</span>
+                  <span className="hidden md:inline">PERK: Reset Biologiczny (+15% HEP · +1 Tarcza)</span>
                 </span>
               )}
               {state.flags.melciSlapped && !state.flags.biologicalReset && (
                 <span data-testid="debuff-melci-slap" className="text-rose-400">
-                  TRAUMA: Liść pod latarnią (-15% HEP)
+                  <span className="md:hidden">LIŚĆ (-15% HEP)</span>
+                  <span className="hidden md:inline">TRAUMA: Liść pod latarnią (-15% HEP)</span>
                 </span>
               )}
               {state.flags.pionizedFlager && (
                 <span className="text-emerald-400">
-                  PERK: Uczeń Przerósł Mistrza
+                  <span className="md:hidden">PIONIZACJA</span>
+                  <span className="hidden md:inline">PERK: Uczeń Przerósł Mistrza</span>
                 </span>
               )}
               {state.flags.serverCooled && (
                 <span className="text-cyan-300">
-                  SERWER: Krio-Chłodzenie
+                  <span className="md:hidden">KRIO-SERWER</span>
+                  <span className="hidden md:inline">SERWER: Krio-Chłodzenie</span>
                 </span>
               )}
             </div>
@@ -171,9 +211,9 @@ export function HudOverlay({
         </div>
 
         {/* Top-Right: Core 5 RPG Stats + Credits/Ping + Compact XP Strip + Utility Buttons */}
-        <div className="pointer-events-auto shrink-0 flex flex-col items-end gap-1.5">
-          <div className="flex items-start gap-2">
-            <div className="bg-[#0b0f15]/92 border border-slate-700/80 px-3 py-2 shadow-lg hidden md:flex flex-col gap-1.5">
+        <div className="pointer-events-auto shrink-0 ml-auto flex flex-col items-end gap-1.5 relative">
+          <div className="flex items-start gap-1.5 sm:gap-2">
+            <div className={`bg-[#0b0f15]/92 border border-slate-700/80 px-3 py-2 shadow-lg ${touchControlsEnabled ? 'hidden' : 'hidden md:flex'} flex-col gap-1.5`}>
               <div className="flex items-center gap-3.5">
                 <div>
                   <div className="text-[10px] font-mono text-slate-400 tracking-wider">
@@ -244,14 +284,40 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onToggleInventory();
               }}
-              className="h-9 sm:h-10 px-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 font-mono text-xs font-bold tabular-nums cursor-pointer whitespace-nowrap"
+              className={`${touchControlsEnabled ? 'hidden' : 'hidden md:block'} h-9 sm:h-10 px-2 sm:px-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 font-mono text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer whitespace-nowrap`}
             >
-              +{state.skillPoints} PKT [I]
+              +{state.skillPoints} PKT
             </button>
           )}
 
-          {/* Utility Icon Buttons (Touch, Character/Inventory [I], Save Slots [F5/F9], Drive 3D, Narrator [N], Mute [M], Fullscreen [F], Pause [P], Restart [R]) */}
-          <div className="grid grid-cols-5 sm:flex items-center gap-1.5">
+          {/* Smartphone Compact Toolbar (< md): Inventory, Pause, and Collapsible Menu */}
+          <div className={`${touchControlsEnabled ? 'flex' : 'flex md:hidden'} items-center gap-1.5`}>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="hud-mobile-menu-btn"
+              aria-expanded={mobileMenuOpen}
+              aria-label="Więcej opcji HUD"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMobileMenuOpen((prev) => !prev);
+              }}
+              className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${
+                mobileMenuOpen
+                  ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#7dd3fc]'
+                  : 'bg-[#0b0f15]/92 border-slate-700 text-slate-200'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Desktop / Tablet Full Utility Icon Buttons (>= md) */}
+          <div className={`${touchControlsEnabled ? 'hidden' : 'hidden md:flex'} items-center gap-1.5`}>
             <button
               type="button"
               tabIndex={-1}
@@ -271,13 +337,13 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onToggleTouchControls();
               }}
-              className={`w-9 h-9 sm:w-10 sm:h-10 border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 border flex items-center justify-center cursor-pointer transition-colors ${
                 touchControlsEnabled
                   ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#7dd3fc] shadow-[0_0_12px_rgba(56,189,248,0.28)]'
                   : 'bg-[#0b0f15]/92 hover:bg-[#17212e] border-slate-700 text-slate-300'
               }`}
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="7" y="3" width="10" height="18" rx="1.5" />
                 <circle cx="12" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
               </svg>
@@ -292,9 +358,9 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onToggleInventory();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="4" y="6" width="16" height="14" />
                 <path d="M9 6V4h6v2M9 12h6" />
               </svg>
@@ -309,9 +375,9 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onOpenSaveSlots();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M5 4h11l3 3v13H5V4z" />
                 <path d="M8 4v5h7V4" />
                 <rect x="8" y="13" width="8" height="7" />
@@ -327,9 +393,9 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onOpenDriveModels();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-[#38bdf8]/70 text-[#7dd3fc] flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-[#38bdf8]/70 text-[#7dd3fc] flex items-center justify-center cursor-pointer transition-colors"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M12 3L4 7.5v9L12 21l8-4.5v-9L12 3z" />
                 <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
               </svg>
@@ -353,13 +419,13 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onToggleNarrator();
               }}
-              className={`w-9 h-9 sm:w-10 sm:h-10 border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 border flex items-center justify-center cursor-pointer transition-colors ${
                 narratorEnabled
                   ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#7dd3fc] shadow-[0_0_12px_rgba(56,189,248,0.28)]'
                   : 'bg-[#0b0f15]/92 hover:bg-[#17212e] border-slate-700 text-slate-400'
               }`}
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <rect x="9" y="3" width="6" height="11" rx="3" />
                 <path d="M5 11a7 7 0 0 0 14 0" />
                 <path d="M12 18v3M8.5 21h7" />
@@ -375,44 +441,17 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onToggleMute();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
             >
               {state.muted ? (
-                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                   <path d="M11 5L6 9H3v6h3l5 4V5z" />
                   <path d="M16 9l5 6M21 9l-5 6" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                   <path d="M11 5L6 9H3v6h3l5 4V5z" />
                   <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
-                </svg>
-              )}
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-testid="hud-fullscreen-btn"
-              aria-pressed={isFullscreen}
-              aria-label={isFullscreen ? 'Wyjdź z pełnego ekranu [F]' : 'Pełny ekran [F]'}
-              title={isFullscreen ? 'Wyjdź z pełnego ekranu [F]' : 'Pełny ekran [F]'}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onToggleFullscreen();
-              }}
-              className={`w-9 h-9 sm:w-10 sm:h-10 border flex items-center justify-center cursor-pointer transition-colors ${
-                isFullscreen
-                  ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#7dd3fc] shadow-[0_0_12px_rgba(56,189,248,0.28)]'
-                  : 'bg-[#0b0f15]/92 hover:bg-[#17212e] border-slate-700 text-slate-200'
-              }`}
-            >
-              {isFullscreen ? (
-                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
                 </svg>
               )}
             </button>
@@ -425,9 +464,9 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onPause();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="6" y="5" width="4" height="14" />
                 <rect x="14" y="5" width="4" height="14" />
               </svg>
@@ -441,15 +480,146 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 onRestart();
               }}
-              className="w-9 h-9 sm:w-10 sm:h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
+              className="w-10 h-10 bg-[#0b0f15]/92 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors"
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
                 <path d="M4 12a8 8 0 1 1 2.3 5.6" />
                 <path d="M4 17v-5h5" />
               </svg>
             </button>
           </div>
           </div>
+
+          {/* Collapsible Smartphone Utility Dropdown (< md) */}
+          {mobileMenuOpen && (
+            <div className={`${touchControlsEnabled ? '' : 'md:hidden'} mt-1 w-60 max-h-[75vh] overflow-y-auto bg-[#0b0f15]/96 border border-slate-700/90 shadow-xl p-1.5 flex flex-col gap-1 text-xs font-mono`}>
+              <div className="px-2.5 py-1.5 border-b border-slate-800 text-[11px]">
+                <div className="text-[#38bdf8] truncate">
+                  {ACT_TITLES[state.act]} · {state.mode === 'cyberspace' ? 'CYBERPRZESTRZEŃ' : mapDef.title}
+                </div>
+                <div className="text-slate-100 mt-0.5 leading-snug">{objective}</div>
+                <div className="mt-1 flex flex-wrap gap-x-2 tabular-nums">
+                  <span className="text-[#38bdf8]">POZ {xpProgress.level}</span>
+                  <span className="text-amber-400">{state.stats.kredyty.toLocaleString('pl-PL')} K</span>
+                  <span className="text-emerald-400">HEP {hepPercent}%</span>
+                  <span className="text-slate-400">XP {xpProgress.xpInLevel}/{xpProgress.xpForNextLevel}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-testid="hud-inventory-btn-mobile"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleInventory();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Ekwipunek / Postać</span>
+                <span className={state.skillPoints > 0 ? 'text-amber-300' : 'text-slate-500'}>
+                  {state.skillPoints > 0 ? `+${state.skillPoints} PKT` : 'I'}
+                </span>
+              </button>
+              <div className="px-2.5 py-2 text-slate-200" data-testid="hud-brightness">
+                <div className="flex items-center justify-between mb-1">
+                  <span>Jasność</span>
+                  <span className="text-slate-400 tabular-nums">{Math.round(brightness * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Jasność obrazu"
+                  min={BRIGHTNESS_MIN}
+                  max={BRIGHTNESS_MAX}
+                  step={0.05}
+                  value={brightness}
+                  onChange={(e) => setBrightness(parseFloat(e.target.value))}
+                  className="w-full accent-sky-400"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onPause();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Pauza</span>
+                <span className="text-slate-500">P</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenSaveSlots();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Zapisz / Wczytaj</span>
+                <span className="text-slate-500">F5</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenDriveModels();
+                }}
+                className="w-full px-2.5 py-2 text-left text-[#7dd3fc] active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Modele 3D (.glb)</span>
+                <span className="text-sky-400">3D</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleTouchControls();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Sterowanie dotyk.</span>
+                <span className={touchControlsEnabled ? 'text-emerald-400' : 'text-slate-500'}>
+                  {touchControlsEnabled ? 'WŁ' : 'WYŁ'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleNarrator();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Lektor AI</span>
+                <span className={narratorEnabled ? 'text-emerald-400' : 'text-slate-500'}>
+                  {narratorEnabled ? 'WŁ' : 'WYŁ'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleMute();
+                }}
+                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>Dźwięk</span>
+                <span className={state.muted ? 'text-rose-400' : 'text-emerald-400'}>
+                  {state.muted ? 'CISZA' : 'WŁ'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onRestart();
+                }}
+                className="w-full px-2.5 py-2 text-left text-rose-300 active:bg-[#2a1218] border-t border-slate-800 mt-0.5 pt-2 flex items-center justify-between"
+              >
+                <span>Restart gry</span>
+                <span className="text-rose-500">↺</span>
+              </button>
+            </div>
+          )}
 
           {/* Non-blocking live +XP feedback indicator beneath top-right HUD */}
           {state.lastXpEvent && (
@@ -458,7 +628,7 @@ export function HudOverlay({
               data-testid="hud-xp-popup"
               role="status"
               aria-live="polite"
-              className={`pointer-events-none px-3 py-1 bg-[#09121c]/95 border text-xs font-mono tabular-nums shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
+              className={`pointer-events-none ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} px-2.5 py-1 sm:px-3 bg-[#09121c]/95 border text-[11px] sm:text-xs font-mono tabular-nums shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
                 state.lastXpEvent.leveledUp
                   ? 'border-amber-400 text-amber-300'
                   : 'border-[#38bdf8]/75 text-[#7dd3fc]'
@@ -480,12 +650,12 @@ export function HudOverlay({
         </div>
       </div>
 
-      {/* Bottom-Left Concept Art STATUS Telemetry Box (HEP / ADP / RCE bars + Implant Icon) */}
+      {/* Bottom-Left Concept Art STATUS Telemetry Box (Desktop / Tablet only so smartphones stay uncluttered) */}
       <div className="flex items-end justify-between gap-3">
         {state.mode === 'physical' && !state.activeDialogueId ? (
           <div
             data-testid="concept-status-box"
-            className={`pointer-events-none hidden sm:block bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 w-56 shadow-[0_0_20px_rgba(56,189,248,0.14)] ${
+            className={`pointer-events-none ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 w-56 shadow-[0_0_20px_rgba(56,189,248,0.14)] ${
               touchControlsEnabled ? 'mb-36' : ''
             }`}
           >
@@ -589,11 +759,15 @@ export function HudOverlay({
           <div />
         )}
 
-        {/* Live Toast Notification (non-blocking, above dialogue zone) */}
+        {/* Live Toast Notification (non-blocking, lifted above touch controls on smartphones) */}
         {state.toast && (
-          <div className="self-center mb-2 pointer-events-none">
+          <div
+            className={`self-center pointer-events-none max-w-[90vw] ${
+              touchControlsEnabled ? 'mb-28 sm:mb-32' : 'mb-2'
+            }`}
+          >
             <div
-              className={`px-4 py-2 text-xs font-mono border shadow-lg ${
+              className={`px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-mono border shadow-lg text-center ${
                 state.toast.tone === 'credit'
                   ? 'bg-[#12160f]/95 border-amber-500/70 text-amber-300'
                   : state.toast.tone === 'rust'

@@ -12,12 +12,21 @@ export type GlbTargetSlot =
   | 'inpost_locker'
   | 'npc_melci'
   | 'npc'
+  | 'hologram'
   | 'terminal'
   | 'vending'
   | 'cyber_goat'
   | 'streetlamp'
   | 'router'
-  | 'bed';
+  | 'bed'
+  | 'camera'
+  | 'vent_stash'
+  | 'door'
+  | 'crypto_miner'
+  | 'ewaste_pile'
+  | 'street_junction'
+  | 'shed_door'
+  | 'kartofel_scrap';
 
 export type GlbAnimationMode = 'auto' | 'loop' | 'paused';
 
@@ -73,6 +82,13 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     celMode: 'character',
   },
   {
+    slot: 'hologram',
+    label: 'Hologram Kondzia',
+    locationHint: 'Kapsuła 4A / Serwerownia',
+    defaultHeight: 1.58,
+    celMode: 'character',
+  },
+  {
     slot: 'terminal',
     label: 'Terminal CRT Fagatki',
     locationHint: 'Kapsuła 4A',
@@ -82,7 +98,7 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
   {
     slot: 'vending',
     label: 'Automat z Nuggetsami',
-    locationHint: 'Korytarz CyberBloku',
+    locationHint: 'Korytarz CyberBloku / Ulica',
     defaultHeight: 1.98,
     celMode: 'prop',
   },
@@ -111,7 +127,63 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     slot: 'bed',
     label: 'Koja / Łóżko',
     locationHint: 'Kapsuła 4A',
+    defaultHeight: 1.45,
+    celMode: 'prop',
+  },
+  {
+    slot: 'camera',
+    label: 'Kamera do Transmisji',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 1.22,
+    celMode: 'prop',
+  },
+  {
+    slot: 'vent_stash',
+    label: 'Kratka Wentylacyjna (Schowek)',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 0.72,
+    celMode: 'prop',
+  },
+  {
+    slot: 'door',
+    label: 'Drzwi Żelazne',
+    locationHint: 'Kapsuła / Korytarz / Piwnica / Ulica',
+    defaultHeight: 2.15,
+    celMode: 'prop',
+  },
+  {
+    slot: 'crypto_miner',
+    label: 'Nielegalna Koparka Krypto',
+    locationHint: 'Piwnica Techniczna',
+    defaultHeight: 1.15,
+    celMode: 'prop',
+  },
+  {
+    slot: 'ewaste_pile',
+    label: 'Worki z e-odpadami',
+    locationHint: 'Ulica przed CyberBlokiem 4',
     defaultHeight: 0.95,
+    celMode: 'prop',
+  },
+  {
+    slot: 'street_junction',
+    label: 'Uszkodzona Skrzynka Sieciowa',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 1.45,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shed_door',
+    label: 'Blaszana Szopa',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 2.35,
+    celMode: 'prop',
+  },
+  {
+    slot: 'kartofel_scrap',
+    label: 'Bio-Pendrive Kartofel-Bank (e-odpady)',
+    locationHint: 'Piwnica Techniczna',
+    defaultHeight: 0.58,
     celMode: 'prop',
   },
 ];
@@ -145,7 +217,9 @@ interface StoredCustomGlbEntry extends CustomGlbSlotSummary {
 }
 
 export interface CustomGlbAnimator {
-  update: (dt: number, isMoving: boolean) => void;
+  slot?: GlbTargetSlot;
+  update: (dt: number, isMoving: boolean, actualSpeed?: number, isRunning?: boolean) => void;
+  playOneShot?: (clipPattern: RegExp) => boolean;
   hasWalkAnimation: boolean;
 }
 
@@ -296,9 +370,12 @@ function buildAnimator(
   const mixer = new THREE.AnimationMixer(cloned);
 
   const idleClip =
-    clips.find((c) => /idle|stand|breath|wait|rest|stoi/i.test(c.name)) ?? null;
+    clips.find((c) => /idle|stand|breath|wait|rest|stoi|fold_arms/i.test(c.name)) ?? null;
+  const runClip =
+    clips.find((c) => /\brun\b|sprint|bieg/i.test(c.name)) ?? null;
   const walkClip =
-    clips.find((c) => /walk|run|jog|move|stride|chod|bieg/i.test(c.name)) ??
+    clips.find((c) => /walk|jog|move|stride|chod/i.test(c.name)) ??
+    runClip ??
     (clips.length > 1 ? clips.find((c) => c !== idleClip) ?? clips[0] : clips[0]);
 
   const primaryClip = idleClip ?? walkClip ?? clips[0];
@@ -331,38 +408,149 @@ function buildAnimator(
     const loopClip = slot === 'player' ? primaryClip : idleClip ?? clips[0];
     const loopAction = mixer.clipAction(loopClip);
     loopAction.reset().play();
+
+    let activeOneShot: THREE.AnimationAction | null = null;
+    mixer.addEventListener('finished', (e: { action?: THREE.AnimationAction }) => {
+      if (activeOneShot && e.action === activeOneShot) {
+        const finished = activeOneShot;
+        activeOneShot = null;
+        loopAction.enabled = true;
+        loopAction.reset().setEffectiveWeight(1).play();
+        finished.crossFadeTo(loopAction, 0.2, false);
+      }
+    });
+
     return {
+      slot,
       hasWalkAnimation: true,
+      playOneShot: (clipPattern: RegExp) => {
+        const target = clips.find((c) => clipPattern.test(c.name));
+        if (!target) return false;
+        const action = mixer.clipAction(target);
+        const fromAction = activeOneShot ?? loopAction;
+        activeOneShot = action;
+        action.enabled = true;
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = false;
+        action.reset().setEffectiveWeight(1).play();
+        if (fromAction !== action) {
+          fromAction.crossFadeTo(action, 0.12, false);
+        }
+        return true;
+      },
       update: (dt: number) => {
         mixer.update(dt);
       },
     };
   }
 
+  // Reference ground speeds (tiles/s) that correspond to clip timeScale = 1.0
+  // (fagatka.glb walk: 1.54 height, 2.333s clip = 2 full L+R strides ≈ 1.45 tiles/s at 1.0x)
+  const GLB_WALK_REF_SPEED = 1.45;
+  const GLB_RUN_REF_SPEED = 3.15;
+  const computeWalkTimeScale = (actualSpeed?: number) => {
+    const spd = actualSpeed ?? GLB_WALK_REF_SPEED;
+    return THREE.MathUtils.clamp(spd / GLB_WALK_REF_SPEED, 0.45, 1.85);
+  };
+  const computeRunTimeScale = (actualSpeed?: number) => {
+    const spd = actualSpeed ?? GLB_RUN_REF_SPEED;
+    return THREE.MathUtils.clamp(spd / GLB_RUN_REF_SPEED, 0.65, 1.55);
+  };
+
   // 'auto' mode for player character:
-  // Case 1: Model has BOTH separate Idle and Walk/Run clips -> smooth crossfade!
+  // Case 1: Model has separate Idle and Walk (and optional Run) clips -> smooth 3-state crossfade!
   if (idleClip && walkClip && idleClip !== walkClip) {
     const idleAction = mixer.clipAction(idleClip);
     const walkAction = mixer.clipAction(walkClip);
+    const hasDistinctRun = Boolean(runClip && runClip !== walkClip && runClip !== idleClip);
+    const runAction = hasDistinctRun && runClip ? mixer.clipAction(runClip) : null;
+
     idleAction.reset().play();
     walkAction.reset().play();
     idleAction.setEffectiveWeight(1);
     walkAction.setEffectiveWeight(0);
+    if (runAction) {
+      runAction.reset().play();
+      runAction.setEffectiveWeight(0);
+    }
 
-    let activeState: 'idle' | 'walk' = 'idle';
+    type MoveAnimState = 'idle' | 'walk' | 'run';
+    let activeState: MoveAnimState = 'idle';
+    let currentTimeScale = 1.0;
+    let activeOneShot: THREE.AnimationAction | null = null;
+
+    const getActionForState = (st: MoveAnimState): THREE.AnimationAction => {
+      if (st === 'run' && runAction) return runAction;
+      if (st === 'walk') return walkAction;
+      return idleAction;
+    };
+
+    mixer.addEventListener('finished', (e: { action?: THREE.AnimationAction }) => {
+      if (activeOneShot && e.action === activeOneShot) {
+        const finished = activeOneShot;
+        activeOneShot = null;
+        const targetAction = getActionForState(activeState);
+        targetAction.enabled = true;
+        targetAction.reset().setEffectiveWeight(1).play();
+        finished.crossFadeTo(targetAction, 0.2, false);
+      }
+    });
 
     return {
+      slot,
       hasWalkAnimation: true,
-      update: (dt: number, isMoving: boolean) => {
-        const desired: 'idle' | 'walk' = isMoving ? 'walk' : 'idle';
-        if (desired !== activeState) {
-          activeState = desired;
+      playOneShot: (clipPattern: RegExp) => {
+        const target = clips.find((c) => clipPattern.test(c.name));
+        if (!target) return false;
+        const action = mixer.clipAction(target);
+        const fromAction = activeOneShot ?? getActionForState(activeState);
+        activeOneShot = action;
+        action.enabled = true;
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = false;
+        action.reset().setEffectiveWeight(1).play();
+        if (fromAction !== action) {
+          fromAction.crossFadeTo(action, 0.14, false);
+        }
+        return true;
+      },
+      update: (dt: number, isMoving: boolean, actualSpeed?: number, isRunning = false) => {
+        const desired: MoveAnimState = !isMoving
+          ? 'idle'
+          : isRunning && runAction
+            ? 'run'
+            : 'walk';
+
+        if (!activeOneShot) {
           if (desired === 'walk') {
-            walkAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
-            idleAction.crossFadeTo(walkAction, 0.18, false);
+            const targetTs = computeWalkTimeScale(actualSpeed);
+            currentTimeScale += (targetTs - currentTimeScale) * (1 - Math.exp(-12 * dt));
+            walkAction.setEffectiveTimeScale(currentTimeScale);
+          } else if (desired === 'run' && runAction) {
+            const targetTs = computeRunTimeScale(actualSpeed);
+            currentTimeScale += (targetTs - currentTimeScale) * (1 - Math.exp(-12 * dt));
+            runAction.setEffectiveTimeScale(currentTimeScale);
+          }
+        }
+
+        if (desired !== activeState && !activeOneShot) {
+          const prevAction = getActionForState(activeState);
+          const nextAction = getActionForState(desired);
+          activeState = desired;
+
+          if (desired === 'walk') {
+            currentTimeScale = computeWalkTimeScale(actualSpeed);
+            nextAction.enabled = true;
+            nextAction.setEffectiveTimeScale(currentTimeScale).setEffectiveWeight(1);
+            prevAction.crossFadeTo(nextAction, 0.18, false);
+          } else if (desired === 'run') {
+            currentTimeScale = computeRunTimeScale(actualSpeed);
+            nextAction.enabled = true;
+            nextAction.setEffectiveTimeScale(currentTimeScale).setEffectiveWeight(1);
+            prevAction.crossFadeTo(nextAction, 0.2, false);
           } else {
-            idleAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
-            walkAction.crossFadeTo(idleAction, 0.22, false);
+            nextAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
+            prevAction.crossFadeTo(nextAction, 0.22, false);
           }
         }
         mixer.update(dt);
@@ -379,12 +567,16 @@ function buildAnimator(
   mixer.update(0);
 
   let currentWeight = 0;
+  let currentTimeScale = 1.0;
 
   return {
     hasWalkAnimation: true,
-    update: (dt: number, isMoving: boolean) => {
+    update: (dt: number, isMoving: boolean, actualSpeed?: number) => {
       if (isMoving) {
+        const targetTs = computeWalkTimeScale(actualSpeed);
+        currentTimeScale += (targetTs - currentTimeScale) * (1 - Math.exp(-12 * dt));
         walkAction.paused = false;
+        walkAction.setEffectiveTimeScale(currentTimeScale);
         currentWeight = Math.min(1, currentWeight + dt * 10);
         walkAction.setEffectiveWeight(currentWeight);
         mixer.update(dt);
@@ -464,6 +656,64 @@ export async function registerCustomGlbFromBuffer(
 
   const { template: _t, animations: _a, ...summary } = entry;
   return summary;
+}
+
+/**
+ * Retargets/grafts a matching AnimationClip (e.g. `run`) from one registered GLB slot
+ * onto another slot sharing compatible skeleton bone names (e.g. Tripo 2.0 rigs).
+ * Only tracks whose target bone/node exists on the destination skeleton are copied.
+ */
+export function graftAnimationClipBetweenSlots(
+  sourceSlot: GlbTargetSlot,
+  targetSlot: GlbTargetSlot,
+  clipPattern: RegExp
+): boolean {
+  const source = slotEntries.get(sourceSlot);
+  const target = slotEntries.get(targetSlot);
+  if (!source || !target) return false;
+
+  // Skip if target already has a clip matching this pattern
+  if (target.animations.some((c) => clipPattern.test(c.name))) {
+    return false;
+  }
+
+  const srcClip = source.animations.find((c) => clipPattern.test(c.name));
+  if (!srcClip) return false;
+
+  const targetNodeNames = new Set<string>();
+  target.template.traverse((obj) => {
+    if (obj.name) {
+      targetNodeNames.add(obj.name);
+      const sanitized = THREE.PropertyBinding.sanitizeNodeName(obj.name);
+      if (sanitized) targetNodeNames.add(sanitized);
+    }
+  });
+
+  const compatibleTracks = srcClip.tracks
+    .filter((track) => {
+      const dotIdx = track.name.lastIndexOf('.');
+      if (dotIdx <= 0) return false;
+      const rawNode = track.name.slice(0, dotIdx);
+      const shortNode = rawNode.includes('/') ? rawNode.slice(rawNode.lastIndexOf('/') + 1) : rawNode;
+      return (
+        targetNodeNames.has(rawNode) ||
+        targetNodeNames.has(shortNode) ||
+        targetNodeNames.has(THREE.PropertyBinding.sanitizeNodeName(shortNode))
+      );
+    })
+    .map((track) => track.clone());
+
+  if (compatibleTracks.length < 10) {
+    return false;
+  }
+
+  const graftedClip = new THREE.AnimationClip(srcClip.name, srcClip.duration, compatibleTracks);
+  target.animations = [...target.animations, graftedClip];
+  target.hasAnimations = target.animations.length > 0;
+  target.animationCount = target.animations.length;
+  target.animationNames = target.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+  bumpVersion();
+  return true;
 }
 
 export function updateCustomGlbOptions(

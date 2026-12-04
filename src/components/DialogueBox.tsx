@@ -3,6 +3,7 @@ import { SPEAKERS } from '../assets/portraits';
 import { sound } from '../game/audio';
 import { pollGamepadState, triggerGamepadRumble } from '../game/gamepad';
 import { narrator, type NarratorSnapshot } from '../game/narrator';
+import { resolveChoiceLabel, resolveDialoguePresentation } from '../game/relationships';
 import {
   CORE_STATS_META,
   calculate2d6Chance,
@@ -47,7 +48,7 @@ interface ActiveRollState {
 function DieFace({ value, accentHex, settled }: { value: number; accentHex: string; settled: boolean }) {
   return (
     <div
-      className="w-12 h-12 sm:w-14 sm:h-14 bg-[#070a0f] border-2 flex items-center justify-center font-mono text-2xl sm:text-3xl font-bold tabular-nums transition-colors"
+      className="w-9 h-9 sm:w-11 sm:h-11 bg-[#070a0f] border-2 flex items-center justify-center font-mono text-lg sm:text-xl font-bold tabular-nums transition-colors"
       style={{
         borderColor: settled ? accentHex : '#475569',
         color: settled ? accentHex : '#e2e8f0',
@@ -83,7 +84,13 @@ export function DialogueBox({
   const rollIntervalRef = useRef<number | null>(null);
   const rollTimeoutRef = useRef<number | null>(null);
 
-  const fullText = node.text;
+  const presentation = useMemo(
+    () => resolveDialoguePresentation(node, flags, stats),
+    [node, flags, stats]
+  );
+  const fullText = presentation.text;
+  const stageNote = presentation.stageNote;
+  const relationship = presentation.relationship;
   const isTyping = visibleChars < fullText.length;
 
   const visibleChoices = useMemo(() => {
@@ -142,11 +149,11 @@ export function DialogueBox({
       narrator.stop();
       return;
     }
-    void narrator.speak(node.id, node.text, node.speaker);
+    void narrator.speak(node.id, fullText, node.speaker);
     return () => {
       narrator.stop();
     };
-  }, [node.id, node.text, node.speaker, narratorEnabled, muted]);
+  }, [node.id, fullText, node.speaker, narratorEnabled, muted]);
 
   const isNarratingThisNode =
     narratorState.activeKey === node.id &&
@@ -160,14 +167,14 @@ export function DialogueBox({
     if (!narratorEnabled) {
       onToggleNarrator();
       if (!muted) {
-        void narrator.speak(node.id, node.text, node.speaker);
+        void narrator.speak(node.id, fullText, node.speaker);
       }
       return;
     }
     if (!muted) {
-      void narrator.speak(node.id, node.text, node.speaker);
+      void narrator.speak(node.id, fullText, node.speaker);
     }
-  }, [isNarratingThisNode, narratorEnabled, muted, node.id, node.text, node.speaker, onToggleNarrator]);
+  }, [isNarratingThisNode, narratorEnabled, muted, node.id, fullText, node.speaker, onToggleNarrator]);
 
   const triggerChoice = useCallback(
     (ch: DialogueChoice) => {
@@ -384,360 +391,387 @@ export function DialogueBox({
     <div
       role="dialog"
       aria-label={`Dialog: ${speaker.name}`}
-      className="fixed inset-x-0 bottom-0 z-30 p-3 md:p-5 pointer-events-none flex justify-center"
+      className="fixed inset-x-0 bottom-0 z-30 pointer-events-none flex justify-center md:p-4"
+      style={{
+        paddingTop: '0.25rem',
+        paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+      }}
     >
-      <div className="pointer-events-auto w-full max-w-4xl bg-[#0b0f14]/96 border border-slate-700/90 shadow-[0_-12px_40px_rgba(0,0,0,0.85)] max-h-[82vh] flex flex-col">
+      <div className="pointer-events-auto w-full max-w-3xl bg-[#0b0f14]/96 border border-slate-700/90 shadow-[0_-10px_32px_rgba(0,0,0,0.85)] max-h-[88vh] flex flex-col">
         {/* Top metallic signal bar */}
         <div
-          className="h-1 w-full shrink-0"
+          className="h-0.5 sm:h-1 w-full shrink-0"
           style={{ backgroundColor: speaker.accentHex }}
           aria-hidden="true"
         />
 
-        <div className="p-4 md:p-5 flex flex-col sm:flex-row gap-4 md:gap-5 items-start overflow-y-auto">
-          {/* MGS-style Implant Portrait Frame */}
-          <div className="shrink-0 w-24 h-24 sm:w-28 sm:h-28 bg-[#070a0e] border border-slate-700 relative overflow-hidden">
-            {speaker.image && !imgError ? (
-              <img
-                src={speaker.image}
-                alt={speaker.name}
-                referrerPolicy="no-referrer"
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-[#0d131b]">
-                <svg viewBox="0 0 48 48" className="w-12 h-12 mb-1" aria-hidden="true">
-                  <rect x="8" y="8" width="32" height="32" fill="none" stroke={speaker.accentHex} strokeWidth="2" />
-                  <circle cx="24" cy="20" r="6" fill={speaker.accentHex} fillOpacity="0.65" />
-                  <path d="M13 37 C15 29 33 29 35 37" fill="none" stroke={speaker.accentHex} strokeWidth="2.5" />
-                </svg>
-                <span className="font-mono text-[10px] text-slate-400 truncate max-w-full">
-                  {speaker.name}
-                </span>
-              </div>
-            )}
-            <div aria-hidden="true" className="absolute inset-0 crt-scanlines opacity-60" />
-          </div>
-
-          {/* Dialogue prose, passive voices, dice roll & choices */}
-          <div className="flex-1 min-w-0 w-full">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <div className="flex items-baseline gap-2.5">
-                <span
-                  className="font-display font-bold text-xl tracking-wide uppercase"
-                  style={{ color: speaker.accentHex }}
-                >
-                  {speaker.name}
-                </span>
-                <span className="text-xs font-mono text-slate-400">{speaker.role}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                {julkizacja && (
-                  <span className="text-xs font-mono text-red-400">
-                    DEBUFF: JULKIZACJA
-                  </span>
-                )}
-                <button
-                  type="button"
-                  data-testid="dialogue-narrator-btn"
-                  disabled={muted}
-                  onClick={handleNarratorButtonClick}
-                  title={
-                    muted
-                      ? 'Dźwięk wyciszony [M]'
-                      : isNarratingThisNode
-                        ? 'Zatrzymaj lektora AI'
-                        : narratorEnabled
-                          ? 'Odsłuchaj kwestię ponownie (Lektor AI)'
-                          : 'Włącz Lektora AI [N]'
-                  }
-                  className={`px-2.5 py-1 border text-[11px] font-mono uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
-                    muted
-                      ? 'bg-[#0b1016] border-slate-800 text-slate-600 cursor-not-allowed'
-                      : isNarratingThisNode
-                        ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#7dd3fc] cursor-pointer'
-                        : narratorEnabled
-                          ? 'bg-[#101822] hover:bg-[#192638] border-slate-700 hover:border-[#38bdf8]/70 text-slate-200 cursor-pointer'
-                          : 'bg-[#0c1118] hover:bg-[#161f2b] border-slate-800 text-slate-400 cursor-pointer'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`w-1.5 h-1.5 shrink-0 ${
-                      muted
-                        ? 'bg-slate-600'
-                        : narratorState.status === 'playing' && narratorState.activeKey === node.id
-                          ? 'bg-emerald-400 animate-pulse motion-reduce:animate-none'
-                          : narratorState.status === 'loading' && narratorState.activeKey === node.id
-                            ? 'bg-amber-400 animate-pulse motion-reduce:animate-none'
-                            : narratorEnabled
-                              ? 'bg-[#38bdf8]'
-                              : 'bg-slate-500'
-                    }`}
-                  />
-                  <span>
-                    {muted
-                      ? 'WYCISZONY'
-                      : narratorState.status === 'loading' && narratorState.activeKey === node.id
-                        ? 'LEKTOR AI...'
-                        : narratorState.status === 'playing' && narratorState.activeKey === node.id
-                          ? 'STOP GŁOS'
-                          : narratorEnabled
-                            ? 'ODSŁUCHAJ'
-                            : 'LEKTOR WYŁ'}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {narratorState.status === 'error' &&
-              narratorState.activeKey === node.id &&
-              narratorState.error && (
-                <div
-                  data-testid="dialogue-narrator-error"
-                  className="mb-2 px-2.5 py-1 bg-amber-950/50 border border-amber-500/40 text-[11px] font-mono text-amber-300"
-                >
-                  Lektor AI: {narratorState.error}
+        <div className="p-2 sm:p-3 md:p-4 flex flex-col gap-1.5 sm:gap-2 overflow-y-auto">
+          {/* Top Row: Compact Portrait + Speaker Header + Prose (always horizontal to save vertical space) */}
+          <div className="flex flex-row gap-2.5 sm:gap-3 items-start">
+            {/* MGS-style Implant Portrait Frame */}
+            <div className="shrink-0 w-11 h-11 sm:w-14 sm:h-14 md:w-20 md:h-20 bg-[#070a0e] border border-slate-700 relative overflow-hidden">
+              {speaker.image && !imgError ? (
+                <img
+                  src={speaker.image}
+                  alt={speaker.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center p-1 text-center bg-[#0d131b]">
+                  <svg viewBox="0 0 48 48" className="w-7 h-7 sm:w-9 sm:h-9" aria-hidden="true">
+                    <rect x="8" y="8" width="32" height="32" fill="none" stroke={speaker.accentHex} strokeWidth="2" />
+                    <circle cx="24" cy="20" r="6" fill={speaker.accentHex} fillOpacity="0.65" />
+                    <path d="M13 37 C15 29 33 29 35 37" fill="none" stroke={speaker.accentHex} strokeWidth="2.5" />
+                  </svg>
                 </div>
               )}
-
-            {node.stageNote && (
-              <div className="text-xs italic text-slate-400 mb-2">[{node.stageNote}]</div>
-            )}
-
-            <div
-              onClick={() => {
-                if (isTyping) setVisibleChars(fullText.length);
-              }}
-              className="text-slate-100 text-[15px] md:text-base leading-relaxed whitespace-pre-line min-h-[2.8rem] mb-3"
-            >
-              {fullText.slice(0, visibleChars)}
-              {isTyping && <span className="inline-block w-2 h-4 bg-[#38bdf8] ml-1 align-middle" />}
+              <div aria-hidden="true" className="absolute inset-0 crt-scanlines opacity-60" />
             </div>
 
-            {/* Disco Elysium-style Automatic Passive Skill Inner Voices */}
-            {passiveVoices.length > 0 && (
-              <div className="space-y-2 mb-3" data-testid="passive-voices">
-                {passiveVoices.map((pv) => {
-                  const meta = CORE_STATS_META[pv.stat];
-                  return (
-                    <div
-                      key={pv.id}
-                      data-testid={`passive-voice-${pv.id}`}
-                      className="px-3.5 py-2.5 bg-[#0e141d] border border-slate-700/80"
-                    >
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                        <span
-                          className="w-2 h-2 shrink-0"
-                          style={{ backgroundColor: meta.colorHex }}
-                          aria-hidden="true"
-                        />
-                        <span className="font-bold tracking-wider" style={{ color: meta.colorHex }}>
-                          {meta.label}
-                        </span>
-                        <span className="text-slate-400">
-                          [Pasywny: {getDifficultyLabel(pv.difficulty)} · Sukces]
-                        </span>
-                        {pv.xpReward && (
-                          <span className="text-amber-400 ml-auto">+{pv.xpReward} XP</span>
-                        )}
-                      </div>
-                      <p className="text-xs sm:text-[13px] text-slate-200 italic mt-1 leading-relaxed">
-                        {pv.text}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Active 2d6 Skill Roll Overlay Panel */}
-            {activeRoll ? (
-              <div
-                data-testid="skill-roll-panel"
-                className="p-4 bg-[#090d13] border border-slate-600 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-0.5">
+                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <span
-                    className="font-bold tracking-wider"
-                    style={{ color: CORE_STATS_META[activeRoll.result.stat].colorHex }}
+                    className="font-display font-bold text-sm sm:text-base md:text-lg tracking-wide uppercase leading-tight truncate"
+                    style={{ color: speaker.accentHex }}
                   >
-                    {activeRoll.result.kind === 'red' ? 'CZERWONY TEST' : 'BIAŁY TEST'} ·{' '}
-                    {CORE_STATS_META[activeRoll.result.stat].label}
+                    {speaker.name}
                   </span>
-                  <span className="text-slate-400 tabular-nums">
-                    ST {activeRoll.result.difficulty} ({getDifficultyLabel(activeRoll.result.difficulty)}) · Szansa{' '}
-                    {activeRoll.result.chancePercent}%
+                  {relationship && (
+                    <span
+                      data-testid="dialogue-relationship-tag"
+                      className="px-1.5 py-0 border text-[9px] sm:text-[10px] font-mono uppercase tracking-wider leading-tight shrink-0 bg-[#0b1118]/80"
+                      style={{
+                        borderColor: `${relationship.colorHex}70`,
+                        color: relationship.colorHex,
+                      }}
+                    >
+                      {relationship.label}
+                    </span>
+                  )}
+                  <span className="text-[10px] sm:text-[11px] font-mono text-slate-400 truncate">
+                    {speaker.role}
                   </span>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-2.5">
-                    <DieFace
-                      value={activeRoll.displayDice[0]}
-                      accentHex={
-                        activeRoll.settled
-                          ? activeRoll.result.success
-                            ? '#10b981'
-                            : '#ef4444'
-                          : '#38bdf8'
-                      }
-                      settled={activeRoll.settled}
-                    />
-                    <span className="font-mono text-slate-400 text-lg">+</span>
-                    <DieFace
-                      value={activeRoll.displayDice[1]}
-                      accentHex={
-                        activeRoll.settled
-                          ? activeRoll.result.success
-                            ? '#10b981'
-                            : '#ef4444'
-                          : '#38bdf8'
-                      }
-                      settled={activeRoll.settled}
-                    />
-                  </div>
-
-                  <div className="flex-1 min-w-[180px] font-mono text-xs sm:text-sm space-y-1">
-                    {!activeRoll.settled ? (
-                      <div className="text-[#38bdf8]">Rzut 2k6 w toku...</div>
-                    ) : (
-                      <>
-                        <div
-                          data-testid="skill-roll-verdict"
-                          className={`font-display font-bold text-xl tracking-wider ${
-                            activeRoll.result.success ? 'text-emerald-400' : 'text-red-400'
-                          }`}
-                        >
-                          {activeRoll.result.isCritSuccess
-                            ? 'KRYTYCZNY SUKCES (6+6)!'
-                            : activeRoll.result.isCritFail
-                              ? 'KRYTYCZNY PECH (1+1)!'
-                              : activeRoll.result.success
-                                ? 'TEST ZDANY'
-                                : 'TEST NIEZDANY'}
-                        </div>
-                        <div className="text-slate-300 tabular-nums">
-                          Kości {activeRoll.result.d1 + activeRoll.result.d2} +{' '}
-                          {CORE_STATS_META[activeRoll.result.stat].short}{' '}
-                          {activeRoll.result.statValue}
-                          {activeRoll.result.modifierTotal !== 0 && (
-                            <>
-                              {' '}
-                              {activeRoll.result.modifierTotal > 0 ? '+' : ''}
-                              {activeRoll.result.modifierTotal} mod
-                            </>
-                          )}{' '}
-                          = <strong className="text-white">{activeRoll.result.total}</strong> vs ST{' '}
-                          {activeRoll.result.difficulty}
-                        </div>
-                      </>
-                    )}
-                  </div>
-
-                  {activeRoll.settled && (
-                    <button
-                      type="button"
-                      data-testid="skill-roll-continue"
-                      onClick={confirmSettledRoll}
-                      className="px-4 py-2.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-mono text-xs font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      Kontynuuj [Spacja / Pad A]
-                    </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {julkizacja && (
+                    <span className="text-[10px] font-mono text-red-400">
+                      JULKIZACJA
+                    </span>
                   )}
+                  <button
+                    type="button"
+                    data-testid="dialogue-narrator-btn"
+                    disabled={muted}
+                    onClick={handleNarratorButtonClick}
+                    title={
+                      muted
+                        ? 'Dźwięk wyciszony [M]'
+                        : isNarratingThisNode
+                          ? 'Zatrzymaj lektora AI'
+                          : narratorEnabled
+                            ? 'Odsłuchaj kwestię ponownie (Lektor AI)'
+                            : 'Włącz Lektora AI [N]'
+                    }
+                    className={`px-1.5 py-0.5 border text-[10px] font-mono uppercase tracking-wider flex items-center gap-1 transition-colors ${
+                      muted
+                        ? 'bg-[#0b1016] border-slate-800 text-slate-600 cursor-not-allowed'
+                        : isNarratingThisNode
+                          ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#7dd3fc] cursor-pointer'
+                          : narratorEnabled
+                            ? 'bg-[#101822] hover:bg-[#192638] border-slate-700 hover:border-[#38bdf8]/70 text-slate-200 cursor-pointer'
+                            : 'bg-[#0c1118] hover:bg-[#161f2b] border-slate-800 text-slate-400 cursor-pointer'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-1.5 h-1.5 shrink-0 ${
+                        muted
+                          ? 'bg-slate-600'
+                          : narratorState.status === 'playing' && narratorState.activeKey === node.id
+                            ? 'bg-emerald-400 animate-pulse motion-reduce:animate-none'
+                            : narratorState.status === 'loading' && narratorState.activeKey === node.id
+                              ? 'bg-amber-400 animate-pulse motion-reduce:animate-none'
+                              : narratorEnabled
+                                ? 'bg-[#38bdf8]'
+                                : 'bg-slate-500'
+                      }`}
+                    />
+                    <span>
+                      {muted
+                        ? 'WYCISZONY'
+                        : narratorState.status === 'loading' && narratorState.activeKey === node.id
+                          ? 'LEKTOR...'
+                          : narratorState.status === 'playing' && narratorState.activeKey === node.id
+                            ? 'STOP'
+                            : narratorEnabled
+                              ? 'GŁOS'
+                              : 'GŁOS WYŁ'}
+                    </span>
+                  </button>
                 </div>
               </div>
-            ) : visibleChoices.length > 0 ? (
-              <div className="space-y-2 pt-2 border-t border-slate-800">
-                {visibleChoices.map((ch, idx) => {
-                  const status = canSelectChoice(
-                    ch,
-                    stats,
-                    flags,
-                    failedWhiteChecks,
-                    attemptedRedChecks
-                  );
-                  const sc = ch.skillCheck;
-                  const scMeta = sc ? CORE_STATS_META[sc.stat] : null;
-                  const mods = sc ? computeSkillModifiers(sc, flags) : null;
-                  const chance =
-                    sc && mods
-                      ? calculate2d6Chance(stats[sc.stat], mods.bonus, sc.difficulty)
-                      : null;
-                  const isHighlighted = idx === selectedChoiceIdx && status.allowed;
-                  const canKartofelBypass = Boolean(
-                    sc &&
-                      onKartofelBypass &&
-                      canBypassCheckWithKartofel(sc, flags) &&
-                      (status.allowed || (sc.kind === 'white' && failedWhiteChecks[sc.id] !== undefined))
-                  );
 
-                  return (
-                    <div key={ch.id} className="space-y-1.5">
-                      <button
-                        type="button"
-                        data-testid={`choice-${ch.id}`}
-                        data-selected={isHighlighted ? 'true' : 'false'}
-                        disabled={!status.allowed}
-                        onMouseEnter={() => {
-                          if (status.allowed) setSelectedChoiceIdx(idx);
-                        }}
-                        onClick={() => triggerChoice(ch)}
-                        className={`w-full text-left px-3.5 py-2.5 border transition-colors flex flex-col gap-1 ${
-                          !status.allowed
-                            ? 'bg-[#0c1015] border-slate-800 text-slate-500 cursor-not-allowed'
-                            : sc?.kind === 'red'
-                              ? isHighlighted
-                                ? 'bg-[#25171c] border-rose-400 ring-1 ring-rose-400/60 text-slate-100 cursor-pointer'
-                                : 'bg-[#191114] hover:bg-[#25171c] border-rose-800/80 hover:border-rose-400 text-slate-100 cursor-pointer'
-                              : sc?.kind === 'white'
-                                ? isHighlighted
-                                  ? 'bg-[#192536] border-[#38bdf8] ring-1 ring-[#38bdf8]/60 text-slate-100 cursor-pointer'
-                                  : 'bg-[#111924] hover:bg-[#192536] border-slate-600 hover:border-[#38bdf8] text-slate-100 cursor-pointer'
-                                : isHighlighted
-                                  ? 'bg-[#1a2433] border-[#38bdf8] ring-1 ring-[#38bdf8]/60 text-slate-100 cursor-pointer'
-                                  : 'bg-[#121822] hover:bg-[#1a2433] border-slate-700 hover:border-[#38bdf8] text-slate-100 cursor-pointer'
+              {narratorState.status === 'error' &&
+                narratorState.activeKey === node.id &&
+                narratorState.error && (
+                  <div
+                    data-testid="dialogue-narrator-error"
+                    className="mb-1 px-2 py-0.5 bg-amber-950/50 border border-amber-500/40 text-[10px] font-mono text-amber-300"
+                  >
+                    Lektor AI: {narratorState.error}
+                  </div>
+                )}
+
+              {stageNote && (
+                <div className="text-[10px] italic text-slate-400 mb-0.5 leading-tight">[{stageNote}]</div>
+              )}
+
+              <div
+                onClick={() => {
+                  if (isTyping) setVisibleChars(fullText.length);
+                }}
+                className="text-slate-100 text-xs sm:text-[13px] md:text-sm leading-snug whitespace-pre-line max-h-[24vh] overflow-y-auto pr-1"
+              >
+                {fullText.slice(0, visibleChars)}
+                {isTyping && <span className="inline-block w-1.5 h-3.5 bg-[#38bdf8] ml-1 align-middle" />}
+              </div>
+            </div>
+          </div>
+
+          {/* Disco Elysium-style Automatic Passive Skill Inner Voices */}
+          {passiveVoices.length > 0 && (
+            <div className="space-y-1" data-testid="passive-voices">
+              {passiveVoices.map((pv) => {
+                const meta = CORE_STATS_META[pv.stat];
+                return (
+                  <div
+                    key={pv.id}
+                    data-testid={`passive-voice-${pv.id}`}
+                    className="px-2 py-1 bg-[#0e141d] border border-slate-700/80"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono leading-tight">
+                      <span
+                        className="w-1.5 h-1.5 shrink-0"
+                        style={{ backgroundColor: meta.colorHex }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-bold tracking-wider" style={{ color: meta.colorHex }}>
+                        {meta.label}
+                      </span>
+                      <span className="text-slate-400">
+                        [Pasywny: {getDifficultyLabel(pv.difficulty)}]
+                      </span>
+                      {pv.xpReward && (
+                        <span className="text-amber-400 ml-auto">+{pv.xpReward} XP</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-slate-200 italic mt-0.5 leading-snug">
+                      {pv.text}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Active 2d6 Skill Roll Overlay Panel */}
+          {activeRoll ? (
+            <div
+              data-testid="skill-roll-panel"
+              className="p-2.5 sm:p-3 bg-[#090d13] border border-slate-600 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono">
+                <span
+                  className="font-bold tracking-wider"
+                  style={{ color: CORE_STATS_META[activeRoll.result.stat].colorHex }}
+                >
+                  {activeRoll.result.kind === 'red' ? 'CZERWONY TEST' : 'BIAŁY TEST'} ·{' '}
+                  {CORE_STATS_META[activeRoll.result.stat].label}
+                </span>
+                <span className="text-slate-400 tabular-nums">
+                  ST {activeRoll.result.difficulty} ({getDifficultyLabel(activeRoll.result.difficulty)}) · Szansa{' '}
+                  {activeRoll.result.chancePercent}%
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <DieFace
+                    value={activeRoll.displayDice[0]}
+                    accentHex={
+                      activeRoll.settled
+                        ? activeRoll.result.success
+                          ? '#10b981'
+                          : '#ef4444'
+                        : '#38bdf8'
+                    }
+                    settled={activeRoll.settled}
+                  />
+                  <span className="font-mono text-slate-400 text-sm">+</span>
+                  <DieFace
+                    value={activeRoll.displayDice[1]}
+                    accentHex={
+                      activeRoll.settled
+                        ? activeRoll.result.success
+                          ? '#10b981'
+                          : '#ef4444'
+                        : '#38bdf8'
+                    }
+                    settled={activeRoll.settled}
+                  />
+                </div>
+
+                <div className="flex-1 min-w-[150px] font-mono text-[11px] sm:text-xs space-y-0.5">
+                  {!activeRoll.settled ? (
+                    <div className="text-[#38bdf8]">Rzut 2k6 w toku...</div>
+                  ) : (
+                    <>
+                      <div
+                        data-testid="skill-roll-verdict"
+                        className={`font-display font-bold text-base sm:text-lg tracking-wider leading-tight ${
+                          activeRoll.result.success ? 'text-emerald-400' : 'text-red-400'
                         }`}
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="flex items-start gap-2.5 text-sm md:text-[15px] font-medium min-w-0 flex-1">
-                            <span className="font-mono text-xs text-[#38bdf8] mt-0.5 shrink-0">
-                              [{idx + 1}{isHighlighted ? ' · Pad A' : ''}]
-                            </span>
-                            <span>{ch.label}</span>
-                          </div>
+                        {activeRoll.result.isCritSuccess
+                          ? 'KRYTYCZNY SUKCES (6+6)!'
+                          : activeRoll.result.isCritFail
+                            ? 'KRYTYCZNY PECH (1+1)!'
+                            : activeRoll.result.success
+                              ? 'TEST ZDANY'
+                              : 'TEST NIEZDANY'}
+                      </div>
+                      <div className="text-slate-300 tabular-nums">
+                        Kości {activeRoll.result.d1 + activeRoll.result.d2} +{' '}
+                        {CORE_STATS_META[activeRoll.result.stat].short}{' '}
+                        {activeRoll.result.statValue}
+                        {activeRoll.result.modifierTotal !== 0 && (
+                          <>
+                            {' '}
+                            {activeRoll.result.modifierTotal > 0 ? '+' : ''}
+                            {activeRoll.result.modifierTotal} mod
+                          </>
+                        )}{' '}
+                        = <strong className="text-white">{activeRoll.result.total}</strong> vs ST{' '}
+                        {activeRoll.result.difficulty}
+                      </div>
+                    </>
+                  )}
+                </div>
 
-                          {sc && scMeta && chance !== null && (
-                            <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] tabular-nums">
-                              <span
-                                className={`px-1.5 py-0.5 border ${
-                                  sc.kind === 'red'
-                                    ? 'border-rose-500/70 text-rose-300 bg-rose-950/50'
-                                    : 'border-slate-500/70 text-slate-200 bg-slate-900/70'
-                                }`}
-                              >
-                                {sc.kind === 'red' ? 'CZERWONY' : 'BIAŁY'} · {scMeta.short}
-                              </span>
-                              <span
-                                className={`font-bold ${
-                                  chance >= 70
-                                    ? 'text-emerald-400'
-                                    : chance >= 40
-                                      ? 'text-amber-400'
-                                      : 'text-rose-400'
-                                }`}
-                              >
-                                {chance}%
-                              </span>
-                            </div>
-                          )}
+                {activeRoll.settled && (
+                  <button
+                    type="button"
+                    data-testid="skill-roll-continue"
+                    onClick={confirmSettledRoll}
+                    className="px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Kontynuuj
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : visibleChoices.length > 0 ? (
+            <div className="space-y-1 pt-1.5 border-t border-slate-800">
+              {visibleChoices.map((ch, idx) => {
+                const status = canSelectChoice(
+                  ch,
+                  stats,
+                  flags,
+                  failedWhiteChecks,
+                  attemptedRedChecks
+                );
+                const sc = ch.skillCheck;
+                const scMeta = sc ? CORE_STATS_META[sc.stat] : null;
+                const mods = sc ? computeSkillModifiers(sc, flags) : null;
+                const chance =
+                  sc && mods
+                    ? calculate2d6Chance(stats[sc.stat], mods.bonus, sc.difficulty)
+                    : null;
+                const isHighlighted = idx === selectedChoiceIdx && status.allowed;
+                const canKartofelBypass = Boolean(
+                  sc &&
+                    onKartofelBypass &&
+                    canBypassCheckWithKartofel(sc, flags) &&
+                    (status.allowed || (sc.kind === 'white' && failedWhiteChecks[sc.id] !== undefined))
+                );
+                const hasMetaLine = Boolean(
+                  !status.allowed ||
+                    ch.sublabel ||
+                    (sc && status.allowed) ||
+                    (mods && mods.labels.length > 0 && status.allowed)
+                );
+
+                return (
+                  <div key={ch.id} className="space-y-1">
+                    <button
+                      type="button"
+                      data-testid={`choice-${ch.id}`}
+                      data-selected={isHighlighted ? 'true' : 'false'}
+                      disabled={!status.allowed}
+                      onMouseEnter={() => {
+                        if (status.allowed) setSelectedChoiceIdx(idx);
+                      }}
+                      onClick={() => triggerChoice(ch)}
+                      className={`w-full text-left px-2.5 py-1.5 border transition-colors flex flex-col gap-0.5 ${
+                        !status.allowed
+                          ? 'bg-[#0c1015] border-slate-800 text-slate-500 cursor-not-allowed'
+                          : sc?.kind === 'red'
+                            ? isHighlighted
+                              ? 'bg-[#25171c] border-rose-400 ring-1 ring-rose-400/60 text-slate-100 cursor-pointer'
+                              : 'bg-[#191114] hover:bg-[#25171c] border-rose-800/80 hover:border-rose-400 text-slate-100 cursor-pointer'
+                            : sc?.kind === 'white'
+                              ? isHighlighted
+                                ? 'bg-[#192536] border-[#38bdf8] ring-1 ring-[#38bdf8]/60 text-slate-100 cursor-pointer'
+                                : 'bg-[#111924] hover:bg-[#192536] border-slate-600 hover:border-[#38bdf8] text-slate-100 cursor-pointer'
+                              : isHighlighted
+                                ? 'bg-[#1a2433] border-[#38bdf8] ring-1 ring-[#38bdf8]/60 text-slate-100 cursor-pointer'
+                                : 'bg-[#121822] hover:bg-[#1a2433] border-slate-700 hover:border-[#38bdf8] text-slate-100 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-1.5">
+                        <div className="flex items-start gap-1.5 text-[11px] sm:text-xs md:text-[13px] font-medium leading-tight min-w-0 flex-1">
+                          <span className="font-mono text-[10px] text-[#38bdf8] mt-0.5 shrink-0">
+                            [{idx + 1}]
+                          </span>
+                          <span>{resolveChoiceLabel(ch, relationship)}</span>
                         </div>
 
-                        <div className="pl-7 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-mono text-slate-400">
-                          <span>
-                            {status.allowed ? ch.sublabel ?? 'Wybierz odpowiedź' : status.reason}
-                          </span>
+                        {sc && scMeta && chance !== null && (
+                          <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] tabular-nums">
+                            <span
+                              className={`px-1 py-0 border ${
+                                sc.kind === 'red'
+                                  ? 'border-rose-500/70 text-rose-300 bg-rose-950/50'
+                                  : 'border-slate-500/70 text-slate-200 bg-slate-900/70'
+                              }`}
+                            >
+                              {sc.kind === 'red' ? 'CZERW.' : 'BIAŁY'} · {scMeta.short}
+                            </span>
+                            <span
+                              className={`font-bold ${
+                                chance >= 70
+                                  ? 'text-emerald-400'
+                                  : chance >= 40
+                                    ? 'text-amber-400'
+                                    : 'text-rose-400'
+                              }`}
+                            >
+                              {chance}%
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      {hasMetaLine && (
+                        <div className="pl-5 flex flex-wrap items-center gap-x-2 gap-y-0 text-[10px] font-mono text-slate-400 leading-tight">
+                          {(!status.allowed || ch.sublabel) && (
+                            <span>{status.allowed ? ch.sublabel : status.reason}</span>
+                          )}
                           {sc && status.allowed && (
                             <span className="text-slate-500 tabular-nums">
                               ST {sc.difficulty} ({getDifficultyLabel(sc.difficulty)})
@@ -749,50 +783,50 @@ export function DialogueBox({
                             </span>
                           )}
                         </div>
-                      </button>
-
-                      {canKartofelBypass && onKartofelBypass && (
-                        <button
-                          type="button"
-                          data-testid={`kartofel-bypass-${ch.id}`}
-                          onClick={() => onKartofelBypass(ch)}
-                          className="w-full text-left px-3.5 py-2 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/80 text-emerald-200 font-mono text-xs flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors"
-                        >
-                          <span>
-                            KARTOFEL-BANK · Ciche hakowanie (100% sukces, 0% śladu w sieci)
-                          </span>
-                          <span className="text-emerald-400 font-semibold">
-                            ROZŁADOWUJE PENDRIVE
-                          </span>
-                        </button>
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="flex items-center justify-end pt-2 border-t border-slate-800/80">
-                <button
-                  type="button"
-                  data-testid="dialogue-advance-btn"
-                  onClick={() => {
-                    if (isTyping) {
-                      setVisibleChars(fullText.length);
-                    } else {
-                      onAdvance();
-                    }
-                  }}
-                  className="px-4 py-2 bg-[#17212e] hover:bg-[#223144] border border-slate-600 text-sm font-mono text-[#38bdf8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  {isTyping
-                    ? 'Pomiń tekst [Spacja / Pad A]'
-                    : node.nextNodeId
-                      ? 'Dalej [Spacja / Pad A]'
-                      : 'Zamknij [Spacja / Pad A]'}
-                </button>
-              </div>
-            )}
-          </div>
+                    </button>
+
+                    {canKartofelBypass && onKartofelBypass && (
+                      <button
+                        type="button"
+                        data-testid={`kartofel-bypass-${ch.id}`}
+                        onClick={() => onKartofelBypass(ch)}
+                        className="w-full text-left px-2.5 py-1 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/80 text-emerald-200 font-mono text-[10px] flex flex-wrap items-center justify-between gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <span>
+                          KARTOFEL-BANK · Ciche hakowanie (100% sukces, 0% śladu)
+                        </span>
+                        <span className="text-emerald-400 font-semibold">
+                          ROZŁADOWUJE PENDRIVE
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center justify-end pt-1.5 border-t border-slate-800/80">
+              <button
+                type="button"
+                data-testid="dialogue-advance-btn"
+                onClick={() => {
+                  if (isTyping) {
+                    setVisibleChars(fullText.length);
+                  } else {
+                    onAdvance();
+                  }
+                }}
+                className="px-3 py-1.5 bg-[#17212e] hover:bg-[#223144] border border-slate-600 text-xs font-mono text-[#38bdf8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {isTyping
+                  ? 'Pomiń tekst'
+                  : node.nextNodeId
+                    ? 'Dalej'
+                    : 'Zamknij'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

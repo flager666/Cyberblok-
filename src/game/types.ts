@@ -3,6 +3,7 @@ import type { SpeakerId } from '../assets/portraits';
 export type ShellState =
   | 'title'
   | 'character_creation'
+  | 'prologue'
   | 'playing'
   | 'paused'
   | 'epilogue'
@@ -64,6 +65,7 @@ export type MelciState = 'unmet' | 'success' | 'dismissed' | 'slapped';
 export type ShedDoorMethod = 'locked' | 'tech' | 'forced';
 export type GoatState = 'locked' | 'hacked' | 'calmed' | 'forced';
 export type GpuOutcome = 'none' | 'mounted' | 'sold' | 'gifted_flager';
+export type RedPixelOutcome = 'none' | 'patched_dns' | 'soldered_clean' | 'hijacked_ads' | 'taped_over';
 
 export interface StoryFlags {
   nuggetsyDebuff: boolean;
@@ -157,6 +159,14 @@ export interface StoryFlags {
   gpuQuestCompleted: boolean;
   rysiekClosed: boolean;
   boughtThermalPaste: boolean;
+
+  // Side Quest (Akt I/II): „Czerwony Piksel Sąsiada 4B”
+  redPixelQuestStarted: boolean;
+  redPixelResistorFound: boolean;
+  redPixelHostsDumped: boolean;
+  redPixelHijackFailed: boolean;
+  redPixelOutcome: RedPixelOutcome;
+  redPixelCompleted: boolean;
 }
 
 export type StatKey = keyof PlayerStats;
@@ -235,9 +245,32 @@ export interface DialogueEffect {
   triggerVictory?: 'cisza_radiowa' | 'salata' | 'architekt' | 'symbioza';
 }
 
+export type RelationshipNpcId = 'flager' | 'kondzio' | 'sasiad' | 'rysiek' | 'melci' | 'witek';
+
+export type RelationshipTier = 'hostile' | 'tense' | 'neutral' | 'warm' | 'trusted';
+
+export interface RelationshipStatus {
+  npc: RelationshipNpcId;
+  score: number;
+  tier: RelationshipTier;
+  label: string;
+  colorHex: string;
+}
+
+export interface DialogueToneVariant {
+  npc?: RelationshipNpcId;
+  tiers?: RelationshipTier[];
+  requireFlags?: Partial<StoryFlags>;
+  minAutonomia?: number;
+  julkizacja?: boolean;
+  text: string;
+  stageNote?: string;
+}
+
 export interface DialogueChoice {
   id: string;
   label: string;
+  toneLabels?: Partial<Record<RelationshipTier, string>>;
   sublabel?: string;
   assertive?: boolean;
   req?: StatRequirement;
@@ -255,6 +288,7 @@ export interface DialogueNode {
   speaker: SpeakerId;
   text: string;
   stageNote?: string;
+  toneVariants?: DialogueToneVariant[];
   passiveChecks?: PassiveCheckDef[];
   nextNodeId?: string;
   effects?: DialogueEffect;

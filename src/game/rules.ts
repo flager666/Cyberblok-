@@ -20,7 +20,7 @@ import type {
   XpRankInfo,
 } from './types';
 
-export const BASE_MOVE_SPEED = 4.2; // tiles per second
+export const BASE_MOVE_SPEED = 2.2; // tiles per second
 export const STARTING_STAT_POOL = 12;
 export const MIN_START_STAT = 1;
 export const MAX_START_STAT = 5;
@@ -314,6 +314,12 @@ export const INITIAL_FLAGS: StoryFlags = {
   gpuQuestCompleted: false,
   rysiekClosed: false,
   boughtThermalPaste: false,
+  redPixelQuestStarted: false,
+  redPixelResistorFound: false,
+  redPixelHostsDumped: false,
+  redPixelHijackFailed: false,
+  redPixelOutcome: 'none',
+  redPixelCompleted: false,
 };
 
 export const NEO_VINTED_SHOP: ShopItem[] = [
@@ -2027,12 +2033,20 @@ export function resolveEnding(
   stats: PlayerStats,
   chosen: 'cisza_radiowa' | 'salata' | 'architekt' | 'symbioza'
 ): { title: string; summary: string } {
+  const redPixelNote =
+    flags.redPixelOutcome === 'patched_dns'
+      ? ' Jego wizjer do dziś świeci czystym zielonym światłem bez ani jednej reklamy Sektora Alfa.'
+      : flags.redPixelOutcome === 'soldered_clean'
+        ? ' Wylutowany z jego wizjera nadajnik Sektora Alfa wisi w korytarzu jako pamiątka.'
+        : flags.redPixelOutcome === 'hijacked_ads'
+          ? ' Przez tydzień po finale w jego wizjerze wciąż leciała autopromocja streamu Fagatki.'
+          : '';
   const localNote =
     flags.neighborState === 'awakened'
-      ? ' Sąsiad z 4B porzucił sekciarskie podcasty i prowadzi lokalny węzeł sąsiedzki.'
+      ? ` Sąsiad z 4B porzucił sekciarskie podcasty i prowadzi lokalny węzeł sąsiedzki.${redPixelNote}`
       : flags.vendingState === 'hacked_free'
-        ? ' Automat na korytarzu do dziś wydaje darmowe pakiety mieszkańcom Poziomu -2.'
-        : '';
+        ? ` Automat na korytarzu do dziś wydaje darmowe pakiety mieszkańcom Poziomu -2.${redPixelNote}`
+        : redPixelNote;
 
   if (chosen === 'cisza_radiowa') {
     return {
@@ -2090,6 +2104,9 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
     if (flags.kartofelQuestStarted && !flags.kartofelQuestCompleted && !flags.paulinaCrateOpened) {
       return 'Ulica przed CyberBlokiem 4 — Wejdź wschodnim przejściem do Zaułka (skrzynka Pauliny) lub sprawdź Szopę z Cyber-Kozą';
     }
+    if (flags.redPixelQuestStarted && !flags.redPixelCompleted && !flags.redPixelResistorFound && !flags.redPixelHostsDumped) {
+      return 'Ulica przed CyberBlokiem 4 („Czerwony Piksel”) — Przeszukaj worki e-odpadów (opornik 470 Ω) lub skrzynkę sieciową (hosts.alfablok)';
+    }
     if (flags.shedQuestStarted && !flags.cyberMilkObtained) {
       return flags.shedDoorOpen
         ? 'Ulica przed CyberBlokiem 4 — Wejdź do Szopy przy transformatorze („Biały Szum”) lub porozmawiaj z Melcią'
@@ -2099,6 +2116,19 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
       return 'Ulica przed CyberBlokiem 4 — Zagadaj do Myszki Melci pod latarnią, sprawdź Szopę lub wschodnie przejście do Zaułka';
     }
     return 'Ulica przed CyberBlokiem 4 — Wróć drzwiami wejściowymi do CyberBloku 4 lub zajrzyj do Zaułka';
+  }
+  if (
+    flags.redPixelQuestStarted &&
+    !flags.redPixelCompleted &&
+    (mapId === 'corridor' || (mapId === 'basement' && flags.routerFixed))
+  ) {
+    if (flags.redPixelResistorFound || flags.redPixelHostsDumped) {
+      return 'Czerwony Piksel Sąsiada 4B — Wróć do Sąsiada 4B na Korytarzu i napraw jego wizjer';
+    }
+    if (mapId === 'basement') {
+      return 'Czerwony Piksel — Zgraj plik hosts.alfablok z routera w Piwnicy lub wyjdź na Ulicę po opornik 470 Ω';
+    }
+    return 'Czerwony Piksel Sąsiada 4B — Zdobądź opornik 470 Ω (Ulica) / hosts.alfablok (Piwnica lub Ulica) albo rozwiąż sprawę od razu u Sąsiada';
   }
   if (flags.fifiDriveFound && !flags.fifiQuestCompleted && mapId === 'capsule') {
     return 'Echa z 2020 — Podejdź do terminala w kapsule i odszyfruj dysk Fifiego offline';

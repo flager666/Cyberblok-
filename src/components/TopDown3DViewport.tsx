@@ -9,6 +9,7 @@ import {
   createStudioRenderer,
   detectSoftwareWebGL,
   disposeObject3DGeometryAndMaterials,
+  isCompactMobileViewport,
   scheduleAfterDraw,
 } from '../three/glUtils';
 import {
@@ -26,7 +27,16 @@ import {
   useGamepadStatus,
 } from '../game/gamepad';
 import { isTileWalkable, MAPS } from '../game/maps';
-import { getPlayerMoveSpeed } from '../game/rules';
+import {
+  computeCameraRelativeMove,
+  computeCameraWallClamp,
+  computeTargetSpeed,
+  computeTppAutoFollowYaw,
+  normalizeAngle,
+  RUN_ANIM_SPEED_THRESHOLD,
+  stepLocomotionVelocity,
+} from '../game/locomotion';
+import { BASE_MOVE_SPEED, getPlayerMoveSpeed } from '../game/rules';
 import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
 import type { ActNumber, MapId, MapInteractable, PlayerStats, StoryFlags } from '../game/types';
 
@@ -39,6 +49,7 @@ interface TopDown3DViewportProps {
   flags: StoryFlags;
   inputLocked: boolean;
   touchControlsEnabled?: boolean;
+  activeVisualFx?: 'fade_reset' | 'slap_glitch' | 'shock_glitch' | null;
   onPlayerMoveSync: (x: number, y: number) => void;
   onInteract: (obj: MapInteractable) => void;
 }
@@ -89,6 +100,7 @@ function getVisualSignature(mapId: MapId, act: ActNumber, flags: StoryFlags): st
     flags.cyberMilkObtained ? 1 : 0,
     flags.kartofelFound ? 1 : 0,
     flags.paulinaCrateOpened ? 1 : 0,
+    flags.redPixelOutcome,
   ].join('|');
 }
 
@@ -107,14 +119,19 @@ export function TopDown3DViewport({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const floatLabelRef = useRef<HTMLDivElement | null>(null);
   const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const touchSprintRef = useRef(false);
   const [nearest, setNearest] = useState<MapInteractable | null>(null);
   const [cramping, setCramping] = useState(false);
-  const [cameraMode, setCameraMode] = useState<'iso' | 'cinematic'>('iso');
+  const [cameraMode, setCameraMode] = useState<'tpp' | 'iso'>('tpp');
   const gamepadStatus = useGamepadStatus();
 
   const handleTouchMove = useCallback((x: number, y: number) => {
     touchMoveRef.current.x = x;
     touchMoveRef.current.y = y;
+  }, []);
+
+  const handleTouchSprintChange = useCallback((sprinting: boolean) => {
+    touchSprintRef.current = sprinting;
   }, []);
 
   const propsRef = useRef({
@@ -128,7 +145,7 @@ export function TopDown3DViewport({
   });
   propsRef.current = { mapId, act, stats, flags, inputLocked, onPlayerMoveSync, onInteract };
 
-  const cameraModeRef = useRef<'iso' | 'cinematic'>('iso');
+  const cameraModeRef = useRef<'tpp' | 'iso'>('tpp');
   cameraModeRef.current = cameraMode;
 
   const zoomRef = useRef(1.0);
@@ -136,9 +153,16 @@ export function TopDown3DViewport({
   const playerRef = useRef({
     x: initialX,
     y: initialY,
-    yaw: 0,
+    vx: 0,
+    vz: 0,
+    yaw: Math.PI,
+    camYaw: 0,
+    camPitch: 0.34,
+    manualCamTimer: 0,
+    bankAngle: 0,
     walkDist: 0,
     stepAccum: 0,
+    smoothedSpeed: 0,
   });
 
   // Reset player coordinates only when switching rooms
@@ -148,7 +172,15 @@ export function TopDown3DViewport({
       prevMapRef.current = mapId;
       playerRef.current.x = initialX;
       playerRef.current.y = initialY;
+      playerRef.current.vx = 0;
+      playerRef.current.vz = 0;
+      playerRef.current.yaw = Math.PI;
+      playerRef.current.camYaw = 0;
+      playerRef.current.camPitch = 0.34;
+      playerRef.current.manualCamTimer = 0;
+      playerRef.current.bankAngle = 0;
       playerRef.current.walkDist = 0;
+      playerRef.current.smoothedSpeed = 0;
     }
   }, [mapId, initialX, initialY]);
 
@@ -172,7 +204,7 @@ export function TopDown3DViewport({
     const renderer = createStudioRenderer(container, isSoftwareGl);
     const canvas = renderer.domElement;
     canvas.setAttribute('data-testid', 'physical-map-canvas');
-    canvas.className = 'block w-full h-full cursor-pointer outline-none';
+    canvas.className = 'block w-full h-full cursor-pointer outline-none touch-none';
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a0f18);
@@ -185,13 +217,22 @@ export function TopDown3DViewport({
     const initH = Math.max(240, Math.floor(rectInit.height));
     const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.2, 90);
 
-    // Post-processing selective emissive bloom (threshold 0.85 so only emissives glow)
+    // Post-processing selective emissive bloom (half-res on mobile GPUs for smooth 60 FPS)
+    const bloomScale = isCompactMobileViewport() ? 0.5 : 1;
     const composer = new EffectComposer(renderer);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(initW, initH);
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.6, 0.4, 0.85);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(
+        Math.max(160, Math.floor(initW * bloomScale)),
+        Math.max(120, Math.floor(initH * bloomScale))
+      ),
+      0.36,
+      0.35,
+      1.08
+    );
     composer.addPass(bloomPass);
     const outputPass = new OutputPass();
     composer.addPass(outputPass);
@@ -212,8 +253,8 @@ export function TopDown3DViewport({
     );
     scene.add(playerRig.group);
 
-    const playerGlow = new THREE.PointLight(0x38bdf8, 0.72, 3.8, 1.85);
-    playerGlow.position.set(0, 1.35, 0.15);
+    const playerGlow = new THREE.PointLight(0x94a3b8, 0.16, 3.2, 2.0);
+    playerGlow.position.set(0, 2.35, 0.55);
     playerRig.group.add(playerGlow);
 
     // Pulsing floor selection ring highlighting the nearest interactable (boosted for selective bloom)
@@ -336,7 +377,7 @@ export function TopDown3DViewport({
 
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         if (!propsRef.current.inputLocked) {
           keys.add(k);
         }
@@ -348,7 +389,13 @@ export function TopDown3DViewport({
         }
       }
       if (k === 'v' && !propsRef.current.inputLocked && !e.repeat) {
-        setCameraMode((prev) => (prev === 'iso' ? 'cinematic' : 'iso'));
+        setCameraMode((prev) => (prev === 'tpp' ? 'iso' : 'tpp'));
+      }
+      if (k === 'c' && !propsRef.current.inputLocked && !e.repeat && cameraModeRef.current === 'tpp') {
+        const pl = playerRef.current;
+        pl.camYaw = normalizeAngle(pl.yaw + Math.PI);
+        pl.camPitch = 0.34;
+        pl.manualCamTimer = 0;
       }
     };
 
@@ -356,8 +403,15 @@ export function TopDown3DViewport({
       keys.delete(e.key.toLowerCase());
     };
 
+    let camDragPointerId: number | null = null;
+    let camDragLastX = 0;
+    let camDragLastY = 0;
+    let camDragDist = 0;
+    let suppressNextClickUntil = 0;
+
     const clearKeys = () => {
       keys.clear();
+      camDragPointerId = null;
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -365,7 +419,60 @@ export function TopDown3DViewport({
       zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + e.deltaY * 0.0008));
     };
 
+    const onPointerDown = (e: PointerEvent) => {
+      if (propsRef.current.inputLocked || cameraModeRef.current !== 'tpp') return;
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+      if (camDragPointerId !== null) return;
+      camDragPointerId = e.pointerId;
+      camDragLastX = e.clientX;
+      camDragLastY = e.clientY;
+      camDragDist = 0;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic pointer events
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (camDragPointerId !== e.pointerId) return;
+      if (propsRef.current.inputLocked || cameraModeRef.current !== 'tpp') {
+        camDragPointerId = null;
+        return;
+      }
+      const dx = e.clientX - camDragLastX;
+      const dy = e.clientY - camDragLastY;
+      camDragLastX = e.clientX;
+      camDragLastY = e.clientY;
+      camDragDist += Math.hypot(dx, dy);
+
+      const pl = playerRef.current;
+      pl.camYaw = normalizeAngle(pl.camYaw - dx * 0.0068);
+      pl.camPitch = THREE.MathUtils.clamp(pl.camPitch + dy * 0.0052, 0.14, 0.92);
+      pl.manualCamTimer = 1.8;
+    };
+
+    const onPointerUpOrCancel = (e: PointerEvent) => {
+      if (camDragPointerId !== e.pointerId) return;
+      camDragPointerId = null;
+      if (camDragDist > 8) {
+        suppressNextClickUntil = performance.now() + 260;
+      }
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture already released
+      }
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      if (cameraModeRef.current === 'tpp') {
+        e.preventDefault();
+      }
+    };
+
     const onCanvasClick = (e: MouseEvent) => {
+      if (performance.now() < suppressNextClickUntil) return;
       if (propsRef.current.inputLocked || !builtWorld) return;
       const r = canvas.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
@@ -382,6 +489,11 @@ export function TopDown3DViewport({
       }
     };
 
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUpOrCancel);
+    canvas.addEventListener('pointercancel', onPointerUpOrCancel);
+    canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('click', onCanvasClick);
     canvas.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('keydown', onKeyDown);
@@ -402,7 +514,10 @@ export function TopDown3DViewport({
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       composer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
+      bloomPass.resolution.set(
+        Math.max(160, Math.floor(w * bloomScale)),
+        Math.max(120, Math.floor(h * bloomScale))
+      );
     });
     ro.observe(container);
 
@@ -430,6 +545,8 @@ export function TopDown3DViewport({
     let syncTimer = 0;
     let prevGpA = false;
     let prevGpCam = false;
+    let prevGpR3 = false;
+    let prevVisualFx: TopDown3DViewportProps['activeVisualFx'] = null;
 
     const tick = () => {
       if (disposed) return;
@@ -448,36 +565,76 @@ export function TopDown3DViewport({
         stats: curStats,
         flags: curFlags,
         inputLocked: locked,
+        activeVisualFx: curVisualFx,
         onInteract: handleInteract,
         onPlayerMoveSync: syncPos,
       } = propsRef.current;
+
+      if (curVisualFx === 'slap_glitch' && prevVisualFx !== 'slap_glitch' && builtWorld) {
+        const melciAnim =
+          builtWorld.propsById.get('street_melci')?.animatedParts?.animator ??
+          builtWorld.animators?.find((a) => a.slot === 'npc_melci');
+        melciAnim?.playOneShot?.(/front_kick|kick/i);
+      }
+      prevVisualFx = curVisualFx ?? null;
 
       const map = MAPS[curMapId];
       const pl = playerRef.current;
       const gp = pollGamepadState();
 
       // 1. Movement & tile collision (Keyboard WASD/Arrows + Gamepad Left Analog Stick / D-Pad)
-      let isMoving = false;
+      let rawInputX = 0;
+      let rawInputY = 0;
+      const flagRecord = curFlags as unknown as Record<string, unknown>;
+      const margin = 0.28;
+      const canWalk = (nx: number, ny: number) =>
+        isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny - margin), curAct, flagRecord) &&
+        isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny - margin), curAct, flagRecord) &&
+        isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny + margin), curAct, flagRecord) &&
+        isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny + margin), curAct, flagRecord);
+
       if (locked) {
         keys.clear();
+        touchSprintRef.current = false;
         justInteract = false;
         prevGpA = gp.a;
-        prevGpCam = gp.x || gp.r3;
+        prevGpCam = gp.x;
+        prevGpR3 = gp.r3;
+        const damped = stepLocomotionVelocity(pl.vx, pl.vz, 0, 0, dt);
+        pl.vx = damped.vx;
+        pl.vz = damped.vz;
+        pl.smoothedSpeed *= Math.exp(-14 * dt);
+        if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
+        pl.bankAngle *= Math.exp(-10 * dt);
       } else {
         if (gp.a && !prevGpA) {
           justInteract = true;
         }
         prevGpA = gp.a;
 
-        const gpCamHeld = gp.x || gp.r3;
-        if (gpCamHeld && !prevGpCam) {
-          setCameraMode((prev) => (prev === 'iso' ? 'cinematic' : 'iso'));
+        if (gp.x && !prevGpCam) {
+          setCameraMode((prev) => (prev === 'tpp' ? 'iso' : 'tpp'));
         }
-        prevGpCam = gpCamHeld;
+        prevGpCam = gp.x;
 
-        if (Math.abs(gp.lookY) > 0.05) {
+        if (gp.r3 && !prevGpR3 && cameraModeRef.current === 'tpp') {
+          pl.camYaw = normalizeAngle(pl.yaw + Math.PI);
+          pl.camPitch = 0.34;
+          pl.manualCamTimer = 0;
+        }
+        prevGpR3 = gp.r3;
+
+        if (cameraModeRef.current === 'tpp') {
+          if (Math.abs(gp.lookX) > 0.04 || Math.abs(gp.lookY) > 0.04) {
+            pl.camYaw = normalizeAngle(pl.camYaw - gp.lookX * dt * 2.5);
+            pl.camPitch = THREE.MathUtils.clamp(pl.camPitch + gp.lookY * dt * 1.65, 0.14, 0.92);
+            pl.manualCamTimer = 1.8;
+          }
+        } else if (Math.abs(gp.lookY) > 0.05) {
           zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + gp.lookY * dt * 0.75));
-        } else if (gp.lb || gp.rb) {
+        }
+
+        if (gp.lb || gp.rb) {
           const zoomDir = (gp.lb ? 1 : 0) - (gp.rb ? 1 : 0);
           zoomRef.current = Math.max(0.72, Math.min(1.35, zoomRef.current + zoomDir * dt * 0.65));
         }
@@ -493,43 +650,67 @@ export function TopDown3DViewport({
         const ty = touchMoveRef.current.y;
         const analogX = Math.abs(tx) > Math.abs(gp.moveX) ? tx : gp.moveX;
         const analogY = Math.abs(ty) > Math.abs(gp.moveY) ? ty : gp.moveY;
-        let dx = Math.abs(kbX) > Math.abs(analogX) ? kbX : analogX;
-        let dy = Math.abs(kbY) > Math.abs(analogY) ? kbY : analogY;
+        rawInputX = Math.abs(kbX) > Math.abs(analogX) ? kbX : analogX;
+        rawInputY = Math.abs(kbY) > Math.abs(analogY) ? kbY : analogY;
 
-        if (dx !== 0 || dy !== 0) {
-          isMoving = true;
-          const len = Math.hypot(dx, dy);
-          const analogThrottle = Math.min(1, len);
-          dx /= len;
-          dy /= len;
+        const sprintHeld = keys.has('shift') || gp.b || gp.l3 || touchSprintRef.current;
+        const moveCamYaw = cameraModeRef.current === 'tpp' ? pl.camYaw : 0;
+        const move = computeCameraRelativeMove(rawInputX, rawInputY, moveCamYaw);
 
-          const targetYaw = Math.atan2(dx, dy);
-          let diff = targetYaw - pl.yaw;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          pl.yaw += diff * (1 - Math.exp(-14 * dt));
+        const baseWalkSpeed = getPlayerMoveSpeed(curFlags, curStats);
+        const targetSpeed = computeTargetSpeed(
+          baseWalkSpeed,
+          move.magnitude,
+          sprintHeld,
+          Boolean(curFlags.nuggetsyDebuff)
+        );
+        const targetVx = move.dx * targetSpeed;
+        const targetVz = move.dz * targetSpeed;
 
-          const speed = getPlayerMoveSpeed(curFlags, curStats) * analogThrottle;
-          const margin = 0.28;
-          const tryX = pl.x + dx * speed * dt;
-          const tryY = pl.y + dy * speed * dt;
+        const nextVel = stepLocomotionVelocity(pl.vx, pl.vz, targetVx, targetVz, dt);
+        pl.vx = nextVel.vx;
+        pl.vz = nextVel.vz;
 
-          const flagRecord = curFlags as unknown as Record<string, unknown>;
-          const canWalk = (nx: number, ny: number) =>
-            isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny - margin), curAct, flagRecord) &&
-            isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny - margin), curAct, flagRecord) &&
-            isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny + margin), curAct, flagRecord) &&
-            isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny + margin), curAct, flagRecord);
+        if (move.magnitude > 0.01) {
+          const targetYaw = Math.atan2(move.dx, move.dz);
+          const yawDiff = normalizeAngle(targetYaw - pl.yaw);
+          const turnRate = targetSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 11.5 : 13.5;
+          pl.yaw = normalizeAngle(pl.yaw + yawDiff * (1 - Math.exp(-turnRate * dt)));
 
+          const targetBank =
+            targetSpeed >= RUN_ANIM_SPEED_THRESHOLD
+              ? THREE.MathUtils.clamp(-yawDiff * 0.14, -0.085, 0.085)
+              : 0;
+          pl.bankAngle += (targetBank - pl.bankAngle) * (1 - Math.exp(-10 * dt));
+        } else {
+          pl.bankAngle *= Math.exp(-10 * dt);
+        }
+
+        const speedNow = Math.hypot(pl.vx, pl.vz);
+        if (speedNow > 0.015) {
           const oldX = pl.x;
           const oldY = pl.y;
-          if (canWalk(tryX, pl.y)) pl.x = tryX;
-          if (canWalk(pl.x, tryY)) pl.y = tryY;
+          const tryX = pl.x + pl.vx * dt;
+          const tryY = pl.y + pl.vz * dt;
+
+          if (canWalk(tryX, pl.y)) {
+            pl.x = tryX;
+          } else {
+            pl.vx = 0;
+          }
+          if (canWalk(pl.x, tryY)) {
+            pl.y = tryY;
+          } else {
+            pl.vz = 0;
+          }
 
           const moved = Math.hypot(pl.x - oldX, pl.y - oldY);
+          const actualSpeed = dt > 0 ? moved / dt : 0;
+          pl.smoothedSpeed += (actualSpeed - pl.smoothedSpeed) * (1 - Math.exp(-12 * dt));
           pl.walkDist += moved;
           pl.stepAccum += moved;
-          if (pl.stepAccum > 0.72) {
+          const stepStride = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 0.84 : 0.68;
+          if (pl.stepAccum > stepStride) {
             pl.stepAccum = 0;
             sound.playStep();
           }
@@ -539,8 +720,14 @@ export function TopDown3DViewport({
             syncTimer = 0;
             syncPos(pl.x, pl.y);
           }
+        } else {
+          pl.smoothedSpeed *= Math.exp(-14 * dt);
+          if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
         }
       }
+
+      const effectivelyMoving = pl.smoothedSpeed > 0.08;
+      const isRunning = effectivelyMoving && pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD;
 
       // 2. Nearest interactable detection & 3D floor highlight ring
       let closest: MapInteractable | null = null;
@@ -558,44 +745,50 @@ export function TopDown3DViewport({
       // 3. Animate Fagatka multi-joint 3D articulated character (or custom Google Drive GLB character)
       playerRig.group.position.set(pl.x, 0, pl.y);
       playerRig.bodyPivot.rotation.y = pl.yaw;
+      playerRig.bodyPivot.rotation.z = pl.bankAngle;
       if (playerRig.isCustomGlb) {
         if (playerRig.animator) {
-          playerRig.animator.update(dt, isMoving);
+          playerRig.animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
           playerRig.bodyPivot.position.y = 0;
         } else {
-          playerRig.bodyPivot.position.y = isMoving
-            ? Math.abs(Math.cos(pl.walkDist * 8.5)) * 0.042
+          playerRig.bodyPivot.position.y = effectivelyMoving
+            ? Math.abs(Math.cos(pl.walkDist * (isRunning ? 5.6 : 4.8))) * (isRunning ? 0.048 : 0.032)
             : Math.sin(elapsed * 2.2) * 0.008;
         }
       } else {
-        if (isMoving) {
-          const phase = pl.walkDist * 8.5;
-          const swing = Math.sin(phase);
+        if (effectivelyMoving) {
+          const phase = pl.walkDist * (isRunning ? 5.5 : 4.8);
+          const strideAmp = THREE.MathUtils.clamp(
+            pl.smoothedSpeed / BASE_MOVE_SPEED,
+            0.35,
+            isRunning ? 1.38 : 1.1
+          );
+          const swing = Math.sin(phase) * strideAmp;
           const oppSwing = -swing;
 
           // Hip swing + realistic knee bend during back-to-forward stride recovery
-          playerRig.leftLeg.rotation.x = swing * 0.58;
-          playerRig.rightLeg.rotation.x = oppSwing * 0.58;
-          playerRig.leftShin.rotation.x = Math.max(0, -Math.sin(phase - 0.5)) * 0.72;
-          playerRig.rightShin.rotation.x = Math.max(0, Math.sin(phase - 0.5)) * 0.72;
+          playerRig.leftLeg.rotation.x = swing * 0.56;
+          playerRig.rightLeg.rotation.x = oppSwing * 0.56;
+          playerRig.leftShin.rotation.x = Math.max(0, -Math.sin(phase - 0.5)) * 0.68 * strideAmp;
+          playerRig.rightShin.rotation.x = Math.max(0, Math.sin(phase - 0.5)) * 0.68 * strideAmp;
 
           // Counter-swinging shoulders + natural elbow flexion
-          playerRig.leftArm.rotation.x = oppSwing * 0.46;
-          playerRig.rightArm.rotation.x = swing * 0.46;
+          playerRig.leftArm.rotation.x = oppSwing * 0.48;
+          playerRig.rightArm.rotation.x = swing * 0.48;
           playerRig.leftArm.rotation.z = 0.07;
           playerRig.rightArm.rotation.z = -0.07;
-          playerRig.leftForearm.rotation.x = -0.25 - Math.max(0, oppSwing) * 0.38;
-          playerRig.rightForearm.rotation.x = -0.25 - Math.max(0, swing) * 0.38;
+          playerRig.leftForearm.rotation.x = (isRunning ? -0.52 : -0.25) - Math.max(0, oppSwing) * 0.36;
+          playerRig.rightForearm.rotation.x = (isRunning ? -0.52 : -0.25) - Math.max(0, swing) * 0.36;
 
           // Torso lean & counter-twist + vertical stride bounce (preserving torsoBaseY = 0.56 so legs never enter torso!)
-          playerRig.torsoGroup.rotation.x = 0.08;
-          playerRig.torsoGroup.rotation.y = swing * 0.09;
+          playerRig.torsoGroup.rotation.x = (isRunning ? 0.14 : 0.06) * strideAmp;
+          playerRig.torsoGroup.rotation.y = swing * 0.08;
           playerRig.torsoGroup.position.y = playerRig.torsoBaseY;
-          playerRig.bodyPivot.position.y = Math.abs(Math.cos(phase)) * 0.048;
+          playerRig.bodyPivot.position.y = Math.abs(Math.cos(phase)) * (isRunning ? 0.05 : 0.036) * strideAmp;
 
-          // Head stabilizes forward while walking
-          playerRig.headGroup.rotation.y = -swing * 0.06;
-          playerRig.headGroup.rotation.x = -0.04;
+          // Head stabilizes forward while walking/running
+          playerRig.headGroup.rotation.y = -swing * 0.05;
+          playerRig.headGroup.rotation.x = isRunning ? -0.09 : -0.03;
         } else {
           const damp = 1 - Math.exp(-10 * dt);
           playerRig.leftLeg.rotation.x *= 1 - damp;
@@ -803,28 +996,91 @@ export function TopDown3DViewport({
         }
       }
 
-      // 5. Smooth Damped 3D Camera Tracking (3/4 Isometric Diagonal Corner Cutaway angle in iso mode)
+      // 5. Smooth Damped 3D Camera Tracking (TPP console chase camera by default, or 3/4 ISO fallback)
       const isSmallRoom = map.cols <= 7;
-      const blendCenter = isSmallRoom ? 0.52 : 0.24;
-      const desiredTx = pl.x * (1 - blendCenter) + (map.cols / 2) * blendCenter;
-      const desiredTz =
-        pl.y * (1 - blendCenter) + (map.rows / 2) * blendCenter + (locked ? 0.65 : 0.1);
-      const camDamp = 1 - Math.exp(-6.5 * dt);
-      camTarget.x += (desiredTx - camTarget.x) * camDamp;
-      camTarget.z += (desiredTz - camTarget.z) * camDamp;
-
       const zScale = zoomRef.current;
-      const isCinematic = cameraModeRef.current === 'cinematic';
-      const offsetX = (isCinematic ? -1.4 : isSmallRoom ? -3.6 : -4.6) * zScale;
-      const offsetY = (isCinematic ? 5.1 : isSmallRoom ? 7.2 : 8.2) * zScale;
-      const offsetZ = (isCinematic ? 5.2 : isSmallRoom ? 6.2 : 7.0) * zScale;
+      const isTpp = cameraModeRef.current === 'tpp';
 
-      camera.position.x += (camTarget.x + offsetX - camera.position.x) * camDamp;
-      camera.position.y += (camTarget.y + offsetY - camera.position.y) * camDamp;
-      camera.position.z += (camTarget.z + offsetZ - camera.position.z) * camDamp;
-      camera.lookAt(camTarget);
+      // Smoothly adjust camera FOV (wider in TPP + subtle speed widen during sprint)
+      const targetFov = isTpp ? (isRunning ? 49.2 : 46.0) : 36.0;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7 * dt));
+        camera.updateProjectionMatrix();
+      }
 
-      if (!contextLost) {
+      if (isTpp) {
+        pl.manualCamTimer = Math.max(0, pl.manualCamTimer - dt);
+        if (!locked && pl.manualCamTimer <= 0) {
+          pl.camYaw = computeTppAutoFollowYaw(
+            pl.camYaw,
+            pl.yaw,
+            rawInputX,
+            rawInputY,
+            pl.smoothedSpeed,
+            dt
+          );
+        }
+
+        const sinCam = Math.sin(pl.camYaw);
+        const cosCam = Math.cos(pl.camYaw);
+        const baseDist = (isSmallRoom ? 2.75 : 3.65) * zScale;
+        const horizDist = baseDist * Math.cos(pl.camPitch);
+        const targetHeight = 1.22 + baseDist * Math.sin(pl.camPitch);
+
+        // Look slightly ahead of Fagatka's upper torso (classic Witcher 3 / Elden Ring framing)
+        const lookAhead = isSmallRoom ? 0.3 : 0.5;
+        const desiredTx = pl.x - sinCam * lookAhead;
+        const desiredTy = 1.22;
+        const desiredTz = pl.y - cosCam * lookAhead;
+
+        // Desired orbit position behind Fagatka, clamped against room walls via spring-arm
+        const rawCamX = pl.x + sinCam * horizDist;
+        const rawCamZ = pl.y + cosCam * horizDist;
+        const clampedCam = computeCameraWallClamp(
+          pl.x,
+          pl.y,
+          rawCamX,
+          rawCamZ,
+          map.cols,
+          map.rows,
+          (tx, tz) => !isTileWalkable(map, tx, tz, curAct, flagRecord),
+          1.08
+        );
+        // Slightly lower camera when pulled very close to a wall so Fagatka stays framed nicely
+        const desiredCamY = THREE.MathUtils.lerp(1.42, targetHeight, clampedCam.hitFraction);
+
+        const targetDamp = 1 - Math.exp(-10 * dt);
+        const posDamp = 1 - Math.exp(-9.5 * dt);
+        camTarget.x += (desiredTx - camTarget.x) * targetDamp;
+        camTarget.y += (desiredTy - camTarget.y) * targetDamp;
+        camTarget.z += (desiredTz - camTarget.z) * targetDamp;
+
+        camera.position.x += (clampedCam.x - camera.position.x) * posDamp;
+        camera.position.y += (desiredCamY - camera.position.y) * posDamp;
+        camera.position.z += (clampedCam.z - camera.position.z) * posDamp;
+        camera.lookAt(camTarget);
+      } else {
+        const blendCenter = isSmallRoom ? 0.52 : 0.24;
+        const desiredTx = pl.x * (1 - blendCenter) + (map.cols / 2) * blendCenter;
+        const desiredTy = 0.72;
+        const desiredTz =
+          pl.y * (1 - blendCenter) + (map.rows / 2) * blendCenter + (locked ? 0.65 : 0.1);
+        const camDamp = 1 - Math.exp(-6.5 * dt);
+        camTarget.x += (desiredTx - camTarget.x) * camDamp;
+        camTarget.y += (desiredTy - camTarget.y) * camDamp;
+        camTarget.z += (desiredTz - camTarget.z) * camDamp;
+
+        const offsetX = (isSmallRoom ? -3.6 : -4.6) * zScale;
+        const offsetY = (isSmallRoom ? 7.2 : 8.2) * zScale;
+        const offsetZ = (isSmallRoom ? 6.2 : 7.0) * zScale;
+
+        camera.position.x += (camTarget.x + offsetX - camera.position.x) * camDamp;
+        camera.position.y += (camTarget.y + offsetY - camera.position.y) * camDamp;
+        camera.position.z += (camTarget.z + offsetZ - camera.position.z) * camDamp;
+        camera.lookAt(camTarget);
+      }
+
+      if (!contextLost && !document.hidden) {
         if (isSoftwareGl) {
           renderer.render(scene, camera);
         } else {
@@ -874,6 +1130,11 @@ export function TopDown3DViewport({
       timers.clear();
       ro.disconnect();
 
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUpOrCancel);
+      canvas.removeEventListener('pointercancel', onPointerUpOrCancel);
+      canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('click', onCanvasClick);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('webglcontextlost', onContextLost);
@@ -956,7 +1217,7 @@ export function TopDown3DViewport({
       )}
 
       {/* Concept-Art Bottom-Right TERMINAL / Interactive Target List + Camera Toggle */}
-      {!inputLocked && (
+      {!inputLocked && !touchControlsEnabled && (
         <div
           className={`fixed right-4 z-10 flex flex-col items-end gap-2 ${
             touchControlsEnabled ? 'bottom-36' : 'bottom-4'
@@ -964,7 +1225,7 @@ export function TopDown3DViewport({
         >
           <div
             data-testid="concept-terminal-box"
-            className="pointer-events-auto hidden sm:block w-56 bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
+            className="pointer-events-auto hidden md:block w-56 bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 shadow-[0_0_20px_rgba(56,189,248,0.14)]"
           >
             <div className="flex items-center justify-between border-b border-[#38bdf8]/35 pb-1 mb-1.5 font-mono">
               <span className="text-[11px] font-bold tracking-widest text-slate-100">
@@ -1006,20 +1267,20 @@ export function TopDown3DViewport({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setCameraMode((m) => (m === 'iso' ? 'cinematic' : 'iso'))}
+                onClick={() => setCameraMode((m) => (m === 'tpp' ? 'iso' : 'tpp'))}
                 className="pointer-events-auto text-xs font-mono text-[#38bdf8] hover:text-white bg-[#0b0f15]/90 border border-slate-700 hover:border-[#38bdf8] px-2.5 py-1.5 transition-colors cursor-pointer"
               >
-                [V / Pad X] Kamera: {cameraMode === 'iso' ? 'Izometryczna 3/4' : 'Kinowa 3D'}
+                [V / Pad X] Kamera: {cameraMode === 'tpp' ? 'TPP (Za plecami)' : 'Izometryczna 3/4'}
               </button>
               <div className="pointer-events-none hidden md:block text-xs font-mono text-slate-400 bg-[#0b0f15]/90 border border-slate-800 px-3 py-1.5">
                 {gamepadStatus.connected ? (
                   <>
                     <span className="text-emerald-400 font-semibold">{gamepadStatus.shortName}</span>{' '}
-                    <span aria-hidden="true">·</span> Lewy Analog Ruch <span aria-hidden="true">·</span> A Interakcja
+                    <span aria-hidden="true">·</span> Analog Ruch <span aria-hidden="true">·</span> B Bieg <span aria-hidden="true">·</span> A Interakcja
                   </>
                 ) : (
                   <>
-                    WASD / Pad Analog <span aria-hidden="true">·</span> E / Pad A <span aria-hidden="true">·</span> Scroll Zoom
+                    WASD Ruch <span aria-hidden="true">·</span> Shift Bieg <span aria-hidden="true">·</span> E Interakcja
                   </>
                 )}
               </div>
@@ -1028,11 +1289,12 @@ export function TopDown3DViewport({
         </div>
       )}
 
-      {/* Optional Translucent Mobile Touch Overlay (Virtual Joystick + Bottom-Right Action Button) */}
+      {/* Optional Translucent Mobile Touch Overlay (Virtual Joystick + Sprint + Action Button) */}
       {touchControlsEnabled && !inputLocked && (
         <MobileTouchControls
           mode="physical"
           onMoveVector={handleTouchMove}
+          onSprintChange={handleTouchSprintChange}
           onPrimaryAction={() => {
             const target = nearestRef.current ?? nearest;
             if (!target) return false;
@@ -1042,7 +1304,8 @@ export function TopDown3DViewport({
           actionHint={nearest ? nearest.label : null}
           actionReady={Boolean(nearest)}
           accentHex={nearest?.accent ?? '#38bdf8'}
-          onToggleCamera={() => setCameraMode((m) => (m === 'iso' ? 'cinematic' : 'iso'))}
+          cameraMode={cameraMode}
+          onToggleCamera={() => setCameraMode((m) => (m === 'tpp' ? 'iso' : 'tpp'))}
         />
       )}
     </div>

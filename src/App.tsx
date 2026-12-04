@@ -1,26 +1,71 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CharacterCreationModal } from './components/CharacterCreationModal';
-import { Cyberspace3DViewport } from './components/Cyberspace3DViewport';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DialogueBox } from './components/DialogueBox';
-import { DriveModelsModal } from './components/DriveModelsModal';
-import { EpilogueCutscene } from './components/EpilogueCutscene';
 import { HudOverlay } from './components/HudOverlay';
-import { InventoryDrawer } from './components/InventoryDrawer';
-import { NeoVintedModal } from './components/NeoVintedModal';
-import { PredictiveLogsModal } from './components/PredictiveLogsModal';
-import { RouterMinigame } from './components/RouterMinigame';
-import { SaveSlotsModal } from './components/SaveSlotsModal';
 import { GameOverModal, PauseModal } from './components/StatusModals';
-import { StreamDuelModal } from './components/StreamDuelModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopDown3DViewport } from './components/TopDown3DViewport';
+
+const CharacterCreationModal = lazy(() =>
+  import('./components/CharacterCreationModal').then((m) => ({
+    default: m.CharacterCreationModal,
+  }))
+);
+const Cyberspace3DViewport = lazy(() =>
+  import('./components/Cyberspace3DViewport').then((m) => ({
+    default: m.Cyberspace3DViewport,
+  }))
+);
+const DriveModelsModal = lazy(() =>
+  import('./components/DriveModelsModal').then((m) => ({
+    default: m.DriveModelsModal,
+  }))
+);
+const EpilogueCutscene = lazy(() =>
+  import('./components/EpilogueCutscene').then((m) => ({
+    default: m.EpilogueCutscene,
+  }))
+);
+const PrologueCutscene = lazy(() =>
+  import('./components/PrologueCutscene').then((m) => ({
+    default: m.PrologueCutscene,
+  }))
+);
+const InventoryDrawer = lazy(() =>
+  import('./components/InventoryDrawer').then((m) => ({
+    default: m.InventoryDrawer,
+  }))
+);
+const NeoVintedModal = lazy(() =>
+  import('./components/NeoVintedModal').then((m) => ({
+    default: m.NeoVintedModal,
+  }))
+);
+const PredictiveLogsModal = lazy(() =>
+  import('./components/PredictiveLogsModal').then((m) => ({
+    default: m.PredictiveLogsModal,
+  }))
+);
+const RouterMinigame = lazy(() =>
+  import('./components/RouterMinigame').then((m) => ({
+    default: m.RouterMinigame,
+  }))
+);
+const SaveSlotsModal = lazy(() =>
+  import('./components/SaveSlotsModal').then((m) => ({
+    default: m.SaveSlotsModal,
+  }))
+);
+const StreamDuelModal = lazy(() =>
+  import('./components/StreamDuelModal').then((m) => ({
+    default: m.StreamDuelModal,
+  }))
+);
 import { sound } from './game/audio';
 import {
   isEpilogueUnlocked,
   isGoodEndingId,
   markEpilogueUnlocked,
 } from './game/epilogue';
-import { toggleDocumentFullscreen, useFullscreenState } from './game/fullscreen';
 import { triggerGamepadRumble, useGlobalGamepadNavigation } from './game/gamepad';
 import {
   narrator,
@@ -79,6 +124,7 @@ import type {
   SkillRollResult,
   StreamAuditSummary,
 } from './game/types';
+import { preloadBundledGlbModels } from './three/bundledGlbLoader';
 
 const VALID_DIALOGUE_IDS: ReadonlySet<string> = new Set(Object.keys(DIALOGUES));
 
@@ -91,9 +137,11 @@ function readInitialMode():
   | 'street'
   | 'shed'
   | 'basement'
+  | 'prologue'
   | 'epilogue' {
   if (typeof window === 'undefined') return 'normal';
   const params = new URLSearchParams(window.location.search);
+  if (params.get('prologue') === '1') return 'prologue';
   if (params.get('epilogue') === '1') return 'epilogue';
   if (params.get('basement') === '1') return 'basement';
   if (params.get('shed') === '1') return 'shed';
@@ -116,8 +164,18 @@ function readStartAtBoss(): boolean {
 }
 
 export default function App() {
+  useEffect(() => {
+    void preloadBundledGlbModels();
+  }, []);
+
   const [state, setState] = useState<GameState>(() => {
     const mode = readInitialMode();
+    if (mode === 'prologue') {
+      return {
+        ...createInitialState(true),
+        shell: 'prologue',
+      };
+    }
     if (mode === 'epilogue') {
       const base = createInitialState(true);
       const finalFlags = {
@@ -319,7 +377,6 @@ export default function App() {
   );
   const [epilogueReturnTarget, setEpilogueReturnTarget] = useState<'gameover' | 'title'>('gameover');
   const [epilogueRunKey, setEpilogueRunKey] = useState(1);
-  const { isFullscreen } = useFullscreenState();
   const [activeVisualFx, setActiveVisualFx] = useState<
     'fade_reset' | 'slap_glitch' | 'shock_glitch' | null
   >(null);
@@ -516,13 +573,22 @@ export default function App() {
 
   const confirmCharacterBuild = useCallback((build: CharacterBuild) => {
     sound.playLevelUp();
-    document.body.dataset.state = 'playing';
+    document.body.dataset.state = 'prologue';
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
     setState((prev) => ({
       ...createInitialState(true, build),
+      shell: 'prologue',
       muted: prev.muted,
+    }));
+  }, []);
+
+  const handleCompletePrologue = useCallback(() => {
+    document.body.dataset.state = 'playing';
+    setState((prev) => ({
+      ...prev,
+      shell: 'playing',
     }));
   }, []);
 
@@ -758,18 +824,7 @@ export default function App() {
     setState((prev) => ({ ...createInitialState(false), muted: prev.muted }));
   }, []);
 
-  const handleToggleFullscreen = useCallback(async () => {
-    sound.playUiClick();
-    const res = await toggleDocumentFullscreen();
-    if (res.error) {
-      setState((prev) => ({
-        ...prev,
-        toast: { id: Date.now(), text: res.error!, tone: 'rust' },
-      }));
-    }
-  }, []);
-
-  // Global keyboard shortcuts: F Fullscreen, F5 Quicksave, F9 Quickload, Escape / P Pause, I Inventory, M Mute, N Narrator, R Restart
+  // Global keyboard shortcuts: F5 Quicksave, F9 Quickload, Escape / P Pause, I Inventory, M Mute, N Narrator, R Restart
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -792,13 +847,6 @@ export default function App() {
       }
 
       if (isTextField) return;
-
-      const lowerKey = e.key.toLowerCase();
-      if (lowerKey === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
-        e.preventDefault();
-        void handleToggleFullscreen();
-        return;
-      }
 
       if (e.key === 'F5' && (state.shell === 'playing' || state.shell === 'paused')) {
         e.preventDefault();
@@ -827,7 +875,7 @@ export default function App() {
       ) {
         return;
       }
-      const k = lowerKey;
+      const k = e.key.toLowerCase();
       if (k === 'escape' || k === 'p') {
         e.preventDefault();
         if (state.activeModal === 'inventory') {
@@ -857,7 +905,6 @@ export default function App() {
     saveModal.open,
     driveModalOpen,
     closeSaveSlotsModal,
-    handleToggleFullscreen,
     handleQuickSave,
     handleQuickLoad,
     state.shell,
@@ -1258,14 +1305,20 @@ export default function App() {
         case 'corridor_to_capsule':
           return { ...prev, mapId: 'capsule', playerX: 4.5, playerY: 5.0 };
         case 'corridor_neighbor':
+          if (prev.flags.neighborState === 'fled') {
+            return { ...prev, activeDialogueId: 'act1_neighbor_after_fled' };
+          }
+          if (prev.flags.redPixelCompleted) {
+            return { ...prev, activeDialogueId: 'redpixel_after_done' };
+          }
+          if (prev.flags.redPixelQuestStarted) {
+            return { ...prev, activeDialogueId: 'redpixel_hub' };
+          }
           if (prev.flags.neighborState === 'awakened') {
             return { ...prev, activeDialogueId: 'act1_neighbor_after_awake' };
           }
           if (prev.flags.neighborState === 'reprogrammed') {
             return { ...prev, activeDialogueId: 'act1_neighbor_after_reprog' };
-          }
-          if (prev.flags.neighborState === 'fled') {
-            return { ...prev, activeDialogueId: 'act1_neighbor_after_fled' };
           }
           return { ...prev, activeDialogueId: 'act1_neighbor' };
         case 'corridor_vending':
@@ -1400,6 +1453,13 @@ export default function App() {
           };
         case 'basement_router':
           if (prev.flags.routerFixed) {
+            if (
+              prev.flags.redPixelQuestStarted &&
+              !prev.flags.redPixelCompleted &&
+              !prev.flags.redPixelHostsDumped
+            ) {
+              return { ...prev, activeDialogueId: 'redpixel_router_hosts' };
+            }
             return {
               ...prev,
               toast: {
@@ -1731,14 +1791,13 @@ export default function App() {
           : ''
       }`}
     >
+      <Suspense fallback={null}>
       {state.shell === 'title' ? (
         <TitleScreen
           onStart={openCharacterCreation}
           hasSavedRun={hasSavedRun}
           latestSaveSummary={latestSaveSummary}
           modalOpen={saveModal.open}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={handleToggleFullscreen}
           onContinue={continueSavedGame}
           onOpenLoadSlots={() => openSaveSlotsModal('load')}
           epilogueUnlocked={epilogueUnlocked}
@@ -1748,6 +1807,11 @@ export default function App() {
         <CharacterCreationModal
           onConfirm={confirmCharacterBuild}
           onCancel={returnToTitle}
+        />
+      ) : state.shell === 'prologue' ? (
+        <PrologueCutscene
+          muted={state.muted}
+          onComplete={handleCompletePrologue}
         />
       ) : state.shell === 'epilogue' ? (
         <EpilogueCutscene
@@ -1774,6 +1838,7 @@ export default function App() {
               flags={state.flags}
               inputLocked={inputLocked}
               touchControlsEnabled={touchControlsEnabled}
+              activeVisualFx={activeVisualFx}
               onPlayerMoveSync={handlePlayerMoveSync}
               onInteract={handleInteract}
             />
@@ -1806,10 +1871,8 @@ export default function App() {
             state={state}
             touchControlsEnabled={touchControlsEnabled}
             narratorEnabled={narratorEnabled}
-            isFullscreen={isFullscreen}
             onToggleTouchControls={toggleTouchControls}
             onToggleNarrator={toggleNarrator}
-            onToggleFullscreen={handleToggleFullscreen}
             onToggleInventory={() =>
               setState((prev) => ({
                 ...prev,
@@ -1915,10 +1978,8 @@ export default function App() {
             <PauseModal
               touchControlsEnabled={touchControlsEnabled}
               narratorEnabled={narratorEnabled}
-              isFullscreen={isFullscreen}
               onToggleTouchControls={toggleTouchControls}
               onToggleNarrator={toggleNarrator}
-              onToggleFullscreen={handleToggleFullscreen}
               onOpenSaveSlots={() => openSaveSlotsModal('save')}
               onOpenDriveModels={() => {
                 sound.playUiClick();
@@ -2012,6 +2073,7 @@ export default function App() {
           }}
         />
       )}
+      </Suspense>
     </main>
   );
 }

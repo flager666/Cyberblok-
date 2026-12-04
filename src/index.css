@@ -21,6 +21,12 @@
     user-select: none;
   }
 
+  @media (max-width: 960px), (max-height: 520px) {
+    html {
+      font-size: 13px;
+    }
+  }
+
   button:focus,
   button:focus-visible,
   a:focus-visible {

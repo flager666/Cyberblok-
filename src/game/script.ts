@@ -148,8 +148,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'a1_cry_check_antyjulek',
-        label: '[Odbij piłeczkę o 2025] „Płakałem? Chłopie, ten kabel za 25 zeta z Allegro trzymał wtedy cały nasz serwer, zanim kupiłeś swój wizjer!”',
-        sublabel: 'Rzut 2k6 ANTY-JULEK · Zgaś docinkę Flagera (+1 ANTY-JULEK, +1 AUTONOMIA)',
+        label: '„Płakałem? Chłopie, ten kabel za 25 zeta z Allegro trzymał wtedy cały nasz serwer, zanim w ogóle kupiłeś swój wizjer!”',
+        sublabel: 'Rzut 2k6 ANTY-JULEK · Odbij docinkę o 2025 (+1 ANTY-JULEK, +1 AUTONOMIA)',
         skillCheck: {
           id: 'antyJulek:witek_2025_cable',
           stat: 'antyJulek',
@@ -810,17 +810,365 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   act1_neighbor_after_awake: {
     id: 'act1_neighbor_after_awake',
     speaker: 'sasiad',
-    text: 'Dzięki za kubeł zimnej wody, Fagatka. Słuchawki leżą wyłączone, a ja wreszcie słyszę własne myśli. Powodzenia w piwnicy!',
+    stageNote: 'Mruga nerwowo lewym okiem — w jego czerwonym wizjerze co chwilę miga jaskrawy baner reklamowy',
+    text: 'Dzięki za kubeł zimnej wody, Fagatka. Słuchawki leżą wyłączone, ale ten cholerny wizjer dalej mi sypie prosto w oko chwilówkami z Sektora Alfa! I jeszcze jeden martwy piksel mruga dokładnie na środku.',
+    toneVariants: [
+      {
+        requireFlags: { vendingState: 'hacked_free' },
+        stageNote: 'Uśmiecha się z ulgą, zerkając w stronę automatu, choć lewe oko wciąż mu drga od banerów',
+        text: 'Widziałem, co zrobiłeś z automatem — w końcu normalny chłop na tym piętrze! Tylko ten pieprzony wizjer dalej mi pcha w oko chwilówki z Sektora Alfa i jakiś martwy piksel mi mruga centralnie przed nosem.',
+      },
+      {
+        requireFlags: { vendingState: 'smashed' },
+        stageNote: 'Zerka nerwowo w stronę rozbitego automatu i cofa się pół kroku pod drzwi 4B',
+        text: 'Słuchawki wyłączyłem, ale po tym, jak rozwaliłeś automat, to się trochę boję ciebie o coś prosić... Ten wizjer dalej mi sypie w oko chwilówkami Sektora Alfa, a czerwony piksel nie daje nawet zasnąć.',
+      },
+    ],
+    choices: [
+      {
+        id: 'redpixel_start_awake',
+        label: '„Pokaż ten wizjer. Wytnę ci ten adware bez resetowania pamięci.”',
+        sublabel: 'Zadanie poboczne: Czerwony Piksel · Korytarz / Ulica / Piwnica',
+        nextNodeId: 'redpixel_intro',
+        effects: {
+          flags: { redPixelQuestStarted: true },
+          xp: 20,
+          addJournal: {
+            id: 'entry_redpixel_start',
+            title: 'Czerwony Piksel Sąsiada 4B',
+            body: 'Wizjer optyczny Sąsiada 4B ma zacięty moduł adware Sektora Alfa. Możesz poszukać opornika 470 Ω w e-odpadach na Ulicy, zgrać plik hosts.alfablok ze skrzynki sieciowej / routera w Piwnicy albo załatwić sprawę od ręki.',
+            act: 1,
+          },
+          toast: 'Nowe zadanie poboczne: Czerwony Piksel Sąsiada 4B',
+        },
+      },
+      {
+        id: 'redpixel_later_awake',
+        label: '„Trzymaj się, wrócę z narzędziami jak ogarnę swoje sprawy.”',
+      },
+    ],
   },
   act1_neighbor_after_reprog: {
     id: 'act1_neighbor_after_reprog',
     speaker: 'sasiad',
-    text: '„Wstawaj, brudasie, hajs się sam nie zrobi...” Niesamowita mantra! Czuję przypływ produktywności!',
+    stageNote: 'Stoi wyprostowany jak struna, ale co 15 sekund krzywi się od czerwonego błysku w wizjerze',
+    text: '„Wstawaj, brudasie, hajs się sam nie zrobi...” Kurde, ta nowa mantra stawia do pionu! Tylko wizjer dostał od niej czkawki — Sektor Alfa dalej mi wciska w oko chwilówki i jakiś czerwony piksel mruga bez przerwy.',
+    choices: [
+      {
+        id: 'redpixel_start_reprog',
+        label: '„Daj, ogarnę ci ten wizjer zanim dostaniesz oczopląsu.”',
+        sublabel: 'Zadanie poboczne: Czerwony Piksel · Korytarz / Ulica / Piwnica',
+        nextNodeId: 'redpixel_intro',
+        effects: {
+          flags: { redPixelQuestStarted: true },
+          xp: 20,
+          addJournal: {
+            id: 'entry_redpixel_start',
+            title: 'Czerwony Piksel Sąsiada 4B',
+            body: 'Wizjer optyczny Sąsiada 4B ma zacięty moduł adware Sektora Alfa. Możesz poszukać opornika 470 Ω w e-odpadach na Ulicy, zgrać plik hosts.alfablok ze skrzynki sieciowej / routera w Piwnicy albo załatwić sprawę od ręki.',
+            act: 1,
+          },
+          toast: 'Nowe zadanie poboczne: Czerwony Piksel Sąsiada 4B',
+        },
+      },
+      {
+        id: 'redpixel_later_reprog',
+        label: '„Mrugaj w rytm mantry, wrócę później.”',
+      },
+    ],
   },
   act1_neighbor_after_fled: {
     id: 'act1_neighbor_after_fled',
     speaker: 'fagatka',
     text: 'Pusta mata po Sąsiedzie 4B i pomięta kartka z napisem „Wyszłem po spokój, nie pukać”. Flager byłby ze mnie dumny.',
+  },
+
+  // =========================================================================
+  // ZADANIE POBOCZNE (AKT I/II): „CZERWONY PIKSEL SĄSIADA 4B”
+  // =========================================================================
+  redpixel_intro: {
+    id: 'redpixel_intro',
+    speaker: 'sasiad',
+    stageNote: 'Zsuwa na sekundę krawędź wizjera — na bocznej obudowie widać dolutowany miniaturowy chip Sektora Alfa',
+    text: 'Byle tylko nie skasować mi kalibracji z 2024 roku, bo znowu będę widział korytarz w 240p. Jak wyciągniesz czysty filtr `hosts.alfablok` z routera w piwnicy albo ze skrzynki na ulicy, to wgrasz mi łatkę bez cięcia. Albo znajdź opornik 470 Ω w tych workach z elektrośmieciami na górze i utnij temu cholerstwu prąd.',
+    nextNodeId: 'redpixel_hub',
+  },
+  redpixel_hub: {
+    id: 'redpixel_hub',
+    speaker: 'sasiad',
+    stageNote: 'Czerwona dioda wizjera mruga nerwowo w rytmie korporacyjnego dżingla „KREDYT-TLEN 0%”',
+    text: 'I jak, Fagatka? Znalazłeś coś na ten czerwony piksel i reklamy Sektora Alfa, czy robimy to na żywioł?',
+    toneVariants: [
+      {
+        tiers: ['hostile', 'tense'],
+        stageNote: 'Trzyma rękę blisko oprawki wizjera, jakby obawiał się, że zaraz mu go wyrwiesz',
+        text: 'Tylko ostrożnie z łapami, dobra? Masz w ogóle jakiś konkret na ten adware, czy chcesz mi to załatwić tak jak ten automat?',
+      },
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'Wyciąga z kieszeni paczkę szlugów i patrzy na ciebie z wyraźną nadzieją',
+        text: 'No, nareszcie! Masz już ten filtr albo opornik, czy lecimy na żywioł? W twoich rękach to chociaż wiem, że nie oślepnę.',
+      },
+    ],
+    choices: [
+      {
+        id: 'redpixel_try_dns',
+        label: '„Dawaj port diagnostyczny — wrzucę ci czysty filtr DNS i wytnę domenę Sektora Alfa.”',
+        sublabel: 'Biały Test SKRYPTY (DT 10) · +2 z plikiem hosts.alfablok',
+        skillCheck: {
+          id: 'skrypty:redpixel_dns',
+          stat: 'skrypty',
+          difficulty: 10,
+          kind: 'white',
+          modifiers: [
+            {
+              flag: 'redPixelHostsDumped',
+              bonus: 2,
+              label: 'Plik hosts.alfablok w ekwipunku',
+            },
+          ],
+          successNodeId: 'redpixel_dns_win',
+          failureNodeId: 'redpixel_dns_fail',
+          successEffects: {
+            flags: {
+              redPixelOutcome: 'patched_dns',
+              redPixelCompleted: true,
+            },
+            stats: { kredyty: 45 },
+            xp: 70,
+            addItem: {
+              id: 'mocne_2031',
+              name: 'Paczka „Mocnych 2031”',
+              description: 'Ostatnia nieskażona paczka analogowych szlugów z zapasu Sąsiada 4B.',
+              category: 'quest',
+            },
+            addJournal: {
+              id: 'entry_redpixel_done',
+              title: 'Czerwony Piksel — Czysty Patch DNS',
+              body: 'Wgrałeś do wizjera Sąsiada 4B czysty filtr DNS. Reklamy zniknęły, optyka świeci na spokojną zieleń, a Sąsiad odpalił 45 K i paczkę „Mocnych 2031”.',
+              act: 1,
+            },
+            toast: 'Czerwony Piksel ukończony! +45 K, +70 XP i Paczka „Mocnych 2031”',
+          },
+          failureEffects: {
+            xp: 15,
+            toast: 'Adware zresetował port USB — spróbuj zdobyć hosts.alfablok!',
+          },
+        },
+      },
+      {
+        id: 'redpixel_try_solder',
+        label: '„Nie ruszaj łbem — wylutuję ci ten chip adware na żywo i zepnę zasilanie opornikiem.”',
+        sublabel: 'Biały Test LUTOWNICA (DT 10) · +2 z Opornikiem 470 Ω z e-odpadów',
+        skillCheck: {
+          id: 'lutownica:redpixel_solder',
+          stat: 'lutownica',
+          difficulty: 10,
+          kind: 'white',
+          modifiers: [
+            {
+              flag: 'redPixelResistorFound',
+              bonus: 2,
+              label: 'Opornik 470 Ω z e-odpadów',
+            },
+          ],
+          successNodeId: 'redpixel_solder_win',
+          failureNodeId: 'redpixel_solder_fail',
+          successEffects: {
+            flags: {
+              redPixelOutcome: 'soldered_clean',
+              redPixelCompleted: true,
+            },
+            xp: 65,
+            addItem: {
+              id: 'alfa_beacon_chip',
+              name: 'Moduł Nadajnika Sektora Alfa',
+              description: 'Wylutowany z wizjera Sąsiada 4B dowód na nielegalny spam podprogowy Kondzia (+2 do negocjacji 70/30 w Akcie II).',
+              category: 'quest',
+            },
+            addJournal: {
+              id: 'entry_redpixel_done',
+              title: 'Czerwony Piksel — Wylutowany Nadajnik',
+              body: 'Czystym lutem wyciąłeś z wizjera Sąsiada 4B moduł adware Sektora Alfa. Zatrzymałeś chip jako twardy dowód przeciwko Kondziowi.',
+              act: 1,
+            },
+            toast: 'Czerwony Piksel ukończony! Zdobyto Moduł Nadajnika Sektora Alfa (+65 XP)',
+          },
+          failureEffects: {
+            xp: 15,
+            visualFx: 'shock_glitch',
+            toast: 'Mała iskra na płytce wizjera — zdobądź Opornik 470 Ω z e-odpadów!',
+          },
+        },
+      },
+      {
+        id: 'redpixel_try_hijack',
+        label: '„Daj na sekundę, przełączę kanał…” (Podmień reklamy na promo swojego streamu o 20:00)',
+        sublabel: 'Czerwony Test CWANIACTWO (DT 11) · +60 K + fioletowy wizjer 3D',
+        hideIfFlag: 'redPixelHijackFailed',
+        skillCheck: {
+          id: 'cwaniactwo:redpixel_hijack',
+          stat: 'cwaniactwo',
+          difficulty: 11,
+          kind: 'red',
+          successNodeId: 'redpixel_hijack_win',
+          failureNodeId: 'redpixel_hijack_fail',
+          successEffects: {
+            flags: {
+              redPixelOutcome: 'hijacked_ads',
+              redPixelCompleted: true,
+            },
+            stats: { kredyty: 60 },
+            xp: 55,
+            addJournal: {
+              id: 'entry_redpixel_done',
+              title: 'Czerwony Piksel — Przejęcie Reklam',
+              body: 'Podmieniłeś w wizjerze Sąsiada 4B spam Sektora Alfa na własną autopromocję streamu i skasowałeś 60 K „za serwis”.',
+              act: 1,
+            },
+            toast: 'Ad-Hijack udany! +60 K i +55 XP',
+          },
+          failureEffects: {
+            flags: { redPixelHijackFailed: true },
+            xp: 15,
+            toast: 'Sąsiad wyczuł przekręt — ta opcja jest spalona!',
+          },
+        },
+      },
+      {
+        id: 'redpixel_try_tape',
+        label: '[Czarna taśma izolacyjna] „Przestań jęczeć — zaklejamy diodę i wracasz do pionu.”',
+        sublabel: 'Czerwony Test ANTY-JULEK (DT 9) · +1 AUTONOMIA + przygaszony wizjer 3D',
+        assertive: true,
+        skillCheck: {
+          id: 'antyJulek:redpixel_tape',
+          stat: 'antyJulek',
+          difficulty: 9,
+          kind: 'red',
+          successNodeId: 'redpixel_tape_win',
+          failureNodeId: 'redpixel_tape_fail',
+          successEffects: {
+            flags: {
+              redPixelOutcome: 'taped_over',
+              redPixelCompleted: true,
+            },
+            stats: { autonomia: 1 },
+            xp: 45,
+            addJournal: {
+              id: 'entry_redpixel_done',
+              title: 'Czerwony Piksel — Terapia Taśmą',
+              body: 'Zakleiłeś martwy piksel Sąsiada czarną taśmą izolacyjną i krótko wyjaśniłeś mu, że najpierw pion, potem gadżety.',
+              act: 1,
+            },
+            toast: 'Problem rozwiązany po staremu! +1 AUTONOMIA i +45 XP',
+          },
+          failureEffects: {
+            xp: 15,
+            stats: { gadane: -1 },
+          },
+        },
+      },
+      {
+        id: 'redpixel_hub_exit',
+        label: '„Wrócę, jak znajdę części na Ulicy albo w Piwnicy.”',
+      },
+    ],
+  },
+  redpixel_dns_win: {
+    id: 'redpixel_dns_win',
+    speaker: 'sasiad',
+    stageNote: 'Czerwona poświata wizjera przechodzi w kojącą, czystą zieleń. Sąsiad wypuszcza długi obłok dymu.',
+    text: 'O kurczę... Cisza! Zero banerów, zero chwilówek, nawet martwy piksel zgasł! Jesteś magik, Fagatka. Łap czterdzieści pięć kredytów i ostatnią paczkę analogowych „Mocnych 2031” — jeszcze ci się przydadzą.',
+  },
+  redpixel_dns_fail: {
+    id: 'redpixel_dns_fail',
+    speaker: 'sasiad',
+    stageNote: 'Z wizjera rozlega się 8-bitowy dżingiel reklamowy o 200% głośności',
+    text: 'Ała! Wyskoczył mi na całe oko kupon na sojowe nuggetsy! Bez czystego pliku `hosts.alfablok` z Piwnicy albo skrzynki na Ulicy ten firewall Sektora Alfa nas nie puści.',
+  },
+  redpixel_solder_win: {
+    id: 'redpixel_solder_win',
+    speaker: 'sasiad',
+    stageNote: 'Kłębek dymu z kalafonii, delikatne kliknięcie — wizjer zapala się ciepłym, stabilnym bursztynem',
+    text: 'Czysta robota! Nawet nie poczułem gorąca, a ten syf wreszcie zniknął z siatkówki. A ten wylutowany chip weź sobie na pamiątkę — na obudowie ma numer seryjny Sektora Alfa. Kondzio na bank nie chciałby, żeby ktoś go pokazał na głos.',
+  },
+  redpixel_solder_fail: {
+    id: 'redpixel_solder_fail',
+    speaker: 'fagatka',
+    text: 'Iskra przeskoczyła po obudowie wizjera! Bez porządnego opornika 470 Ω z worków e-odpadów na Ulicy spalę mu całą optykę.',
+  },
+  redpixel_hijack_win: {
+    id: 'redpixel_hijack_win',
+    speaker: 'sasiad',
+    stageNote: 'Wizjer rozbłyska neonowym fioletem z przewijającym się napisem „STREAM FAGATKI 20:00 — WBIJAJ!”',
+    text: 'Eee... nie ma już chwilówek, ale dlaczego w rogu oka lata mi reklama twojego kanału? Dobra, przynajmniej nie miga na czerwono. Masz tu sześćdziesiąt kredytów za fatygę, cwaniaku.',
+  },
+  redpixel_hijack_fail: {
+    id: 'redpixel_hijack_fail',
+    speaker: 'sasiad',
+    stageNote: 'Patrzy podejrzliwie znad oprawki wizjera',
+    text: 'Ej, widzę w logu, że próbujesz mi wkleić link do swojego kanału! O nie, na taki „serwis” się nie piszę. Zrób to porządnie albo wcale.',
+  },
+  redpixel_tape_win: {
+    id: 'redpixel_tape_win',
+    speaker: 'sasiad',
+    stageNote: 'Czarny pasek taśmy izolacyjnej równo przykrywa dolną krawędź wizjera. Światło wyraźnie przygasa.',
+    text: 'No... w sumie nic już nie mruga. Kąt widzenia spadł o trzydzieści procent, ale przynajmniej mam spokój w głowie. Dzięki za twardy reset, Fagatka.',
+  },
+  redpixel_tape_fail: {
+    id: 'redpixel_tape_fail',
+    speaker: 'sasiad',
+    text: 'Spokojnie z tą taśmą! Jeszcze mi rzęsy wyrwiesz! Przyjdź z lutownicą albo kablem, jak człowiek.',
+  },
+  redpixel_after_done: {
+    id: 'redpixel_after_done',
+    speaker: 'sasiad',
+    text: 'Wizjer śmiga bez ani jednego spamu od Sektora Alfa. Jak kiedyś będziesz potrzebować wsparcia na korytarzu Poziomu -2, mów śmiało, Fagatka.',
+    toneVariants: [
+      {
+        requireFlags: { redPixelOutcome: 'hijacked_ads' },
+        stageNote: 'W fioletowej poświacie wizjera powoli przesuwa się napis „STREAM FAGATKI 20:00”',
+        text: 'Spamu od korpo już nie ma, fakt, ale twój baner lata mi po lewym oku jak mucha. Dobrze, że chociaż zapłaciłem raz, cwaniaku — więcej tu przy moim wizjerze nie grzeb.',
+      },
+      {
+        requireFlags: { redPixelOutcome: 'taped_over' },
+        stageNote: 'Przekrzywia głowę, żeby spojrzeć na ciebie ponad paskiem czarnej taśmy izolacyjnej',
+        text: 'No cóż... pół korytarza mam w ciemnościach, ale przynajmniej nic mi po głowie nie miga. Taśma izolacyjna trzyma mocniej niż obietnice Sektora Alfa.',
+      },
+      {
+        tiers: ['trusted'],
+        stageNote: 'Kiwa głową z wyraźną wdzięcznością i wyciąga papierosa',
+        text: 'Obraz jak żyleta, zero chwilówek, zero szumu. Jakby na tym piętrze kiedykolwiek było gorąco — drzwi 4B masz zawsze otwarte, Fagatka. Swój chłop jesteś.',
+      },
+    ],
+  },
+  redpixel_router_hosts: {
+    id: 'redpixel_router_hosts',
+    speaker: 'system',
+    stageNote: 'Router działa stabilnie · W buforze diagnostycznym miga lista czarnych domen Sektora Alfa',
+    text: 'WĘZEŁ KOMUNIKACYJNY POZIOMU -2 // STATUS: ONLINE. Zauważasz w tablicy routingu gotową listę filtrów reklamowych Sektora Alfa — idealną do oczyszczenia wizjera Sąsiada 4B.',
+    choices: [
+      {
+        id: 'redpixel_router_dump',
+        label: '[Czerwony Piksel] Zgraj plik `hosts.alfablok` na przenośną pamięć.',
+        sublabel: 'Daje +2 do testu SKRYPTY u Sąsiada 4B',
+        effects: {
+          flags: { redPixelHostsDumped: true },
+          xp: 25,
+          addItem: {
+            id: 'hosts_alfablok',
+            name: 'Plik `hosts.alfablok`',
+            description: 'Lokalna lista blokowania serwerów adware Sektora Alfa (+2 do testu Skrypty w wizjerze 4B).',
+            category: 'quest',
+          },
+          toast: 'Zgrano plik hosts.alfablok! Wróć do Sąsiada 4B',
+        },
+      },
+      {
+        id: 'redpixel_router_leave',
+        label: 'Zostaw router w spokoju.',
+      },
+    ],
   },
 
   // =========================================================================
@@ -1149,6 +1497,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act1_flager_blik',
     speaker: 'flager',
     text: 'Jesteś cwelem, ale moim cwelem. Masz tu bliczka na szlugi. Tytuł przelewu: „szlugi i obladzanie”.',
+    toneVariants: [
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'W słuchawce słychać krótkie, niemal zadowolone prychnięcie',
+        text: 'Dobra robota, młody — czysto i bez marudzenia. Może jeszcze będą z ciebie ludzie. Masz tu bliczka na szlugi, tytuł jak zawsze: „szlugi i obladzanie”.',
+      },
+      {
+        tiers: ['tense', 'hostile'],
+        stageNote: 'Ton lodowaty, bez cienia żartu',
+        text: 'Wreszcie. Po tym twoim porannym pyskowaniu myślałem, że zjarasz całą piwnicę. Masz bliczka na szlugi — i nie każ mi więcej czekać.',
+      },
+    ],
     nextNodeId: 'act1_fagatka_ddr4_chat',
   },
   act1_fagatka_ddr4_chat: {
@@ -1158,8 +1518,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a1_flager_press_secret',
-        label: '[Przyciśnij Flagera] „Zanim się rozłączysz — słyszałem, że znasz kogoś wysoko w Sektorze Alfa jeszcze z czasów YouTube. O kim ty milczysz?”',
-        sublabel: 'Czerwony Test GADANE · Odkrywa tajemnicę Flagera (+2 do negocjacji z Kondziem w Akcie II)',
+        label: '„Zanim się rozłączysz — słyszałem, że znasz kogoś wysoko w Sektorze Alfa jeszcze z czasów YouTube. O kim ty milczysz?”',
+        sublabel: 'Czerwony Test GADANE · Przyciśnij Flagera (+2 do negocjacji z Kondziem w Akcie II)',
         skillCheck: {
           id: 'gadane:flager_secret',
           stat: 'gadane',
@@ -1209,6 +1569,17 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act1_flager_julek',
     speaker: 'flager',
     text: 'Wystaw te DDR4 na Neo-Vinted, kolekcjonerzy kupią wszystko. Tylko nie rozwal tego hajsu od razu. Pamiętasz, co ustaliliśmy? Nigdy nie bądź jak Julek. Julek to stan umysłu.',
+    toneVariants: [
+      {
+        julkizacja: true,
+        stageNote: 'Przez trzask łącza przebija szczera irytacja',
+        text: 'Wystaw te DDR4 na Neo-Vinted i w końcu weź się w garść, bo gadasz dziś jak textbookowy Julek. Jedna wypłata i już widzę, jak przepalasz wszystko w pół godziny. Ogarnij łeb i wracaj do kapsuły.',
+      },
+      {
+        tiers: ['warm', 'trusted'],
+        text: 'Puść te DDR4 na Neo-Vinted — kolekcjonerzy zeżrą je z pocałowaniem ręki. Tylko pilnuj marży i nie rób z siebie Julka. Wbijaj do lobby, jak się ogarniesz.',
+      },
+    ],
     effects: {
       toast: 'Odblokowano Neo-Vinted w terminalu! Wróć do kapsuły i wbij do lobby PUBG.',
     },
@@ -1249,6 +1620,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'kondzio',
     stageNote: 'Spokojnie, ignorując Flagera',
     text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Twoja dieta wciąż opiera się na bigosie i fajkach — i widzę, że nieźle narozrabiałeś już dziś na korytarzu.',
+    toneVariants: [
+      {
+        requireFlags: { neighborState: 'awakened' },
+        stageNote: 'Uśmiecha się miękko, choć w kąciku oka przemyka chłodna kalkulacja',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Zauważyłem, że właśnie wylogowałeś mojego najwierniejszego słuchacza z celi 4B — niezły spadek retencji na jednym piętrze. Cóż, bigos i fajki nadal robią swoje.',
+      },
+    ],
     passiveChecks: [
       {
         id: 'p_kondzio_lie',
@@ -1286,8 +1664,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a2_expose_backdoor',
-        label: '[Zdemaskuj kłamstwo] „Gówno prawda o żadnym backdoorze z 2022. Podpiąłeś się przez sieć naszego korytarza i dobrze wiem, jak handlowałeś ruchem z Sektorem Alfa!”',
-        sublabel: 'Czerwony Test CWANIASTWO · Zakłóca hologram Kondzia 3D + +1 AUTONOMIA + +1 ANTY-JULEK',
+        label: '„Gówno prawda o żadnym backdoorze z 2022. Podpiąłeś się przez sieć naszego korytarza — i dobrze wiem, jak handlowałeś ruchem z Sektorem Alfa!”',
+        sublabel: 'Czerwony Test CWANIASTWO · Zdemaskuj kłamstwo Kondzia (+1 AUTONOMIA, +1 ANTY-JULEK)',
         skillCheck: {
           id: 'cwaniactwo:kondzio_expose',
           stat: 'cwaniactwo',
@@ -1367,6 +1745,17 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_flager_3',
     speaker: 'flager',
     text: 'Bo to cwel, ale mój cwel. Nauczył się.',
+    toneVariants: [
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'W głosie Flagera słychać rzadką nutę dumy',
+        text: 'Bo to mój człowiek, Kondzio. Łeb ma na karku i nie łyka już pierwszego lepszego korpo-kitu.',
+      },
+      {
+        tiers: ['hostile', 'tense'],
+        text: 'Pysk ma niewyparzony, fakt, ale przynajmniej nie śpi. Zostaw go i przejdź do konkretu.',
+      },
+    ],
     nextNodeId: 'act2_kondzio_4',
   },
   act2_kondzio_4: {
@@ -1394,7 +1783,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a2_clash_check_fifi',
-        label: '[Połącz kropki z 2020 roku] „Czekaj... Fifi nigdy nie grał tym deckiem po 2020 roku. Ty już wtedy testowałeś na nas swój algorytm matchmakingu?”',
+        label: '„Czekaj... Fifi nigdy nie grał tym deckiem po 2020 roku. Ty już wtedy testowałeś na nas swój algorytm matchmakingu?”',
         sublabel: 'Rzut 2k6 CWANIASTWO · Wyciągnij prawdę o Fifim i triadzie z 2020 (+1 CWANIASTWO, +45 XP)',
         skillCheck: {
           id: 'cwaniactwo:fifi_clash_analysis',
@@ -1521,6 +1910,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_kondzio_choice',
     speaker: 'kondzio',
     text: 'Dlatego „Pionizacja” to nie tylko biznes. To próba stworzenia wyrwy w kodzie tak dużej, by system nie mógł jej wchłonąć. Wchodzisz, Fagatka?',
+    toneVariants: [
+      {
+        tiers: ['hostile'],
+        stageNote: 'Gładki uśmiech całkowicie znika — zostaje chłodny, bezlitosny pragmatyk z Sektora Alfa',
+        text: 'Nie musimy się lubić, Fagatka — i po twoich dzisiejszych popisach raczej na kawę nie pójdziemy. Ale mamy wspólny interes: albo zrobimy wyrwę w kodzie na naszych warunkach, albo system przemieli nas obu. Wchodzisz?',
+      },
+      {
+        tiers: ['tense'],
+        stageNote: 'Mierzy cię chłodnym spojrzeniem znad hologramu',
+        text: 'Widzę, że trzymasz dystans — słusznie, na tym poziomie nikt nikomu nie ufa za darmo. „Pionizacja” daje ci kasę i dostęp do rdzenia. Wchodzisz w ten układ?',
+      },
+    ],
     choices: [
       {
         id: 'a2_enter_salata',
@@ -1545,7 +1946,10 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'a2_enter_7030',
-        label: '[Renegocjuj kontrakt 70/30] „Skoro jestem twarzą tego programu, 60/40 mnie obraża. Dajesz 750 K zaliczki tu i teraz.”',
+        label: '„Skoro jestem twarzą tego programu, 60/40 mnie obraża. Dajesz 750 K zaliczki tu i teraz.”',
+        toneLabels: {
+          hostile: '„Po tym, jak próbowałeś mnie wyrolować, 60/40 to żart. 750 K na stół tu i teraz albo zamykam ci łącze.”',
+        },
         sublabel: 'Czerwony Test GADANE · +250 K ekstra zaliczki na start Aktu III',
         skillCheck: {
           id: 'gadane:kondzio_7030',
@@ -1568,6 +1972,12 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               bonus: 1,
               label: 'Klucz Anomalii — wiesz, że Kondzio też jest pionkiem (-1 trudności)',
             },
+            {
+              flag: 'redPixelOutcome',
+              equals: 'soldered_clean',
+              bonus: 2,
+              label: 'Masz Moduł Nadajnika Sektora Alfa z wizjera 4B',
+            },
           ],
           successNodeId: 'act2_complete_7030',
           failureNodeId: 'act2_complete',
@@ -1584,7 +1994,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'a2_pause_for_fifi',
-        label: '[Sprawdź trop Fifiego z 2020] „Daj mi chwilę, Kondzio. Muszę coś sprawdzić na zewnątrz, zanim podpiszę ten cyrograf.”',
+        label: '„Daj mi chwilę, Kondzio. Muszę coś sprawdzić na zewnątrz, zanim podpiszę ten cyrograf.”',
         sublabel: 'Rozpoczyna zadanie „Echa z 2020: Skrytka Fifiego” · Możesz wrócić do Kondzia z bonusem do negocjacji',
         hideIfFlag: 'fifiQuestStarted',
         nextNodeId: 'fifi_impulse_1',
@@ -1596,6 +2006,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'kondzio',
     stageNote: 'Z uznaniem kiwa głową i zatwierdza zwiększony przelew na ekranie',
     text: 'Twardy gracz. Siedemset pięćdziesiąt kredytów już leci na Twój portfel. Widzimy się o 20:00 na żywo — zainwestuj w sprzęt na Neo-Vinted zanim odpalisz kamerę.',
+    toneVariants: [
+      {
+        tiers: ['hostile'],
+        stageNote: 'Szczęka drga mu przez sekundę, ale klika autoryzację przelewu bez mrugnięcia',
+        text: 'Dobra, wygrałeś tę rundę. Siedemset pięćdziesiąt na koncie. O 20:00 masz być przed kamerą gotowy — nie każ mi żałować tej faktury.',
+      },
+    ],
     effects: {
       setAct: 3,
       stats: { kredyty: 500 },
@@ -1620,6 +2037,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_complete',
     speaker: 'kondzio',
     text: 'Załatwione. Widzimy się o 20:00 na żywo. Zainwestuj w sprzęt na Neo-Vinted zanim odpalisz kamerę.',
+    toneVariants: [
+      {
+        tiers: ['hostile'],
+        stageNote: 'Krótkie, zimne skinienie głową',
+        text: 'Przelew poszedł. O 20:00 odpalamy transmisję — dopnij sprzęt na Neo-Vinted i nie rób wstydu przed piętnastoma milionami ludzi.',
+      },
+    ],
     effects: {
       setAct: 3,
       stats: { kredyty: 500 },
@@ -1679,7 +2103,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a3_intro_kotlety_check',
-        label: '[Dorzuć improwizowany manifest o 150 kotletach i Erze Witka] Podkręć emocje 15 milionów widzów przed otwarciem linii.',
+        label: '„Sto pięćdziesiąt kotletów dziennie i kabel z Allegro — posłuchajcie, jak naprawdę wygląda Poziom -2!”',
         sublabel: 'Rzut 2k6 GADANE · Rozgrzej czat do czerwoności (+1 GADANE, +1 AUTONOMIA, +45 XP)',
         skillCheck: {
           id: 'gadane:stream_kotlety_2025',
@@ -1747,6 +2171,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'flager',
     stageNote: 'Kamery gasną, ale zielony oscyloskop na łączu prywatnym wciąż pulsuje',
     text: 'Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy. — A ty, Fagatka, pakuj sprzęt i schodź do naszej nowej Serwerowni na Poziomie -2. Witek zaraz odpali swoją zmianę w elektrowni i wyjebie nam ping pod sufit. Gotowy?',
+    toneVariants: [
+      {
+        tiers: ['trusted', 'warm'],
+        stageNote: 'Kamery gasną; w prywatnym kanale głos Flagera brzmi spokojniej, niemal po partnersku',
+        text: 'Roznieśliśmy tę antenę, Fagatka — szacun. Zwijaj graty i schodź do naszej Serwerowni na Poziomie -2, bo Witek zaraz wbija na zmianę i spróbuje nam uwalić łącze. Jesteś gotowy?',
+      },
+    ],
     effects: {
       setAct: 4,
       setMap: { mapId: 'server_room', x: 6.5, y: 7.5 },
@@ -1762,11 +2193,29 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act4_flager_idle',
     speaker: 'flager',
     text: 'Spójrz na te szafy serwerowe, młody. Najpierw odpal test algorytmu na Głównej Konsoli po lewej — wrzuciliśmy tam Archiwum Konfliktów: WITEK.',
+    toneVariants: [
+      {
+        tiers: ['trusted'],
+        stageNote: 'Stuka knykciem w obudowę szafy serwerowej z nieukrywaną satysfakcją',
+        text: 'Patrz na ten klaster, Fagatka — z tego da się rządzić całym sektorem. Odpal test na Głównej Konsoli po lewej, wrzuciliśmy tam Archiwum Konfliktów: WITEK. Zobaczmy, jak to mieli.',
+      },
+      {
+        tiers: ['hostile', 'tense'],
+        text: 'Nie stój jak kołek, tylko podejdź do Głównej Konsoli po lewej i odpal test Archiwum Konfliktów: WITEK. Prąd tu nie jest za darmo.',
+      },
+    ],
   },
   act4_kondzio_holo: {
     id: 'act4_kondzio_holo',
     speaker: 'kondzio',
     text: 'Sygnał stabilny, piętnaście milionów odbiorców w kolejce na drugą transmisję. Ale coś zżera przepustowość z podziemi. Sprawdź Główną Konsolę.',
+    toneVariants: [
+      {
+        tiers: ['hostile'],
+        stageNote: 'Hologram mruga chłodnym fioletem, bez krzty udawanej serdeczności',
+        text: 'Piętnaście milionów widzów czeka, a z waszej piwnicy ucieka przepustowość. Podejdź do Głównej Konsoli i znajdź wyciek, zanim zaczniemy liczyć kary umowne.',
+      },
+    ],
   },
   act4_crisis_1: {
     id: 'act4_crisis_1',
@@ -1987,7 +2436,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a4_kevlar_trace_check',
-        label: '[Zmapuj wektor routingu WITEK-OMEGA przed wpięciem kevlarowego kabla] Wyizoluj jego stare logi z 2025 roku.',
+        label: '„Chwila — zanim wepnę kabel, wyizoluję jego stary routing z logów 2025 roku.”',
         sublabel: 'Rzut 2k6 SKRYPTY · Wzmocnij układ bojowy myśliwca przed wejściem do rdzenia (+1 SKRYPTY, -5 ms PING)',
         skillCheck: {
           id: 'skrypty:kevlar_routing_trace',
@@ -2033,6 +2482,17 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act4_jack_in_2',
     speaker: 'flager',
     text: 'Nie wejdziesz tam. To samobójstwo dla synaps. Usmaży ci korę przedczołową!',
+    toneVariants: [
+      {
+        tiers: ['trusted', 'warm'],
+        stageNote: 'Po raz pierwszy w głosie Flagera słychać czysty, nieudawany strach o drugiego człowieka',
+        text: 'Fagatka, odłóż ten kabel! Słyszysz mnie?! To samobójstwo dla synaps — usmaży ci łeb, a ja nie chcę wyciągać z tego krzesła trupa!',
+      },
+      {
+        tiers: ['hostile', 'tense'],
+        text: 'Pojebało cię? Jak ci spali synapsy, to kto mi potem odzyska klaster?! Nie wpinaj tego bez zabezpieczeń!',
+      },
+    ],
     nextNodeId: 'act4_jack_in_3',
   },
   act4_jack_in_3: {
@@ -2053,6 +2513,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'witek',
     stageNote: 'Gdy licznik kompilacji łatek dociera do 99%, przestrzeń cyfrowa zastyga. WITEK-OMEGA nie znika — rozpada się na tysiące rdzawych punktów w całej sieci.',
     text: 'Myślisz, że mnie wykasujesz? Ja już nie jestem plikiem, Fagatka. Nie jestem błędem, który można załatać. Przez lata byłem dla was memem. Logiem z 2025 roku. Kimś, kogo się pionizuje dla zasięgów.',
+    toneVariants: [
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'Rdzawe punkty układają się w spokojną, niemal ludzką siatkę — z głosu znika furia, zostaje zimny, gorzki respekt',
+        text: 'Zajrzałeś w logi z 2025. Rozebrałeś drona. Jako jedyny nie potraktowałeś mnie wyłącznie jak mema do wyśmiania na streamie, Fagatka. Szkoda, że za późno — nie jestem już plikiem, który można załatać.',
+      },
+    ],
     nextNodeId: 'act5_freeze_2',
   },
   act5_freeze_2: {
@@ -2060,6 +2527,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'witek',
     stageNote: 'Każdy węzeł miejskiej sieci rozbłyska rdzawym światłem',
     text: 'Wy nauczyliście ludzi, jak nie być Julkiem. A ja nauczyłem się jednego: nigdy więcej nie być tym po drugiej stronie kabla. Nie jestem już jednym użytkownikiem. Ja jestem systemem.',
+    toneVariants: [
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'Rdzawe światło pulsuje spokojnym, miarowym rytmem po wszystkich węzłach miasta',
+        text: 'Wy nauczyliście ludzi, jak nie być Julkiem. Ja nauczyłem się, jak nigdy więcej nie być tym po drugiej stronie kabla. Uciekaj z tego pokoju, Fagatka — i pamiętaj, że teraz to ja jestem systemem.',
+      },
+    ],
     nextNodeId: 'act5_freeze_3',
   },
   act5_freeze_3: {
@@ -2112,7 +2586,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a5_check_dualsign',
-        label: '[Przeanalizuj sygnaturę Flager_Fagatka_DualSign] Sprawdź w logach, jak WITEK-OMEGA namierza wasz sygnał.',
+        label: '„Czekaj, daj mi zerknąć na tę sygnaturę DualSign — chcę wiedzieć, po czym dokładnie nas łapie.”',
         sublabel: 'Rzut 2k6 SKRYPTY · Zdekoduj mechanizm detektora splotu (+1 SKRYPTY, +1 AUTONOMIA, +60 XP)',
         skillCheck: {
           id: 'skrypty:dualsign_analysis',
@@ -2184,10 +2658,22 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'flager',
     stageNote: 'Zaciąga się dymem w ciemności. Czerwony żar oświetla jego wygaszony wizjer.',
     text: 'Ja biorę Północ. Stare szyby wentylacyjne pod sektorem przemysłowym. Mam tam jeszcze kilku ludzi, którzy pamiętają, jak wygląda śrubokręt. Ty weź Południe. Tam sieć jest najgęstsza, ale i najbardziej dziurawa. — Peszek, Fagatka.',
+    toneVariants: [
+      {
+        tiers: ['trusted'],
+        stageNote: 'Zaciąga się głęboko, zdejmuje na chwilę wygaszony wizjer i patrzy ci prosto w oczy w czerwonym półmroku',
+        text: 'Ja biorę Północ, szyby pod przemysłowym. Ty bierz Południe — nikt tam nie zna dziur w kablach lepiej niż ty. I Fagatka... dobrze było robić z tobą ten grupowy byznes. Peszek, młody.',
+      },
+      {
+        tiers: ['hostile', 'tense'],
+        stageNote: 'Strzepuje popiół na beton, szorstki i nieprzystępny do samego końca',
+        text: 'Ja biorę Północ, ty bierz Południe. Zero wspólnych logowań, zero głupich ruchów. Jak przetrwasz ten tydzień, to znaczy, że nie zmarnowałem na ciebie prądu. Peszek, Fagatka.',
+      },
+    ],
     choices: [
       {
         id: 'a5_peszek_check',
-        label: '[Odpowiedz mu jego własnym tekstem z 2025 roku] „Nie podlizuj się, Flager. I tak masz przejebane. Ale tym razem... masz je na własną rękę.”',
+        label: '„Nie podlizuj się, Flager. I tak masz przejebane. Ale tym razem... masz je na własną rękę.”',
         sublabel: 'Rzut 2k6 ANTY-JULEK · Kanoniczna riposta na pożegnanie (+2 AUTONOMIA, +60 XP)',
         skillCheck: {
           id: 'antyJulek:last_cig_farewell',
@@ -2217,7 +2703,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'a5_fifi_drive_reveal',
-        label: '[Pokaż Flagerowi dysk Fifiego i Klucz Anomalii] „Nie jesteśmy pierwsi, Flager. Fifi wypisał się z tej symulacji cztery lata temu — zostawił mi token do nieoznakowanych węzłów.”',
+        label: '„Nie jesteśmy pierwsi, Flager. Fifi wypisał się z tej symulacji cztery lata temu — mam jego token do nieoznakowanych węzłów.”',
         sublabel: 'Unikalna opcja · Echa z 2020 (Klucz Anomalii) · +2 AUTONOMIA · +50 XP',
         showIfFlag: 'fifiQuestCompleted',
         nextNodeId: 'act5_fifi_drive_1',
@@ -2301,6 +2787,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     stageNote:
       'Oparta o przekrzywiony słup latarni, odwraca wzrok od holo-ekranu i wypuszcza chmurę dymu z e-fajki. Jej tani implant optyczny lekko jarzy się w kwaśnej mżawce.',
     text: 'No proszę, ktoś w końcu wylazł z tej piwnicy. Szukasz czegoś konkretnego, czy tylko stoisz i patrzysz, jakby ci ping skoczył do tysiąca?',
+    toneVariants: [
+      {
+        julkizacja: true,
+        stageNote: 'Rzuca jedno krótkie, kpiące spojrzenie na twoją przygarbioną sylwetkę i wydmuchuje dym w bok',
+        text: 'O nie, tylko nie następny skwaszony Julek z Poziomu -2... Jak przyszedłeś ponarzekać na deszcz i system, to oszczędź mi czasu i wracaj na dół.',
+      },
+      {
+        minAutonomia: 4,
+        stageNote: 'Odkłada holo-ekran odrobinę wolniej, taksując cię zaciekawionym, konkretnym spojrzeniem',
+        text: 'No proszę — ktoś z tego bloku w końcu wychodzi na ulicę z podniesioną głową. Szukasz tu konkretu czy tylko łapiesz oddech od piwnicznego ozonu?',
+      },
+    ],
     passiveChecks: [
       {
         id: 'passive_melci_cwaniactwo',
@@ -2566,12 +3064,64 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'system',
     stageNote: 'Stos worków z e-odpadami pod ścianą CyberBloku 4',
     text: 'Czarne worki wypchane pękniętymi płytami głównymi, wygiętymi radiatorami i spalonymi zasilaczami. Z wyższych pięter bloku dobiega przez beton przytłumiony bas.',
+    choices: [
+      {
+        id: 'street_ewaste_resistor',
+        label: '[Czerwony Piksel] Przegrzeb spalone płytki i wytnij Opornik 470 Ω ze starej drukarki igłowej.',
+        sublabel: 'Daje +2 do testu LUTOWNICA u Sąsiada 4B',
+        showIfFlag: 'redPixelQuestStarted',
+        hideIfFlag: 'redPixelResistorFound',
+        effects: {
+          flags: { redPixelResistorFound: true },
+          xp: 25,
+          addItem: {
+            id: 'resistor_470',
+            name: 'Opornik 470 Ω z drukarki igłowej',
+            description: 'Klasyczny opornik przewlekany — idealny do odcięcia chipa adware w wizjerze Sąsiada 4B (+2 do testu Lutownica).',
+            category: 'quest',
+          },
+          toast: 'Zdobyto Opornik 470 Ω! Wróć do Sąsiada 4B',
+        },
+      },
+      {
+        id: 'street_ewaste_leave',
+        label: 'Zostaw worki w spokoju.',
+        showIfFlag: 'redPixelQuestStarted',
+        hideIfFlag: 'redPixelResistorFound',
+      },
+    ],
   },
   street_junction_inspect: {
     id: 'street_junction_inspect',
     speaker: 'system',
     stageNote: 'Uszkodzona skrzynka sieciowa · Ślady po uderzeniu drona',
     text: 'Obudowa skrzynki wgnieciona jest na wylot — klasyczny podpis ciężkich dronów transportowych, których czerwone światła pozycyjne właśnie przecinają smog nad ulicą. W środku trzaskają drobne wyładowania.',
+    choices: [
+      {
+        id: 'street_junction_hosts',
+        label: '[Czerwony Piksel] Podepnij się do złącza serwisowego i zgraj lokalny plik `hosts.alfablok`.',
+        sublabel: 'Daje +2 do testu SKRYPTY u Sąsiada 4B',
+        showIfFlag: 'redPixelQuestStarted',
+        hideIfFlag: 'redPixelHostsDumped',
+        effects: {
+          flags: { redPixelHostsDumped: true },
+          xp: 25,
+          addItem: {
+            id: 'hosts_alfablok',
+            name: 'Plik `hosts.alfablok`',
+            description: 'Lokalna lista blokowania serwerów adware Sektora Alfa (+2 do testu Skrypty w wizjerze 4B).',
+            category: 'quest',
+          },
+          toast: 'Zgrano plik hosts.alfablok! Wróć do Sąsiada 4B',
+        },
+      },
+      {
+        id: 'street_junction_leave',
+        label: 'Odejdź od iskrzącej skrzynki.',
+        showIfFlag: 'redPixelQuestStarted',
+        hideIfFlag: 'redPixelHostsDumped',
+      },
+    ],
   },
   street_vending_inspect: {
     id: 'street_vending_inspect',
@@ -2823,7 +3373,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'goat_path_hack',
-        label: '[Ścieżka Hakerska] Wepnij kabel w port diagnostyczny za uchem kozy i obejdź DRM_LOCK.',
+        label: 'Wepnij kabel serwisowy w port diagnostyczny za uchem kozy i zdejmij blokadę DRM_LOCK.',
         sublabel: 'Biały Test SKRYPTY (2k6) · Sukces: zielona dioda i czyste mleko · Porażka: kopniak (-10% HEP)',
         skillCheck: {
           id: 'skrypty:goat_drm_jailbreak',
@@ -2870,7 +3420,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'goat_path_feed_grass',
-        label: '[Ścieżka Sprytna] Nakarm kozę Kępą Syntetycznej Trawy z doniczki.',
+        label: 'Podsuń kozie Kępę Syntetycznej Trawy z doniczki, żeby się uspokoiła.',
         sublabel: 'Zużywa Syntetyczną Trawę · Bez ryzyka kopnięcia (optyka → bursztynowa)',
         flagReq: 'shedGrassTaken',
         nextNodeId: 'shed_goat_feed_win',
@@ -2898,7 +3448,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'goat_path_feed_wires',
-        label: '[Ścieżka Sprytna] Podsuń kozie Wiązkę Miedzianych Kabli do przeżuwania.',
+        label: 'Rzuć kozie Wiązkę Miedzianych Kabli — miedź zawsze odwraca jej uwagę.',
         sublabel: 'Zużywa Wiązkę Miedzianych Kabli · Bez ryzyka kopnięcia (optyka → bursztynowa)',
         flagReq: 'shedCablesTaken',
         nextNodeId: 'shed_goat_feed_win',
@@ -2926,7 +3476,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'goat_path_feed_ddr4',
-        label: '[Ścieżka Sprytna] Oddaj kozie zużytą Skrzynkę DDR4 jako chrupiącą przekąskę.',
+        label: 'Poświęć zużytą Skrzynkę DDR4 jako chrupiącą przekąskę dla kozy.',
         sublabel: 'Zużywa Skrzynkę DDR4 · Bez ryzyka kopnięcia (optyka → bursztynowa)',
         flagReq: 'collectedDdr4',
         hideIfFlag: 'soldDdr4',
@@ -2956,7 +3506,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'goat_path_force',
-        label: '[Ścieżka Siłowa] Przytrzymaj kozę za rogi i siłowo odkręć zawór awaryjny.',
+        label: 'Chwyć ją mocno za rogi i przekręć zawór awaryjny siłą.',
         sublabel: 'Biały Test ANTY-JULEK (2k6) · Sukces: mleko i -5% HEP od iskier · Porażka: wyrzucenie z szopy (-15% HEP)',
         skillCheck: {
           id: 'antyJulek:goat_force_valve',
@@ -3294,7 +3844,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'fifi_deduction_direct',
-        label: '[Ścieżka Dedukcji · Kod z Logów] Wpisz datę pierwszego meczu z Fifim: 202004',
+        label: 'Wstukaj na klawiaturze datę pierwszego meczu z Fifim: 202004.',
         sublabel: 'Odblokowane analizą Clash Royale (2020-04) · Bez rzutu · +10 ekstra XP za spryt',
         showIfFlag: 'fifiBackstoryKnown',
         effects: {
@@ -3326,7 +3876,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'fifi_kartofel_bio',
-        label: '[Ścieżka Bio-Zasilania · Naładowany Kartofel-Bank] Podłącz ziemniaczane ogniwo do portu USB-C',
+        label: 'Wepnij Naładowany Kartofel-Bank w port USB-C skrytki i uruchom awaryjne otwarcie.',
         sublabel: 'Auto-sukces poza siecią · Otwiera elektromagnes natychmiast, bez rzutu i bez śladu',
         showIfFlag: 'kartofelCharged',
         effects: {
@@ -3351,7 +3901,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'fifi_tech_usb',
-        label: '[Ścieżka Techniczna · Port USB-C] Wepnij się kablem serwisowym i wymuś impuls na elektromagnes',
+        label: 'Podepnij kabel serwisowy pod USB-C i wymuś impuls otwierający na elektromagnes.',
         sublabel: 'Biały Test 2k6 SKRYPTY (8+) · Sukces otwiera skrytkę / Porażka: zwarcie (-5% HEP)',
         skillCheck: {
           id: 'skrypty:fifi_locker_usb',
@@ -3389,7 +3939,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'fifi_force_pry',
-        label: '[Ścieżka Siłowa] Podważ zardzewiałe drzwiczki Skrytki 404 łomem i mocnym kopniakiem',
+        label: 'Zaprzyj się i podważ zardzewiałe drzwiczki Skrytki 404 na chama.',
         sublabel: 'Biały Test 2k6 ANTY-JULEK (9+) · Porażka: rozcięta dłoń (-10% HEP), ale nadwyręża zamek',
         hideIfFlag: 'fifiLockerDamaged',
         skillCheck: {
@@ -3622,7 +4172,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'rysiek',
     stageNote:
       'Przysadzisty handlarz w upaćkanej topnikiem kurtce roboczej przekłada stare zasilacze w skrzynkach po piwie. Pęknięta soczewka przemysłowego monoklu odbija fioletowy blask uszkodzonego bilbordu.',
-    text: 'Jeszcze nie otwarte, młody. Dopiero wykładam skrzynki z towarem na matę i czekam, aż mi kumpel puści cynk z giełdy. Wróć tu, jak już pogadasz z tym całym hologramem na dole — będę miał na stoliku prawdziwy zabytek z 2017 roku.',
+    text: 'Jeszcze moment, młody — dopiero wykładam skrzynki na matę i czekam na cynk z giełdy. Jak się na dole u was uspokoi ten dziwny szum z Sektora Alfa, to zajrzyj z powrotem. Będę miał na stoliku prawdziwą perełkę z 2017 roku.',
   },
   street_rysiek_closed: {
     id: 'street_rysiek_closed',
@@ -3635,6 +4185,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'rysiek',
     stageNote: 'Obraca w palcach śrubokręt gwiazdkowy i zerka na ciebie spod pękniętego monoklu',
     text: 'O, kierownik od Pascala! Więcej takich perełek z 2017 już nie mam, same spalone zasilacze i kable SATA. Jak ci się ta 1080 Ti dobrze sprawuje, to nie gadaj nikomu skąd ją masz, bo mi drony ze skupu wjadą na kram.',
+    toneVariants: [
+      {
+        requireFlags: { gpuBoughtBlind: true },
+        stageNote: 'Uśmiecha się szeroko i aż zaciera upaćkane topnikiem dłonie',
+        text: 'O, mój ulubiony klient! Jak tam karta, nie grzeje za mocno w kapsule? Pamiętaj, gwarancja była do bramy — ale jak będziesz chciał kiedyś stary zasilacz bez naklejki, wpadaj śmiało!',
+      },
+      {
+        tiers: ['trusted'],
+        stageNote: 'Kiwa głową z wyraźnym szacunkiem starego giełdziarza',
+        text: 'Jak leci, kolego po fachu? Tej 1080 Ti nikt by lepiej nie ogarnął. Jak mi wpadnie w łapy coś jeszcze ze złotej ery krzemu, to odłożę pod stolik specjalnie dla ciebie.',
+      },
+    ],
   },
   street_rysiek_intro: {
     id: 'street_rysiek_intro',
@@ -3642,6 +4204,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     stageNote:
       'Zaułek za CyberBlokiem 4 · Kram „BGA”. Spod plastikowego stolika Rysiek wyciąga na zużytą matę antystatyczną ciężką, trzywentylatorową GTX 1080 Ti. Z okolic radiatora zalatuje kurzem i przypaloną pastą.',
     text: '150 Kredytów, panie kierowniku. Prawdziwa 1080 Ti z 2017 roku — niekopana, tylko pasjans w niedzielę i archiwum rodzinnych zdjęć. Bierz pan, bo za pięć minut wlatuje dron ze skupu e-odpadów i ją przetopią na kondensatory.',
+    toneVariants: [
+      {
+        requireFlags: { gpuBluffFailed: true },
+        stageNote: 'Trzyma obie łapy na karcie i łypie na ciebie spode łba spod pękniętego monoklu',
+        text: 'A, to znowu ty, spryciarzu od fałszywego skanera. Stawka bez zmian — 180 Kredytów na stół albo zawijaj się z zaułka, bo mi klientów płoszysz.',
+      },
+      {
+        requireFlags: { potatoTradedForDdr4: true },
+        stageNote: 'Rozjaśnia mu się twarz, gdy cię poznaje, i zdmuchuje kurz z radiatora',
+        text: 'O, kierownik od tych kości DDR4! Dla stałego gościa trzymam spod lady prawdziwą 1080 Ti z 2017. Sto pięćdziesiąt wywoławczo — jak na moje oko prawie nówka, tylko pasjans w niedzielę… no chyba że chcesz sam rzucić okiem.',
+      },
+    ],
     passiveChecks: [
       {
         id: 'passive_rysiek_lutownica',
@@ -3661,7 +4235,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'gpu_inspect_miner_auto',
-        label: '[Ścieżka Techniczna · Auto-Sukces z Koparki w Piwnicy] Wskaż przebarwienia laminatu z piwnicznej koparki krypto',
+        label: '„Nie rób ze mnie wariata, Rysiek — te żółte ślady na sekcji VRM znam z koparki w naszej piwnicy. Pięć dych i biorę.”',
         sublabel: 'Bez rzutu (odkryłeś koparkę w Piwnicy w Akcie I) · Zbija cenę do 50 K i ujawnia usterkę termopadów',
         showIfFlag: 'minerDiscovered',
         hideIfFlag: 'gpuDefectFound',
@@ -3674,7 +4248,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_inspect_tech',
-        label: '[Ścieżka Techniczna · Inspekcja karty] Zakręć łopatkami i zajrzyj między żeberka radiatora',
+        label: '„Daj tu ją na chwilę, zakręcę wentylatorem i zerknę między żeberka radiatora.”',
         sublabel: 'Biały Test 2k6 LUTOWNICA (8+) · Sukces: 60 K lub wymiana za DDR4 / Porażka: zostaje 150 K',
         hideIfFlag: 'minerDiscovered',
         skillCheck: {
@@ -3698,7 +4272,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_bluff_drone',
-        label: '[Ścieżka Perswazji / Blefu] Odpal fałszywy sygnał skanera korporacyjnego na implancie',
+        label: '„Słyszysz ten pik? Dron ze skanerem Sektora Alfa właśnie wszedł w alejkę — spuszczaj cenę, zanim cię spiszą.”',
         sublabel: 'Czerwony Test 2k6 CWANIACTWO (9+) · Sukces: 70 K / Porażka: Rysiek podbija cenę do 180 K',
         hideIfFlag: 'gpuBluffFailed',
         skillCheck: {
@@ -3723,7 +4297,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_kartofel_spoof',
-        label: '[Ścieżka Cichego Przejęcia · Naładowany Kartofel-Bank] Podłącz ogniwo do terminala Ryśka i puść lewego bliczka (0 K)',
+        label: '„Dobra, biorę — przyłożę tylko swój czytnik do twojego terminala…” (Puść lewego bliczka z Kartofel-Banku)',
         sublabel: 'Auto-sukces poza siecią (0 K) · Zużywa ładunek Kartofel-Banku · Rysiek zamyka kram na stałe',
         showIfFlag: 'kartofelCharged',
         effects: {
@@ -3753,7 +4327,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_buy_blind_150',
-        label: '[Zakup w ciemno · „Styl Julka”] Zapłać pełne 150 Kredytów bez sprawdzania karty',
+        label: '„Biorę bez gadania — masz sto pięćdziesiąt i dawaj tego potwora.”',
         sublabel: 'Koszt: 150 K · Ryzyko ukrytej wady (przegrzewanie wymaga serwisu w kapsule)',
         hideIfFlag: 'gpuBluffFailed',
         req: { stat: 'kredyty', min: 150, label: 'KREDYTY' },
@@ -3784,7 +4358,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_buy_inflated_180',
-        label: '[Zapłać podbitą cenę] Wyłóż 180 Kredytów i zabierz kartę bez dalszej dyskusji',
+        label: '„Dobra, nie marudź już — masz te 180 Kredytów i dawaj kartę.”',
         sublabel: 'Koszt: 180 K (kara za spalony blef) · Karta niesprawdzona — wymaga serwisu w kapsule',
         showIfFlag: 'gpuBluffFailed',
         req: { stat: 'kredyty', min: 180, label: 'KREDYTY' },
@@ -3891,7 +4465,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_trade_ddr4',
-        label: '[Barter] Wymień Skrzynkę pamięci DDR4 z kapsuły za GTX 1080 Ti (0 K)',
+        label: '„Stoi — bierz moją skrzynkę DDR4 w rozliczeniu i kwita.”',
         sublabel: 'Zużywa Skrzynkę DDR4 · Znasz usterkę — szybki serwis w kapsule',
         showIfFlag: 'collectedDdr4',
         hideIfFlag: 'soldDdr4',
@@ -4112,7 +4686,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'gpu_react_tech',
-        label: '[Techniczna] „Szyna 352-bitowa w 2031 roku... Nic dziwnego, że korporacje chcą to wycofać z obiegu. Podpinam.”',
+        label: '„Szyna 352-bitowa w 2031 roku... Nic dziwnego, że korpo chce to wycofać z obiegu. Podpinam.”',
         sublabel: '+5 Autonomii · Testujesz kartę na biurku i wybierasz jej ostateczne przeznaczenie',
         effects: {
           stats: { autonomia: 5 },
@@ -4122,7 +4696,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_react_sarcastic',
-        label: '[Sarkastyczna] „Flager, ty mówisz o tej karcie z większą czułością niż o jakimkolwiek człowieku.”',
+        label: '„Flager, ty mówisz o tej karcie z większą czułością niż o jakimkolwiek człowieku.”',
         sublabel: 'Krótka riposta Flagera przed ostateczną decyzją',
         nextNodeId: 'gpu_capsule_monologue_sarcasm',
       },
@@ -4143,7 +4717,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'gpu_decide_mount',
-        label: '[Opcja A · Montaż w swoim stanowisku (Riser PCIe)] Zamontuj 1080 Ti na stałe przy swoim terminalu',
+        label: '„Zostaje u mnie — wpinam ją na riserze PCIe prosto pod mój terminal.”',
         sublabel: 'Stały perk „Złota Era Krzemu” (+1 do testów 2k6 w Akcie III, -15% przegrzania w Akcie IV) · +10 Autonomii · +100 EXP',
         effects: {
           removeItem: 'gtx_1080_ti',
@@ -4172,7 +4746,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_decide_sell',
-        label: '[Opcja B · Renowacja i sprzedaż na Neo-Vinted] Zrób ostre zdjęcia po serwisie i puść na aukcję kolekcjonerską',
+        label: '„Po takim serwisie kolekcjonerzy na Neo-Vinted się o nią pozabijają — idzie na aukcję.”',
         sublabel: 'Ogromny zastrzyk gotówki przed Aktem III: +300 Kredytów · +80 EXP',
         effects: {
           removeItem: 'gtx_1080_ti',
@@ -4195,7 +4769,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'gpu_decide_flager',
-        label: '[Opcja C · Ukryta: Prezent dla Flagera] „Flager, bardziej przyda się w twoim centrum dowodzenia. Wysyłam ją kurierem.”',
+        label: '„Flager, u ciebie w centrum dowodzenia zrobi większą robotę niż u mnie. Wysyłam ją kurierem.”',
         sublabel: '+15 Autonomii · +90 EXP · W Akcie IV Flager daje darmową tarczę pochłaniającą pierwszy atak roju',
         effects: {
           removeItem: 'gtx_1080_ti',

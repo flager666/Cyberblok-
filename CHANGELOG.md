@@ -1,0 +1,54 @@
+# Changelog — CyberBlok 4: Protokół Pionizacja
+
+Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyfikacji.
+
+---
+
+## [Niepublikowane / Po APK z 2026-12-03]
+
+### 2026-12-04 — Swobodne obracanie kamery w trybie TPP
+- **Obrót kamery 360° (`src/components/TopDown3DViewport.tsx`):**
+  - Dodano pełną orbitę kamery TPP (`camYaw` + `camPitch` w zakresie `8°–53°`) z obsługą wielodotyku na ekranie (przeciąganie palcem po scenie równolegle z joystickiem i przyciskiem `BIEG`), prawego drążka na padzie (`lookX` / `lookY`) oraz przeciągania myszą na PC.
+  - Dodano centrowanie kamery za plecami Fagatki (`C` na klawiaturze lub `R3` na padzie), a po ręcznym obrocie automatyczne podążanie kamery wstrzymuje się na `1.8 s`, aby nie walczyć z graczem.
+
+## [APK 2026-12-03 (45 MB) — `/storage/emulated/0/Download/CyberBlok4-debug.apk`]
+
+### 2026-12-03 — Dokumentacja mechaniki cech bohatera
+- Utworzono [`MECHANIKA_CECH_BOHATERA.txt`](file:///data/user/0/com.agy/files/gra/MECHANIKA_CECH_BOHATERA.txt) — kompletny opis 5 głównych cech, archetypów, statystyk pomocniczych (`PING`, `Kredyty`, `Autonomia`, `HEP %`), debuffów (`Przydziałowe Nuggetsy`, `Julkizacja`), testów 2d6 (Białe/Czerwone/Pasywne), krzywej XP oraz wpływu cech na ruch i dialogi.
+
+### 2026-12-03 — Konsolowe sterowanie TPP, sprint i animacja biegu
+- **Kamera i ruch TPP (`src/game/locomotion.ts`, `src/components/TopDown3DViewport.tsx`):**
+  - Ustawiono domyślny tryb kamery na **TPP (zza pleców Fagatki)** z automatycznym podążaniem za kierunkiem skrętu (bez ręcznego obracania kamerą i bez zawracania o 180° przy cofaniu).
+  - Dodano *spring-arm* (`computeCameraWallClamp`) zapobiegający wchodzeniu kamery za ściany w małych pomieszczeniach (`capsule`, `corridor`, `shed`) oraz dynamiczne poszerzenie FOV podczas biegu.
+  - Zachowano przełącznik do widoku izometrycznego (`ISO`) pod `V` / `Pad X` / przyciskiem kamery.
+  - Dodano bezwładność rozpędzania/hamowania (`stepLocomotionVelocity`), przechył sylwetki na zakrętach i 3 progi prędkości: powolny chód, marsz i sprint (`Shift` / `Pad B` / `L3` / przycisk `BIEG`).
+- **Animacja biegu (`src/three/customGlbRegistry.ts`, `src/three/bundledGlbLoader.ts`):**
+  - Dodano `graftAnimationClipBetweenSlots` — przeszczepianie kompatybilnego klipu `run` z `kondzio.glb` na szkielet `fagatka.glb` w locie.
+  - Rozszerzono `CustomGlbAnimator` o płynne przejścia `idle ↔ walk ↔ run` z synchronizacją `timeScale` do prędkości ruchu.
+- **Sterowanie dotykowe (`src/components/MobileTouchControls.tsx`):**
+  - Dodano przycisk **`BIEG`** (multi-touch równolegle z joystickiem) oraz wskaźnik `TPP` / `ISO` na przycisku kamery.
+- **Testy (`src/game/rules.test.ts`):**
+  - Dodano 3 testy jednostkowe dla matematyki ruchu TPP, progów chód/bieg i kolizji kamery ze ścianami (łącznie 37/37 testów zaliczonych).
+
+### 2026-12-03 — Eksport drzew dialogowych
+- Wygenerowano [`DIALOGI_DRZEWKA.md`](file:///data/user/0/com.agy/files/gra/DIALOGI_DRZEWKA.md) ze wszystkimi węzłami `DIALOGUES`, `STREAM_CALLERS` oraz `EPILOGUE_BEATS` (kopia robocza zapisana także w `/storage/emulated/0/Download/CyberBlok4_Dialogi.md`).
+
+### 2026-12-03 — Niema cutscenka prologu 3D
+- **Prolog (`src/components/PrologueCutscene.tsx`, `src/three/prologueScene.ts`, `src/game/audio.ts`, `src/App.tsx`, `src/game/types.ts`):**
+  - Dodano stan `'prologue'` po kreacji postaci: 7 ujęć 3D (deszczowy CyberBlok 4 → korytarz Level -2 → Kapsuła 4A → Fagatka leżąca na łóżku → czerwony błysk w oku z poświatą i wstrząsem → pobudka i przejście do `act1_intro_1`).
+  - Dodano dedykowaną ścieżkę audio prologu oraz możliwość pominięcia (`Skip` / `Esc` / `Spacja` / `Pad B`).
+
+### 2026-12-03 — Model Myszki Melci i animacja kopnięcia
+- Podmieniono `public/models/melci.glb` na nowy model (`front_kick_02`, `fold_arms`, `angry_01`).
+- Dodano obsługę `playOneShot` w `CustomGlbAnimator` i odpalanie kopnięcia na `street_melci` przy efekcie `slap_glitch`.
+
+### 2026-12-03 — Poprawki dopasowania modali na małych ekranach
+- Naprawiono rozciąganie poza ekran w `PredictiveLogsModal.tsx` (przypięty nagłówek i stopka, przewijana lista wpisów w `max-h-[90dvh]`) oraz dodano `max-h-[90dvh] overflow-y-auto` w `StatusModals.tsx` i `RouterMinigame.tsx`.
+
+---
+
+## [Wcześniejsze zmiany — zawarte w APK z 2026-12-03 08:25]
+- **System relacji i tonów dialogów (`src/game/relationships.ts`, `src/game/script.ts`, `src/components/DialogueBox.tsx`):** dynamiczne `toneVariants` zależne od flag i statystyk oraz dyskretny tag relacji przy zachowaniu surowego klimatu.
+- **Optymalizacje Android / WebView (`vite.config.ts`, `src/App.tsx`, `android/`):** R8/ProGuard, EdgeToEdge, podział paczek Rolldown, `React.lazy` dla modali, półrozdzielczościowy bloom i niższe cienie na mobile.
+- **Synchronizacja animacji chodu (`src/game/rules.ts`, `src/three/customGlbRegistry.ts`, `src/components/TopDown3DViewport.tsx`):** `BASE_MOVE_SPEED = 2.2`, wygładzanie prędkości po kolizji, dynamiczne `timeScale` animacji `walk`.
+- **Minimalistyczny HUD na smartfonie i suwak jasności (`src/game/display.ts`, `src/components/HudOverlay.tsx`, `src/components/DialogueBox.tsx`):** ukryty HUD w trybie dotykowym, regulacja ekspozycji, kompaktowe okno dialogowe mieszczące min. 4 opcje.

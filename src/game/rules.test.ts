@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getNpcRelationship,
+  resolveChoiceLabel,
+  resolveDialoguePresentation,
+} from './relationships';
+import {
+  computeCameraRelativeMove,
+  computeCameraWallClamp,
+  computeTargetSpeed,
+  computeTppAutoFollowYaw,
+  RUN_ANIM_SPEED_THRESHOLD,
+  SPRINT_DEBUFF_MULTIPLIER,
+  SPRINT_SPEED_MULTIPLIER,
+} from './locomotion';
+import {
   ARCHETYPES,
   CYBER_MILK_HUD_TOAST,
   KARTOFEL_BANK_ICON,
@@ -244,6 +258,7 @@ test('nuggetsy debuff lowers player move speed by 20%', () => {
   const slowSpeed = getPlayerMoveSpeed(base.flags, base.stats);
   const normalSpeed = getPlayerMoveSpeed({ ...base.flags, nuggetsyDebuff: false }, base.stats);
   assert.ok(slowSpeed < normalSpeed);
+  assert.equal(normalSpeed, 2.2);
   assert.equal(Number((slowSpeed / normalSpeed).toFixed(2)), 0.8);
 });
 
@@ -1205,8 +1220,290 @@ test('Zaułek za CyberBlokiem 4: separate alley map holds Rysiek, InPost 404, Pa
   assert.equal(migrated.mapId, 'alley');
 });
 
+test('Czerwony Piksel Sąsiada 4B: flags, dialogue graph, item pickups, outcomes, and objectives', () => {
+  const base = createInitialState(true);
+  assert.equal(base.flags.redPixelQuestStarted, false);
+  assert.equal(base.flags.redPixelResistorFound, false);
+  assert.equal(base.flags.redPixelHostsDumped, false);
+  assert.equal(base.flags.redPixelOutcome, 'none');
+  assert.equal(base.flags.redPixelCompleted, false);
 
+  // Validate all Red Pixel dialogue nodes exist and link cleanly
+  const redPixelIds = [
+    'redpixel_intro',
+    'redpixel_hub',
+    'redpixel_dns_win',
+    'redpixel_dns_fail',
+    'redpixel_solder_win',
+    'redpixel_solder_fail',
+    'redpixel_hijack_win',
+    'redpixel_hijack_fail',
+    'redpixel_tape_win',
+    'redpixel_tape_fail',
+    'redpixel_after_done',
+    'redpixel_router_hosts',
+  ];
+  for (const id of redPixelIds) {
+    const node = DIALOGUES[id];
+    assert.ok(node, `Missing dialogue node: ${id}`);
+    if (node.nextNodeId) {
+      assert.ok(DIALOGUES[node.nextNodeId], `Broken nextNodeId ${node.nextNodeId} in ${id}`);
+    }
+    for (const c of node.choices ?? []) {
+      if (c.nextNodeId) {
+        assert.ok(DIALOGUES[c.nextNodeId], `Broken choice nextNodeId ${c.nextNodeId} in ${id}`);
+      }
+      if (c.skillCheck) {
+        assert.ok(DIALOGUES[c.skillCheck.successNodeId], `Broken successNodeId in ${id}`);
+        assert.ok(DIALOGUES[c.skillCheck.failureNodeId], `Broken failureNodeId in ${id}`);
+      }
+    }
+  }
 
+  // 1. Start quest from act1_neighbor_after_awake
+  const startChoice = DIALOGUES.act1_neighbor_after_awake.choices?.find(
+    (c) => c.id === 'redpixel_start_awake'
+  );
+  assert.ok(startChoice?.effects);
+  let state = applyDialogueEffect(base, startChoice.effects);
+  assert.equal(state.flags.redPixelQuestStarted, true);
+  assert.ok(
+    getCurrentObjective(1, 'street', state.flags).includes('Czerwony Piksel')
+  );
+  assert.ok(
+    getCurrentObjective(1, 'corridor', state.flags).includes('Czerwony Piksel')
+  );
 
+  // 2. Loot resistor from street_ewaste_inspect and finish via soldered_clean
+  const resistorChoice = DIALOGUES.street_ewaste_inspect.choices?.find(
+    (c) => c.id === 'street_ewaste_resistor'
+  );
+  assert.ok(resistorChoice?.effects);
+  state = applyDialogueEffect(state, resistorChoice.effects);
+  assert.equal(state.flags.redPixelResistorFound, true);
+  assert.ok(state.inventory.some((i) => i.id === 'resistor_470'));
+  assert.ok(
+    getCurrentObjective(1, 'corridor', state.flags).includes('Wróć do Sąsiada 4B')
+  );
+
+  const solderChoice = DIALOGUES.redpixel_hub.choices?.find(
+    (c) => c.id === 'redpixel_try_solder'
+  );
+  assert.ok(solderChoice?.skillCheck?.successEffects);
+  const solderedState = applyDialogueEffect(state, solderChoice.skillCheck.successEffects);
+  assert.equal(solderedState.flags.redPixelCompleted, true);
+  assert.equal(solderedState.flags.redPixelOutcome, 'soldered_clean');
+  assert.ok(solderedState.inventory.some((i) => i.id === 'alfa_beacon_chip'));
+
+  // 3. Verify patched_dns path rewards & epilogue note
+  const hostsChoice = DIALOGUES.redpixel_router_hosts.choices?.find(
+    (c) => c.id === 'redpixel_router_dump'
+  );
+  assert.ok(hostsChoice?.effects);
+  const withHosts = applyDialogueEffect(state, hostsChoice.effects);
+  assert.equal(withHosts.flags.redPixelHostsDumped, true);
+  assert.ok(withHosts.inventory.some((i) => i.id === 'hosts_alfablok'));
+
+  const dnsChoice = DIALOGUES.redpixel_hub.choices?.find(
+    (c) => c.id === 'redpixel_try_dns'
+  );
+  assert.ok(dnsChoice?.skillCheck?.successEffects);
+  const patchedState = applyDialogueEffect(withHosts, dnsChoice.skillCheck.successEffects);
+  assert.equal(patchedState.flags.redPixelCompleted, true);
+  assert.equal(patchedState.flags.redPixelOutcome, 'patched_dns');
+  assert.equal(patchedState.stats.kredyty, withHosts.stats.kredyty + 45);
+  assert.ok(patchedState.inventory.some((i) => i.id === 'mocne_2031'));
+  const ending = resolveEnding(patchedState.flags, patchedState.stats, 'cisza_radiowa');
+  assert.ok(ending.summary.includes('zielonym światłem'));
+});
+
+test('NPC relationship tiers and dialogue toneVariants adapt dynamically to flags & stats', () => {
+  const base = createInitialState();
+
+  // Flager: tense when talkedBackAct1, trusted when gifted 1080 Ti + sharedLastCig
+  const flagerNeutral = getNpcRelationship('flager', base.flags, base.stats);
+  assert.equal(flagerNeutral.tier, 'neutral');
+  assert.equal(flagerNeutral.label, 'SZORSTKO');
+
+  const flagerTense = getNpcRelationship(
+    'flager',
+    { ...base.flags, talkedBackAct1: true },
+    base.stats
+  );
+  assert.equal(flagerTense.tier, 'tense');
+  const tenseBlik = resolveDialoguePresentation(
+    DIALOGUES.act1_flager_blik,
+    { ...base.flags, talkedBackAct1: true },
+    base.stats
+  );
+  assert.ok(tenseBlik.text.includes('porannym pyskowaniu'));
+  assert.equal(tenseBlik.relationship?.label, 'NAPIĘCIE');
+
+  const flagerTrustedFlags = {
+    ...base.flags,
+    gpuOutcome: 'gifted_flager' as const,
+    sharedLastCig: true,
+  };
+  const flagerTrusted = getNpcRelationship('flager', flagerTrustedFlags, base.stats);
+  assert.equal(flagerTrusted.tier, 'trusted');
+  const trustedFinale = resolveDialoguePresentation(
+    DIALOGUES.act5_cisza_8,
+    flagerTrustedFlags,
+    base.stats
+  );
+  assert.ok(trustedFinale.text.includes('dobrze było robić z tobą'));
+
+  // Kondzio: hostile after kondzioExposed changes text AND renegotiation choice label
+  const kondzioHostileFlags = { ...base.flags, kondzioExposed: true };
+  const kondzioPres = resolveDialoguePresentation(
+    DIALOGUES.act2_kondzio_choice,
+    kondzioHostileFlags,
+    base.stats
+  );
+  assert.equal(kondzioPres.relationship?.tier, 'hostile');
+  assert.ok(kondzioPres.text.includes('Nie musimy się lubić'));
+  const ch7030 = DIALOGUES.act2_kondzio_choice.choices?.find((c) => c.id === 'a2_enter_7030');
+  assert.ok(ch7030);
+  assert.ok(resolveChoiceLabel(ch7030, kondzioPres.relationship).includes('wyrolować'));
+
+  // Sąsiad 4B: distinct aftermath tone per redPixelOutcome
+  const sasiadHijacked = resolveDialoguePresentation(
+    DIALOGUES.redpixel_after_done,
+    { ...base.flags, redPixelOutcome: 'hijacked_ads' },
+    base.stats
+  );
+  assert.ok(sasiadHijacked.text.includes('twój baner lata mi po lewym oku'));
+
+  const sasiadTrusted = resolveDialoguePresentation(
+    DIALOGUES.redpixel_after_done,
+    {
+      ...base.flags,
+      neighborState: 'awakened',
+      vendingState: 'hacked_free',
+      redPixelOutcome: 'soldered_clean',
+    },
+    base.stats
+  );
+  assert.equal(sasiadTrusted.relationship?.tier, 'trusted');
+  assert.ok(sasiadTrusted.text.includes('drzwi 4B masz zawsze otwarte'));
+
+  // Melci & Rysiek & Witek tone variants
+  const melciJulek = resolveDialoguePresentation(
+    DIALOGUES.street_melci_1,
+    base.flags,
+    { ...base.stats, antyJulek: 0 }
+  );
+  assert.ok(melciJulek.text.includes('skwaszony Julek'));
+
+  const rysiekBluffFail = resolveDialoguePresentation(
+    DIALOGUES.street_rysiek_intro,
+    { ...base.flags, gpuBluffFailed: true },
+    base.stats
+  );
+  assert.equal(rysiekBluffFail.relationship?.tier, 'hostile');
+  assert.ok(rysiekBluffFail.text.includes('180 Kredytów'));
+
+  const witekRespected = resolveDialoguePresentation(
+    DIALOGUES.act5_freeze_1,
+    { ...base.flags, witek2025Defied: true, droneInspected: true, logsInspected: true },
+    base.stats
+  );
+  assert.equal(witekRespected.relationship?.tier, 'warm');
+  assert.ok(witekRespected.text.includes('Zajrzałeś w logi z 2025'));
+});
+
+test('DIALOGUES graph integrity: all transitions and toneVariants are valid and non-empty', () => {
+  const ids = new Set(Object.keys(DIALOGUES));
+  for (const [id, node] of Object.entries(DIALOGUES)) {
+    assert.equal(node.id, id);
+    assert.ok(node.text.trim().length > 0, `Empty text in node ${id}`);
+    if (node.nextNodeId) {
+      assert.ok(ids.has(node.nextNodeId), `Missing nextNodeId ${node.nextNodeId} in ${id}`);
+    }
+    if (node.toneVariants) {
+      for (const tv of node.toneVariants) {
+        assert.ok(tv.text.trim().length > 0, `Empty toneVariant text in ${id}`);
+      }
+    }
+    if (node.choices) {
+      for (const ch of node.choices) {
+        assert.ok(ch.label.trim().length > 0, `Empty choice label in ${id}/${ch.id}`);
+        if (ch.nextNodeId) {
+          assert.ok(ids.has(ch.nextNodeId), `Missing choice nextNodeId ${ch.nextNodeId} in ${id}`);
+        }
+        if (ch.skillCheck) {
+          assert.ok(
+            ids.has(ch.skillCheck.successNodeId),
+            `Missing successNodeId ${ch.skillCheck.successNodeId} in ${id}`
+          );
+          assert.ok(
+            ids.has(ch.skillCheck.failureNodeId),
+            `Missing failureNodeId ${ch.skillCheck.failureNodeId} in ${id}`
+          );
+        }
+      }
+    }
+  }
+});
+
+test('TPP locomotion: computeCameraRelativeMove rotates screen input by camera yaw', () => {
+  // At camYaw = 0: forward (inputY = -1) goes to (0, -1), right (inputX = 1) goes to (1, 0)
+  const fwd0 = computeCameraRelativeMove(0, -1, 0);
+  assert.ok(Math.abs(fwd0.dx) < 1e-6);
+  assert.ok(Math.abs(fwd0.dz - -1) < 1e-6);
+  assert.equal(fwd0.magnitude, 1);
+
+  const right0 = computeCameraRelativeMove(1, 0, 0);
+  assert.ok(Math.abs(right0.dx - 1) < 1e-6);
+  assert.ok(Math.abs(right0.dz) < 1e-6);
+
+  // At camYaw = +PI/2 (camera on +X looking toward -X): forward = (-1, 0), right = (0, -1)
+  const fwd90 = computeCameraRelativeMove(0, -1, Math.PI / 2);
+  assert.ok(Math.abs(fwd90.dx - -1) < 1e-6);
+  assert.ok(Math.abs(fwd90.dz) < 1e-6);
+
+  const right90 = computeCameraRelativeMove(1, 0, Math.PI / 2);
+  assert.ok(Math.abs(right90.dx) < 1e-6);
+  assert.ok(Math.abs(right90.dz - -1) < 1e-6);
+});
+
+test('TPP locomotion: computeTargetSpeed provides slow walk, normal walk, and sprint tiers', () => {
+  const base = 2.2;
+  const slowWalk = computeTargetSpeed(base, 0.3, false, false);
+  const fullWalk = computeTargetSpeed(base, 1.0, false, false);
+  const fullSprint = computeTargetSpeed(base, 1.0, true, false);
+  const debuffSprint = computeTargetSpeed(base, 1.0, true, true);
+
+  assert.ok(slowWalk > 0.8 && slowWalk < fullWalk);
+  assert.ok(Math.abs(fullWalk - base) < 1e-6);
+  assert.ok(Math.abs(fullSprint - base * SPRINT_SPEED_MULTIPLIER) < 1e-6);
+  assert.ok(fullSprint > RUN_ANIM_SPEED_THRESHOLD);
+  assert.ok(Math.abs(debuffSprint - base * SPRINT_DEBUFF_MULTIPLIER) < 1e-6);
+  assert.ok(debuffSprint < fullSprint);
+});
+
+test('TPP chase camera: auto-follow avoids 180-spin when walking back and spring-arm clamps against walls', () => {
+  // Walking straight backward should NOT spin the camera around
+  const yawBack = computeTppAutoFollowYaw(0, 0, 0, 1, 2.2, 0.1);
+  assert.equal(yawBack, 0);
+
+  // Steering laterally rotates camera smoothly behind player
+  const yawSteer = computeTppAutoFollowYaw(0, Math.PI / 2, 1, 0, 2.2, 0.25);
+  assert.notEqual(yawSteer, 0);
+
+  // Spring-arm pulls camera inward when a wall blocks tile z >= 5
+  const clamped = computeCameraWallClamp(
+    3.5,
+    3.5,
+    3.5,
+    7.0,
+    9,
+    7,
+    (_tx, tz) => tz >= 5,
+    1.05
+  );
+  assert.ok(clamped.z < 5.0, `Expected camera z < 5.0, got ${clamped.z}`);
+  assert.ok(clamped.hitFraction < 1);
+});
 
 

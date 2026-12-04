@@ -8,7 +8,7 @@ import {
 } from '../game/touchControls';
 
 interface MobileTouchControlsProps {
-  /** 'physical' = 3D exploration (Action + Camera); 'cyberspace' = Act IV shooter (EMP Bomb) */
+  /** 'physical' = 3D exploration (Action + Sprint + Camera); 'cyberspace' = Act IV shooter (EMP Bomb) */
   mode: 'physical' | 'cyberspace';
   /** Called immediately on pointer move/release with normalized vector [-1, 1] */
   onMoveVector: (x: number, y: number) => void;
@@ -18,8 +18,12 @@ interface MobileTouchControlsProps {
   actionHint?: string | null;
   /** Whether the primary action button currently has an active target or charge */
   actionReady?: boolean;
+  /** Optional sprint hold callback (physical exploration only) */
+  onSprintChange?: (sprinting: boolean) => void;
   /** Optional secondary camera toggle button (physical exploration only) */
   onToggleCamera?: () => void;
+  /** Current camera mode label for the toggle button */
+  cameraMode?: 'tpp' | 'iso';
   /** Optional custom accent hex for nearby interactable */
   accentHex?: string;
 }
@@ -32,17 +36,21 @@ export function MobileTouchControls({
   onPrimaryAction,
   actionHint = null,
   actionReady = true,
+  onSprintChange,
   onToggleCamera,
+  cameraMode = 'tpp',
   accentHex = '#38bdf8',
 }: MobileTouchControlsProps) {
   const padRef = useRef<HTMLDivElement | null>(null);
   const actionBtnRef = useRef<HTMLButtonElement | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const activeActionPointerIdRef = useRef<number | null>(null);
+  const activeSprintPointerIdRef = useRef<number | null>(null);
   const centerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [joystickActive, setJoystickActive] = useState(false);
   const [actionPressed, setActionPressed] = useState(false);
+  const [sprintHeld, setSprintHeld] = useState(false);
   const [hapticPulse, setHapticPulse] = useState(false);
   const lastPointerActionAtRef = useRef<number>(0);
   const pressTimerRef = useRef<number | null>(null);
@@ -51,11 +59,14 @@ export function MobileTouchControls({
   const resetJoystick = useCallback(() => {
     activePointerIdRef.current = null;
     activeActionPointerIdRef.current = null;
+    activeSprintPointerIdRef.current = null;
     setJoystickActive(false);
     setActionPressed(false);
+    setSprintHeld(false);
     setKnobOffset({ x: 0, y: 0 });
     onMoveVector(0, 0);
-  }, [onMoveVector]);
+    onSprintChange?.(false);
+  }, [onMoveVector, onSprintChange]);
 
   useEffect(() => {
     window.addEventListener('blur', resetJoystick);
@@ -64,14 +75,17 @@ export function MobileTouchControls({
       if (pressTimerRef.current !== null) window.clearTimeout(pressTimerRef.current);
       if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current);
       onMoveVector(0, 0);
+      onSprintChange?.(false);
     };
-  }, [resetJoystick, onMoveVector]);
+  }, [resetJoystick, onMoveVector, onSprintChange]);
 
   const updateFromPointer = useCallback(
     (clientX: number, clientY: number) => {
       const dx = clientX - centerRef.current.x;
       const dy = clientY - centerRef.current.y;
-      const vec = computeJoystickVector(dx, dy, MAX_JOYSTICK_RADIUS, 0.12);
+      const padW = padRef.current?.getBoundingClientRect().width ?? 124;
+      const dynamicRadius = Math.max(34, Math.min(MAX_JOYSTICK_RADIUS, padW * 0.34));
+      const vec = computeJoystickVector(dx, dy, dynamicRadius, 0.12);
       setKnobOffset({ x: vec.knobX, y: vec.knobY });
       onMoveVector(vec.x, vec.y);
     },
@@ -228,13 +242,47 @@ export function MobileTouchControls({
     executePrimaryAction(e.detail !== 0);
   };
 
+  const handleSprintPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (activeSprintPointerIdRef.current !== null) return;
+    activeSprintPointerIdRef.current = e.pointerId;
+    setSprintHeld(true);
+    triggerTouchHaptic(HAPTIC_PATTERNS.uiTap);
+    onSprintChange?.(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture
+    }
+  };
+
+  const handleSprintPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (activeSprintPointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    activeSprintPointerIdRef.current = null;
+    setSprintHeld(false);
+    onSprintChange?.(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore if capture was already released
+    }
+  };
+
   return (
     <div
       data-testid="mobile-touch-controls"
-      className="fixed inset-x-0 bottom-0 z-30 pointer-events-none select-none flex items-end justify-between px-4 sm:px-6 pb-5 sm:pb-6"
+      style={{
+        paddingBottom: 'max(0.85rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.85rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.85rem, env(safe-area-inset-right))',
+      }}
+      className="fixed inset-x-0 bottom-0 z-30 pointer-events-none select-none flex items-end justify-between sm:px-6 sm:pb-6"
     >
       {/* Bottom-Left: Translucent Virtual Analog Joystick */}
-      <div className="pointer-events-auto flex flex-col items-center gap-1.5">
+      <div className="pointer-events-auto flex flex-col items-center gap-1">
         <div
           ref={padRef}
           data-testid="touch-joystick"
@@ -244,7 +292,7 @@ export function MobileTouchControls({
           onPointerMove={handleJoystickMove}
           onPointerUp={handleJoystickUp}
           onPointerCancel={handleJoystickUp}
-          className={`relative w-[124px] h-[124px] rounded-full touch-none flex items-center justify-center transition-colors ${
+          className={`relative w-[104px] h-[104px] sm:w-[124px] sm:h-[124px] rounded-full touch-none flex items-center justify-center transition-colors ${
             joystickActive
               ? 'bg-[#07131f]/65 border-2 border-[#38bdf8]/90 shadow-[0_0_24px_rgba(56,189,248,0.28)]'
               : 'bg-[#070d14]/45 border border-[#38bdf8]/45'
@@ -253,7 +301,7 @@ export function MobileTouchControls({
           {/* Subtle inner deadzone ring & directional axis marks */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-4 rounded-full border border-dashed border-[#38bdf8]/25"
+            className="pointer-events-none absolute inset-3.5 sm:inset-4 rounded-full border border-dashed border-[#38bdf8]/25"
           />
           <svg
             aria-hidden="true"
@@ -275,32 +323,32 @@ export function MobileTouchControls({
             style={{
               transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
             }}
-            className={`pointer-events-none w-12 h-12 rounded-full border-2 flex items-center justify-center transition-colors ${
+            className={`pointer-events-none w-10 h-10 sm:w-12 sm:h-12 rounded-full border-2 flex items-center justify-center transition-colors ${
               joystickActive
                 ? 'bg-[#38bdf8]/55 border-[#e0f2fe] shadow-[0_0_16px_rgba(56,189,248,0.65)]'
                 : 'bg-[#38bdf8]/28 border-[#7dd3fc]/80'
             }`}
           >
-            <div className="w-3 h-3 rounded-full bg-[#e0f2fe]/80" />
+            <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#e0f2fe]/80" />
           </div>
         </div>
-        <span className="pointer-events-none text-[10px] font-mono tracking-widest text-slate-300/80 uppercase">
+        <span className="pointer-events-none text-[9px] sm:text-[10px] font-mono tracking-widest text-slate-300/80 uppercase">
           RUCH
         </span>
       </div>
 
-      {/* Bottom-Right: Translucent Action Button (+ Camera Toggle in Physical 3D) */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2">
+      {/* Bottom-Right: Translucent Action Button (+ Sprint + Camera Toggle in Physical 3D) */}
+      <div className="pointer-events-auto flex flex-col items-end gap-1.5 sm:gap-2">
         {actionHint && (
           <div
             data-testid="touch-action-hint"
-            className="pointer-events-none max-w-[180px] truncate px-2.5 py-1 bg-[#070d14]/80 border border-[#38bdf8]/60 text-[11px] font-mono text-slate-100 text-right"
+            className="pointer-events-none max-w-[160px] sm:max-w-[180px] truncate px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#070d14]/82 border border-[#38bdf8]/60 text-[10px] sm:text-[11px] font-mono text-slate-100 text-right"
           >
             {actionHint}
           </div>
         )}
 
-        <div className="flex items-end gap-3">
+        <div className="flex items-end gap-2 sm:gap-2.5">
           {!isCyber && onToggleCamera && (
             <button
               type="button"
@@ -312,7 +360,7 @@ export function MobileTouchControls({
                 triggerTouchHaptic(HAPTIC_PATTERNS.uiTap);
                 onToggleCamera();
               }}
-              className="w-12 h-12 rounded-full touch-none bg-[#070d14]/55 hover:bg-[#0d1c2b]/75 active:scale-95 border border-slate-500/65 text-slate-200 flex flex-col items-center justify-center transition-transform cursor-pointer"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full touch-none bg-[#070d14]/55 hover:bg-[#0d1c2b]/75 active:scale-95 border border-slate-500/65 text-slate-200 flex flex-col items-center justify-center transition-transform cursor-pointer"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -324,8 +372,42 @@ export function MobileTouchControls({
                 <path d="M4 8h3l2-2h6l2 2h3v10H4V8z" />
                 <circle cx="12" cy="13" r="3" />
               </svg>
-              <span className="text-[8px] font-mono tracking-wider text-slate-300 leading-none mt-0.5">
-                KAM
+              <span className="text-[8px] font-mono tracking-wider text-slate-300 leading-none mt-0.5 uppercase">
+                {cameraMode === 'tpp' ? 'TPP' : 'ISO'}
+              </span>
+            </button>
+          )}
+
+          {!isCyber && onSprintChange && (
+            <button
+              type="button"
+              data-testid="touch-sprint-btn"
+              aria-label="Przytrzymaj, aby biec"
+              aria-pressed={sprintHeld}
+              onPointerDown={handleSprintPointerDown}
+              onPointerUp={handleSprintPointerUp}
+              onPointerCancel={handleSprintPointerUp}
+              className={`w-[54px] h-[54px] sm:w-[60px] sm:h-[60px] rounded-full touch-none border-2 flex flex-col items-center justify-center transition-transform cursor-pointer ${
+                sprintHeld
+                  ? 'scale-95 bg-amber-500/40 border-amber-300 text-amber-100 shadow-[0_0_20px_rgba(245,158,11,0.45)]'
+                  : 'scale-100 bg-[#070d14]/55 border-slate-500/70 text-slate-200'
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M13 4l4 4-4 4" />
+                <path d="M7 4l4 4-4 4" />
+                <path d="M5 18h14" />
+              </svg>
+              <span className="text-[9px] font-mono font-bold tracking-wider leading-none mt-0.5">
+                BIEG
               </span>
             </button>
           )}
@@ -345,7 +427,7 @@ export function MobileTouchControls({
                 ? { borderColor: accentHex }
                 : undefined
             }
-            className={`relative w-[78px] h-[78px] rounded-full touch-none border-2 flex flex-col items-center justify-center transition-transform cursor-pointer ${
+            className={`relative w-[68px] h-[68px] sm:w-[78px] sm:h-[78px] rounded-full touch-none border-2 flex flex-col items-center justify-center transition-transform cursor-pointer ${
               actionPressed ? 'scale-95' : 'scale-100'
             } ${
               isCyber

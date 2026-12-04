@@ -490,7 +490,8 @@ export function buildPropModel(
     holoRings: [],
   };
 
-  if (hasCustomGlbSlot(obj.kind)) {
+  const skipCustomNpcFled = obj.kind === 'npc' && flags.neighborState === 'fled';
+  if (!skipCustomNpcFled && hasCustomGlbSlot(obj.kind)) {
     const customProp = instantiateCustomGlb(obj.kind as GlbTargetSlot, tex);
     if (customProp) {
       group.add(createContactShadow(customProp.footprintRadius, tex.contactShadow));
@@ -1133,10 +1134,30 @@ export function buildPropModel(
         roughness: 0.84,
         metalness: 0.05,
       });
+      const visorHex =
+        flags.redPixelOutcome === 'patched_dns'
+          ? 0x22c55e
+          : flags.redPixelOutcome === 'soldered_clean'
+            ? 0xf59e0b
+            : flags.redPixelOutcome === 'hijacked_ads'
+              ? 0xc084fc
+              : flags.redPixelOutcome === 'taped_over'
+                ? 0x334155
+                : 0xff222b;
+      const visorEmissiveHex =
+        flags.redPixelOutcome === 'patched_dns'
+          ? 0x16a34a
+          : flags.redPixelOutcome === 'soldered_clean'
+            ? 0xd97706
+            : flags.redPixelOutcome === 'hijacked_ads'
+              ? 0xa855f7
+              : flags.redPixelOutcome === 'taped_over'
+                ? 0x1e293b
+                : 0xef4444;
       const redVisorMat = new THREE.MeshStandardMaterial({
-        color: 0xff222b,
-        emissive: 0xef4444,
-        emissiveIntensity: 3.4,
+        color: visorHex,
+        emissive: visorEmissiveHex,
+        emissiveIntensity: flags.redPixelOutcome === 'taped_over' ? 0.25 : 3.4,
         roughness: 0.12,
         metalness: 0.32,
       });

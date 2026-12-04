@@ -16,11 +16,22 @@ class SoundEngine {
     crackleTimer: number | null;
   } | null = null;
 
+  private prologueNodes: {
+    masterGain: GainNode;
+    rainGain: GainNode;
+    droneGain: GainNode;
+    sources: AudioScheduledSourceNode[];
+  } | null = null;
+
   public setMuted(m: boolean) {
     this.muted = m;
     if (this.epilogueNodes && this.ctx) {
       const target = m ? 0.0001 : this.epilogueNodes.ducked ? 0.36 : 0.92;
       this.epilogueNodes.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
+    }
+    if (this.prologueNodes && this.ctx) {
+      const target = m ? 0.0001 : 0.85;
+      this.prologueNodes.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.14);
     }
   }
 
@@ -489,6 +500,125 @@ class SoundEngine {
   public playRadioChirp() {
     this.noiseBurst(0.06, 0.07, 1900);
     this.tone(1120, 0.05, 'sine', 0.045, 840);
+  }
+
+  public startPrologueAmbience(): void {
+    const ctx = this.ensureContext(true);
+    if (!ctx) return;
+    if (this.prologueNodes) return;
+
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.setTargetAtTime(this.muted ? 0.0001 : 0.85, now, 0.35);
+    masterGain.connect(ctx.destination);
+
+    // Filtered pink-ish noise for acid rain / vent hiss
+    const bufLen = ctx.sampleRate * 2;
+    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.06 * white) / 1.06;
+      data[i] = last * 3.2;
+    }
+    const rainSrc = ctx.createBufferSource();
+    rainSrc.buffer = noiseBuf;
+    rainSrc.loop = true;
+
+    const rainFilter = ctx.createBiquadFilter();
+    rainFilter.type = 'bandpass';
+    rainFilter.frequency.setValueAtTime(1150, now);
+    rainFilter.Q.setValueAtTime(0.65, now);
+
+    const rainGain = ctx.createGain();
+    rainGain.gain.setValueAtTime(0.095, now);
+
+    rainSrc.connect(rainFilter);
+    rainFilter.connect(rainGain);
+    rainGain.connect(masterGain);
+
+    // Deep cyberpunk sub-bass industrial drone
+    const droneOsc = ctx.createOscillator();
+    droneOsc.type = 'sawtooth';
+    droneOsc.frequency.setValueAtTime(48, now);
+
+    const droneFilter = ctx.createBiquadFilter();
+    droneFilter.type = 'lowpass';
+    droneFilter.frequency.setValueAtTime(135, now);
+
+    const droneGain = ctx.createGain();
+    droneGain.gain.setValueAtTime(0.045, now);
+
+    droneOsc.connect(droneFilter);
+    droneFilter.connect(droneGain);
+    droneGain.connect(masterGain);
+
+    rainSrc.start(now);
+    droneOsc.start(now);
+
+    this.prologueNodes = {
+      masterGain,
+      rainGain,
+      droneGain,
+      sources: [rainSrc, droneOsc],
+    };
+  }
+
+  public setPrologueAmbiencePhase(phase: 'exterior' | 'corridor' | 'capsule'): void {
+    if (!this.prologueNodes || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (phase === 'exterior') {
+      this.prologueNodes.rainGain.gain.setTargetAtTime(0.095, now, 0.35);
+      this.prologueNodes.droneGain.gain.setTargetAtTime(0.045, now, 0.35);
+    } else if (phase === 'corridor') {
+      this.prologueNodes.rainGain.gain.setTargetAtTime(0.035, now, 0.35);
+      this.prologueNodes.droneGain.gain.setTargetAtTime(0.06, now, 0.35);
+    } else {
+      this.prologueNodes.rainGain.gain.setTargetAtTime(0.014, now, 0.35);
+      this.prologueNodes.droneGain.gain.setTargetAtTime(0.052, now, 0.35);
+    }
+  }
+
+  public stopPrologueAmbience(): void {
+    if (!this.prologueNodes) return;
+    const nodes = this.prologueNodes;
+    this.prologueNodes = null;
+    const ctx = this.ctx;
+    if (ctx) {
+      const now = ctx.currentTime;
+      try {
+        nodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      } catch {
+        // ignore
+      }
+      window.setTimeout(() => {
+        nodes.sources.forEach((s) => {
+          try {
+            s.stop();
+            s.disconnect();
+          } catch {
+            // ignore
+          }
+        });
+        try {
+          nodes.masterGain.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 240);
+    }
+  }
+
+  public playEyeFlash(): void {
+    // Sharp retinal implant ping + low sub-thud + electrical static crackle
+    this.noiseBurst(0.18, 0.14, 3800);
+    this.tone(1320, 0.22, 'sawtooth', 0.075, 420);
+    this.tone(92, 0.38, 'sine', 0.14, 38);
+    setTimeout(() => {
+      this.tone(1760, 0.11, 'sine', 0.045, 980);
+    }, 90);
   }
 }
 

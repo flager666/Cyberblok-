@@ -9,8 +9,8 @@ export type CelOutlineMode = 'character' | 'prop' | 'architecture';
 export function createToonGradientMap(): THREE.DataTexture {
   const data = new Uint8Array([
     58, 58, 58, 255,    // deep neo-noir shadow band (preserves grime/crack texture)
-    154, 154, 154, 255, // crisp comic midtone band
-    255, 255, 255, 255, // clean lit band
+    148, 148, 148, 255, // crisp comic midtone band
+    228, 228, 228, 255, // clean lit band without blowing out into bloom
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
@@ -32,12 +32,14 @@ function convertStandardToToon(
 
   tmpColor.copy(mat.color);
 
-  // Keep non-emissive albedo luminance below the UnrealBloomPass 0.85 threshold
+  // Keep non-emissive albedo luminance well below UnrealBloomPass threshold
+  // (especially for textured GLB models whose baseColorFactor is pure white)
   // so only intentional emissive screens, LEDs, neons, embers, and rings glow.
   if (!hasEmissive) {
+    const maxLum = mat.map ? 0.68 : 0.74;
     const lum = 0.2126 * tmpColor.r + 0.7152 * tmpColor.g + 0.0722 * tmpColor.b;
-    if (lum > 0.78) {
-      tmpColor.multiplyScalar(0.78 / lum);
+    if (lum > maxLum) {
+      tmpColor.multiplyScalar(maxLum / lum);
     }
   }
 

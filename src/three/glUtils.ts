@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { BASE_EXPOSURE, getBrightness, subscribeBrightness } from '../game/display';
 
 let cachedSoftwareGl: boolean | null = null;
 
@@ -28,6 +29,15 @@ export function detectSoftwareWebGL(): boolean {
   }
 }
 
+export function isCompactMobileViewport(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
+    window.innerWidth < 960 ||
+    window.innerHeight < 520
+  );
+}
+
 export function createStudioRenderer(
   container: HTMLElement,
   isSoftwareGl: boolean
@@ -42,8 +52,17 @@ export function createStudioRenderer(
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.toneMappingExposure = BASE_EXPOSURE * getBrightness();
+  const unsubscribeBrightness = subscribeBrightness((b) => {
+    renderer.toneMappingExposure = BASE_EXPOSURE * b;
+  });
+  const originalDispose = renderer.dispose.bind(renderer);
+  renderer.dispose = () => {
+    unsubscribeBrightness();
+    originalDispose();
+  };
+  const maxDpr = isCompactMobileViewport() ? 1.25 : 1.5;
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.setSize(w, h);
   renderer.shadowMap.enabled = !isSoftwareGl;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;

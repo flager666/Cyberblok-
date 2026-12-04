@@ -1,13 +1,13 @@
+import { useEffect, useState } from 'react';
+import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, getBrightness, setBrightness, subscribeBrightness } from '../game/display';
 import { getXpProgress, getXpRank } from '../game/rules';
 import type { GameSnapshot } from '../game/types';
 
 interface PauseModalProps {
   touchControlsEnabled: boolean;
   narratorEnabled: boolean;
-  isFullscreen: boolean;
   onToggleTouchControls: () => void;
   onToggleNarrator: () => void;
-  onToggleFullscreen: () => void;
   onOpenSaveSlots: () => void;
   onOpenDriveModels: () => void;
   onResume: () => void;
@@ -18,23 +18,23 @@ interface PauseModalProps {
 export function PauseModal({
   touchControlsEnabled,
   narratorEnabled,
-  isFullscreen,
   onToggleTouchControls,
   onToggleNarrator,
-  onToggleFullscreen,
   onOpenSaveSlots,
   onOpenDriveModels,
   onResume,
   onRestart,
   onTitle,
 }: PauseModalProps) {
+  const [brightness, setBrightnessState] = useState(getBrightness);
+  useEffect(() => subscribeBrightness(setBrightnessState), []);
   return (
     <div
       role="dialog"
       aria-label="Gra wstrzymana"
       className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-md bg-[#0b1016] border border-slate-700 p-6 shadow-2xl">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#0b1016] border border-slate-700 p-4 sm:p-6 shadow-2xl">
         <div className="text-xs font-mono text-[#38bdf8] tracking-widest">SYSTEM WSTRZYMANY</div>
         <h2 className="font-display font-bold text-4xl text-white tracking-wide mt-1 mb-5">
           PAUZA
@@ -66,6 +66,13 @@ export function PauseModal({
             <span>Modele 3D z Dysku Google</span>
             <span className="font-mono text-xs text-[#7dd3fc]">.GLB</span>
           </button>
+          <div className="w-full py-2.5 px-3 bg-[#111c29] border border-slate-700 text-slate-100 text-sm" data-testid="pause-brightness">
+            <div className="flex items-center justify-between mb-1.5">
+              <span>Jasność</span>
+              <span className="font-mono text-xs text-[#7dd3fc]">{Math.round(brightness * 100)}%</span>
+            </div>
+            <input type="range" aria-label="Jasność obrazu" min={BRIGHTNESS_MIN} max={BRIGHTNESS_MAX} step={0.05} value={brightness} onChange={(e) => setBrightness(parseFloat(e.target.value))} className="w-full accent-sky-400" />
+          </div>
           <a
             href="/cyberblok-4-projekt.zip"
             download="cyberblok-4-projekt.zip"
@@ -117,26 +124,6 @@ export function PauseModal({
           </button>
           <button
             type="button"
-            data-testid="pause-fullscreen-btn"
-            aria-pressed={isFullscreen}
-            onClick={onToggleFullscreen}
-            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
-              isFullscreen
-                ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
-                : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
-            }`}
-          >
-            <span>Tryb pełnoekranowy [F]</span>
-            <span
-              className={`font-mono text-xs font-bold ${
-                isFullscreen ? 'text-[#38bdf8]' : 'text-slate-400'
-              }`}
-            >
-              {isFullscreen ? 'WŁĄCZONY' : 'WYŁĄCZONY'}
-            </span>
-          </button>
-          <button
-            type="button"
             onClick={onRestart}
             className="w-full py-2.5 bg-[#141c27] hover:bg-[#1d293a] border border-slate-700 text-slate-100 text-sm font-medium cursor-pointer"
           >
@@ -183,9 +170,9 @@ export function GameOverModal({
       className="fixed inset-0 z-50 bg-black/88 flex items-center justify-center p-4"
     >
       <div
-        className={`w-full max-w-xl bg-[#0a0f15] border ${
+        className={`w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#0a0f15] border ${
           isVictory ? 'border-[#38bdf8]' : 'border-orange-600'
-        } p-6 md:p-8 shadow-2xl`}
+        } p-4 sm:p-6 md:p-8 shadow-2xl`}
       >
         <div
           className={`text-xs font-mono tracking-widest ${

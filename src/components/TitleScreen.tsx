@@ -7,8 +7,6 @@ interface TitleScreenProps {
   hasSavedRun: boolean;
   latestSaveSummary?: string | null;
   modalOpen?: boolean;
-  isFullscreen?: boolean;
-  onToggleFullscreen?: () => void;
   onContinue: () => void;
   onOpenLoadSlots: () => void;
   epilogueUnlocked?: boolean;
@@ -20,8 +18,6 @@ export function TitleScreen({
   hasSavedRun,
   latestSaveSummary,
   modalOpen = false,
-  isFullscreen = false,
-  onToggleFullscreen,
   onContinue,
   onOpenLoadSlots,
   epilogueUnlocked = false,
@@ -76,45 +72,18 @@ export function TitleScreen({
       <div aria-hidden="true" className="absolute inset-0 crt-scanlines" />
 
       {/* Top safe margin spacer */}
-      <div className="relative z-10 px-8 md:px-14 pt-8 flex items-center justify-between gap-3">
+      <div className="relative z-10 px-8 md:px-14 pt-8 flex items-center justify-between">
         <div className="text-xs font-mono tracking-widest text-slate-400">
           CYBERBLOK 4 <span aria-hidden="true">·</span> POZIOM -2 <span aria-hidden="true">·</span> 2031
         </div>
-        <div className="flex items-center gap-2">
-          {gamepad.connected && (
-            <div
-              data-testid="title-gamepad-badge"
-              className="px-2.5 py-1 bg-[#0b131c]/90 border border-emerald-500/60 text-xs font-mono text-emerald-400"
-            >
-              KONTROLER AKTYWNY: {gamepad.shortName}
-            </div>
-          )}
-          {onToggleFullscreen && (
-            <button
-              type="button"
-              data-testid="title-fullscreen-btn"
-              aria-pressed={isFullscreen}
-              title={isFullscreen ? 'Wyjdź z pełnego ekranu [F]' : 'Tryb pełnoekranowy [F]'}
-              onClick={onToggleFullscreen}
-              className={`px-3 py-1.5 border text-xs font-mono flex items-center gap-1.5 cursor-pointer transition-colors ${
-                isFullscreen
-                  ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#bae6fd]'
-                  : 'bg-[#0b131c]/90 hover:bg-[#162231] border-slate-700 text-slate-200'
-              }`}
-            >
-              {isFullscreen ? (
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-                </svg>
-              )}
-              <span>{isFullscreen ? 'Zamknij pełny ekran' : 'Pełny ekran [F]'}</span>
-            </button>
-          )}
-        </div>
+        {gamepad.connected && (
+          <div
+            data-testid="title-gamepad-badge"
+            className="px-2.5 py-1 bg-[#0b131c]/90 border border-emerald-500/60 text-xs font-mono text-emerald-400"
+          >
+            KONTROLER AKTYWNY: {gamepad.shortName}
+          </div>
+        )}
       </div>
 
       {/* Left-third negative-space hero lockup */}

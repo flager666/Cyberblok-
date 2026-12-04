@@ -75,9 +75,9 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel }: RouterMinigam
       className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
     >
       <div
-        className={`w-full max-w-2xl bg-[#0c1016] border ${
+        className={`w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#0c1016] border ${
           shortedFlash ? 'border-red-500' : 'border-slate-700'
-        } shadow-2xl p-6`}
+        } shadow-2xl p-4 sm:p-6`}
       >
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
           <div>

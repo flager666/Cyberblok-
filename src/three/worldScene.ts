@@ -1290,8 +1290,12 @@ export function buildPhysicalWorld3D(
   keyLight.position.set(map.cols * 0.25, 9.5, map.rows * 0.85 + 3.5);
   keyLight.target.position.set(map.cols / 2, 0, map.rows / 2);
   if (!isSoftwareGl) {
-    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    const shadowSize = isNarrowMobile ? 512 : 1024;
+    const isMobileGpu =
+      typeof window !== 'undefined' &&
+      (Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
+        window.innerWidth < 960 ||
+        window.innerHeight < 520);
+    const shadowSize = isMobileGpu ? 512 : 1024;
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     keyLight.shadow.camera.near = 1;

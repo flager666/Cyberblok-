@@ -1,0 +1,197 @@
+================================================================================
+CYBERBLOK 4: PROTOKÓŁ PIONIZACJA — MECHANIKA CECH BOHATERA (FAGATKI)
+================================================================================
+
+Ten dokument opisuje wszystkie statystyki postaci, sposób tworzenia buildu,
+testy umiejętności (aktywne i pasywne), rozwój na poziomach oraz wpływ cech
+na rozgrywkę, relacje i zakończenia.
+
+--------------------------------------------------------------------------------
+1. PIĘĆ GŁÓWNYCH CECH (CORE STATS)
+--------------------------------------------------------------------------------
+
+Każda z 5 głównych cech opisuje inną domenę działania Fagatki:
+
+  1) LUTOWNICA [LUT] — Sprzęt i Sabotaż
+     - Do czego służy: fizyczne włamania do automatów i skrytek, obejścia kabli
+       bez zwarcia, serwisowanie kart GPU, chłodzenie serwerów.
+     - Minimum w grze: 1 (nie spada poniżej 1).
+
+  2) SKRYPTY [SKR] — Kod i Sieć
+     - Do czego służy: przeprogramowanie terminali i automatów, sniffery na
+       hologramy, łatanie węzłów WITEK-OMEGA, wzmacnianie Firewalla w Akcie IV.
+     - Minimum w grze: 1.
+
+  3) ANTY-JULEK [A-JUL] — Psychika i Asertywność
+     - Do czego służy: odporność na terror Flagera i manipulacje, asertywne
+       odpowiedzi w dialogach i ochrona przed debuffem „Julkizacja”.
+     - Minimum w grze: 0 (uwaga: spadek do 0 aktywuje Julkizację!).
+
+  4) GADANE [GAD] — Blef i Negocjacje
+     - Do czego służy: wyciąganie wyższych bliczków, przekonywanie sąsiadów,
+       renegocjacja kontraktu 70/30 z Kondziem, blef na wizji w Stream Duelu.
+     - Minimum w grze: 1.
+
+  5) CWANIASTWO [CWA] — Percepcja i Haki
+     - Do czego służy: wypatrywanie ukrytych skrytek 3D, wykrywanie nielegalnych
+       koparek w piwnicy, wyłapywanie fałszywych logów i kłamstw w dialogach.
+     - Minimum w grze: 1.
+
+Limity (Cap) głównych cech:
+  - Standardowy limit każdej cechy: 5
+  - Limit Cechy Sygnaturowej (wybranej przy tworzeniu postaci): 6
+
+--------------------------------------------------------------------------------
+2. TWORZENIE POSTACI (ARCHETYPY I CECHA SYGNATUROWA)
+--------------------------------------------------------------------------------
+
+Na starcie gry gracz rozdysponowuje pulę 12 punktów między 5 głównych cech
+(każda cecha startuje z przedziału od 1 do 5 przed bonusem sygnaturowym),
+a następnie wybiera Cechę Sygnaturową, która dostaje +1 na start (maks. do 6)
+i podnosi swój limit rozwoju do 6.
+
+Dostępne 3 gotowe archetypy (+ tryb własny):
+
+  * DŁUBACZ Z POZIOMU -2 (Sygnatura: LUTOWNICA)
+    LUT 4 (+1 sygn. = 5) | SKR 2 | A-JUL 2 | GAD 1 | CWA 3
+
+  * NETRUNNER-PARANOIK (Sygnatura: SKRYPTY)
+    LUT 2 | SKR 4 (+1 sygn. = 5) | A-JUL 3 | GAD 1 | CWA 2
+
+  * CWANIAK Z NEO-VINTED (Sygnatura: GADANE)
+    LUT 1 | SKR 2 | A-JUL 2 | GAD 4 (+1 sygn. = 5) | CWA 3
+
+(Jeśli gra startuje z pominięciem kreatora, domyślny układ to:
+ LUT 2, SKR 2, A-JUL 2, GAD 3, CWA 3, sygnatura: CWANIASTWO).
+
+--------------------------------------------------------------------------------
+3. STATYSTYKI POMOCNICZE I STATUSY
+--------------------------------------------------------------------------------
+
+  * PING (zakres: 8 ms – 250 ms; start: 68 ms)
+    - Reprezentuje opóźnienie łącza i stabilność układu nerwowo-sieciowego.
+    - Niski PING (<= 25 ms) daje +6% bonusu do prędkości poruszania się.
+    - Wysoki PING pogarsza reakcje i pojawia się m.in. jako kara za błędy
+      (np. spoliczkowanie przez Myszkę Melcię daje +15 ms PING).
+
+  * KREDYTY / BLICZEK (minimum: 0; start: 15)
+    - Waluta w sklepie Neo-Vinted (tabletki Gastro-Fix, Pasta MX-31,
+      Organiczny Ziemniak, Moduł Firewalla v4, Zestaw Chłodzenia Cieczą itp.)
+      oraz w transakcjach z Ryśkiem i automatem.
+
+  * AUTONOMIA (minimum: 0; start: 0)
+    - Wskaźnik niezależności Fagatki od Flagera i systemu Sektora Alfa.
+    - Rośnie za samodzielne decyzje, odblokowuje część ścieżek dialogowych
+      i wpływa na ton relacji z postaciami.
+
+  * HEP % (Homeostaza / Stan Biologiczny, zakres: 20% – 115%)
+    - Wyliczana dynamicznie:
+      baza = 100% (80% przy aktywnym debuffie „Przydziałowe Nuggetsy”;
+      64% w Akcie V)
+      +15% za Reset Biologiczny (np. po opanowaniu sytuacji u Melci)
+      -15% za „Liść” od Melci
+      -kara za porażenia prądem / uszkodzenia (maks. -60%).
+
+  * DEBUFF: PRZYDZIAŁOWE NUGGETSY (aktywny na starcie gry)
+    - Obniża prędkość chodzenia o 20% (mnożnik 0.8x).
+    - Ogranicza maksymalną prędkość sprintu (mnożnik 1.22x zamiast 1.62x).
+    - Obniża bazowe HEP do 80%.
+    - Powoduje okresowe skurcze ekranu co ~28 s.
+    - Jak usunąć: tabletka Gastro-Fix z Neo-Vinted, wypicie Cyber-Mleka
+      (usuwa też wszystkie inne negatywne statusy) lub Reset Biologiczny.
+
+  * DEBUFF: JULKIZACJA (aktywny, gdy ANTY-JULEK <= 0)
+    - Gdy ANTY-JULEK spadnie do 0 (i Flager nie został jeszcze spionizowany),
+      wszystkie opcje dialogowe oznaczone jako asertywne zostają ZABLOKOWANE.
+    - Jak usunąć: podnieść ANTY-JULEK powyżej 0 (punktem rozwoju, dialogiem,
+      przedmiotem z Neo-Vinted lub Cyber-Mlekiem).
+
+--------------------------------------------------------------------------------
+4. TESTY UMIEJĘTNOŚCI (SYSTEM 2d6 W STYLU DISCO ELYSIUM)
+--------------------------------------------------------------------------------
+
+A. TESTY AKTYWNE (Rzuty 2d6)
+   Wzór wyniku:
+     SUMA = rzut_1 (1..6) + rzut_2 (1..6) + wartość_cechy + modyfikatory_z_flag
+
+   Sukces następuje, gdy:
+     SUMA >= Trudność testu (Difficulty)
+
+   Zasady krytyczne (zawsze obowiązują, niezależnie od statystyk):
+     - SNAKE EYES (1 + 1): ZAWSZE PORAŻKA (3% najmniejszej szansy przy pewnym teście).
+     - BOXCARS    (6 + 6): ZAWSZE SUKCES  (3% minimalnej szansy nawet przy bardzo trudnym teście).
+
+   Skala trudności:
+     <= 8  : Łatwy
+     9–10  : Średni
+     11–12 : Trudny
+     >= 13 : Legendarny
+
+   Rodzaje testów aktywnych:
+     1) BIAŁY TEST (White Check)
+        - Można powtarzać po porażce, ALE dopiero gdy podniesiesz badaną cechę
+          powyżej poziomu, na którym test nie wyszedł (np. punktem rozwoju).
+     2) CZERWONY TEST (Red Check)
+        - Jednorazowy. Niezależnie od wyniku (sukces czy porażka), próba
+          zostaje trwale zamknięta.
+
+B. TESTY PASYWNE (Passive Checks)
+   Wzór:
+     wartość_cechy + 6 >= Trudność testu
+
+   - Wyzwalają się automatycznie podczas czytania dialogu, bez rzucania kośćmi.
+   - Dodają wtrącenia „głosów wewnętrznych” Fagatki (np. Cwaniastwo wyczuwa
+     kłamstwo, Lutownica słyszy zimne luty) i często odblokowują nowe informacje.
+
+C. TWARDE WYMAGANIA CECHY (Hard Stat Requirements)
+   - Niektóre opcje dialogowe wymagają minimalnego poziomu konkretnej cechy
+     (np. GADANE >= 4). Jeśli warunek nie jest spełniony, opcja jest nieaktywna.
+
+--------------------------------------------------------------------------------
+5. PUNKTY DOŚWIADCZENIA (XP), POZIOMY I PUNKTY ROZWOJU
+--------------------------------------------------------------------------------
+
+Krzywa awansu jest progresywna (+30 XP więcej na każdy kolejny poziom):
+  - Poziom 1 -> 2 : 100 XP  (łącznie 100 XP)
+  - Poziom 2 -> 3 : 130 XP  (łącznie 230 XP)
+  - Poziom 3 -> 4 : 160 XP  (łącznie 390 XP)
+  - Poziom 4 -> 5 : 190 XP  (łącznie 580 XP)
+  - Poziom 5 -> 6 : 220 XP  (łącznie 800 XP)
+  - Poziom 6 -> 7 : 250 XP  (łącznie 1050 XP)
+  - Poziom 7 -> 8 : 280 XP  (łącznie 1330 XP)
+
+Rangi postaci:
+  - Poziom 1–2 : Świeżak z Kapsuły
+  - Poziom 3–4 : Technik Korytarzowy
+  - Poziom 5–6 : Operator CyberBloku
+  - Poziom 7   : Architekt Pionizacji
+  - Poziom 8+  : Legenda Rdzenia
+
+Każdy awans na wyższy poziom daje +1 Punkt Rozwoju, który można wydać
+w Karcie Postaci [klawisz I / menu], aby podnieść dowolną główną cechę o +1
+(do limitu 5, lub 6 dla Cechy Sygnaturowej).
+Podniesienie cechy automatycznie odblokowuje wszystkie wcześniejsze
+nieudane Białe Testy przypisane do tej cechy.
+
+Ochrona przed farmieniem XP:
+  - Unikalne źródła XP (np. konkretny wygrany/przegrany test, kamienie milowe
+    w Neo-Vinted) są zapisywane w pamięci gry i nie przyznają XP drugi raz.
+
+--------------------------------------------------------------------------------
+6. WPŁYW CECH NA RUCH (TPP), DIALOGI I RELACJE Z NPC
+--------------------------------------------------------------------------------
+
+  * PRĘDKOŚĆ CHODU I SPRINTU:
+    - Bazowa prędkość marszu: 2.2 kafelka/s.
+    - Lekkie wychylenie gałki: powolny chód (~0.84 – 1.43 kafelka/s).
+    - Sprint (Shift / Pad B / przycisk BIEG): 1.62x prędkości bazowej
+      (ok. 3.56 kafelka/s; z bonusem niskiego pingu <=25 ms ok. 3.78 kafelka/s).
+    - Z debuffem „Przydziałowe Nuggetsy”: marsz 0.8x (1.76 kafelka/s),
+      sprint ograniczony do 1.22x tej prędkości (ok. 2.15 kafelka/s).
+
+  * RELACJE I TON DIALOGÓW:
+    - Wysokie wartości cech (np. CWANIASTWO >= 4, GADANE >= 4, SKRYPTY >= 4,
+      ANTY-JULEK >= 3) oraz wskaźnik AUTONOMIA wpływają na to, jak NPC
+      (Flager, Kondzio, Sąsiad 4B, Rysiek, Myszka Melci, Witek) zwracają się
+      do Fagatki i jakie warianty odpowiedzi pojawiają się w oknie dialogowym.
+================================================================================
