@@ -342,7 +342,7 @@ export function MobileTouchControls({
         {actionHint && (
           <div
             data-testid="touch-action-hint"
-            className="pointer-events-none max-w-[160px] sm:max-w-[180px] truncate px-2 py-0.5 sm:px-2.5 sm:py-1 bg-[#070d14]/82 border border-[#38bdf8]/60 text-[10px] sm:text-[11px] font-mono text-slate-100 text-right"
+            className="pointer-events-none max-w-[200px] sm:max-w-[240px] line-clamp-2 break-words px-2 py-1 sm:px-2.5 bg-[#070d14]/88 border border-[#38bdf8]/60 text-[11px] sm:text-xs leading-snug font-mono text-slate-100 text-right"
           >
             {actionHint}
           </div>

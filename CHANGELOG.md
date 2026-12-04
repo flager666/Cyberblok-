@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Interfejs dopasowany do telefonów
+- **Warianty CSS (`src/index.css`, `src/App.tsx`):** `touch:` (klasa `touch-ui` na `<html>`, gdy włączone sterowanie dotykowe) i `phone-land:` (telefon w poziomie, wysokość ≤ 540 px). Desktop bez zmian.
+- **Karta postaci (`src/components/InventoryDrawer.tsx`):** na telefonie pełny ekran z marginesami pod notch, zwarty nagłówek z przyciskiem ✕ (44 px), zakładki „Postać / Ekwipunek / Dziennik” z licznikami, podsumowanie z PING / Kredyty / Autonomia / **HEP** (na czerwono przy lagu ≥ 120 ms i HEP < 60%), przyciski „+1” 44×44 px; w poziomie podsumowanie w jednym rzędzie, a cechy, ekwipunek i dziennik w dwóch kolumnach.
+- **Dialogi (`src/components/DialogueBox.tsx`):** w poziomie dwie kolumny (rozmówca i głosy wewnętrzne po lewej, odpowiedzi po prawej, każda przewijana osobno); na dotyku większy tekst, odpowiedzi min. 44 px, bez klawiszowych numerów `[1]`, większe przyciski „Dalej / Kontynuuj”.
+- **Podpowiedzi interakcji (`TopDown3DViewport.tsx`, `MobileTouchControls.tsx`):** na dotyku etykieta nad obiektem bez „[E / Pad A]”, a nad przyciskiem AKCJA opis czynności w 2 liniach zamiast uciętej nazwy.
+
 ### 2026-12-04 — Poprawki questów Aktu I i II
 - **Punkt bez powrotu (`src/App.tsx`, `src/game/rules.ts`, `src/game/script.ts`):** Kamera w Akcie III ostrzega (Flager + toast z listą), jeśli są niedokończone zadania poboczne (`Relikt 1080 Ti`, `Echa z 2020`, `Czerwony Piksel`, `Biały Szum`, `Kartofel Pauliny`) — po transmisji nie ma powrotu na Ulicę. Nowa funkcja `getUnfinishedSideQuests`.
 - **Cel Aktu II:** „Dokończ negocjacje z Hologramem Kondzia pośrodku kapsuły” (wcześniej błędnie „przy terminalu”).

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ARCHETYPES,
   CORE_STATS_META,
+  getHepPercent,
   CORE_STATS_ORDER,
   getStatCap,
   getXpProgress,
@@ -33,6 +34,7 @@ export function InventoryDrawer({
   const sigMeta = CORE_STATS_META[state.signatureStat];
   const xpProgress = getXpProgress(state.xp);
   const xpRank = getXpRank(state.xp, xpProgress.level);
+  const hepPercent = getHepPercent(state.act, state.flags);
 
   const worldEvents: { label: string; status: string; accent: string }[] = [];
   if (state.flags.ventStashLooted) {
@@ -175,76 +177,114 @@ export function InventoryDrawer({
       role="dialog"
       data-testid="inventory-drawer"
       aria-label="Karta Postaci, Ekwipunek i Dziennik"
-      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 touch:p-0"
     >
-      <div className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-5 sm:p-6 max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-800">
-          <div>
-            <div className="text-xs font-mono text-[#38bdf8]">
+      <div
+        className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-5 sm:p-6 max-h-[90vh] flex flex-col touch:h-full touch:max-h-none touch:max-w-none touch:border-0 touch:p-3 touch:pt-[max(0.75rem,env(safe-area-inset-top))] touch:pb-[max(0.75rem,env(safe-area-inset-bottom))] touch:pl-[max(0.75rem,env(safe-area-inset-left))] touch:pr-[max(0.75rem,env(safe-area-inset-right))]"
+      >
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-800 touch:pb-2 phone-land:pb-1.5">
+          <div className="min-w-0">
+            <div className="text-xs font-mono text-[#38bdf8] truncate touch:text-[11px] phone-land:hidden">
               IMPLANT FAGATKI <span aria-hidden="true">·</span> AKT {state.act}{' '}
               <span aria-hidden="true">·</span> {archetypeLabel.toUpperCase()}
             </div>
-            <h2 className="font-display font-bold text-3xl text-white tracking-wide">
-              KARTA POSTACI I ARCHIWUM
+            <h2 className="font-display font-bold text-3xl text-white tracking-wide touch:text-xl touch:leading-tight">
+              <span className="touch:hidden">KARTA POSTACI I ARCHIWUM</span>
+              <span className="hidden touch:inline">IMPLANT · ARCHIWUM</span>
+              <span className="hidden phone-land:inline text-xs font-mono font-normal text-[#38bdf8] tracking-normal ml-2">
+                AKT {state.act} · {archetypeLabel.toUpperCase()}
+              </span>
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 bg-[#161e29] hover:bg-[#202c3c] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
+            aria-label="Zamknij kartę postaci"
+            className="px-3.5 py-2 bg-[#161e29] hover:bg-[#202c3c] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer shrink-0 touch:w-11 touch:h-11 touch:p-0 touch:flex touch:items-center touch:justify-center touch:text-lg"
           >
-            Zamknij [I]
+            <span className="touch:hidden">Zamknij [I]</span>
+            <span className="hidden touch:inline" aria-hidden="true">✕</span>
           </button>
         </div>
 
-        {/* Clean segmented tabs */}
-        <div className="flex items-center gap-1 p-1 bg-[#080c11] border border-slate-800 mt-4">
-          <button
-            type="button"
-            onClick={() => setTab('stats')}
-            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
-              tab === 'stats'
-                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Karta Postaci {state.skillPoints > 0 ? `(+${state.skillPoints})` : ''}
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('items')}
-            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
-              tab === 'items'
-                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Ekwipunek ({state.inventory.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('journal')}
-            className={`flex-1 py-2 text-xs font-mono uppercase cursor-pointer transition-colors ${
-              tab === 'journal'
-                ? 'bg-[#192638] text-[#38bdf8] font-semibold'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Dziennik ({state.journal.length})
-          </button>
+        {/* Segmented tabs: short labels + count pills on phones, 44px touch targets */}
+        <div
+          role="tablist"
+          className="flex items-center gap-1 p-1 bg-[#080c11] border border-slate-800 mt-4 touch:mt-2"
+        >
+          {(
+            [
+              { id: 'stats', long: 'Karta Postaci', short: 'Postać', count: state.skillPoints, accent: true },
+              { id: 'items', long: 'Ekwipunek', short: 'Ekwipunek', count: state.inventory.length, accent: false },
+              { id: 'journal', long: 'Dziennik', short: 'Dziennik', count: state.journal.length, accent: false },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex-1 min-w-0 py-2 px-1 text-xs font-mono uppercase cursor-pointer transition-colors flex items-center justify-center gap-1.5 touch:min-h-[44px] phone-land:min-h-[38px] phone-land:py-1 ${
+                tab === t.id
+                  ? 'bg-[#192638] text-[#38bdf8] font-semibold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span className="truncate touch:hidden">{t.long}</span>
+              <span className="truncate hidden touch:inline">{t.short}</span>
+              {(t.count > 0 || !t.accent) && (
+                <span
+                  className={`shrink-0 px-1.5 min-w-[1.25rem] text-[10px] leading-4 tabular-nums border ${
+                    t.accent
+                      ? 'bg-amber-500/20 border-amber-400/80 text-amber-300'
+                      : 'bg-[#0e1520] border-slate-700 text-slate-300'
+                  }`}
+                >
+                  {t.accent ? `+${t.count}` : t.count}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
 
-        <div className="mt-4 overflow-y-auto flex-1 pr-1">
+        <div className="mt-4 overflow-y-auto overscroll-contain flex-1 min-h-0 pr-1 touch:mt-2 touch:pr-0">
           {tab === 'stats' && (
             <div className="space-y-4">
-              {/* XP & Skill Points header */}
-              <div className="p-3.5 bg-[#0e1520] border border-slate-700/80 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex-1 min-w-[200px]">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono mb-1.5">
-                    <span className="text-slate-200 font-semibold">
-                      POZIOM {xpProgress.level} · <span className="text-[#38bdf8]">{xpRank.title}</span> · SYGNATURA:{' '}
-                      <span style={{ color: sigMeta.colorHex }}>{sigMeta.label}</span>
-                    </span>
+              {/* XP, Skill Points & resources header */}
+              <div className="p-3.5 bg-[#0e1520] border border-slate-700/80 space-y-3 touch:p-3 touch:space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-3 phone-land:items-center phone-land:p-2.5">
+                <div className="space-y-3 touch:space-y-2 phone-land:space-y-1.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 text-xs font-mono">
+                    <div className="text-slate-200 font-semibold leading-snug">
+                      POZIOM {xpProgress.level} · <span className="text-[#38bdf8]">{xpRank.title}</span>
+                    </div>
+                    <div className="text-slate-400 leading-snug">
+                      SYGNATURA: <span style={{ color: sigMeta.colorHex }}>{sigMeta.label}</span>
+                    </div>
+                  </div>
+                  <div
+                    className={`text-right font-mono shrink-0 px-2.5 py-1 border ${
+                      state.skillPoints > 0
+                        ? 'border-amber-400/80 bg-amber-500/10'
+                        : 'border-slate-800 bg-transparent'
+                    }`}
+                  >
+                    <div className="text-[10px] text-slate-400 leading-tight">PUNKTY ROZWOJU</div>
+                    <div
+                      data-testid="drawer-skill-points"
+                      className={`text-xl font-bold tabular-nums leading-tight ${
+                        state.skillPoints > 0 ? 'text-amber-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {state.skillPoints}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[11px] font-mono mb-1">
+                    <span className="text-slate-500">XP</span>
                     <span data-testid="drawer-xp-readout" className="text-slate-400 tabular-nums">
                       {xpProgress.xpInLevel} / {xpProgress.xpForNextLevel} XP (Łącznie {xpProgress.totalXp})
                     </span>
@@ -256,17 +296,22 @@ export function InventoryDrawer({
                     />
                   </div>
                 </div>
+                </div>
 
-                <div className="text-right font-mono shrink-0">
-                  <div className="text-[11px] text-slate-400">PUNKTY ROZWOJU</div>
-                  <div
-                    data-testid="drawer-skill-points"
-                    className={`text-xl font-bold tabular-nums ${
-                      state.skillPoints > 0 ? 'text-amber-400' : 'text-slate-400'
-                    }`}
-                  >
-                    {state.skillPoints}
-                  </div>
+                <div className="grid grid-cols-4 gap-1.5 font-mono">
+                  {[
+                    { label: 'PING', value: `${state.stats.ping} ms`, color: state.stats.ping >= 120 ? '#f87171' : '#38bdf8' },
+                    { label: 'KREDYTY', value: `${state.stats.kredyty.toLocaleString('pl-PL')} K`, color: '#fbbf24' },
+                    { label: 'AUTONOMIA', value: String(state.stats.autonomia), color: '#34d399' },
+                    { label: 'HEP', value: `${hepPercent}%`, color: hepPercent < 60 ? '#f87171' : '#a5f3fc' },
+                  ].map((r) => (
+                    <div key={r.label} className="px-2 py-1.5 bg-[#0a1018] border border-slate-800 min-w-0">
+                      <div className="text-[9px] text-slate-500 tracking-wider truncate">{r.label}</div>
+                      <div className="text-sm font-bold tabular-nums truncate" style={{ color: r.color }}>
+                        {r.value}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -277,7 +322,7 @@ export function InventoryDrawer({
               )}
 
               {/* 5 Core Stats with Upgrade Controls */}
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-2">
                 {CORE_STATS_ORDER.map((key) => {
                   const meta = CORE_STATS_META[key];
                   const val = state.stats[key];
@@ -290,11 +335,11 @@ export function InventoryDrawer({
                   return (
                     <div
                       key={key}
-                      className="p-3.5 bg-[#10161f] border border-slate-800 space-y-2"
+                      className="p-3.5 bg-[#10161f] border border-slate-800 space-y-2 touch:p-3"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
+                          <div className="flex flex-wrap items-baseline gap-x-2">
                             <span
                               className="font-display font-bold text-lg tracking-wide"
                               style={{ color: meta.colorHex }}
@@ -306,7 +351,9 @@ export function InventoryDrawer({
                               {state.signatureStat === key ? ' · SYGNATURA' : ''}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-400 mt-0.5">{meta.description}</div>
+                          <div className="text-xs text-slate-400 mt-0.5 touch:text-[11px] touch:leading-snug">
+                            {meta.description}
+                          </div>
                           {lockedWhites > 0 && (
                             <div className="text-[11px] font-mono text-amber-400 mt-1">
                               Podniesienie tej cechy odblokuje {lockedWhites} nieudany Biały Test.
@@ -334,7 +381,8 @@ export function InventoryDrawer({
                                 }`
                               );
                             }}
-                            className={`px-3 py-1.5 text-xs font-mono uppercase border transition-colors ${
+                            aria-label={`Podnieś ${meta.label} o 1`}
+                            className={`px-3 py-1.5 text-xs font-mono uppercase border transition-colors touch:w-11 touch:h-11 touch:p-0 touch:text-sm ${
                               canUpgrade
                                 ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400 text-amber-300 cursor-pointer'
                                 : 'bg-[#0b1016] border-slate-800 text-slate-600 cursor-not-allowed'
@@ -367,39 +415,18 @@ export function InventoryDrawer({
                 })}
               </div>
 
-              {/* Secondary Readouts */}
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="p-3 bg-[#0e141d] border border-slate-800">
-                  <div className="text-[11px] font-mono text-slate-400">PING</div>
-                  <div className="font-mono text-lg font-bold text-[#38bdf8] tabular-nums">
-                    {state.stats.ping} ms
-                  </div>
-                </div>
-                <div className="p-3 bg-[#0e141d] border border-slate-800">
-                  <div className="text-[11px] font-mono text-slate-400">KREDYTY</div>
-                  <div className="font-mono text-lg font-bold text-amber-400 tabular-nums">
-                    {state.stats.kredyty.toLocaleString('pl-PL')} K
-                  </div>
-                </div>
-                <div className="p-3 bg-[#0e141d] border border-slate-800">
-                  <div className="text-[11px] font-mono text-slate-400">AUTONOMIA</div>
-                  <div className="font-mono text-lg font-bold text-emerald-400 tabular-nums">
-                    {state.stats.autonomia}
-                  </div>
-                </div>
-              </div>
-
               {/* Local World Consequences */}
               {worldEvents.length > 0 && (
                 <div className="p-3.5 bg-[#0d131b] border border-slate-800">
                   <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
-                    STAN CYBERBLOKU 4 (LOKALNE KONSEKWENCJE 3D)
+                    STAN CYBERBLOKU 4
+                    <span className="touch:hidden"> (LOKALNE KONSEKWENCJE 3D)</span>
                   </div>
                   <div className="space-y-1.5">
                     {worldEvents.map((ev) => (
                       <div
                         key={ev.label}
-                        className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+                        className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0 text-xs font-mono touch:flex-col touch:items-start"
                       >
                         <span className="text-slate-300">{ev.label}</span>
                         <span className={ev.accent}>{ev.status}</span>
@@ -412,7 +439,7 @@ export function InventoryDrawer({
           )}
 
           {tab === 'items' && (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-2">
               {state.inventory.length === 0 ? (
                 <p className="text-sm text-slate-400">Brak przedmiotów w ekwipunku.</p>
               ) : (
@@ -426,7 +453,7 @@ export function InventoryDrawer({
                     <div
                       key={item.id}
                       data-testid={`inventory-item-${item.id}`}
-                      className="p-3.5 bg-[#10161f] border border-slate-800 flex items-center justify-between gap-3"
+                      className="p-3.5 bg-[#10161f] border border-slate-800 flex items-center justify-between gap-3 touch:p-3"
                     >
                       {item.icon && (
                         <div className="w-14 h-14 shrink-0 border border-emerald-500/70 bg-[#0b1016] overflow-hidden flex items-center justify-center">
@@ -498,7 +525,7 @@ export function InventoryDrawer({
           )}
 
           {tab === 'journal' && (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-2">
               {state.journal.map((entry) => (
                 <div key={entry.id} className="p-3.5 bg-[#10161f] border border-slate-800">
                   <div className="flex items-center justify-between gap-2 text-xs font-mono text-slate-400">

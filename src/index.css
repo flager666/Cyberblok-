@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Phone UI variants: `touch:` = touch controls on (class on <html>), `phone-land:` = phone held sideways. */
+@custom-variant touch (&:where(.touch-ui, .touch-ui *));
+@custom-variant phone-land (@media (orientation: landscape) and (max-height: 540px));
+
 @theme {
   --font-display: "Barlow Condensed", system-ui, sans-serif;
   --font-sans: "Manrope", system-ui, sans-serif;

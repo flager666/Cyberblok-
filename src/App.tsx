@@ -373,6 +373,11 @@ export default function App() {
   const [narratorEnabled, setNarratorEnabled] = useState<boolean>(() =>
     resolveInitialNarratorEnabled()
   );
+
+  // Phone-friendly layouts key off the `touch:` CSS variant (see index.css).
+  useEffect(() => {
+    document.documentElement.classList.toggle('touch-ui', touchControlsEnabled);
+  }, [touchControlsEnabled]);
   const [epilogueUnlocked, setEpilogueUnlocked] = useState<boolean>(() =>
     isEpilogueUnlocked()
   );

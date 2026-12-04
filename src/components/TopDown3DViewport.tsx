@@ -1216,7 +1216,9 @@ export function TopDown3DViewport({
       >
         {nearest && !inputLocked && (
           <div className="px-2.5 py-1 bg-[#080d14]/95 border border-[#38bdf8] text-[11px] font-mono text-slate-100 whitespace-nowrap shadow-lg">
-            <span className="text-[#38bdf8] font-bold mr-1.5">[E / Pad A]</span>
+            {!touchControlsEnabled && (
+              <span className="text-[#38bdf8] font-bold mr-1.5">[E / Pad A]</span>
+            )}
             {nearest.label}
           </div>
         )}
@@ -1328,7 +1330,7 @@ export function TopDown3DViewport({
             onInteract(target);
             return true;
           }}
-          actionHint={nearest ? nearest.label : null}
+          actionHint={nearest ? nearest.hint || nearest.label : null}
           actionReady={Boolean(nearest)}
           accentHex={nearest?.accent ?? '#38bdf8'}
           cameraMode={cameraMode}

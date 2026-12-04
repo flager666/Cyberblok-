@@ -405,7 +405,7 @@ export function DialogueBox({
         paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
       }}
     >
-      <div className="pointer-events-auto w-full max-w-3xl bg-[#0b0f14]/96 border border-slate-700/90 shadow-[0_-10px_32px_rgba(0,0,0,0.85)] max-h-[88vh] flex flex-col">
+      <div className="pointer-events-auto w-full max-w-3xl bg-[#0b0f14]/96 border border-slate-700/90 shadow-[0_-10px_32px_rgba(0,0,0,0.85)] max-h-[88vh] flex flex-col phone-land:max-w-none phone-land:max-h-[82vh]">
         {/* Top metallic signal bar */}
         <div
           className="h-0.5 sm:h-1 w-full shrink-0"
@@ -413,7 +413,9 @@ export function DialogueBox({
           aria-hidden="true"
         />
 
-        <div className="p-2 sm:p-3 md:p-4 flex flex-col gap-1.5 sm:gap-2 overflow-y-auto">
+        <div className="p-2 sm:p-3 md:p-4 flex flex-col gap-1.5 sm:gap-2 overflow-y-auto overscroll-contain phone-land:grid phone-land:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] phone-land:grid-rows-[minmax(0,1fr)] phone-land:gap-3 phone-land:overflow-hidden phone-land:flex-1 phone-land:min-h-0">
+          {/* Left column on phones held sideways: speaker, line and inner voices */}
+          <div className="flex flex-col gap-1.5 sm:gap-2 min-h-0 phone-land:overflow-y-auto phone-land:overscroll-contain phone-land:pr-1">
           {/* Top Row: Compact Portrait + Speaker Header + Prose (always horizontal to save vertical space) */}
           <div className="flex flex-row gap-2.5 sm:gap-3 items-start">
             {/* MGS-style Implant Portrait Frame */}
@@ -483,7 +485,7 @@ export function DialogueBox({
                             ? 'Odsłuchaj kwestię ponownie (Lektor AI)'
                             : 'Włącz Lektora AI [N]'
                     }
-                    className={`px-1.5 py-0.5 border text-[10px] font-mono uppercase tracking-wider flex items-center gap-1 transition-colors ${
+                    className={`px-1.5 py-0.5 border text-[10px] font-mono uppercase tracking-wider flex items-center gap-1 transition-colors touch:min-h-[32px] touch:px-2 ${
                       muted
                         ? 'bg-[#0b1016] border-slate-800 text-slate-600 cursor-not-allowed'
                         : isNarratingThisNode
@@ -541,7 +543,7 @@ export function DialogueBox({
                 onClick={() => {
                   if (isTyping) setVisibleChars(fullText.length);
                 }}
-                className="text-slate-100 text-xs sm:text-[13px] md:text-sm leading-snug whitespace-pre-line max-h-[24vh] overflow-y-auto pr-1"
+                className="text-slate-100 text-xs sm:text-[13px] md:text-sm leading-snug whitespace-pre-line max-h-[24vh] overflow-y-auto pr-1 touch:text-[13px] touch:leading-normal phone-land:max-h-none phone-land:overflow-visible"
               >
                 {fullText.slice(0, visibleChars)}
                 {isTyping && <span className="inline-block w-1.5 h-3.5 bg-[#38bdf8] ml-1 align-middle" />}
@@ -585,6 +587,10 @@ export function DialogueBox({
             </div>
           )}
 
+          </div>
+
+          {/* Right column on phones held sideways: roll / choices / continue */}
+          <div className="min-h-0 phone-land:overflow-y-auto phone-land:overscroll-contain phone-land:pr-1">
           {/* Active 2d6 Skill Roll Overlay Panel */}
           {activeRoll ? (
             <div
@@ -674,7 +680,7 @@ export function DialogueBox({
                     type="button"
                     data-testid="skill-roll-continue"
                     onClick={confirmSettledRoll}
-                    className="px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-mono text-[11px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shrink-0 touch:min-h-[44px] touch:px-5 touch:text-xs"
                   >
                     Kontynuuj
                   </button>
@@ -682,7 +688,7 @@ export function DialogueBox({
               </div>
             </div>
           ) : visibleChoices.length > 0 ? (
-            <div className="space-y-1 pt-1.5 border-t border-slate-800">
+            <div className="space-y-1 pt-1.5 border-t border-slate-800 touch:space-y-1.5 phone-land:pt-0 phone-land:border-t-0">
               {visibleChoices.map((ch, idx) => {
                 const status = canSelectChoice(
                   ch,
@@ -724,7 +730,7 @@ export function DialogueBox({
                         if (status.allowed) setSelectedChoiceIdx(idx);
                       }}
                       onClick={() => triggerChoice(ch)}
-                      className={`w-full text-left px-2.5 py-1.5 border transition-colors flex flex-col gap-0.5 ${
+                      className={`w-full text-left px-2.5 py-1.5 border transition-colors flex flex-col gap-0.5 touch:min-h-[44px] touch:py-2 touch:justify-center active:brightness-125 ${
                         !status.allowed
                           ? 'bg-[#0c1015] border-slate-800 text-slate-500 cursor-not-allowed'
                           : sc?.kind === 'red'
@@ -741,8 +747,8 @@ export function DialogueBox({
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-1.5">
-                        <div className="flex items-start gap-1.5 text-[11px] sm:text-xs md:text-[13px] font-medium leading-tight min-w-0 flex-1">
-                          <span className="font-mono text-[10px] text-[#38bdf8] mt-0.5 shrink-0">
+                        <div className="flex items-start gap-1.5 text-[11px] sm:text-xs md:text-[13px] font-medium leading-tight min-w-0 flex-1 touch:text-[13px] touch:leading-snug">
+                          <span className="font-mono text-[10px] text-[#38bdf8] mt-0.5 shrink-0 touch:hidden">
                             [{idx + 1}]
                           </span>
                           <span>{resolveChoiceLabel(ch, relationship)}</span>
@@ -775,7 +781,7 @@ export function DialogueBox({
                       </div>
 
                       {hasMetaLine && (
-                        <div className="pl-5 flex flex-wrap items-center gap-x-2 gap-y-0 text-[10px] font-mono text-slate-400 leading-tight">
+                        <div className="pl-5 flex flex-wrap items-center gap-x-2 gap-y-0 text-[10px] font-mono text-slate-400 leading-tight touch:pl-0 touch:text-[11px] touch:leading-snug">
                           {(!status.allowed || ch.sublabel) && (
                             <span>{status.allowed ? ch.sublabel : status.reason}</span>
                           )}
@@ -813,7 +819,7 @@ export function DialogueBox({
               })}
             </div>
           ) : (
-            <div className="flex items-center justify-end pt-1.5 border-t border-slate-800/80">
+            <div className="flex items-center justify-end pt-1.5 border-t border-slate-800/80 phone-land:h-full phone-land:items-end phone-land:border-t-0">
               <button
                 type="button"
                 data-testid="dialogue-advance-btn"
@@ -824,7 +830,7 @@ export function DialogueBox({
                     onAdvance();
                   }
                 }}
-                className="px-3 py-1.5 bg-[#17212e] hover:bg-[#223144] border border-slate-600 text-xs font-mono text-[#38bdf8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 bg-[#17212e] hover:bg-[#223144] border border-slate-600 text-xs font-mono text-[#38bdf8] transition-colors cursor-pointer whitespace-nowrap shrink-0 touch:min-h-[44px] touch:min-w-[120px] touch:text-sm"
               >
                 {isTyping
                   ? 'Pomiń tekst'
@@ -834,6 +840,7 @@ export function DialogueBox({
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>
