@@ -671,7 +671,7 @@ export function TopDown3DViewport({
         const moveCamYaw = cameraModeRef.current === 'tpp' ? pl.camYaw : 0;
         const move = computeCameraRelativeMove(rawInputX, rawInputY, moveCamYaw);
 
-        const baseWalkSpeed = getPlayerMoveSpeed(curFlags, curStats);
+        const baseWalkSpeed = getPlayerMoveSpeed(curFlags, curStats, curAct);
         const targetSpeed = computeTargetSpeed(
           baseWalkSpeed,
           move.magnitude,

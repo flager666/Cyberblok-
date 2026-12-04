@@ -73,6 +73,8 @@ Dostępne 3 gotowe archetypy (+ tryb własny):
     - Niski PING (<= 25 ms) daje +6% bonusu do prędkości poruszania się.
     - Wysoki PING pogarsza reakcje i pojawia się m.in. jako kara za błędy
       (np. spoliczkowanie przez Myszkę Melcię daje +15 ms PING).
+    - LAG ŁĄCZA: PING >= 120 ms daje -1 do WSZYSTKICH testów aktywnych,
+      PING >= 180 ms daje -2 (także w pojedynkach streamowych).
 
   * KREDYTY / BLICZEK (minimum: 0; start: 15)
     - Waluta w sklepie Neo-Vinted (tabletki Gastro-Fix, Pasta MX-31,
@@ -91,6 +93,8 @@ Dostępne 3 gotowe archetypy (+ tryb własny):
       +15% za Reset Biologiczny (np. po opanowaniu sytuacji u Melci)
       -15% za „Liść” od Melci
       -kara za porażenia prądem / uszkodzenia (maks. -60%).
+    - WYCIEŃCZENIE: przy HEP < 60% Fagatka dostaje -1 do testów LUTOWNICY
+      i porusza się wolniej (mnożnik prędkości 0.88x).
 
   * DEBUFF: PRZYDZIAŁOWE NUGGETSY (aktywny na starcie gry)
     - Obniża prędkość chodzenia o 20% (mnożnik 0.8x).
@@ -112,7 +116,8 @@ Dostępne 3 gotowe archetypy (+ tryb własny):
 
 A. TESTY AKTYWNE (Rzuty 2d6)
    Wzór wyniku:
-     SUMA = rzut_1 (1..6) + rzut_2 (1..6) + wartość_cechy + modyfikatory_z_flag
+     SUMA = rzut_1 (1..6) + rzut_2 (1..6) + wartość_cechy + modyfikatory
+     (modyfikatory = flagi fabularne/przedmioty + stan: Lag łącza, Wycieńczenie)
 
    Sukces następuje, gdy:
      SUMA >= Trudność testu (Difficulty)
@@ -127,10 +132,17 @@ A. TESTY AKTYWNE (Rzuty 2d6)
      11–12 : Trudny
      >= 13 : Legendarny
 
+   Krzywa trudności w kampanii:
+     Akt I        : 8–9   (nauka systemu; cecha 3 + średni rzut 7 wystarcza)
+     Akt II       : 9–11  (bez zmian)
+     Akty III–V   : kluczowe i sygnaturowe testy 11–13
+
    Rodzaje testów aktywnych:
      1) BIAŁY TEST (White Check)
-        - Można powtarzać po porażce, ALE dopiero gdy podniesiesz badaną cechę
-          powyżej poziomu, na którym test nie wyszedł (np. punktem rozwoju).
+        - Można powtarzać po porażce, ALE dopiero gdy EFEKTYWNA wartość
+          (cecha + modyfikatory) przekroczy tę z nieudanej próby — czyli po
+          punkcie rozwoju ALBO po zdobyciu nowego modyfikatora (przedmiot,
+          flaga fabularna, spadek PING-u, wyleczenie wycieńczenia).
      2) CZERWONY TEST (Red Check)
         - Jednorazowy. Niezależnie od wyniku (sukces czy porażka), próba
           zostaje trwale zamknięta.
@@ -142,10 +154,22 @@ B. TESTY PASYWNE (Passive Checks)
    - Wyzwalają się automatycznie podczas czytania dialogu, bez rzucania kośćmi.
    - Dodają wtrącenia „głosów wewnętrznych” Fagatki (np. Cwaniastwo wyczuwa
      kłamstwo, Lutownica słyszy zimne luty) i często odblokowują nowe informacje.
+   - SKRYPTY mają pasywki przy terminalach i logach WITEK-OMEGA (anomalia
+     routera, logi Kondzia, deszyfracja dysku Fifiego, tablica routingu w Akcie IV);
+     ANTY-JULEK — przy manipulacjach Flagera (groźba z kiblem, „ludzie to
+     debile”, kryzys farmy w Akcie IV).
 
 C. TWARDE WYMAGANIA CECHY (Hard Stat Requirements)
    - Niektóre opcje dialogowe wymagają minimalnego poziomu konkretnej cechy
      (np. GADANE >= 4). Jeśli warunek nie jest spełniony, opcja jest nieaktywna.
+
+D. WPŁYW CECH NA ZAKOŃCZENIA (Akt V, węzeł act5_cisza_9)
+   - Cisza Radiowa (kanoniczne): zawsze dostępne.
+   - Martwa Strefa i Sałata: wymaga wątku Pauliny.
+   - Nowy Architekt Sieci: AUTONOMIA >= 6 ORAZ Czerwony Test ANTY-JULEK (11;
+     +2 za spionizowanie Flagera). Porażka zamyka tę ścieżkę.
+   - Protokół Symbiozy: „Rdzawy ślad” z Aktu I ORAZ Czerwony Test SKRYPTY (11;
+     +2 za analizę podwójnego podpisu, +1 za dysk Fifiego). Porażka zamyka ścieżkę.
 
 --------------------------------------------------------------------------------
 5. PUNKTY DOŚWIADCZENIA (XP), POZIOMY I PUNKTY ROZWOJU
@@ -171,7 +195,8 @@ Każdy awans na wyższy poziom daje +1 Punkt Rozwoju, który można wydać
 w Karcie Postaci [klawisz I / menu], aby podnieść dowolną główną cechę o +1
 (do limitu 5, lub 6 dla Cechy Sygnaturowej).
 Podniesienie cechy automatycznie odblokowuje wszystkie wcześniejsze
-nieudane Białe Testy przypisane do tej cechy.
+nieudane Białe Testy przypisane do tej cechy (nowy modyfikator odblokowuje
+je również — patrz rozdział 4A).
 
 Ochrona przed farmieniem XP:
   - Unikalne źródła XP (np. konkretny wygrany/przegrany test, kamienie milowe

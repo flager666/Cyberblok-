@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Rebalans mechaniki RPG
+- **Skala trudności (`src/game/script.ts`, `src/game/rules.ts`):** Akt I obniżony do 8–9, Akt II bez zmian, kluczowe testy Aktów III–V podniesione do 11–13 (m.in. `flager_bluff` 13, `server_coolant`/`kevlar_routing_trace`/`dualsign_analysis` 12, `last_cig_farewell` 12); trudniejsze opcje streamu (10–11).
+- **Nowe pasywki:** 4× SKRYPTY (anomalia routera, logi Kondzia, dysk Fifiego, routing WITEK-OMEGA) i 3× ANTY-JULEK (manipulacje Flagera).
+- **Zakończenia:** „Nowy Architekt” wymaga AUTONOMIA 6 + Czerwonego Testu ANTY-JULEK (11); „Symbioza” wymaga Czerwonego Testu SKRYPTY (11). Porażka zamyka daną ścieżkę, „Cisza Radiowa” zostaje zawsze dostępna.
+- **Lag łącza:** PING ≥ 120 ms → −1, ≥ 180 ms → −2 do testów aktywnych (także w pojedynkach streamowych).
+- **Wycieńczenie:** HEP < 60% → −1 LUTOWNICA i ruch ×0.88.
+- **Powtórka Białego Testu:** zapisywana jest efektywna wartość (cecha + modyfikatory); test odblokowuje się po punkcie rozwoju albo po zdobyciu nowego modyfikatora.
+- **Testy:** 5 nowych — łącznie 81/81 zaliczonych. Zaktualizowano [`MECHANIKA_CECH_BOHATERA.txt`](MECHANIKA_CECH_BOHATERA.txt).
+
 ### 2026-12-04 — Chód Fagatki w stylu UE5 i sterowanie jak w UE5 Third Person
 - **Proceduralna animacja chodu i truchtu (`src/three/proceduralGait.ts`):**
   - Nowy generator cykli `ue5_walk_fwd` (~1.04 s) i `ue5_jog_fwd` (~0.68 s, z fazą lotu) wzorowanych na standardowym chodzie Manny/Quinn z UE5, wypiekanych do zwykłych `AnimationClip` dla szkieletu `fagatka.glb` (oraz innych humanoidów: Tripo `L_Thigh`, Mixamo, UE `thigh_l`).

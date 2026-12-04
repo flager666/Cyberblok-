@@ -16,12 +16,14 @@ import {
   CORE_STATS_META,
   STREAM_CALLERS,
   calculate2d6Chance,
+  computeConditionModifiers,
   calculateStreamAuditSummary,
   getDifficultyLabel,
   resolveStreamOptionChoice,
   type StreamDialogueOption,
 } from '../game/rules';
 import type {
+  ActNumber,
   PlayerStats,
   SkillRollResult,
   StoryFlags,
@@ -31,6 +33,7 @@ import type {
 import { sound } from '../game/audio';
 
 interface StreamDuelModalProps {
+  act?: ActNumber;
   stats: PlayerStats;
   flags: StoryFlags;
   onComplete: (summary: StreamAuditSummary) => void;
@@ -44,6 +47,7 @@ interface TranscriptEntry {
 }
 
 export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
+  act = 3,
   stats,
   flags,
   onComplete,
@@ -130,7 +134,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
       callerJulkizacja,
       engagement,
       stats,
-      flags
+      flags,
+      undefined,
+      act
     );
 
     if (res.roll) {
@@ -594,8 +600,11 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                   const sc = opt.skillCheck;
                   const meta = sc ? CORE_STATS_META[sc.stat] : null;
                   const gpuBonus = hasGoldenSilicon ? 1 : 0;
+                  const conditionBonus = sc
+                    ? computeConditionModifiers(sc.stat, stats, flags, act).bonus
+                    : 0;
                   const chance = sc
-                    ? calculate2d6Chance(stats[sc.stat], gpuBonus, sc.difficulty)
+                    ? calculate2d6Chance(stats[sc.stat], gpuBonus + conditionBonus, sc.difficulty)
                     : null;
 
                   return (

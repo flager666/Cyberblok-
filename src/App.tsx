@@ -1104,7 +1104,8 @@ export default function App() {
         if (sc.kind === 'red') {
           nextAttemptedRed[sc.id] = true;
         } else if (!result.success) {
-          nextFailedWhite[sc.id] = prev.stats[sc.stat];
+          // Remember the effective value (stat + modifiers) so a new item/modifier also unlocks a retry.
+          nextFailedWhite[sc.id] = result.statValue + result.modifierTotal;
         } else {
           delete nextFailedWhite[sc.id];
         }
@@ -1915,6 +1916,7 @@ export default function App() {
             {activeDialogue && state.shell === 'playing' && (
               <DialogueBox
                 node={activeDialogue}
+                act={state.act}
                 stats={state.stats}
                 flags={state.flags}
                 failedWhiteChecks={state.failedWhiteChecks}
@@ -1956,6 +1958,7 @@ export default function App() {
 
             {state.activeModal === 'stream_duel' && (
               <StreamDuelModal
+                act={state.act}
                 stats={state.stats}
                 flags={state.flags}
                 onComplete={handleStreamComplete}

@@ -33,6 +33,10 @@ import {
   canBypassCheckWithKartofel,
   canSelectChoice,
   chargeKartofelBank,
+  computeConditionModifiers,
+  getEffectiveCheckValue,
+  getPingPenalty,
+  isHepExhausted,
   consumeCyberMilk,
   createInitialState,
   dischargeKartofelBank,
@@ -1561,3 +1565,121 @@ test('TPP chase camera: auto-follow avoids 180-spin when walking back and spring
 });
 
 
+
+test('High PING penalizes active checks: -1 at 120 ms, -2 at 180 ms', () => {
+  assert.equal(getPingPenalty(60), 0);
+  assert.equal(getPingPenalty(119), 0);
+  assert.equal(getPingPenalty(120), -1);
+  assert.equal(getPingPenalty(179), -1);
+  assert.equal(getPingPenalty(180), -2);
+  assert.equal(getPingPenalty(250), -2);
+
+  const base = createInitialState(true);
+  const check: SkillCheckDef = {
+    id: 'gadane:test_ping',
+    stat: 'gadane',
+    difficulty: 10,
+    kind: 'white',
+    successNodeId: 'win',
+    failureNodeId: 'fail',
+  };
+  const stats = { ...base.stats, gadane: 3, ping: 190 };
+  // 2+2 dice + 3 stat - 2 lag = 5
+  const laggy = resolveSkillCheck(check, stats, { ...base.flags, nuggetsyDebuff: false }, [2, 2], 2);
+  assert.equal(laggy.modifierTotal, -2);
+  assert.equal(laggy.total, 5);
+  assert.ok(laggy.modifierLabels.some((l) => l.includes('PING 190')));
+});
+
+test('HEP below 60% gives -1 LUTOWNICA and slower movement', () => {
+  const base = createInitialState(true);
+  const healthy = { ...base.flags, nuggetsyDebuff: false };
+  const exhausted = { ...healthy, hepDamage: 45 }; // 100 - 45 = 55%
+  assert.equal(isHepExhausted(2, healthy), false);
+  assert.equal(isHepExhausted(2, exhausted), true);
+  // Act V base HEP is 64% -> a slap (-15) pushes it under the threshold
+  assert.equal(isHepExhausted(5, healthy), false);
+  assert.equal(isHepExhausted(5, { ...healthy, melciSlapped: true }), true);
+
+  const stats = { ...base.stats, ping: 40 };
+  assert.equal(computeConditionModifiers('lutownica', stats, exhausted, 2).bonus, -1);
+  assert.equal(computeConditionModifiers('skrypty', stats, exhausted, 2).bonus, 0);
+
+  const fast = getPlayerMoveSpeed(healthy, stats, 2);
+  const slow = getPlayerMoveSpeed(exhausted, stats, 2);
+  assert.ok(slow < fast);
+  assert.equal(Number((slow / fast).toFixed(2)), 0.88);
+});
+
+test('White Check can be retried after gaining a new modifier (not only a stat point)', () => {
+  const base = createInitialState(true);
+  const flags = { ...base.flags, nuggetsyDebuff: false };
+  const stats = { ...base.stats, skrypty: 3, ping: 40 };
+  const choice = {
+    id: 'hack',
+    label: 'Zhakuj',
+    skillCheck: {
+      id: 'skrypty:test_retry',
+      stat: 'skrypty' as const,
+      difficulty: 12,
+      kind: 'white' as const,
+      modifiers: [{ flag: 'hasBasementPassword' as const, bonus: 2, label: 'Hasło' }],
+      successNodeId: 'win',
+      failureNodeId: 'fail',
+    },
+  };
+  const failedAt = getEffectiveCheckValue(choice.skillCheck, stats, flags, 1);
+  assert.equal(failedAt, 3);
+  const failed = { [choice.skillCheck.id]: failedAt };
+
+  assert.equal(canSelectChoice(choice, stats, flags, failed, {}, 1).allowed, false);
+  // New story modifier unlocks the retry
+  assert.equal(
+    canSelectChoice(choice, stats, { ...flags, hasBasementPassword: true }, failed, {}, 1).allowed,
+    true
+  );
+  // Worse conditions (lag) keep it locked even with the same stat
+  assert.equal(canSelectChoice(choice, { ...stats, ping: 200 }, flags, failed, {}, 1).allowed, false);
+});
+
+test('Passive checks: SKRYPTY and ANTY-JULEK have terminal/log and Flager passives', () => {
+  const passives = Object.values(DIALOGUES as Record<string, DialogueNode>).flatMap(
+    (n) => n.passiveChecks ?? []
+  );
+  const ids = passives.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'passive ids must be unique');
+  assert.ok(passives.filter((p) => p.stat === 'skrypty').length >= 4);
+  assert.ok(passives.filter((p) => p.stat === 'antyJulek').length >= 3);
+});
+
+test('Endings: Architekt needs AUTONOMIA 6 + red ANTY-JULEK check, Symbioza a red SKRYPTY check', () => {
+  const node = (DIALOGUES as Record<string, DialogueNode>).act5_cisza_9;
+  const architekt = node.choices!.find((c) => c.id === 'end_architekt')!;
+  const symbioza = node.choices!.find((c) => c.id === 'end_symbioza')!;
+  const canon = node.choices!.find((c) => c.id === 'end_cisza_radiowa')!;
+
+  assert.equal(architekt.req?.stat, 'autonomia');
+  assert.equal(architekt.req?.min, 6);
+  assert.equal(architekt.skillCheck?.stat, 'antyJulek');
+  assert.equal(architekt.skillCheck?.kind, 'red');
+  assert.equal(symbioza.flagReq, 'rustTraceFound');
+  assert.equal(symbioza.skillCheck?.stat, 'skrypty');
+  assert.equal(symbioza.skillCheck?.kind, 'red');
+  assert.equal(canon.skillCheck, undefined);
+
+  for (const sc of [architekt.skillCheck!, symbioza.skillCheck!]) {
+    const ok = (DIALOGUES as Record<string, DialogueNode>)[sc.successNodeId];
+    const fail = (DIALOGUES as Record<string, DialogueNode>)[sc.failureNodeId];
+    assert.ok(ok?.choices?.some((c) => c.effects?.triggerVictory), `${sc.id} success must lead to victory`);
+    assert.equal(fail?.nextNodeId, 'act5_cisza_9');
+  }
+
+  const base = createInitialState(true);
+  const lowAuto = { ...base.stats, autonomia: 5 };
+  assert.equal(canSelectChoice(architekt, lowAuto, base.flags, {}, {}, 5).allowed, false);
+  assert.equal(canSelectChoice(architekt, { ...lowAuto, autonomia: 6 }, base.flags, {}, {}, 5).allowed, true);
+  assert.equal(
+    canSelectChoice(architekt, { ...lowAuto, autonomia: 6 }, base.flags, {}, { [architekt.skillCheck!.id]: true }, 5).allowed,
+    false
+  );
+});

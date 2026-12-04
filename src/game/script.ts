@@ -70,7 +70,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'gadane:act1_blik_haggle',
           stat: 'gadane',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'red',
           successNodeId: 'act1_flager_haggle_win',
           failureNodeId: 'act1_flager_haggle_fail',
@@ -99,6 +99,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act1_flager_b',
     speaker: 'flager',
     text: 'Nie pyskuj, młody, bo ci zdalnie zablokuję kibel. Główny światłowód w twoim sektorze leży. Jakiś dron transportowy wjebał się prosto w węzeł komunikacyjny.',
+    passiveChecks: [
+      {
+        id: 'passive_flager_kibel_antyjulek',
+        stat: 'antyJulek',
+        difficulty: 8,
+        text: 'Groźba z kiblem to jego stary numer. Nie ma uprawnień do twojej instalacji sanitarnej od 2029 — on testuje, czy jeszcze się boisz. Nie musisz.',
+        xpReward: 10,
+      },
+    ],
     nextNodeId: 'act1_fagatka_witek',
   },
   act1_flager_haggle_win: {
@@ -226,7 +235,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:capsule_overclock',
           stat: 'lutownica',
-          difficulty: 9,
+          difficulty: 8,
           kind: 'white',
           successNodeId: 'act1_overclock_win',
           failureNodeId: 'act1_overclock_fail',
@@ -281,7 +290,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'cwaniactwo:vent_search',
           stat: 'cwaniactwo',
-          difficulty: 9,
+          difficulty: 8,
           kind: 'white',
           successNodeId: 'act1_vent_found',
           failureNodeId: 'act1_vent_miss',
@@ -327,7 +336,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:vent_pry',
           stat: 'lutownica',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           successNodeId: 'act1_stash_open',
           failureNodeId: 'act1_stash_fail',
@@ -356,7 +365,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'cwaniactwo:vent_pick',
           stat: 'cwaniactwo',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           successNodeId: 'act1_stash_open',
           failureNodeId: 'act1_stash_fail',
@@ -475,7 +484,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:vending_hack',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           successNodeId: 'act1_vending_hack_win',
           failureNodeId: 'act1_vending_fail',
@@ -506,7 +515,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:vending_smash',
           stat: 'lutownica',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           successNodeId: 'act1_vending_smash_win',
           failureNodeId: 'act1_vending_fail',
@@ -649,7 +658,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'gadane:neighbor_wake',
           stat: 'gadane',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           modifiers: [
             {
@@ -701,7 +710,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'cwaniactwo:neighbor_reprogram',
           stat: 'cwaniactwo',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'red',
           successNodeId: 'act1_neighbor_reprog_win',
           failureNodeId: 'act1_neighbor_reprog_fail',
@@ -918,7 +927,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:redpixel_dns',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           modifiers: [
             {
@@ -963,7 +972,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:redpixel_solder',
           stat: 'lutownica',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           modifiers: [
             {
@@ -1009,7 +1018,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'cwaniactwo:redpixel_hijack',
           stat: 'cwaniactwo',
-          difficulty: 11,
+          difficulty: 9,
           kind: 'red',
           successNodeId: 'redpixel_hijack_win',
           failureNodeId: 'redpixel_hijack_fail',
@@ -1206,7 +1215,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:drone_blackbox',
           stat: 'lutownica',
-          difficulty: 9,
+          difficulty: 8,
           kind: 'white',
           title: 'Rozbiórka rozbitego drona transportowego',
           successNodeId: 'act1_drone_salvage_win',
@@ -1236,7 +1245,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:router_bypass',
           stat: 'lutownica',
-          difficulty: 11,
+          difficulty: 9,
           kind: 'white',
           modifiers: [
             {
@@ -1264,7 +1273,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:router_trace',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           modifiers: [
             {
@@ -1358,7 +1367,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:miner_cut',
           stat: 'lutownica',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'white',
           successNodeId: 'act1_miner_cut_win',
           failureNodeId: 'act1_miner_fail',
@@ -1386,7 +1395,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:miner_hijack',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'red',
           successNodeId: 'act1_miner_hijack_win',
           failureNodeId: 'act1_miner_fail',
@@ -1448,6 +1457,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'system',
     stageNote: 'Na pół sekundy monitor routera zalewa rdzawy zrzut pamięci',
     text: 'ERR_0xW1T3K // SELF-REPLICATING PIXEL — Wykryto nienaturalną sygnaturę w nagłówkach pakietów. Zanim klikniesz główny przełącznik, możesz zbadać log.',
+    passiveChecks: [
+      {
+        id: 'passive_router_anomaly_skrypty',
+        stat: 'skrypty',
+        difficulty: 8,
+        text: 'Ten nagłówek nie jest śmieciem z predykcji. Sygnatura 0xW1T3K replikuje się sama — ktoś wkleił do pakietów żywy kod, a nie błąd transmisji. Zapisz offset, zanim Flager każe ci to zignorować.',
+        xpReward: 10,
+      },
+    ],
     choices: [
       {
         id: 'a1_report_rust',
@@ -1523,7 +1541,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'gadane:flager_secret',
           stat: 'gadane',
-          difficulty: 10,
+          difficulty: 9,
           kind: 'red',
           modifiers: [
             {
@@ -1655,6 +1673,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_flager_2',
     speaker: 'flager',
     text: 'No i prawidłowo. Ludzie to debile. Jak ich nie kopniesz w dupę, to będą leżeć w kałuży i narzekać, że mokro. Do czego zmierzasz, Kondzio? Czas to kredyty.',
+    passiveChecks: [
+      {
+        id: 'passive_flager_debile_antyjulek',
+        stat: 'antyJulek',
+        difficulty: 9,
+        text: '„Ludzie to debile” — to zdanie nie jest o nich. To o tobie z 2025 roku, przed formatem rdzenia. Nie bierz tej etykiety na siebie drugi raz.',
+        xpReward: 10,
+      },
+    ],
     nextNodeId: 'act2_kondzio_3',
   },
   act2_kondzio_3: {
@@ -1824,6 +1851,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'kondzio',
     stageNote: 'Ton nagle poważnieje. Przed Fagatką otwiera się arkusz logów predykcyjnych z 2020 i 2031 roku.',
     text: 'Nie zawsze jest przypadek. Zobacz ten log z 2020 roku i sprawdź wszystkie trzy podświetlone wpisy.',
+    passiveChecks: [
+      {
+        id: 'passive_kondzio_logs_skrypty',
+        stat: 'skrypty',
+        difficulty: 9,
+        text: 'Znaczniki czasu w tym arkuszu mają ten sam dryf zegara co twój router w piwnicy. Te logi nie zostały „odzyskane” — ktoś je wygenerował na tym samym sprzęcie.',
+        xpReward: 10,
+      },
+    ],
     effects: {
       openModal: 'predictive_logs',
     },
@@ -2108,7 +2144,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'gadane:stream_kotlety_2025',
           stat: 'gadane',
-          difficulty: 9,
+          difficulty: 11,
           kind: 'white',
           title: 'Manifest o 150 kotletach i Erze Witka na żywo',
           successNodeId: 'act3_stream_intro_5_win',
@@ -2256,6 +2292,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'flager',
     stageNote: 'Wizjer taktyczny Flagera gaśnie całkowicie. Cybernetyczne wypustki na karku pulsują nerwowo.',
     text: 'Nie filozofuj, tylko podejdź tu do mojego stanowiska i pomóż mi to zamknąć! Słuchaj... bez tej farmy nie utrzymam modelu Pionizacji. Cała sieć się posypie!',
+    passiveChecks: [
+      {
+        id: 'passive_flager_crisis_antyjulek',
+        stat: 'antyJulek',
+        difficulty: 10,
+        text: 'Pierwszy raz słyszysz w jego głosie strach, a nie rozkaz. Możesz pomóc — ale jako partner przy konsoli, a nie jego cwel na zawołanie.',
+        xpReward: 10,
+      },
+    ],
     effects: {
       flags: { flagerVisorOff: true },
       toast: 'Wizjer Flagera zgasł! Podejdź do Stanowiska Flagera (lub odkręć Zawór Azotu po lewej)',
@@ -2276,7 +2321,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:server_coolant',
           stat: 'lutownica',
-          difficulty: 10,
+          difficulty: 12,
           kind: 'white',
           modifiers: [
             {
@@ -2350,7 +2395,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'gadane:flager_bluff',
           stat: 'gadane',
-          difficulty: 10,
+          difficulty: 13,
           kind: 'red',
           modifiers: [
             {
@@ -2433,6 +2478,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'fagatka',
     stageNote: 'Chwyta leżącą w rogu stołu ciężką, stalową wtyczkę bezpośredniego interfejsu neuronowego na grubym kablu w oplocie z kevlaru',
     text: 'On nie przejął farmy. On siedzi w samym rdzeniu sieci. Przepisał routing pakietów — każdy węzeł prowadzi do niego.',
+    passiveChecks: [
+      {
+        id: 'passive_jack_in_routing_skrypty',
+        stat: 'skrypty',
+        difficulty: 10,
+        text: 'Tablica routingu jest za równa — każdy pakiet ma identyczny TTL. Witek-Omega nie routuje ruchu, tylko go odbija jak lustro. Gdzieś musi być punkt, w którym obraz się nie zgadza.',
+        xpReward: 10,
+      },
+    ],
     choices: [
       {
         id: 'a4_kevlar_trace_check',
@@ -2441,7 +2495,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:kevlar_routing_trace',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 12,
           kind: 'white',
           title: 'Dekodowanie routingu WITEK-OMEGA na złączu z kevlaru',
           modifiers: [
@@ -2591,7 +2645,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'skrypty:dualsign_analysis',
           stat: 'skrypty',
-          difficulty: 10,
+          difficulty: 12,
           kind: 'white',
           title: 'Analiza anomalii splotu Flager_Fagatka_DualSign',
           modifiers: [
@@ -2678,7 +2732,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'antyJulek:last_cig_farewell',
           stat: 'antyJulek',
-          difficulty: 9,
+          difficulty: 12,
           kind: 'white',
           title: 'Pożegnanie w mroku Serwerowni („Peszek, Fagatka”)',
           modifiers: [
@@ -2761,21 +2815,105 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'end_architekt',
         label: '[Zostań w Serwerowni jako Nowy Architekt Sieci] Zamknij WITEK-OMEGA w lokalnej piaskownicy i rządź klastrem Poziomu -2.',
-        sublabel: 'Zakończenie II: Nowy Architekt Sieci',
-        effects: {
-          triggerVictory: 'architekt',
+        sublabel: 'Wymaga AUTONOMIA 6 · Czerwony Test ANTY-JULEK (2k6, trudność 11) · Zakończenie II: Nowy Architekt Sieci',
+        req: { stat: 'autonomia', min: 6, label: 'AUTONOMIA' },
+        skillCheck: {
+          id: 'antyJulek:ending_architekt',
+          stat: 'antyJulek',
+          difficulty: 11,
+          kind: 'red',
+          title: 'Klucz Architekta (nie zostań nowym Flagerem)',
+          modifiers: [
+            {
+              flag: 'pionizedFlager',
+              bonus: 2,
+              label: 'Spionizowałeś Flagera na 167 000 K',
+            },
+          ],
+          successNodeId: 'act5_architekt_ok',
+          failureNodeId: 'act5_architekt_fail',
+          xpOnSuccess: 80,
+          xpOnFailure: 20,
         },
       },
       {
         id: 'end_symbioza',
         label: '[Zintegruj Rdzawy Ślad — ERR_0xW1T3K] Połącz archiwum z 2025 roku z podziemną siecią, tworząc niezależną enklawę.',
-        sublabel: 'Wymaga wpisu „Rdzawy ślad” z Aktu I · Zakończenie III: Protokół Symbiozy',
+        sublabel: 'Wymaga wpisu „Rdzawy ślad” z Aktu I · Czerwony Test SKRYPTY (2k6, trudność 11) · Zakończenie III: Protokół Symbiozy',
         flagReq: 'rustTraceFound',
+        skillCheck: {
+          id: 'skrypty:ending_symbioza',
+          stat: 'skrypty',
+          difficulty: 11,
+          kind: 'red',
+          title: 'Zszycie archiwum 2025 z podziemną siecią',
+          modifiers: [
+            {
+              flag: 'dualSignAnalyzed',
+              bonus: 2,
+              label: 'Rozłożyłeś podwójny podpis WITEK-OMEGA',
+            },
+            {
+              flag: 'fifiDriveFound',
+              bonus: 1,
+              label: 'Masz dysk Fifiego z nieoznakowanymi węzłami',
+            },
+          ],
+          successNodeId: 'act5_symbioza_ok',
+          failureNodeId: 'act5_symbioza_fail',
+          xpOnSuccess: 80,
+          xpOnFailure: 20,
+        },
+      },
+    ],
+  },
+
+  act5_architekt_ok: {
+    id: 'act5_architekt_ok',
+    speaker: 'fagatka',
+    stageNote: 'Kładzie dłoń na konsoli. Fotel Flagera stoi pusty obok — nawet na niego nie patrzysz.',
+    text: 'Klucz roota w mojej ręce i ani grama ochoty, żeby kogokolwiek pionizować. WITEK-OMEGA siedzi w piaskownicy jak pies w kojcu. Poziom -2 dostaje admina, który pamięta, jak to jest być cwelem systemu.',
+    choices: [
+      {
+        id: 'end_architekt_confirm',
+        label: '[Zamknij piaskownicę i przejmij klaster Poziomu -2]',
+        sublabel: 'Zakończenie II: Nowy Architekt Sieci',
+        effects: {
+          triggerVictory: 'architekt',
+        },
+      },
+    ],
+  },
+
+  act5_architekt_fail: {
+    id: 'act5_architekt_fail',
+    speaker: 'system',
+    text: 'ROOT_SESSION // ODRZUCONO. Dłoń drży ci nad konsolą dokładnie tak, jak drżała Flagerowi. Na ułamek sekundy łapiesz się na myśli, kogo by tu najpierw zablokować — i to wystarczy. Klaster nie przyjmie kolejnego Flagera. Ta droga jest zamknięta.',
+    nextNodeId: 'act5_cisza_9',
+  },
+
+  act5_symbioza_ok: {
+    id: 'act5_symbioza_ok',
+    speaker: 'fagatka',
+    stageNote: 'Na ekranie rdzawy pakiet ERR_0xW1T3K rozkwita w sieć setek nieoznakowanych węzłów pod miastem.',
+    text: 'Stary kod z 2025 i podziemne kable gadają ze sobą bez tłumacza. Żadnego centralnego serwera, żadnego boga w chmurze. Tylko sieć, która pamięta, skąd przyszła.',
+    choices: [
+      {
+        id: 'end_symbioza_confirm',
+        label: '[Uruchom Protokół Symbiozy]',
+        sublabel: 'Zakończenie III: Protokół Symbiozy',
         effects: {
           triggerVictory: 'symbioza',
         },
       },
     ],
+  },
+
+  act5_symbioza_fail: {
+    id: 'act5_symbioza_fail',
+    speaker: 'system',
+    text: 'CHECKSUM_MISMATCH // ARCHIWUM_2025 USZKODZONE. Sygnatury nie chcą się zszyć — WITEK-OMEGA zdążył nadpisać połowę nagłówków. Rdzawy ślad gaśnie na ekranie jak niedopałek w kałuży.',
+    nextNodeId: 'act5_cisza_9',
   },
 
   // =========================================================================
@@ -4111,6 +4249,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'system',
     stageNote: 'Kapsuła Sypialna · Kabel sieciowy odpięty · Odczyt lokalny: FIFI_BACKUP_2027.LOG',
     text: 'Wyciągasz kabel sieciowy z terminala i wpinasz dysk Fifiego przez przejściówkę SATA. Na czarnym ekranie otwiera się pojedynczy plik tekstowo-dźwiękowy: FIFI_BACKUP_2027.LOG.\n\n„Elo Fagatka. Jeśli to czytasz, to znaczy, że Kondzio już do ciebie przyszedł ze swoją gadką o wielkim planie i tabelkach w Excelu. Nie wierz mu w ani jedno słowo. To nie system nas poznał w 2020. System nas tylko wykrył, jak już zaczęliśmy robić za duży szum.”',
+    passiveChecks: [
+      {
+        id: 'passive_fifi_decrypt_skrypty',
+        stat: 'skrypty',
+        difficulty: 9,
+        text: 'Plik ma nagłówek z 2027, ale suma kontrolna liczona jest starym algorytmem z 2020. Fifi celowo zostawił ślad, który przeczyta tylko ktoś, kto pisał skrypty „przed Witkiem”.',
+        xpReward: 10,
+      },
+    ],
     nextNodeId: 'fifi_decrypt_2',
   },
   fifi_decrypt_2: {

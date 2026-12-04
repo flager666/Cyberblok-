@@ -512,9 +512,59 @@ export function isJulkizacjaActive(stats: PlayerStats, flags: StoryFlags): boole
   return stats.antyJulek <= 0;
 }
 
+/** PING at or above these values worsens every active 2d6 check (lag = slower reactions). */
+export const PING_PENALTY_TIERS: ReadonlyArray<{ minPing: number; penalty: number }> = [
+  { minPing: 180, penalty: -2 },
+  { minPing: 120, penalty: -1 },
+];
+/** HEP below this % counts as „Wycieńczenie”: -1 to LUTOWNICA checks and slower movement. */
+export const HEP_EXHAUSTION_THRESHOLD = 60;
+export const HEP_EXHAUSTION_LUTOWNICA_PENALTY = -1;
+export const HEP_EXHAUSTION_SPEED_FACTOR = 0.88;
+
+export function getPingPenalty(ping: number): number {
+  for (const tier of PING_PENALTY_TIERS) {
+    if (ping >= tier.minPing) return tier.penalty;
+  }
+  return 0;
+}
+
+export function isHepExhausted(act: ActNumber | undefined, flags: StoryFlags): boolean {
+  return getHepPercent(act ?? 1, flags) < HEP_EXHAUSTION_THRESHOLD;
+}
+
+/**
+ * Body/link condition modifiers that apply to every active check of a stat, independent of
+ * the check's own story-flag modifiers: high PING (all stats) and HEP exhaustion (LUTOWNICA).
+ */
+export function computeConditionModifiers(
+  stat: CoreStatKey,
+  stats: PlayerStats,
+  flags: StoryFlags,
+  act?: ActNumber
+): { bonus: number; labels: string[] } {
+  let bonus = 0;
+  const labels: string[] = [];
+  const pingPenalty = getPingPenalty(stats.ping);
+  if (pingPenalty !== 0) {
+    bonus += pingPenalty;
+    labels.push(`${pingPenalty} Lag łącza (PING ${stats.ping} ms)`);
+  }
+  if (stat === 'lutownica' && isHepExhausted(act, flags)) {
+    bonus += HEP_EXHAUSTION_LUTOWNICA_PENALTY;
+    labels.push(`${HEP_EXHAUSTION_LUTOWNICA_PENALTY} Wycieńczenie (HEP < ${HEP_EXHAUSTION_THRESHOLD}%)`);
+  }
+  return { bonus, labels };
+}
+
+/**
+ * Story-flag modifiers of the check, plus condition modifiers (PING, HEP) when `stats` is given.
+ */
 export function computeSkillModifiers(
   check: SkillCheckDef,
-  flags: StoryFlags
+  flags: StoryFlags,
+  stats?: PlayerStats,
+  act?: ActNumber
 ): { bonus: number; labels: string[] } {
   let bonus = 0;
   const labels: string[] = [];
@@ -527,7 +577,22 @@ export function computeSkillModifiers(
       labels.push(`${sign} ${mod.label}`);
     }
   }
+  if (stats) {
+    const condition = computeConditionModifiers(check.stat, stats, flags, act);
+    bonus += condition.bonus;
+    labels.push(...condition.labels);
+  }
   return { bonus, labels };
+}
+
+/** Stat value + all modifiers: what a white check is compared against for re-tries. */
+export function getEffectiveCheckValue(
+  check: SkillCheckDef,
+  stats: PlayerStats,
+  flags: StoryFlags,
+  act?: ActNumber
+): number {
+  return stats[check.stat] + computeSkillModifiers(check, flags, stats, act).bonus;
 }
 
 /**
@@ -561,12 +626,13 @@ export function resolveSkillCheck(
   check: SkillCheckDef,
   stats: PlayerStats,
   flags: StoryFlags,
-  fixedDice?: [number, number]
+  fixedDice?: [number, number],
+  act?: ActNumber
 ): SkillRollResult {
   const d1 = fixedDice ? fixedDice[0] : Math.floor(Math.random() * 6) + 1;
   const d2 = fixedDice ? fixedDice[1] : Math.floor(Math.random() * 6) + 1;
   const statValue = stats[check.stat];
-  const { bonus, labels } = computeSkillModifiers(check, flags);
+  const { bonus, labels } = computeSkillModifiers(check, flags, stats, act);
   const chancePercent = calculate2d6Chance(statValue, bonus, check.difficulty);
 
   const isCritFail = d1 === 1 && d2 === 1;
@@ -613,7 +679,8 @@ export function canSelectChoice(
   stats: PlayerStats,
   flags: StoryFlags,
   failedWhiteChecks: Record<string, number> = {},
-  attemptedRedChecks: Record<string, boolean> = {}
+  attemptedRedChecks: Record<string, boolean> = {},
+  act?: ActNumber
 ): { allowed: boolean; reason?: string } {
   if (choice.flagReq) {
     const val = flags[choice.flagReq];
@@ -640,11 +707,12 @@ export function canSelectChoice(
       return { allowed: false, reason: 'Czerwony Test — jednorazowa próba wykorzystana' };
     }
     if (sc.kind === 'white' && failedWhiteChecks[sc.id] !== undefined) {
-      const prevStat = failedWhiteChecks[sc.id];
-      if (stats[sc.stat] <= prevStat) {
+      // Retry once the effective value (stat + modifiers: items, story flags, PING, HEP) beats the failed attempt.
+      const failedAt = failedWhiteChecks[sc.id];
+      if (getEffectiveCheckValue(sc, stats, flags, act) <= failedAt) {
         return {
           allowed: false,
-          reason: `Biały Test zablokowany — podbij ${CORE_STATS_META[sc.stat].label} powyżej ${prevStat}, by ponowić`,
+          reason: `Biały Test zablokowany — podbij ${CORE_STATS_META[sc.stat].label} lub zdobądź nowy modyfikator, by ponowić`,
         };
       }
     }
@@ -745,8 +813,10 @@ export function spendSkillPoint(
   const nextVal = state.stats[stat] + 1;
   let unlockedChecks = 0;
   const nextFailed = { ...state.failedWhiteChecks };
-  for (const [checkId, failedAt] of Object.entries(nextFailed)) {
-    if (checkId.startsWith(`${stat}:`) && nextVal > failedAt) {
+  // Raising the stat raises the effective value of every failed white check of that stat by 1,
+  // which always beats the attempt that failed (stored as stat + modifiers at that moment).
+  for (const checkId of Object.keys(nextFailed)) {
+    if (checkId.startsWith(`${stat}:`)) {
       delete nextFailed[checkId];
       unlockedChecks++;
     }
@@ -769,10 +839,11 @@ export function spendSkillPoint(
   };
 }
 
-export function getPlayerMoveSpeed(flags: StoryFlags, stats: PlayerStats): number {
+export function getPlayerMoveSpeed(flags: StoryFlags, stats: PlayerStats, act?: ActNumber): number {
   const debuffFactor = flags.nuggetsyDebuff ? 0.8 : 1.0;
   const pingBonus = stats.ping <= 25 ? 1.06 : 1.0;
-  return Number((BASE_MOVE_SPEED * debuffFactor * pingBonus).toFixed(2));
+  const exhaustionFactor = isHepExhausted(act, flags) ? HEP_EXHAUSTION_SPEED_FACTOR : 1.0;
+  return Number((BASE_MOVE_SPEED * debuffFactor * pingBonus * exhaustionFactor).toFixed(2));
 }
 
 export const CYBER_MILK_HUD_TOAST =
@@ -1210,7 +1281,7 @@ export const STREAM_CALLERS: StreamCallerDef[] = [
               id: 'stream_cg_lutownica',
               stat: 'lutownica',
               kind: 'white',
-              difficulty: 8,
+              difficulty: 10,
               title: 'Zdalny jailbreak DDR4 na żywo',
               successNodeId: '',
               failureNodeId: '',
@@ -1329,7 +1400,7 @@ export const STREAM_CALLERS: StreamCallerDef[] = [
               id: 'stream_mk_skrypty',
               stat: 'skrypty',
               kind: 'white',
-              difficulty: 9,
+              difficulty: 11,
               title: 'Audyt złośliwego smart-kontraktu na żywo',
               successNodeId: '',
               failureNodeId: '',
@@ -1470,7 +1541,7 @@ export const STREAM_CALLERS: StreamCallerDef[] = [
               id: 'stream_ks_gadane',
               stat: 'gadane',
               kind: 'white',
-              difficulty: 9,
+              difficulty: 11,
               title: 'Dekonstrukcja skryptu empatycznego na żywo',
               successNodeId: '',
               failureNodeId: '',
@@ -1577,7 +1648,7 @@ export const STREAM_CALLERS: StreamCallerDef[] = [
               id: 'stream_sk_lutownica',
               stat: 'lutownica',
               kind: 'white',
-              difficulty: 9,
+              difficulty: 10,
               title: 'Instruktaż mechanicznego obejścia dławika V-800',
               successNodeId: '',
               failureNodeId: '',
@@ -1701,7 +1772,8 @@ export function resolveStreamOptionChoice(
   currentEngagement: number,
   stats: PlayerStats,
   flags: StoryFlags,
-  fixedDice?: [number, number]
+  fixedDice?: [number, number],
+  act: ActNumber = 3
 ): StreamOptionResolution {
   let roll: SkillRollResult | null = null;
   let useFailBranch = false;
@@ -1722,7 +1794,7 @@ export function resolveStreamOptionChoice(
             ],
           }
         : option.skillCheck;
-    roll = resolveSkillCheck(augmentedCheck, stats, flags, fixedDice);
+    roll = resolveSkillCheck(augmentedCheck, stats, flags, fixedDice, act);
     useFailBranch = !roll.success;
   }
 

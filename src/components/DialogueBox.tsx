@@ -16,6 +16,7 @@ import {
   resolveSkillCheck,
 } from '../game/rules';
 import type {
+  ActNumber,
   DialogueChoice,
   DialogueNode,
   PlayerStats,
@@ -25,6 +26,7 @@ import type {
 
 interface DialogueBoxProps {
   node: DialogueNode;
+  act?: ActNumber;
   stats: PlayerStats;
   flags: StoryFlags;
   failedWhiteChecks: Record<string, number>;
@@ -61,6 +63,7 @@ function DieFace({ value, accentHex, settled }: { value: number; accentHex: stri
 
 export function DialogueBox({
   node,
+  act,
   stats,
   flags,
   failedWhiteChecks,
@@ -121,7 +124,7 @@ export function DialogueBox({
     setVisibleChars(0);
     setImgError(false);
     const firstAllowed = visibleChoices.findIndex(
-      (ch) => canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks).allowed
+      (ch) => canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks, act).allowed
     );
     setSelectedChoiceIdx(firstAllowed >= 0 ? firstAllowed : 0);
     const id = window.setInterval(() => {
@@ -184,7 +187,7 @@ export function DialogueBox({
         return;
       }
 
-      const result = resolveSkillCheck(ch.skillCheck, stats, flags);
+      const result = resolveSkillCheck(ch.skillCheck, stats, flags, undefined, act);
       sound.playDiceRoll();
       triggerGamepadRumble(0.35, 0.5, 160);
       setActiveRoll({
@@ -231,7 +234,7 @@ export function DialogueBox({
         );
       }, 520);
     },
-    [activeRoll, clearRollTimers, flags, onChoose, stats]
+    [act, activeRoll, clearRollTimers, flags, onChoose, stats]
   );
 
   const confirmSettledRoll = useCallback(() => {
@@ -254,7 +257,8 @@ export function DialogueBox({
               stats,
               flags,
               failedWhiteChecks,
-              attemptedRedChecks
+              attemptedRedChecks,
+              act
             ).allowed
           ) {
             return cand;
@@ -263,7 +267,7 @@ export function DialogueBox({
         return (prev + delta + len) % len;
       });
     },
-    [visibleChoices, stats, flags, failedWhiteChecks, attemptedRedChecks]
+    [visibleChoices, stats, flags, failedWhiteChecks, attemptedRedChecks, act]
   );
 
   const handlePrimaryConfirm = useCallback(() => {
@@ -284,7 +288,7 @@ export function DialogueBox({
     const target = visibleChoices[selectedChoiceIdx] ?? visibleChoices[0];
     if (
       target &&
-      canSelectChoice(target, stats, flags, failedWhiteChecks, attemptedRedChecks).allowed
+      canSelectChoice(target, stats, flags, failedWhiteChecks, attemptedRedChecks, act).allowed
     ) {
       triggerChoice(target);
     }
@@ -300,6 +304,7 @@ export function DialogueBox({
     flags,
     failedWhiteChecks,
     attemptedRedChecks,
+    act,
     triggerChoice,
   ]);
 
@@ -326,7 +331,7 @@ export function DialogueBox({
         const idx = Number(e.key) - 1;
         if (idx >= 0 && idx < visibleChoices.length) {
           const ch = visibleChoices[idx];
-          if (canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks).allowed) {
+          if (canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks, act).allowed) {
             e.preventDefault();
             setSelectedChoiceIdx(idx);
             triggerChoice(ch);
@@ -346,6 +351,7 @@ export function DialogueBox({
     flags,
     failedWhiteChecks,
     attemptedRedChecks,
+    act,
     triggerChoice,
   ]);
 
@@ -683,11 +689,12 @@ export function DialogueBox({
                   stats,
                   flags,
                   failedWhiteChecks,
-                  attemptedRedChecks
+                  attemptedRedChecks,
+                  act
                 );
                 const sc = ch.skillCheck;
                 const scMeta = sc ? CORE_STATS_META[sc.stat] : null;
-                const mods = sc ? computeSkillModifiers(sc, flags) : null;
+                const mods = sc ? computeSkillModifiers(sc, flags, stats, act) : null;
                 const chance =
                   sc && mods
                     ? calculate2d6Chance(stats[sc.stat], mods.bonus, sc.difficulty)
