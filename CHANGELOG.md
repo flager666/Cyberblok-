@@ -6,6 +6,9 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Jaśniejszy obraz
+- Domyślna ekspozycja 1,04 → 1,3; mocniejsze światło otoczenia, półkula i klucz we wszystkich lokacjach; rzadsza mgła (0,03–0,038 zamiast 0,042–0,052). Suwak jasności w ustawieniach działa jak wcześniej, jako mnożnik.
+
 ### 2026-12-04 — Lokacje dopracowane pod kamerę TPP
 - **Nowy moduł `src/three/tppDetail.ts`:** geometria widoczna tylko w TPP (widok ISO bez zmian, przełączanie w `TopDown3DViewport.tsx` przez `tppOnly`).
 - **Kapsuła, korytarz, piwnica, serwerownia, szopa:** ściany ucięte w ISO (południowa i zachodnia) są w TPP domknięte panelami z cokołem, korytem kablowym i paskiem LED w kolorze lokacji; wyjścia poza mapę mają ciemny otwór z nadprożem i zielonym znakiem WYJŚCIE; dochodzą sufit (2,6 m) i belki stropowe co 3 pola. Bez pustki za postacią i nad nią.

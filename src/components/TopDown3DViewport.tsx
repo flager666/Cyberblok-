@@ -222,7 +222,7 @@ export function TopDown3DViewport({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a0f18);
-    scene.fog = new THREE.FogExp2(0x0a0f18, 0.042);
+    scene.fog = new THREE.FogExp2(0x0a0f18, 0.03);
     const envTex = attachRoomEnvironment(renderer, scene);
     const texBank = createTextureBank(renderer);
 
@@ -339,12 +339,12 @@ export function TopDown3DViewport({
         scene.fog.color.setHex(bgHex);
         scene.fog.density =
           curMapId === 'street'
-            ? 0.034
+            ? 0.024
             : curMapId === 'alley'
-              ? 0.044
+              ? 0.032
               : curMapId === 'shed'
-                ? 0.052
-                : 0.044;
+                ? 0.038
+                : 0.03;
       }
 
       // Rebuild Fagatka rig when jacket, bleeding status, or custom Google Drive GLB changes

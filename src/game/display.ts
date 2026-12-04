@@ -3,7 +3,7 @@ const KEY = 'cyberblok.brightness';
 export const BRIGHTNESS_MIN = 0.5;
 export const BRIGHTNESS_MAX = 1.6;
 /** Bazowa ekspozycja renderera (przy jasności 1.0). */
-export const BASE_EXPOSURE = 1.04;
+export const BASE_EXPOSURE = 1.3;
 
 export function clampBrightness(v: number): number {
   if (!Number.isFinite(v)) return 1;

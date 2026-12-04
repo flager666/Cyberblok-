@@ -1261,8 +1261,8 @@ export function buildPhysicalWorld3D(
   const act5MonitorOffDim = isServerRoom && act === 5 && flags.sharedLastCig ? 0.55 : 1.0;
 
   const ambientLight = new THREE.AmbientLight(
-    0x0c1424,
-    (isAlley ? 0.18 : isStreet ? 0.22 : 0.24) * act5MonitorOffDim
+    0x1a2740,
+    (isAlley ? 0.6 : isStreet ? 0.65 : 0.8) * act5MonitorOffDim
   );
   root.add(ambientLight);
 
@@ -1279,7 +1279,7 @@ export function buildPhysicalWorld3D(
   const hemiLight = new THREE.HemisphereLight(
     hemiSky,
     isAlley ? 0x05030b : 0x080c14,
-    (isAlley ? 0.24 : isStreet ? 0.34 : 0.32) * act5MonitorOffDim
+    (isAlley ? 0.7 : isStreet ? 0.8 : 0.85) * act5MonitorOffDim
   );
   root.add(hemiLight);
 
@@ -1294,7 +1294,7 @@ export function buildPhysicalWorld3D(
           : 0xffe4cc;
   const keyLight = new THREE.DirectionalLight(
     keyColor,
-    (isAlley ? 0.48 : isStreet ? 0.72 : 0.82) * act5MonitorOffDim
+    (isAlley ? 0.8 : isStreet ? 1.05 : 1.15) * act5MonitorOffDim
   );
   keyLight.position.set(map.cols * 0.25, 9.5, map.rows * 0.85 + 3.5);
   keyLight.target.position.set(map.cols / 2, 0, map.rows / 2);
