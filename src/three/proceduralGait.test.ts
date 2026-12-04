@@ -186,3 +186,36 @@ test('proceduralGait: left and right legs are half a cycle apart and arms counte
   // Arms hang close to the body (A-pose removed).
   assert.ok(Math.abs(lHand.x) < 0.2 && Math.abs(rHand.x) < 0.2);
 });
+
+test('proceduralGait: an authored walk with root motion is measured and preferred over the baked one', () => {
+  const { root } = buildRig();
+  const baked = buildProceduralGaitSet(root)!;
+  // Fake a mocap clip: the baked walk played twice, travelling forward (+Z) one stride per cycle.
+  const src = baked.walk.clip;
+  const dur = src.duration;
+  const tracks = src.tracks.map((t) => {
+    const times = Array.from(t.times, (v) => v).concat(Array.from(t.times, (v) => v + dur).slice(1));
+    const size = t.getValueSize();
+    const vals = Array.from(t.values).concat(Array.from(t.values).slice(size));
+    if (t.name.endsWith('.position')) {
+      for (let k = 0; k < times.length; k++) vals[k * 3 + 2] += (times[k] / dur) * baked.walk.strideLength;
+      return new THREE.VectorKeyframeTrack(t.name, times, vals);
+    }
+    return new THREE.QuaternionKeyframeTrack(t.name, times, vals);
+  });
+  const mocapWalk = new THREE.AnimationClip('Walk_Loop', dur * 2, tracks);
+  const run = new THREE.AnimationClip('run', 1, []);
+  const set = buildProceduralGaitSet(root, [run, mocapWalk])!;
+  assert.ok(set.authoredWalk, 'authored walk not picked up');
+  assert.equal(set.authoredWalk!.clipName, 'Walk_Loop');
+  assert.equal(set.authoredWalk!.cycles, 2);
+  assert.ok(set.authoredWalk!.fromRootMotion);
+  const rel = set.authoredWalk!.strideLength / baked.walk.strideLength;
+  assert.ok(Math.abs(rel - 1) < 0.03, `stride ${rel}`);
+  // Same left-foot phase origin as the baked cycle it was made from.
+  const d = Math.abs(set.authoredWalk!.leftForwardAt * 2 - (set.walkCycle!.leftForwardAt % 1));
+  assert.ok(Math.min(d, 1 - d) < 0.06, `phase ${set.authoredWalk!.leftForwardAt} vs ${set.walkCycle!.leftForwardAt}`);
+  // The rig is back in its rest pose after measuring.
+  const again = buildProceduralGaitSet(root)!;
+  assert.ok(Math.abs(again.walk.strideLength - baked.walk.strideLength) < 1e-9);
+});

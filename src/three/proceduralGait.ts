@@ -114,17 +114,17 @@ export const UE5_JOG_PROFILE: GaitProfile = {
   toeOffPitch: 40 * DEG,
   heelRockerEnd: 0.18,
   heelOffStart: 0.45,
-  swingLift: 0.27,
+  swingLift: 0.24,
   footWidthScale: 0.72,
   toeOutYaw: 5 * DEG,
-  pelvisDrop: 0.1,
-  pelvisBob: 0.03,
+  pelvisDrop: 0.09,
+  pelvisBob: 0.035,
   bobHighAtMidstance: false,
   pelvisSway: 0.022,
   pelvisYaw: 9 * DEG,
   pelvisList: 3.5 * DEG,
   pelvisTilt: 6 * DEG,
-  spineLean: 9 * DEG,
+  spineLean: 7 * DEG,
   thoraxYaw: 9 * DEG,
   headPitch: -3 * DEG,
   armHang: 14 * DEG,
@@ -798,17 +798,152 @@ export function bakeGaitClip(
 
 const IDENTITY = new THREE.Quaternion();
 
+/**
+ * Timing of a looping locomotion clip, measured by playing it on the rig: how far the body
+ * travels per left+right cycle, how many cycles the clip holds and where the left foot is
+ * furthest forward (used as the shared phase origin, so different clips stay foot-synced).
+ */
+export interface LocomotionCycleInfo {
+  clipName: string;
+  /** Model units travelled per full left+right cycle. */
+  strideLength: number;
+  /** Full cycles contained in the clip. */
+  cycles: number;
+  duration: number;
+  /** Clip-time fraction (0..1 of the whole clip) at which the left foot is furthest forward. */
+  leftForwardAt: number;
+  /** True when the stride came from root motion (authored clip), false when estimated from the feet. */
+  fromRootMotion: boolean;
+}
+
+/**
+ * Plays `clip` on `modelRoot` (bones must be in rest pose) and measures stride, cycle count and the
+ * left-foot phase. The rig is restored to its rest pose afterwards.
+ */
+export function measureLocomotionClip(
+  modelRoot: THREE.Object3D,
+  rig: HumanoidRig,
+  clip: THREE.AnimationClip,
+  knownStride?: number
+): LocomotionCycleInfo | null {
+  if (clip.duration <= 0.05) return null;
+  const saved: Array<[THREE.Object3D, THREE.Vector3, THREE.Quaternion, THREE.Vector3]> = [];
+  modelRoot.traverse((o) => saved.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]));
+
+  modelRoot.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(modelRoot.matrixWorld).invert();
+  const pos = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(rootInv);
+  const up = snapToAxis(new THREE.Vector3().subVectors(pos(rig.head), pos(rig.hips)).normalize());
+  const left = new THREE.Vector3().subVectors(pos(rig.left.thigh), pos(rig.right.thigh));
+  left.addScaledVector(up, -left.dot(up)).normalize();
+  const bodyFwd = new THREE.Vector3().crossVectors(left, up).normalize();
+  const legLen = pos(rig.left.calf).distanceTo(pos(rig.left.thigh)) + pos(rig.left.foot).distanceTo(pos(rig.left.calf));
+
+  const mixer = new THREE.AnimationMixer(modelRoot);
+  const action = mixer.clipAction(clip);
+  action.play();
+  const samples = Math.max(48, Math.round(clip.duration * 60));
+  const hip: THREE.Vector3[] = [];
+  const footL: THREE.Vector3[] = [];
+  try {
+    for (let k = 0; k <= samples; k++) {
+      mixer.setTime((k / samples) * clip.duration * 0.99999);
+      modelRoot.updateMatrixWorld(true);
+      hip.push(pos(rig.hips));
+      footL.push(pos(rig.left.foot));
+    }
+  } finally {
+    action.stop();
+    mixer.uncacheRoot(modelRoot);
+    for (const [o, p, q, sc] of saved) {
+      o.position.copy(p);
+      o.quaternion.copy(q);
+      o.scale.copy(sc);
+    }
+    modelRoot.updateMatrixWorld(true);
+  }
+
+  const travel = new THREE.Vector3().subVectors(hip[samples], hip[0]);
+  travel.addScaledVector(up, -travel.dot(up));
+  const fromRootMotion = travel.length() > legLen * 0.25 && travel.dot(bodyFwd) > 0;
+  const fwd = fromRootMotion ? travel.clone().normalize() : bodyFwd;
+
+  // Left foot's forward offset from the pelvis: one maximum per cycle.
+  const sig = footL.map((f, k) => _v.subVectors(f, hip[k]).dot(fwd));
+  const mean = sig.reduce((a, b) => a + b, 0) / sig.length;
+  const range = Math.max(...sig) - Math.min(...sig);
+  if (range < legLen * 0.05) return null;
+  const hyst = range * 0.15;
+  let cycles = 0;
+  let armed = sig[0] < mean - hyst;
+  for (const v of sig) {
+    if (v < mean - hyst) armed = true;
+    else if (armed && v > mean + hyst) {
+      cycles++;
+      armed = false;
+    }
+  }
+  cycles = Math.max(1, cycles);
+  const perCycle = Math.max(2, Math.floor(samples / cycles));
+  let best = 0;
+  for (let k = 1; k < perCycle; k++) if (sig[k] > sig[best]) best = k;
+
+  const strideLength = fromRootMotion
+    ? travel.length() / cycles
+    : knownStride ?? range / 0.62;
+  return {
+    clipName: clip.name,
+    strideLength,
+    cycles,
+    duration: clip.duration,
+    leftForwardAt: best / samples,
+    fromRootMotion,
+  };
+}
+
 export interface ProceduralGaitSet {
   walk: GaitClipInfo;
   jog: GaitClipInfo;
+  /** Phase timing of the baked clips (same phase origin as authored clips). */
+  walkCycle: LocomotionCycleInfo | null;
+  jogCycle: LocomotionCycleInfo | null;
+  /**
+   * The model's own walk clip (mocap / authored), measured. When present it replaces the
+   * procedural walk: real motion capture reads far less mechanical than an IK-baked cycle.
+   */
+  authoredWalk: LocomotionCycleInfo | null;
 }
 
-/** Builds the UE5-style walk + jog cycles for a humanoid rig, or null when the rig is not humanoid. */
-export function buildProceduralGaitSet(modelRoot: THREE.Object3D): ProceduralGaitSet | null {
+/** Finds an authored in-place-able walk clip in a model's animation list. */
+export function findAuthoredWalkClip(clips: readonly THREE.AnimationClip[]): THREE.AnimationClip | null {
+  return clips.find((c) => /(^|[^a-z])walk([^a-z]|$)/i.test(c.name) && !/run|jog|sprint/i.test(c.name)) ?? null;
+}
+
+/**
+ * Builds the UE5-style walk + jog cycles for a humanoid rig, or null when the rig is not humanoid.
+ * `clips` are the model's own animations; an authored walk among them is measured and preferred.
+ */
+export function buildProceduralGaitSet(
+  modelRoot: THREE.Object3D,
+  clips: readonly THREE.AnimationClip[] = []
+): ProceduralGaitSet | null {
   const rig = resolveHumanoidRig(modelRoot);
   if (!rig) return null;
+  const walk = bakeGaitClip(modelRoot, rig, UE5_WALK_PROFILE);
+  const jog = bakeGaitClip(modelRoot, rig, UE5_JOG_PROFILE);
+  const authoredClip = findAuthoredWalkClip(clips);
+  let authoredWalk: LocomotionCycleInfo | null = null;
+  if (authoredClip) {
+    const m = measureLocomotionClip(modelRoot, rig, authoredClip);
+    // Only trust clips that really travel forward with a sensible stride (0.8–2.6 leg lengths).
+    const legLen = walk.strideLength / UE5_WALK_PROFILE.strideLegs;
+    if (m && m.fromRootMotion && m.strideLength > legLen * 0.8 && m.strideLength < legLen * 2.6) authoredWalk = m;
+  }
   return {
-    walk: bakeGaitClip(modelRoot, rig, UE5_WALK_PROFILE),
-    jog: bakeGaitClip(modelRoot, rig, UE5_JOG_PROFILE),
+    walk,
+    jog,
+    walkCycle: measureLocomotionClip(modelRoot, rig, walk.clip, walk.strideLength),
+    jogCycle: measureLocomotionClip(modelRoot, rig, jog.clip, jog.strideLength),
+    authoredWalk,
   };
 }

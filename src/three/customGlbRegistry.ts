@@ -380,8 +380,41 @@ function buildGaitBlendAnimator(
   gait: ProceduralGaitSet,
   worldScale: number
 ): CustomGlbAnimator {
-  const walkAction = mixer.clipAction(gait.walk.clip);
-  const jogAction = mixer.clipAction(gait.jog.clip);
+  // Walk: the model's own (mocap) walk when it exists — far more natural than the IK-baked cycle.
+  const authored = gait.authoredWalk
+    ? clips.find((c) => c.name === gait.authoredWalk!.clipName) ?? null
+    : null;
+  interface CycleSource {
+    clip: THREE.AnimationClip;
+    /** world units per left+right cycle */
+    stride: number;
+    cycles: number;
+    /** clip fraction where the left foot is furthest forward (shared phase origin) */
+    offset: number;
+  }
+  const walkSrc: CycleSource =
+    authored && gait.authoredWalk
+      ? {
+          clip: authored,
+          stride: gait.authoredWalk.strideLength * worldScale,
+          cycles: gait.authoredWalk.cycles,
+          offset: gait.authoredWalk.leftForwardAt,
+        }
+      : {
+          clip: gait.walk.clip,
+          stride: gait.walk.strideLength * worldScale,
+          cycles: 1,
+          offset: gait.walkCycle?.leftForwardAt ?? 0,
+        };
+  const jogSrc: CycleSource = {
+    clip: gait.jog.clip,
+    stride: gait.jog.strideLength * worldScale,
+    cycles: 1,
+    offset: gait.jogCycle?.leftForwardAt ?? 0,
+  };
+
+  const walkAction = mixer.clipAction(walkSrc.clip);
+  const jogAction = mixer.clipAction(jogSrc.clip);
   const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
 
   for (const action of [walkAction, jogAction]) {
@@ -391,16 +424,20 @@ function buildGaitBlendAnimator(
   }
   idleAction?.play().setEffectiveWeight(1);
 
-  const walkDur = gait.walk.clip.duration;
-  const jogDur = gait.jog.clip.duration;
-  const walkStride = gait.walk.strideLength * worldScale;
-  const jogStride = gait.jog.strideLength * worldScale;
-  const walkRefSpeed = walkStride / walkDur;
-  const jogRefSpeed = jogStride / jogDur;
-  const blendLo = walkRefSpeed * 1.2;
+  const walkCycleDur = walkSrc.clip.duration / walkSrc.cycles;
+  const walkStride = walkSrc.stride;
+  const jogStride = jogSrc.stride;
+  const walkRefSpeed = walkStride / walkCycleDur;
+  const jogRefSpeed = jogStride / jogSrc.clip.duration;
+  // Full walking pace stays pure walk (mixing the jog into a mocap walk makes it look mechanical).
+  const blendLo = walkRefSpeed * 1.45;
   const blendHi = Math.max(blendLo + 0.1, jogRefSpeed * 0.9);
   // Never let the legs crawl in slow motion while the blend is still fading in (UE play-rate clamp).
-  const minCadence = 0.62 / walkDur;
+  const minCadence = 0.62 / walkCycleDur;
+  /** clip time for a given cycle count (phase + whole cycles) */
+  const timeFor = (src: CycleSource, cyclePos: number) =>
+    ((((cyclePos % src.cycles) / src.cycles + src.offset) % 1) + 1) % 1 * src.clip.duration;
+  let cycleCount = 0;
 
   let phase = 0;
   let moveWeight = 0;
@@ -449,7 +486,11 @@ function buildGaitBlendAnimator(
         let cadence = speed / stride;
         if (isMoving) cadence = Math.max(cadence, minCadence);
         const prevPhase = phase;
-        phase = (phase + cadence * dt) % 1;
+        phase += cadence * dt;
+        while (phase >= 1) {
+          phase -= 1;
+          cycleCount = (cycleCount + 1) % 1024;
+        }
         const crossedHalf = prevPhase < 0.5 && phase >= 0.5;
         const wrapped = phase < prevPhase;
         if ((crossedHalf || wrapped) && moveWeight > 0.4 && speed > 0.2) {
@@ -458,10 +499,11 @@ function buildGaitBlendAnimator(
       } else {
         // Restart from a left heel strike so the next start always steps off naturally.
         phase = 0;
+        cycleCount = 0;
       }
 
-      walkAction.time = phase * walkDur;
-      jogAction.time = phase * jogDur;
+      walkAction.time = timeFor(walkSrc, cycleCount + phase);
+      jogAction.time = timeFor(jogSrc, cycleCount + phase);
 
       oneShotWeight += (oneShotTarget - oneShotWeight) * (1 - Math.exp(-10 * dt));
       if (oneShot && oneShotTarget === 0 && oneShotWeight < 0.01) {
@@ -773,7 +815,7 @@ export async function registerCustomGlbFromBuffer(
   let gait: ProceduralGaitSet | null = null;
   if (wantsGait) {
     try {
-      gait = buildProceduralGaitSet(template);
+      gait = buildProceduralGaitSet(template, anims);
     } catch (err) {
       console.warn(`[customGlbRegistry] Procedural gait skipped for „${fileName}”:`, err);
       gait = null;

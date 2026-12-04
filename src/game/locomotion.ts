@@ -4,12 +4,13 @@
  */
 
 /**
- * Full-stick / WASD moves at a natural walking pace (UE5 walk, ~1.4 tiles/s for the 1.54-tile-tall
- * Fagatka) instead of the raw `BASE_MOVE_SPEED`, so the walk cycle plays near its authored cadence.
+ * Full-stick / WASD moves at a natural walking pace (~1.28 tiles/s for the 1.54-tile-tall Fagatka,
+ * ~134 steps/min with her mocap walk's 1.15-tile stride) instead of the raw `BASE_MOVE_SPEED`, so
+ * the walk cycle plays near its authored cadence instead of looking hurried.
  */
-export const WALK_PACE_FACTOR = 0.64;
+export const WALK_PACE_FACTOR = 0.58;
 /** Sprint = UE5-style jog (~2.9 tiles/s), relative to the walking pace. */
-export const SPRINT_SPEED_MULTIPLIER = 2.05;
+export const SPRINT_SPEED_MULTIPLIER = 2.26;
 export const SPRINT_DEBUFF_MULTIPLIER = 1.6;
 export const RUN_ANIM_SPEED_THRESHOLD = 2.0;
 

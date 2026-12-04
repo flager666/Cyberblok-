@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Naturalny chód Fagatki
+- **Chód z motion capture (`src/three/proceduralGait.ts`, `customGlbRegistry.ts`):** zamiast proceduralnego cyklu z IK (stale ugięte kolana, sztywny tułów, ręce jak wahadło) gra odtwarza własny klip `walk` z `fagatka.glb`. Klip jest mierzony przy wczytaniu (długość kroku z ruchu biodra, 2 cykle w klipie, faza lewej stopy) i sterowany wspólną fazą z prędkością ruchu, więc stopy nie ślizgają się po podłodze, a przejście chód ↔ jog jest zsynchronizowane krokami. Proceduralny chód zostaje jako zapas dla modeli bez klipu chodu.
+- **Tempo:** pełne wychylenie / WASD to 1,28 pola/s (ok. 134 kroki/min) zamiast 1,41 (145 kroków/min, wyglądało na pośpiech); prędkość joggingu bez zmian (~2,9 pola/s). Jog nie jest już domieszywany do chodu przy normalnej prędkości.
+- **Jog:** mniej przykucnięty (biodra niżej o 9% zamiast 10% długości nogi), mniejsze pochylenie, wyraźniejsze podbicie.
+- **Testy:** 1 nowy — łącznie 86/86.
+
 ### 2026-12-04 — Lokacje: kit PBR, grading, Ulica i Zaułek od nowa
 - **Kit wnętrz (`src/three/kit/`):** proceduralne tekstury PBR (kolor, normal map, roughness) zamiast płaskich kolorów: lamperia z pasem olejnym (kapsuła, korytarz, piwnica), perforowane panele (serwerownia), blacha falista (szopa); podłogi: wykładzina, lastryko, beton, płytki techniczne, deski. Do tego cokoły, gzymsy, sufity na 2,6–2,7 m, paski AO przy podłodze, suficie i w narożnikach, kałuże światła pod lampami i atlas naklejek (zacieki, graffiti, ogłoszenia, ślady butów). Geometria jest scalana per materiał (`GeometryBatcher`), żeby nie mnożyć wywołań rysowania.
 - **Detale lokacji (`interiorDetail.ts`):** korytarz (skrzynki pocztowe, tablica ogłoszeń, hydrant, kaloryfer, domofony, korytka kablowe, wyjście ewakuacyjne zamknięte łańcuchem), piwnica (rury z zaworami, komórki lokatorskie, rozdzielnia, wodomierz), serwerownia (drabinki kablowe, klimatyzatory precyzyjne, butle gaśnicze), szopa (krokwie, tablica z narzędziami, opony, regał z farbami), kapsuła (domofon, wieszak, szafka na buty, lustro, półka, okno LED, lampki).
