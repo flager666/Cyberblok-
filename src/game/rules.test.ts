@@ -36,6 +36,7 @@ import {
   computeConditionModifiers,
   getEffectiveCheckValue,
   getPingPenalty,
+  getUnfinishedSideQuests,
   isHepExhausted,
   consumeCyberMilk,
   createInitialState,
@@ -1682,4 +1683,42 @@ test('Endings: Architekt needs AUTONOMIA 6 + red ANTY-JULEK check, Symbioza a re
     canSelectChoice(architekt, { ...lowAuto, autonomia: 6 }, base.flags, {}, { [architekt.skillCheck!.id]: true }, 5).allowed,
     false
   );
+});
+
+test('Stream camera warns about unfinished side quests (point of no return)', () => {
+  const base = createInitialState(true);
+  assert.deepEqual(getUnfinishedSideQuests(base.flags), []);
+  const flags = {
+    ...base.flags,
+    gpuQuestStarted: true,
+    fifiQuestStarted: true,
+    fifiQuestCompleted: true,
+    redPixelQuestStarted: true,
+  };
+  assert.deepEqual(getUnfinishedSideQuests(flags), ['Relikt 1080 Ti', 'Czerwony Piksel Sąsiada 4B']);
+  assert.deepEqual(getUnfinishedSideQuests({ ...flags, rysiekClosed: true, redPixelCompleted: true }), []);
+
+  const warn = (DIALOGUES as Record<string, DialogueNode>).act3_stream_point_of_no_return;
+  assert.ok(warn.choices?.some((c) => c.nextNodeId === 'act3_stream_intro_1'));
+  assert.ok(warn.choices?.some((c) => !c.nextNodeId && !c.effects));
+});
+
+test('Act II fixes: Fifi check failure has its own beat, Paulina proof boosts the 70/30 bluff', () => {
+  const D = DIALOGUES as Record<string, DialogueNode>;
+  const clash = D.act2_fagatka_clash.choices!.find((c) => c.skillCheck)!.skillCheck!;
+  assert.equal(clash.failureNodeId, 'act2_fifi_truth_fail');
+  assert.equal(D.act2_fifi_truth_fail.nextNodeId, 'act2_kondzio_logs');
+
+  const bluff = D.act2_kondzio_choice.choices!.find((c) => c.skillCheck)!.skillCheck!;
+  assert.ok(bluff.modifiers?.some((m) => m.flag === 'paulinaGlitchProven'));
+  const paulinaCheck = D.act2_after_logs.choices!.find((c) => c.skillCheck)!.skillCheck!;
+  assert.equal(paulinaCheck.successEffects?.flags?.paulinaGlitchProven, true);
+
+  // No Act I/II check below the new floor of 8
+  for (const [id, n] of Object.entries(D)) {
+    if (/^act[345]|^stream/.test(id)) continue;
+    for (const c of n.choices ?? []) {
+      if (c.skillCheck) assert.ok(c.skillCheck.difficulty >= 8, `${c.skillCheck.id} < 8`);
+    }
+  }
 });

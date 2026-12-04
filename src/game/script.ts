@@ -1819,7 +1819,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           kind: 'red',
           title: 'Analiza matchmakingu Fifiego z Clash Royale (2020)',
           successNodeId: 'act2_fifi_truth_win',
-          failureNodeId: 'act2_kondzio_logs',
+          failureNodeId: 'act2_fifi_truth_fail',
           successEffects: {
             flags: { fifiBackstoryKnown: true },
             stats: { cwaniactwo: 1, autonomia: 1 },
@@ -1898,7 +1898,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'act2_paulina_glitch_win',
           failureNodeId: 'act2_flager_paulina',
           successEffects: {
-            flags: { paulinaRoute: true },
+            flags: { paulinaRoute: true, paulinaGlitchProven: true },
             stats: { autonomia: 1, antyJulek: 1 },
             xp: 50,
             addJournal: {
@@ -1997,6 +1997,11 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               flag: 'kondzioExposed',
               bonus: 2,
               label: 'Zdemaskowałeś kłamstwo Kondzia',
+            },
+            {
+              flag: 'paulinaGlitchProven',
+              bonus: 1,
+              label: 'Udowodniłeś, że Paulina rozsadza jego predykcje',
             },
             {
               flag: 'flagerSecretKnown',
@@ -2104,6 +2109,34 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   // =========================================================================
   // AKT III: PIONIZACJA (Transmisja na żywo)
   // =========================================================================
+  act2_fifi_truth_fail: {
+    id: 'act2_fifi_truth_fail',
+    speaker: 'kondzio',
+    stageNote: 'Hologram uśmiecha się cierpliwie, jakby czekał na to pytanie od sześciu lat.',
+    text: 'Fifi grał wieloma deckami, Fagatka. Pamięć lubi dopisywać sobie spiski. Zamiast zgadywać, zobacz dane.',
+    nextNodeId: 'act2_kondzio_logs',
+  },
+
+  act3_stream_point_of_no_return: {
+    id: 'act3_stream_point_of_no_return',
+    speaker: 'flager',
+    stageNote: 'Głos w słuchawce, w tle stukot klawiatury.',
+    text: 'Młody, jak odpalisz kamerę, to po transmisji schodzimy prosto do Serwerowni i nie ma powrotu na Ulicę. Masz jeszcze rozgrzebane sprawy na mieście — lista na interfejsie. Kończysz je czy lecimy?',
+    choices: [
+      {
+        id: 'a3_stream_go_anyway',
+        label: '„Lecimy. Reszta poczeka albo przepadnie.”',
+        sublabel: 'Rozpocznij transmisję — niedokończone zadania poboczne przepadną',
+        nextNodeId: 'act3_stream_intro_1',
+      },
+      {
+        id: 'a3_stream_wait',
+        label: '„Daj mi chwilę, domknę swoje sprawy.”',
+        sublabel: 'Wróć do eksploracji',
+      },
+    ],
+  },
+
   act3_stream_intro_1: {
     id: 'act3_stream_intro_1',
     speaker: 'kondzio',
@@ -4734,7 +4767,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         skillCheck: {
           id: 'lutownica:gpu_blind_repair',
           stat: 'lutownica',
-          difficulty: 7,
+          difficulty: 8,
           kind: 'white',
           title: 'Regeneracja radiatora i undervolting GTX 1080 Ti',
           successNodeId: 'gpu_capsule_service_win',

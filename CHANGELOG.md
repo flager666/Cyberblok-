@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Poprawki questów Aktu I i II
+- **Punkt bez powrotu (`src/App.tsx`, `src/game/rules.ts`, `src/game/script.ts`):** Kamera w Akcie III ostrzega (Flager + toast z listą), jeśli są niedokończone zadania poboczne (`Relikt 1080 Ti`, `Echa z 2020`, `Czerwony Piksel`, `Biały Szum`, `Kartofel Pauliny`) — po transmisji nie ma powrotu na Ulicę. Nowa funkcja `getUnfinishedSideQuests`.
+- **Cel Aktu II:** „Dokończ negocjacje z Hologramem Kondzia pośrodku kapsuły” (wcześniej błędnie „przy terminalu”).
+- **Porażka testu o Fifiego:** nowa scena `act2_fifi_truth_fail` zamiast cichego przeskoku do logów.
+- **Test GADANE o Paulinę:** sukces ustawia `paulinaGlitchProven`, co daje +1 do czerwonego testu 70/30 u Kondzia (wcześniej zwykła opcja dawała ten sam efekt fabularny bez rzutu).
+- **Trudność:** `gpu_blind_repair` 7 → 8 (minimum nowej skali).
+- **Testy:** 2 nowe — łącznie 83/83.
+
 ### 2026-12-04 — Rebalans mechaniki RPG
 - **Skala trudności (`src/game/script.ts`, `src/game/rules.ts`):** Akt I obniżony do 8–9, Akt II bez zmian, kluczowe testy Aktów III–V podniesione do 11–13 (m.in. `flager_bluff` 13, `server_coolant`/`kevlar_routing_trace`/`dualsign_analysis` 12, `last_cig_farewell` 12); trudniejsze opcje streamu (10–11).
 - **Nowe pasywki:** 4× SKRYPTY (anomalia routera, logi Kondzia, dysk Fifiego, routing WITEK-OMEGA) i 3× ANTY-JULEK przy twardych tekstach Flagera — zgodnie z opowiadaniem ANTY-JULEK to „rozumiem, czemu tak gada, i nie pękam”, a nie bunt przeciw mentorowi; w Akcie IV Fagatka sam pionizuje Flagera.

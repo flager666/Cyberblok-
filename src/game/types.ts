@@ -80,6 +80,7 @@ export interface StoryFlags {
   kondzioArrived: boolean;
   logsInspected: boolean;
   paulinaRoute: boolean;
+  paulinaGlitchProven?: boolean;
   act2Complete: boolean;
   boughtFirewall: boolean;
   boughtCooling: boolean;

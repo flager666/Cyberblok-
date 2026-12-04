@@ -85,6 +85,7 @@ import {
   getXpRank,
   grantXp,
   hasNegativeStatus,
+  getUnfinishedSideQuests,
   KARTOFEL_CHARGED_ITEM,
   KARTOFEL_HUD_TOAST,
   sellDdr4InShop,
@@ -1287,8 +1288,21 @@ export default function App() {
           return { ...prev, activeModal: 'neo_vinted' };
         case 'server_shop_term':
           return { ...prev, activeModal: 'neo_vinted' };
-        case 'capsule_camera':
+        case 'capsule_camera': {
+          const unfinished = getUnfinishedSideQuests(prev.flags);
+          if (unfinished.length > 0) {
+            return {
+              ...prev,
+              activeDialogueId: 'act3_stream_point_of_no_return',
+              toast: {
+                id: Date.now(),
+                text: `Niedokończone: ${unfinished.join(' · ')}`,
+                tone: 'warn',
+              },
+            };
+          }
           return { ...prev, activeDialogueId: 'act3_stream_intro_1' };
+        }
         case 'capsule_kondzio':
           return {
             ...prev,

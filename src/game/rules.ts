@@ -2147,6 +2147,20 @@ export function resolveEnding(
   };
 }
 
+/**
+ * Side quests that were started but not finished. The stream (Act III camera) is the point of no
+ * return: afterwards the story moves to the Server Room and the street/capsule are gone for good.
+ */
+export function getUnfinishedSideQuests(flags: StoryFlags): string[] {
+  const open: string[] = [];
+  if (flags.gpuQuestStarted && !flags.gpuQuestCompleted && !flags.rysiekClosed) open.push('Relikt 1080 Ti');
+  if (flags.fifiQuestStarted && !flags.fifiQuestCompleted) open.push('Echa z 2020');
+  if (flags.redPixelQuestStarted && !flags.redPixelCompleted) open.push('Czerwony Piksel Sąsiada 4B');
+  if (flags.shedQuestStarted && !flags.cyberMilkObtained) open.push('Biały Szum');
+  if (flags.kartofelQuestStarted && !flags.kartofelQuestCompleted) open.push('Kartofel Pauliny');
+  return open;
+}
+
 export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): string {
   if (mapId === 'shed') {
     if (!flags.cyberMilkObtained) {
@@ -2237,7 +2251,7 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
         ? 'Wróć do terminala w kapsule, by odszyfrować dysk Fifiego (albo dokończ rozmowę z Kondziem)'
         : 'Sprawdź Skrytkę 404 w Paczkomacie na Ulicy („Echa z 2020”) albo dokończ negocjacje z Kondziem';
     }
-    return 'Dokończ negocjacje z Kondziem przy terminalu';
+    return 'Dokończ negocjacje z Hologramem Kondzia pośrodku kapsuły';
   }
   if (act === 3) {
     if (!flags.streamDone) {
