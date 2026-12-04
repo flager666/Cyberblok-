@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { createGradingPass } from '../three/kit/gradingPass';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -250,6 +251,8 @@ export function TopDown3DViewport({
     composer.addPass(bloomPass);
     const outputPass = new OutputPass();
     composer.addPass(outputPass);
+    const gradingPass = createGradingPass({ mobile: bloomScale < 1 });
+    composer.addPass(gradingPass);
 
     // Build Fagatka composite articulated 3D character + subtle dynamic local bounce light
     let lastJacketFlag = propsRef.current.flags.tookJacket;
@@ -1118,6 +1121,7 @@ export function TopDown3DViewport({
         if (isSoftwareGl) {
           renderer.render(scene, camera);
         } else {
+          gradingPass.uniforms.uTime.value = performance.now() * 0.001;
           composer.render();
         }
       }
@@ -1188,6 +1192,7 @@ export function TopDown3DViewport({
       texBank.dispose();
       envTex.dispose();
       bloomPass.dispose();
+      gradingPass.dispose();
       composer.dispose();
       renderer.dispose();
       if (canvas.parentNode === container) {

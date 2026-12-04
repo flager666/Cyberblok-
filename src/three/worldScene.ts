@@ -10,11 +10,10 @@ import {
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
 import { buildPropModel, createContactShadow, type BuiltProp } from './models';
 import type { TextureBank } from './textures';
-import {
-  addInteriorTppEnclosure,
-  addStreetTppBackdrop,
-  collectLightBeamMaterials,
-} from './tppDetail';
+import { addStreetTppBackdrop, collectLightBeamMaterials } from './tppDetail';
+import { createKitFloorMaterial } from './kit/interiorShell';
+import { buildInteriorKit, getInteriorStyle } from './kit/interiorDetail';
+import { getRadialFalloff } from './kit/kitTextures';
 
 export interface BuiltWorldScene {
   root: THREE.Group;
@@ -221,7 +220,10 @@ export function buildPhysicalWorld3D(
       root.add(puddle);
     }
   } else {
-    const floorMat = new THREE.MeshStandardMaterial({
+    const kitStyle = getInteriorStyle(map.id);
+    const floorMat = kitStyle
+      ? createKitFloorMaterial(kitStyle.floor, map.cols, map.rows)
+      : new THREE.MeshStandardMaterial({
       map: isServerRoom ? tex.metalGrate : tex.concreteFloor,
       normalMap: isServerRoom ? tex.metalNormal : tex.concreteNormal,
       normalScale: new THREE.Vector2(isServerRoom ? 0.65 : 0.48, isServerRoom ? 0.65 : 0.48),
@@ -235,6 +237,7 @@ export function buildPhysicalWorld3D(
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(map.cols / 2, 0, map.rows / 2);
     floorMesh.receiveShadow = !isSoftwareGl;
+    if (kitStyle) floorMesh.userData.keepStandardPBR = true;
     root.add(floorMesh);
 
     const apron = new THREE.Mesh(
@@ -1341,9 +1344,10 @@ export function buildPhysicalWorld3D(
     dustGeo,
     new THREE.PointsMaterial({
       color: dustColor,
-      size: 0.055,
+      size: 0.045,
+      alphaMap: getRadialFalloff(),
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.4,
       depthWrite: false,
     })
   );
@@ -1398,13 +1402,13 @@ export function buildPhysicalWorld3D(
   if (isStreet) {
     tppOnly.push(...addStreetTppBackdrop(root, map, tex, isSoftwareGl).tppOnly);
   } else if (!isAlley) {
-    const isCutawayWall = (x: number, y: number) => {
-      if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return false;
-      const innerPillar = isServerRoom && x > 0 && x < map.cols - 1 && y > 0 && y < map.rows - 1;
-      return !innerPillar && (y > lastMainFloorRow || x === 0);
-    };
-    const accent = map.id === 'basement' ? 0xf59e0b : map.id === 'shed' ? 0xfb923c : 0x38bdf8;
-    tppOnly.push(...addInteriorTppEnclosure(root, map, tex, isCutawayWall, accent).tppOnly);
+    const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < map.cols && y < map.rows;
+    const isInnerPillar = (x: number, y: number) =>
+      isServerRoom && x > 0 && x < map.cols - 1 && y > 0 && y < map.rows - 1 && map.grid[y][x] === 1;
+    const isCutawayWall = (x: number, y: number) =>
+      inMap(x, y) && !isInnerPillar(x, y) && (y > lastMainFloorRow || x === 0);
+    const kit = buildInteriorKit(root, map, act, flags, isCutawayWall, isInnerPillar);
+    if (kit) tppOnly.push(...kit.tppOnly);
   }
 
   return {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ActNumber, StoryFlags, TileMapDef } from '../game/types';
 import { createContactShadow } from './models';
 import type { TextureBank } from './textures';
+import { getRugTexture } from './kit/kitTextures';
 
 export interface DressingResult {
   rotors: THREE.Object3D[];
@@ -765,33 +766,7 @@ export function addInteriorArchitectureDressing(
   const eastWallFaceX = map.cols - 1;
 
   // 1. Universal Interior Structural Wall Pilasters, Skirting Baseboards, Caged Sconces & Ceiling Cable Tray
-  const baseboardN = new THREE.Mesh(
-    new THREE.BoxGeometry(map.cols - 2, 0.14, 0.05),
-    mats.darkSteel
-  );
-  baseboardN.position.set(map.cols / 2, 0.07, northWallFaceZ + 0.025);
-  root.add(baseboardN);
-
-  const dadoRailN = new THREE.Mesh(
-    new THREE.BoxGeometry(map.cols - 2, 0.05, 0.04),
-    mats.brushedSteel
-  );
-  dadoRailN.position.set(map.cols / 2, 1.08, northWallFaceZ + 0.02);
-  root.add(dadoRailN);
-
-  const baseboardE = new THREE.Mesh(
-    new THREE.BoxGeometry(0.05, 0.14, map.rows - 2),
-    mats.darkSteel
-  );
-  baseboardE.position.set(eastWallFaceX - 0.025, 0.07, map.rows / 2);
-  root.add(baseboardE);
-
-  const dadoRailE = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 0.05, map.rows - 2),
-    mats.brushedSteel
-  );
-  dadoRailE.position.set(eastWallFaceX - 0.02, 1.08, map.rows / 2);
-  root.add(dadoRailE);
+  // (baseboards and dado lines are drawn per wall edge by the location kit)
 
   // Structural vertical pilasters with bolted flange plates along north & east walls
   for (let px = 1; px < map.cols; px += 3) {
@@ -843,7 +818,8 @@ export function addInteriorArchitectureDressing(
     const rug = new THREE.Mesh(
       new THREE.PlaneGeometry(3.1, 2.1),
       new THREE.MeshStandardMaterial({
-        color: 0x141c2b,
+        map: getRugTexture(),
+        color: 0xb0a0a0,
         roughness: 0.94,
         metalness: 0.04,
         polygonOffset: true,
