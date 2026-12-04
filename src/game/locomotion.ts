@@ -3,9 +3,24 @@
  * Kept free of Three.js / DOM dependencies so it is 100% unit-testable.
  */
 
-export const SPRINT_SPEED_MULTIPLIER = 1.62;
-export const SPRINT_DEBUFF_MULTIPLIER = 1.22;
-export const RUN_ANIM_SPEED_THRESHOLD = 2.7;
+/**
+ * Full-stick / WASD moves at a natural walking pace (UE5 walk, ~1.4 tiles/s for the 1.54-tile-tall
+ * Fagatka) instead of the raw `BASE_MOVE_SPEED`, so the walk cycle plays near its authored cadence.
+ */
+export const WALK_PACE_FACTOR = 0.64;
+/** Sprint = UE5-style jog (~2.9 tiles/s), relative to the walking pace. */
+export const SPRINT_SPEED_MULTIPLIER = 2.05;
+export const SPRINT_DEBUFF_MULTIPLIER = 1.6;
+export const RUN_ANIM_SPEED_THRESHOLD = 2.0;
+
+/** UE5 CharacterMovement-like tuning, expressed in tiles. */
+export const GROUND_ACCELERATION = 7.5; // tiles/s² (MaxAcceleration)
+export const BRAKING_DECELERATION = 9.0; // tiles/s² (BrakingDecelerationWalking)
+export const GROUND_FRICTION = 8.0; // GroundFriction: how fast velocity turns toward input
+export const BRAKING_FRICTION = 4.0; // extra speed-proportional braking when input is released
+/** RotationRate yaw (orient rotation to movement): ~515°/s walking, ~430°/s jogging. */
+export const TURN_RATE_WALK = 9.0;
+export const TURN_RATE_JOG = 7.5;
 
 export interface Vec2 {
   x: number;
@@ -60,13 +75,15 @@ export function computeCameraRelativeMove(
 }
 
 /**
- * Computes desired movement speed (tiles/s) with 3 natural analog tiers:
+ * Computes desired movement speed (tiles/s), UE5 analog-walk style:
  * - Light stick tilt (< 0.45): slow deliberate walk
- * - Full stick tilt: standard walk
- * - Sprint held: fast run (reduced when nuggetsyDebuff is active)
+ * - Full stick tilt / WASD: natural walk (`baseMoveSpeed * WALK_PACE_FACTOR`)
+ * - Sprint held: jog (reduced when nuggetsyDebuff is active)
+ *
+ * `baseMoveSpeed` is the stat-driven speed from `getPlayerMoveSpeed` (ping bonus, debuffs).
  */
 export function computeTargetSpeed(
-  baseWalkSpeed: number,
+  baseMoveSpeed: number,
   analogMagnitude: number,
   isSprinting: boolean,
   hasDebuff = false
@@ -74,8 +91,8 @@ export function computeTargetSpeed(
   const mag = Math.max(0, Math.min(1, analogMagnitude));
   if (mag <= 0.01) return 0;
 
-  // Smooth response curve: light stick gives gentle slow walk (~0.42-0.65x), full stick = 1.0x
-  const throttle = mag < 0.45 ? 0.38 + (mag / 0.45) * 0.27 : 0.65 + ((mag - 0.45) / 0.55) * 0.35;
+  // Smooth response curve: light stick gives a gentle slow walk (~0.4-0.65x), full stick = 1.0x
+  const throttle = mag < 0.45 ? 0.4 + (mag / 0.45) * 0.25 : 0.65 + ((mag - 0.45) / 0.55) * 0.35;
   const sprintMult =
     isSprinting && mag >= 0.45
       ? hasDebuff
@@ -83,29 +100,73 @@ export function computeTargetSpeed(
         : SPRINT_SPEED_MULTIPLIER
       : 1.0;
 
-  return baseWalkSpeed * throttle * sprintMult;
+  return baseMoveSpeed * WALK_PACE_FACTOR * throttle * sprintMult;
 }
 
 /**
- * Exponentially damps current velocity toward target velocity for weighty console-RPG inertia.
+ * One step of UE5 `UCharacterMovementComponent::CalcVelocity` for walking, in tiles:
+ * - with input: ground friction bends the velocity toward the input direction (no ice-skating on
+ *   turns), then constant acceleration up to `maxSpeed`; overspeed (e.g. sprint released) brakes down;
+ * - without input: constant braking deceleration plus speed-proportional braking friction.
+ * `dirX/dirZ` is the world-space input direction (any length > 0 means "input held").
  */
-export function stepLocomotionVelocity(
-  currentVx: number,
-  currentVz: number,
-  targetVx: number,
-  targetVz: number,
+export function stepCharacterVelocity(
+  vx: number,
+  vz: number,
+  dirX: number,
+  dirZ: number,
+  maxSpeed: number,
   dt: number
 ): { vx: number; vz: number } {
-  const hasTarget = Math.hypot(targetVx, targetVz) > 0.01;
-  const rate = hasTarget ? 12.5 : 10.5;
-  const alpha = 1 - Math.exp(-rate * Math.max(0, dt));
-  let vx = currentVx + (targetVx - currentVx) * alpha;
-  let vz = currentVz + (targetVz - currentVz) * alpha;
-  if (!hasTarget && Math.hypot(vx, vz) < 0.02) {
-    vx = 0;
-    vz = 0;
+  const step = Math.max(0, dt);
+  const dirLen = Math.hypot(dirX, dirZ);
+  let speed = Math.hypot(vx, vz);
+
+  if (dirLen > 1e-4 && maxSpeed > 0) {
+    const ax = dirX / dirLen;
+    const az = dirZ / dirLen;
+
+    const f = Math.min(1, step * GROUND_FRICTION);
+    vx -= (vx - ax * speed) * f;
+    vz -= (vz - az * speed) * f;
+    speed = Math.hypot(vx, vz);
+
+    if (speed > maxSpeed) {
+      const newSpeed = Math.max(maxSpeed, speed - (BRAKING_DECELERATION + BRAKING_FRICTION * speed) * step);
+      vx *= newSpeed / speed;
+      vz *= newSpeed / speed;
+    } else {
+      vx += ax * GROUND_ACCELERATION * step;
+      vz += az * GROUND_ACCELERATION * step;
+      const s = Math.hypot(vx, vz);
+      if (s > maxSpeed) {
+        vx *= maxSpeed / s;
+        vz *= maxSpeed / s;
+      }
+    }
+    return { vx, vz };
   }
-  return { vx, vz };
+
+  if (speed < 1e-3) return { vx: 0, vz: 0 };
+  const newSpeed = Math.max(0, speed - (BRAKING_DECELERATION + BRAKING_FRICTION * speed) * step);
+  if (newSpeed < 0.02) return { vx: 0, vz: 0 };
+  return { vx: (vx * newSpeed) / speed, vz: (vz * newSpeed) / speed };
+}
+
+/**
+ * Turns `currentYaw` toward `targetYaw` at a constant angular speed (UE5 `RotationRate` with
+ * `bOrientRotationToMovement`), taking the shortest way around.
+ */
+export function stepYawTowards(
+  currentYaw: number,
+  targetYaw: number,
+  turnRate: number,
+  dt: number
+): number {
+  const diff = normalizeAngle(targetYaw - currentYaw);
+  const maxStep = Math.max(0, turnRate * dt);
+  if (Math.abs(diff) <= maxStep) return normalizeAngle(targetYaw);
+  return normalizeAngle(currentYaw + Math.sign(diff) * maxStep);
 }
 
 /**

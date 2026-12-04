@@ -6,6 +6,21 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Chód Fagatki w stylu UE5 i sterowanie jak w UE5 Third Person
+- **Proceduralna animacja chodu i truchtu (`src/three/proceduralGait.ts`):**
+  - Nowy generator cykli `ue5_walk_fwd` (~1.04 s) i `ue5_jog_fwd` (~0.68 s, z fazą lotu) wzorowanych na standardowym chodzie Manny/Quinn z UE5, wypiekanych do zwykłych `AnimationClip` dla szkieletu `fagatka.glb` (oraz innych humanoidów: Tripo `L_Thigh`, Mixamo, UE `thigh_l`).
+  - Nogi z analitycznym IK 2-kostnym: kontakt piętą → stopa płasko → oderwanie pięty → odbicie z palców; stopa podporowa nie ślizga się po podłodze.
+  - Ruch miednicy (bob, przenoszenie ciężaru, rotacja i przechył), kontr-rotacja klatki, lekkie pochylenie, stabilna głowa, ręce opuszczone wzdłuż ciała (bez A-pose) z naprzemiennym wymachem, miękkimi łokciami i lekko zgiętymi palcami.
+- **Blendspace jak w UE5 (`src/three/customGlbRegistry.ts`):**
+  - Dla postaci gracza: Idle (`wait`) ↔ Chód ↔ Trucht, płynnie wg prędkości; chód i trucht dzielą jedną fazę kroku liczoną z przebytego dystansu (distance matching).
+  - Kroki (`sound.playStep`) odtwarzane dokładnie w momencie postawienia pięty (`consumeFootstep`).
+- **Sterowanie (`src/game/locomotion.ts`, `src/components/TopDown3DViewport.tsx`):**
+  - WASD / pełne wychylenie gałki = naturalny chód (~1.41 kafelka/s), Shift / Pad B / L3 / `BIEG` = trucht (~2.89 kafelka/s).
+  - Przyspieszanie, hamowanie i skręcanie wzorowane na `CharacterMovement` z UE5 (`stepCharacterVelocity`), obrót postaci w stronę ruchu ze stałą prędkością (`stepYawTowards`), lekki przechył w zakrętach także podczas chodu.
+- **Poprawki:** `activeVisualFx` trafia teraz do pętli gry (kopnięcie Melci przy `slap_glitch`); naprawiono typ animatora w prologu (`tsc` bez błędów).
+- **Testy:** 7 nowych testów (generator chodu, ruch i obrót postaci) — łącznie 76/76 zaliczonych.
+- Zaktualizowano prędkości w [`MECHANIKA_CECH_BOHATERA.txt`](MECHANIKA_CECH_BOHATERA.txt).
+
 ### 2026-12-04 — Swobodne obracanie kamery w trybie TPP
 - **Obrót kamery 360° (`src/components/TopDown3DViewport.tsx`):**
   - Dodano pełną orbitę kamery TPP (`camYaw` + `camPitch` w zakresie `8°–53°`) z obsługą wielodotyku na ekranie (przeciąganie palcem po scenie równolegle z joystickiem i przyciskiem `BIEG`), prawego drążka na padzie (`lookX` / `lookY`) oraz przeciągania myszą na PC.

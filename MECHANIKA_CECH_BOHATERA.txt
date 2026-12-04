@@ -94,7 +94,7 @@ Dostępne 3 gotowe archetypy (+ tryb własny):
 
   * DEBUFF: PRZYDZIAŁOWE NUGGETSY (aktywny na starcie gry)
     - Obniża prędkość chodzenia o 20% (mnożnik 0.8x).
-    - Ogranicza maksymalną prędkość sprintu (mnożnik 1.22x zamiast 1.62x).
+    - Ogranicza maksymalną prędkość sprintu (mnożnik 1.6x zamiast 2.05x).
     - Obniża bazowe HEP do 80%.
     - Powoduje okresowe skurcze ekranu co ~28 s.
     - Jak usunąć: tabletka Gastro-Fix z Neo-Vinted, wypicie Cyber-Mleka
@@ -181,13 +181,21 @@ Ochrona przed farmieniem XP:
 6. WPŁYW CECH NA RUCH (TPP), DIALOGI I RELACJE Z NPC
 --------------------------------------------------------------------------------
 
-  * PRĘDKOŚĆ CHODU I SPRINTU:
-    - Bazowa prędkość marszu: 2.2 kafelka/s.
-    - Lekkie wychylenie gałki: powolny chód (~0.84 – 1.43 kafelka/s).
-    - Sprint (Shift / Pad B / przycisk BIEG): 1.62x prędkości bazowej
-      (ok. 3.56 kafelka/s; z bonusem niskiego pingu <=25 ms ok. 3.78 kafelka/s).
-    - Z debuffem „Przydziałowe Nuggetsy”: marsz 0.8x (1.76 kafelka/s),
-      sprint ograniczony do 1.22x tej prędkości (ok. 2.15 kafelka/s).
+  * PRĘDKOŚĆ CHODU I SPRINTU (sterowanie w stylu UE5 Third Person):
+    - Bazowa prędkość ruchu (statystyka): 2.2 kafelka/s; marsz to 0.64x tej
+      wartości, czyli naturalny chód ok. 1.41 kafelka/s (WASD / pełne wychylenie
+      gałki) dopasowany do kadencji animacji chodu.
+    - Lekkie wychylenie gałki: powolny chód (~0.56 – 0.92 kafelka/s).
+    - Sprint (Shift / Pad B / L3 / przycisk BIEG): trucht 2.05x prędkości marszu
+      (ok. 2.89 kafelka/s; z bonusem niskiego pingu <=25 ms ok. 3.06 kafelka/s).
+    - Z debuffem „Przydziałowe Nuggetsy”: marsz 0.8x (ok. 1.13 kafelka/s),
+      sprint ograniczony do 1.6x tej prędkości (ok. 1.80 kafelka/s).
+    - Ruch jak CharacterMovement w UE5: przyspieszenie 7.5 kafelka/s²,
+      hamowanie 9 kafelka/s² (+ tarcie), obrót postaci w stronę ruchu ze stałą
+      prędkością ok. 515°/s w marszu i ok. 430°/s w truchcie.
+    - Animacja chodu/truchtu jest zsynchronizowana z przebytym dystansem
+      (stopa stojąca na ziemi się nie ślizga), a kroki są słyszalne dokładnie
+      w momencie postawienia pięty.
 
   * RELACJE I TON DIALOGÓW:
     - Wysokie wartości cech (np. CWANIASTWO >= 4, GADANE >= 4, SKRYPTY >= 4,

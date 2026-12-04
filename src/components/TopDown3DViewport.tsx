@@ -34,7 +34,10 @@ import {
   computeTppAutoFollowYaw,
   normalizeAngle,
   RUN_ANIM_SPEED_THRESHOLD,
-  stepLocomotionVelocity,
+  stepCharacterVelocity,
+  stepYawTowards,
+  TURN_RATE_JOG,
+  TURN_RATE_WALK,
 } from '../game/locomotion';
 import { BASE_MOVE_SPEED, getPlayerMoveSpeed } from '../game/rules';
 import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
@@ -113,6 +116,7 @@ export function TopDown3DViewport({
   flags,
   inputLocked,
   touchControlsEnabled = false,
+  activeVisualFx = null,
   onPlayerMoveSync,
   onInteract,
 }: TopDown3DViewportProps) {
@@ -140,10 +144,20 @@ export function TopDown3DViewport({
     stats,
     flags,
     inputLocked,
+    activeVisualFx,
     onPlayerMoveSync,
     onInteract,
   });
-  propsRef.current = { mapId, act, stats, flags, inputLocked, onPlayerMoveSync, onInteract };
+  propsRef.current = {
+    mapId,
+    act,
+    stats,
+    flags,
+    inputLocked,
+    activeVisualFx,
+    onPlayerMoveSync,
+    onInteract,
+  };
 
   const cameraModeRef = useRef<'tpp' | 'iso'>('tpp');
   cameraModeRef.current = cameraMode;
@@ -600,7 +614,7 @@ export function TopDown3DViewport({
         prevGpA = gp.a;
         prevGpCam = gp.x;
         prevGpR3 = gp.r3;
-        const damped = stepLocomotionVelocity(pl.vx, pl.vz, 0, 0, dt);
+        const damped = stepCharacterVelocity(pl.vx, pl.vz, 0, 0, 0, dt);
         pl.vx = damped.vx;
         pl.vz = damped.vz;
         pl.smoothedSpeed *= Math.exp(-14 * dt);
@@ -664,23 +678,30 @@ export function TopDown3DViewport({
           sprintHeld,
           Boolean(curFlags.nuggetsyDebuff)
         );
-        const targetVx = move.dx * targetSpeed;
-        const targetVz = move.dz * targetSpeed;
-
-        const nextVel = stepLocomotionVelocity(pl.vx, pl.vz, targetVx, targetVz, dt);
+        // UE5 CharacterMovement: accelerate along input, friction steers velocity into turns,
+        // constant braking on release.
+        const hasMoveInput = move.magnitude > 0.01;
+        const nextVel = stepCharacterVelocity(
+          pl.vx,
+          pl.vz,
+          hasMoveInput ? move.dx : 0,
+          hasMoveInput ? move.dz : 0,
+          targetSpeed,
+          dt
+        );
         pl.vx = nextVel.vx;
         pl.vz = nextVel.vz;
 
-        if (move.magnitude > 0.01) {
+        if (hasMoveInput) {
+          // Orient rotation to movement at a constant RotationRate (no exponential "swim" on turns).
           const targetYaw = Math.atan2(move.dx, move.dz);
           const yawDiff = normalizeAngle(targetYaw - pl.yaw);
-          const turnRate = targetSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 11.5 : 13.5;
-          pl.yaw = normalizeAngle(pl.yaw + yawDiff * (1 - Math.exp(-turnRate * dt)));
+          const isJogging = targetSpeed >= RUN_ANIM_SPEED_THRESHOLD;
+          pl.yaw = stepYawTowards(pl.yaw, targetYaw, isJogging ? TURN_RATE_JOG : TURN_RATE_WALK, dt);
 
-          const targetBank =
-            targetSpeed >= RUN_ANIM_SPEED_THRESHOLD
-              ? THREE.MathUtils.clamp(-yawDiff * 0.14, -0.085, 0.085)
-              : 0;
+          // Lean into turns (stronger while jogging), like the UE5 locomotion lean additive.
+          const leanLimit = isJogging ? 0.085 : 0.045;
+          const targetBank = THREE.MathUtils.clamp(-yawDiff * (isJogging ? 0.14 : 0.08), -leanLimit, leanLimit);
           pl.bankAngle += (targetBank - pl.bankAngle) * (1 - Math.exp(-10 * dt));
         } else {
           pl.bankAngle *= Math.exp(-10 * dt);
@@ -709,10 +730,13 @@ export function TopDown3DViewport({
           pl.smoothedSpeed += (actualSpeed - pl.smoothedSpeed) * (1 - Math.exp(-12 * dt));
           pl.walkDist += moved;
           pl.stepAccum += moved;
-          const stepStride = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 0.84 : 0.68;
-          if (pl.stepAccum > stepStride) {
-            pl.stepAccum = 0;
-            sound.playStep();
+          // Animation-driven footsteps (heel strikes) when the rig supports it, else by distance.
+          if (!playerRig.animator?.consumeFootstep) {
+            const stepStride = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 0.84 : 0.62;
+            if (pl.stepAccum > stepStride) {
+              pl.stepAccum = 0;
+              sound.playStep();
+            }
           }
 
           syncTimer += dt;
@@ -749,6 +773,9 @@ export function TopDown3DViewport({
       if (playerRig.isCustomGlb) {
         if (playerRig.animator) {
           playerRig.animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
+          if (playerRig.animator.consumeFootstep?.() && !locked) {
+            sound.playStep();
+          }
           playerRig.bodyPivot.position.y = 0;
         } else {
           playerRig.bodyPivot.position.y = effectivelyMoving
