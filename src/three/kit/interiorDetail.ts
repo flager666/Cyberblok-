@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { ActNumber, StoryFlags, TileMapDef } from '../../game/types';
+import { instantiateCustomGlb, type GlbTargetSlot } from '../customGlbRegistry';
+import type { TextureBank } from '../textures';
 import type { GeometryBatcher } from './batcher';
 import {
   addLightPools,
@@ -13,7 +15,6 @@ import {
 import { DECAL, type FloorStyle, type WallStyle } from './kitTextures';
 import {
   Placer,
-  apartmentDoor,
   cagedBulb,
   coatHooks,
   conduitRun,
@@ -71,6 +72,17 @@ interface Env {
   flags: StoryFlags;
   /** TPP-only fake light pools (ceiling fixtures without a real light) */
   tppPools: Array<{ x: number; z: number; r: number; color: number; k: number }>;
+  tex: TextureBank;
+  /** instances of the bundled asset models (public/models) placed by the dressing */
+  assets: Array<{ obj: THREE.Object3D; tpp: boolean }>;
+}
+
+interface WallHit {
+  p: Placer;
+  o: Placer;
+  x: number;
+  m: THREE.Matrix4;
+  tpp: boolean;
 }
 
 /** Finds the wall face on side (dx, dy) whose line is `face`, at world coordinate `along`. */
@@ -91,13 +103,57 @@ function wallAt(ctx: ShellContext, dx: number, dy: number, face: number, along: 
 }
 
 /** Placer on a wall plus the right solid/overlay batches for that wall's visibility. */
-function onWall(env: Env, dx: number, dy: number, face: number, along: number): { p: Placer; o: Placer; x: number } | null {
+function onWall(env: Env, dx: number, dy: number, face: number, along: number): WallHit | null {
   const hit = wallAt(env.ctx, dx, dy, face, along);
   if (!hit) return null;
   const m = edgeMatrix(hit.e, 0, 0, 0);
   const solid = hit.e.tpp ? env.ctx.tpp : env.ctx.both;
   const over = hit.e.tpp ? env.ctx.overTpp : env.ctx.overBoth;
-  return { p: new Placer(solid, m), o: new Placer(over, m), x: hit.lx };
+  return { p: new Placer(solid, m), o: new Placer(over, m), x: hit.lx, m, tpp: hit.e.tpp };
+}
+
+/**
+ * Sets an instance of a bundled asset model (public/models, the game's "3d" asset folder) into a
+ * wall. The kit never re-models objects that exist as assets: if the model is not loaded yet
+ * nothing is drawn (the world is rebuilt when the asset registry changes).
+ * `depth` squashes the model's depth so deep frame blocks sit flush; `front` is how far the
+ * front face stands out of the wall. Returns the placed half-width (0 when not available).
+ */
+function wallAsset(
+  env: Env,
+  w: WallHit,
+  slot: GlbTargetSlot,
+  x: number,
+  opts: { height: number; depth: number; front: number }
+): number {
+  const inst = instantiateCustomGlb(slot, env.tex, opts.height);
+  if (!inst) return 0;
+  const size = new THREE.Box3().setFromObject(inst.root).getSize(new THREE.Vector3());
+  const sz = size.z > 0.001 ? opts.depth / size.z : 1;
+  const local = new THREE.Matrix4().compose(
+    new THREE.Vector3(x, 0, opts.front - opts.depth / 2),
+    new THREE.Quaternion(),
+    new THREE.Vector3(1, 1, sz)
+  );
+  new THREE.Matrix4().multiplyMatrices(w.m, local).decompose(inst.root.position, inst.root.quaternion, inst.root.scale);
+  inst.root.userData.kitAsset = slot;
+  env.assets.push({ obj: inst.root, tpp: w.tpp });
+  return size.x / 2;
+}
+
+/** Iron flat door from the asset pack, plus the bits a Polish block adds around it. */
+function assetApartmentDoor(env: Env, w: WallHit, x: number, number: string, side: 1 | -1, numberMat?: THREE.Material): number {
+  const { k } = env;
+  const half = wallAsset(env, w, 'door', x, { height: 2.1, depth: 0.5, front: 0.24 }) || 0.5;
+  const bx = x + side * (half + 0.17);
+  // doorbell + number plate on the wall beside the frame
+  w.p.box(0.06, 0.08, 0.02, k.plasticBeige, bx, 1.35, 0.01);
+  w.p.cyl(0.014, 0.014, 0.012, k.plasticBlack, bx, 1.35, 0.024, Math.PI / 2);
+  if (numberMat && number) {
+    w.p.box(0.18, 0.1, 0.012, k.brass, bx, 1.62, 0.006);
+    w.p.plane(0.16, 0.08, numberMat, bx, 1.62, 0.0135);
+  }
+  return half;
 }
 
 function ceil(env: Env): Placer {
@@ -185,20 +241,17 @@ function dressCorridor(env: Env): void {
   const H = env.ctx.ceilingHeight;
   const hydrantLabel = signMaterial('HYDRANT', '#ffffff', '#9b1c1c', 0, 256, 64, 'bold 40px sans-serif');
   const num = (n: string) => signMaterial(n, '#d4b25a', '#1a1a1a', 0, 128, 64, 'bold 40px serif');
-  const leafWood = new THREE.MeshStandardMaterial({ color: 0x3e271a, roughness: 0.6, metalness: 0.05, envMapIntensity: 0.3 });
-  const leafBeige = new THREE.MeshStandardMaterial({ color: 0x6e6858, roughness: 0.55, metalness: 0.2, envMapIntensity: 0.3 });
-  const leafGrey = new THREE.MeshStandardMaterial({ color: 0x46505b, roughness: 0.45, metalness: 0.5, envMapIntensity: 0.3 });
 
   // South wall (TPP) — the side the ISO camera cuts away
   const hyd = onWall(env, 0, 1, 5, 1.75);
   if (hyd) hydrantCabinet(hyd.p, k, hyd.x, hydrantLabel);
-  const tag = onWall(env, 0, 1, 5, 2.55);
-  if (tag) tag.o.decal(DECAL.tagA, 0.75, 0.6, k.decal, tag.x, 0.85, 0.012, -0.05);
+  const tag = onWall(env, 0, 1, 5, 2.3);
+  if (tag) tag.o.decal(DECAL.tagA, 0.55, 0.45, k.decal, tag.x, 0.75, 0.012, -0.05);
   const d4e = onWall(env, 0, 1, 5, 3.55);
   if (d4e) {
-    apartmentDoor(d4e.p, k, d4e.x, '4E', leafWood, num('4E'));
+    const half = assetApartmentDoor(env, d4e, d4e.x, '4E', 1, num('4E'));
     doormat(d4e.p, k, d4e.x, k.mat);
-    switchPlate(d4e.p, k, d4e.x - 0.62, 1.1);
+    switchPlate(d4e.p, k, d4e.x - half - 0.14, 1.1);
   }
   const mb = onWall(env, 0, 1, 5, 5.25);
   if (mb) {
@@ -207,9 +260,9 @@ function dressCorridor(env: Env): void {
   }
   const d4f = onWall(env, 0, 1, 5, 7.0);
   if (d4f) {
-    apartmentDoor(d4f.p, k, d4f.x, '4F', leafBeige, num('4F'));
+    const half = assetApartmentDoor(env, d4f, d4f.x, '4F', -1, num('4F'));
     doormat(d4f.p, k, d4f.x, k.matGrey);
-    switchPlate(d4f.p, k, d4f.x + 0.62, 1.1);
+    switchPlate(d4f.p, k, d4f.x + half + 0.14, 1.1);
   }
   const nb = onWall(env, 0, 1, 5, 8.75);
   if (nb) noticeBoard(nb.p, k, nb.x, 1.5);
@@ -223,14 +276,14 @@ function dressCorridor(env: Env): void {
   // West end wall (TPP): chained evacuation door + exit sign
   const ev = onWall(env, -1, 0, 1, 3.5);
   if (ev) {
-    apartmentDoor(ev.p, k, ev.x, '', leafGrey);
-    ev.p.box(0.75, 0.05, 0.05, k.steel, ev.x, 1.0, 0.09); // push bar
-    ev.p.cable([[ev.x - 0.4, 1.05, 0.1], [ev.x - 0.1, 0.92, 0.13], [ev.x + 0.2, 0.95, 0.13], [ev.x + 0.45, 1.1, 0.1]], 0.012, k.steel, 12);
-    ev.p.box(0.07, 0.09, 0.04, k.brass, ev.x + 0.05, 0.9, 0.14);
+    const half = wallAsset(env, ev, 'door', ev.x, { height: 2.1, depth: 0.5, front: 0.24 }) || 0.5;
+    // chained shut: chain + padlock across the asset door's front
+    ev.p.cable([[ev.x - 0.42, 1.08, 0.12], [ev.x - 0.1, 0.94, 0.16], [ev.x + 0.2, 0.97, 0.16], [ev.x + 0.46, 1.12, 0.12]], 0.012, k.steel, 12);
+    ev.p.box(0.07, 0.09, 0.04, k.brass, ev.x + 0.05, 0.92, 0.17);
     const exitMat = signMaterial('WYJŚCIE EWAK.', '#ffffff', '#15803d', 1.4, 512, 128, 'bold 60px sans-serif');
-    ev.p.box(0.62, 0.2, 0.05, k.plasticWhite, ev.x, 2.3, 0.03);
-    ev.p.plane(0.58, 0.16, exitMat, ev.x, 2.3, 0.056);
-    ev.o.decal(DECAL.hazard, 0.3, 0.3, k.decal, ev.x + 0.7, 1.5, 0.012);
+    ev.p.box(0.62, 0.2, 0.05, k.plasticWhite, ev.x, 2.36, 0.03);
+    ev.p.plane(0.58, 0.16, exitMat, ev.x, 2.36, 0.056);
+    ev.o.decal(DECAL.hazard, 0.3, 0.3, k.decal, ev.x + half + 0.25, 1.5, 0.012);
   }
 
   // North wall (both views): doormats, switches and the 4A arrow near Fagatka's recess
@@ -442,6 +495,7 @@ export function buildInteriorKit(
   map: TileMapDef,
   act: ActNumber,
   flags: StoryFlags,
+  tex: TextureBank,
   isCutawayWall: (x: number, y: number) => boolean,
   skipWall: (x: number, y: number) => boolean
 ): { tppOnly: THREE.Object3D[] } | null {
@@ -455,7 +509,7 @@ export function buildInteriorKit(
     ceilingHeight: style.ceilingHeight,
     trimHex: style.trimHex,
   });
-  const env: Env = { ctx: shell.ctx, k: createKitMaterials(), act, flags, tppPools: [] };
+  const env: Env = { ctx: shell.ctx, k: createKitMaterials(), act, flags, tppPools: [], tex, assets: [] };
   switch (map.id) {
     case 'capsule':
       dressCapsule(env);
@@ -477,5 +531,10 @@ export function buildInteriorKit(
   addLightPools(root, shell.ctx.overBoth);
   const poolMat = getPoolMaterial();
   for (const p of env.tppPools) addPool(shell.ctx.overTpp as GeometryBatcher, poolMat, p.x, p.z, p.r, p.color, p.k);
-  return shell.finish(root);
+  const result = shell.finish(root);
+  for (const a of env.assets) {
+    root.add(a.obj);
+    if (a.tpp) result.tppOnly.push(a.obj);
+  }
+  return result;
 }

@@ -14,6 +14,7 @@ import { addStreetTppBackdrop, collectLightBeamMaterials } from './tppDetail';
 import { createKitFloorMaterial } from './kit/interiorShell';
 import { buildInteriorKit, getInteriorStyle } from './kit/interiorDetail';
 import { getRadialFalloff } from './kit/kitTextures';
+import { buildAlleyKit, buildStreetKit } from './kit/streetKit';
 
 export interface BuiltWorldScene {
   root: THREE.Group;
@@ -77,6 +78,7 @@ export function buildPhysicalWorld3D(
       bumpScale: 0.032,
       roughness: 1.0,
       metalness: 0.22,
+      envMapIntensity: 0.4,
     });
     const roadMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(map.cols + 36, map.rows + 36),
@@ -166,6 +168,7 @@ export function buildPhysicalWorld3D(
       color: 0x828ea3,
       roughness: 1.0,
       metalness: 0.26,
+      envMapIntensity: 0.4,
     });
     const alleyFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(map.cols + 22, map.rows + 22),
@@ -773,8 +776,9 @@ export function buildPhysicalWorld3D(
     });
 
     // 3. Cool blue/cyan street spill at the western Alley exit pointing back to the main street
+    // (kept ~1.1 m off the west wall: with the full-height TPP wall a closer light blows it out)
     const streetExitLight = new THREE.PointLight(0x38bdf8, 2.8, 6.8, 1.65);
-    streetExitLight.position.set(1.3, 1.95, 3.5);
+    streetExitLight.position.set(2.1, 2.1, 3.5);
     root.add(streetExitLight);
     flickerLights.push({
       light: streetExitLight,
@@ -784,8 +788,8 @@ export function buildPhysicalWorld3D(
     });
 
     // 4. Focused warm amber glow over the InPost-2026 (Skrytka 404) dark nook
-    const lockerLight = new THREE.PointLight(0xfbbf24, 2.3, 4.6, 1.8);
-    lockerLight.position.set(6.45, 1.6, 2.75);
+    const lockerLight = new THREE.PointLight(0xfbbf24, 1.7, 4.6, 1.8);
+    lockerLight.position.set(6.45, 1.6, 3.05);
     root.add(lockerLight);
 
     // 5. Flickering orange firelight from the smoldering SE corner burn barrel (Cyber-Koksownik)
@@ -1401,13 +1405,16 @@ export function buildPhysicalWorld3D(
   const tppOnly: THREE.Object3D[] = [];
   if (isStreet) {
     tppOnly.push(...addStreetTppBackdrop(root, map, tex, isSoftwareGl).tppOnly);
-  } else if (!isAlley) {
+    tppOnly.push(...buildStreetKit(root, map, isSoftwareGl).tppOnly);
+  } else if (isAlley) {
+    tppOnly.push(...buildAlleyKit(root, map).tppOnly);
+  } else {
     const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < map.cols && y < map.rows;
     const isInnerPillar = (x: number, y: number) =>
       isServerRoom && x > 0 && x < map.cols - 1 && y > 0 && y < map.rows - 1 && map.grid[y][x] === 1;
     const isCutawayWall = (x: number, y: number) =>
       inMap(x, y) && !isInnerPillar(x, y) && (y > lastMainFloorRow || x === 0);
-    const kit = buildInteriorKit(root, map, act, flags, isCutawayWall, isInnerPillar);
+    const kit = buildInteriorKit(root, map, act, flags, tex, isCutawayWall, isInnerPillar);
     if (kit) tppOnly.push(...kit.tppOnly);
   }
 

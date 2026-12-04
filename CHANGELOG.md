@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-04 — Lokacje: kit PBR, grading, Ulica i Zaułek od nowa
+- **Kit wnętrz (`src/three/kit/`):** proceduralne tekstury PBR (kolor, normal map, roughness) zamiast płaskich kolorów: lamperia z pasem olejnym (kapsuła, korytarz, piwnica), perforowane panele (serwerownia), blacha falista (szopa); podłogi: wykładzina, lastryko, beton, płytki techniczne, deski. Do tego cokoły, gzymsy, sufity na 2,6–2,7 m, paski AO przy podłodze, suficie i w narożnikach, kałuże światła pod lampami i atlas naklejek (zacieki, graffiti, ogłoszenia, ślady butów). Geometria jest scalana per materiał (`GeometryBatcher`), żeby nie mnożyć wywołań rysowania.
+- **Detale lokacji (`interiorDetail.ts`):** korytarz (skrzynki pocztowe, tablica ogłoszeń, hydrant, kaloryfer, domofony, korytka kablowe, wyjście ewakuacyjne zamknięte łańcuchem), piwnica (rury z zaworami, komórki lokatorskie, rozdzielnia, wodomierz), serwerownia (drabinki kablowe, klimatyzatory precyzyjne, butle gaśnicze), szopa (krokwie, tablica z narzędziami, opony, regał z farbami), kapsuła (domofon, wieszak, szafka na buty, lustro, półka, okno LED, lampki).
+- **Ulica (`streetKit.ts`):** fasada CyberBloku 4 z mozaikowym cokołem i płytami wielkiej płyty, wnęka wejścia z numerem i tablicą „ul. Pionierów Cyfrowych”, zakratowane okna parteru, chodnik z płyt, krawężnik, wpusty, sygnalizator; w TPP 5 pięter z oświetlonymi oknami, balkonami, klimatyzatorami, antenami i ceglanym szczytem. **Zaułek:** ceglane ściany i wyższe kondygnacje w TPP.
+- **Modele z assetów zamiast duplikatów:** drzwi mieszkań 4E/4F i drzwi ewakuacyjne w korytarzu to teraz instancje `door_iron.glb`, a latarnie po drugiej stronie Ulicy to `streetlamp.glb`; proceduralne odpowiedniki usunięto. Kit nie modeluje obiektów, które są w folderze assetów 3D.
+- **Grading (`gradingPass.ts`):** po OutputPass lekka krzywa S, chłodne cienie i ciepłe światła, winieta, ziarno filmowe; na desktopie aberracja chromatyczna na brzegach (na telefonie wyłączona).
+- **Odbicia otoczenia:** `scene.environmentIntensity` per lokacja (Ulica 0,5, Zaułek 0,55, wnętrza 0,85); wcześniej domyślne 1,0 robiło z mokrego asfaltu i ścian mleczną szarość (`material.envMapIntensity` jest przy `scene.environment` ignorowane).
+- **Kamera TPP (`src/three/cameraProximity.ts`):** rekwizyty, w które wjedzie kamera (słupki przejścia, NPC, automaty), są na ten czas chowane; wcześniej np. pasek LED przy wyjściu z Zaułka z 0,3 m zalewał cały kadr poświatą. Światło „wylotu na Ulicę” w Zaułku odsunięte od ściany, a lampa nad paczkomatem przygaszona.
+- **Testy:** 2 nowe — łącznie 85/85.
+
 ### 2026-12-04 — Jaśniejszy obraz
 - Domyślna ekspozycja 1,04 → 1,3; mocniejsze światło otoczenia, półkula i klucz we wszystkich lokacjach; rzadsza mgła (0,03–0,038 zamiast 0,042–0,052). Suwak jasności w ustawieniach działa jak wcześniej, jako mnożnik.
 

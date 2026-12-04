@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { instantiateCustomGlb } from './customGlbRegistry';
+import { getPavementSet } from './kit/kitTextures';
+import { surfaceMaterial } from './kit/streetKit';
 import type { TileMapDef } from '../game/types';
 import type { TextureBank } from './textures';
 
@@ -385,25 +388,22 @@ function buildFacadeBlock(spec: FacadeSpec, seed: number, tex: TextureBank): THR
   return g;
 }
 
-function buildStreetLamp(x: number, z: number, armDir: 1 | -1): THREE.Group {
-  const g = new THREE.Group();
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5, metalness: 0.7 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 8), poleMat);
-  pole.position.set(x, 1.8, z);
-  g.add(pole);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.9), poleMat);
-  arm.position.set(x, 3.55, z + armDir * 0.42);
-  g.add(arm);
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34, 0.06, 0.18),
-    new THREE.MeshBasicMaterial({ color: 0xbae6fd, toneMapped: false })
-  );
-  head.position.set(x, 3.5, z + armDir * 0.82);
-  g.add(head);
+/**
+ * Street lamp on the far sidewalk: the lamp itself is the bundled asset model (streetlamp.glb,
+ * arm along +X); only its light is added here. Nothing is drawn until the asset has loaded.
+ */
+function placeAssetStreetLamp(group: THREE.Group, tex: TextureBank, x: number, z: number, yaw: number): void {
+  const inst = instantiateCustomGlb('streetlamp', tex, 3.4);
+  if (!inst) return;
+  inst.root.position.set(x, 0.1, z);
+  inst.root.rotation.y = yaw;
+  group.add(inst.root);
+  // light under the lamp head (head sits ~0.45 m along the arm, ~0.9 of the height)
+  const hx = x + Math.cos(yaw) * 0.45;
+  const hz = z - Math.sin(yaw) * 0.45;
   const light = new THREE.PointLight(0x9fd8ff, 1.1, 6, 2);
-  light.position.set(x, 3.2, z + armDir * 0.82);
-  g.add(light);
-  return g;
+  light.position.set(hx, 2.85, hz);
+  group.add(light);
 }
 
 export function addStreetTppBackdrop(
@@ -455,13 +455,14 @@ export function addStreetTppBackdrop(
   // Far sidewalk, curb and a row of street lamps on the far side of the road
   const sidewalk = new THREE.Mesh(
     new THREE.BoxGeometry(map.cols + 14, 0.1, 2.2),
-    new THREE.MeshStandardMaterial({ map: tex.concreteFloor, color: 0x6b7686, roughness: 0.6, metalness: 0.15 })
+    surfaceMaterial(getPavementSet(), map.cols + 14, 2.2, { color: 0x8a8a8a })
   );
+  sidewalk.userData.keepStandardPBR = true;
   sidewalk.position.set(map.cols / 2, 0.05, southZ - 1.1);
   sidewalk.receiveShadow = !isSoftwareGl;
   group.add(sidewalk);
   for (let lx = -3; lx <= map.cols + 4; lx += 6) {
-    group.add(buildStreetLamp(lx, southZ - 1.9, -1));
+    placeAssetStreetLamp(group, tex, lx, southZ - 1.9, Math.PI / 2);
   }
 
   root.add(group);

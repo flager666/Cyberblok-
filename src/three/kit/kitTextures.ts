@@ -889,8 +889,8 @@ export function getCeilingSet(): PbrSet {
 // ---------------------------------------------------------------------------------------------
 
 /** Wielka płyta (large-panel prefab) facade: 6 m wide × 3 m storey, window + spandrel panels. */
-export function getPrefabFacadeSet(): PbrSet & { emissiveMap: THREE.CanvasTexture } {
-  return cached('prefab', () => {
+export function getPrefabFacadeSet(withWindows = true): PbrSet & { emissiveMap: THREE.CanvasTexture } {
+  return cached(`prefab_${withWindows}`, () => {
     const W = 1024;
     const H = 512;
     const r = mulberry32(1975);
@@ -925,6 +925,21 @@ export function getPrefabFacadeSet(): PbrSet & { emissiveMap: THREE.CanvasTextur
       hg.fillStyle = '#303030';
       hg.fillRect(px, 0, 5, H);
       hg.fillRect(0, 0, W, 5);
+      if (!withWindows) {
+        // blank spandrel panel: horizontal joint at mid-height + rust from the anchors
+        g.fillStyle = '#2a2a28';
+        g.fillRect(px, H / 2, panelW, 4);
+        hg.fillStyle = '#303030';
+        hg.fillRect(px, H / 2, panelW, 4);
+        for (const ax of [px + 30, px + panelW - 30]) {
+          const gr = g.createLinearGradient(0, H / 2, 0, H / 2 + 120);
+          gr.addColorStop(0, 'rgba(110,52,20,0.5)');
+          gr.addColorStop(1, 'rgba(110,52,20,0)');
+          g.fillStyle = gr;
+          g.fillRect(ax, H / 2 + 4, 4, 120);
+        }
+        continue;
+      }
       // window opening (1.8 m × 1.5 m) at sill 0.9 m
       const ww = panelW * 0.6;
       const wh = H * 0.5;

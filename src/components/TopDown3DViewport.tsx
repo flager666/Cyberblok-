@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {
+  collectCameraProximityTargets,
+  updateCameraProximity,
+  type CameraProximityTarget,
+} from '../three/cameraProximity';
 import { createGradingPass } from '../three/kit/gradingPass';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -291,6 +296,7 @@ export function TopDown3DViewport({
 
     // Room builder state (rebuilds room geometry cleanly on map, flag, or custom GLB changes without resetting WebGL)
     let builtWorld: BuiltWorldScene | null = null;
+    let cameraProximityTargets: CameraProximityTarget[] = [];
     let builtSig = '';
     let visibleObjs: MapInteractable[] = [];
 
@@ -317,6 +323,9 @@ export function TopDown3DViewport({
       );
       scene.add(builtWorld.root);
       builtSig = sig;
+      cameraProximityTargets = collectCameraProximityTargets(
+        Array.from(builtWorld.propsById.values(), (p) => p.group)
+      );
 
       // Update deep neo-noir exponential fog color & density per room
       const bgHex =
@@ -349,6 +358,11 @@ export function TopDown3DViewport({
                 ? 0.038
                 : 0.03;
       }
+      // With scene.environment set, three.js uses scene.environmentIntensity for every material
+      // without its own envMap (material.envMapIntensity is ignored). At 1.0 the white
+      // RoomEnvironment washes wet asphalt and painted walls out to a milky grey outdoors.
+      scene.environmentIntensity =
+        curMapId === 'street' ? 0.5 : curMapId === 'alley' ? 0.55 : 0.85;
 
       // Rebuild Fagatka rig when jacket, bleeding status, or custom Google Drive GLB changes
       const curBleeding = curAct === 5 || Boolean(curFlags.bossDefeated);
@@ -1116,6 +1130,8 @@ export function TopDown3DViewport({
         for (const o of builtWorld.tppOnly) o.visible = isTpp;
         for (const b of builtWorld.lightBeams) b.material.opacity = b.baseOpacity * (isTpp ? 0.22 : 1);
       }
+      // hide props the chase camera has clipped into (passage posts, NPCs, machines)
+      updateCameraProximity(cameraProximityTargets, camera.position, isTpp);
 
       if (!contextLost && !document.hidden) {
         if (isSoftwareGl) {

@@ -141,33 +141,6 @@ export function worldFrame(x: number, y: number, z: number, yaw = 0): THREE.Matr
 // Wall-mounted builders (local frame: x along wall, y up, z out of the wall into the room)
 // =============================================================================================
 
-/** Flat apartment door with frame, number plate, peephole, handle and a doormat. */
-export function apartmentDoor(p: Placer, k: KitMats, x: number, number: string, leaf: THREE.Material, numberMat?: THREE.Material): void {
-  const w = 0.9;
-  const h = 2.05;
-  // frame
-  p.box(0.07, h + 0.07, 0.07, k.paintedSteel, x - w / 2 - 0.035, (h + 0.07) / 2, 0.03);
-  p.box(0.07, h + 0.07, 0.07, k.paintedSteel, x + w / 2 + 0.035, (h + 0.07) / 2, 0.03);
-  p.box(w + 0.14, 0.07, 0.07, k.paintedSteel, x, h + 0.035, 0.03);
-  // leaf with two inset panels
-  p.box(w, h, 0.045, leaf, x, h / 2, 0.022);
-  p.box(w - 0.22, 0.75, 0.012, leaf, x, 1.45, 0.05);
-  p.box(w - 0.22, 0.75, 0.012, leaf, x, 0.55, 0.05);
-  // handle + escutcheon + lock
-  p.box(0.04, 0.2, 0.012, k.steel, x + w / 2 - 0.1, 1.0, 0.05);
-  p.box(0.13, 0.025, 0.025, k.steel, x + w / 2 - 0.15, 1.02, 0.07);
-  p.cyl(0.012, 0.012, 0.012, k.brass, x + w / 2 - 0.1, 1.15, 0.052, Math.PI / 2);
-  // peephole
-  p.cyl(0.012, 0.012, 0.02, k.brass, x, 1.6, 0.05, Math.PI / 2);
-  // number plate
-  if (numberMat) p.plane(0.16, 0.08, numberMat, x, 1.78, 0.05);
-  // kick plate
-  p.box(w - 0.04, 0.18, 0.008, k.steel, x, 0.1, 0.048);
-  // doorbell on the wall
-  p.box(0.06, 0.08, 0.02, k.plasticBeige, x + w / 2 + 0.18, 1.35, 0.01);
-  p.cyl(0.014, 0.014, 0.012, k.plasticBlack, x + w / 2 + 0.18, 1.35, 0.024, Math.PI / 2);
-}
-
 /** Doormat lying on the floor in front of a wall position. */
 export function doormat(p: Placer, k: KitMats, x: number, mat?: THREE.Material): void {
   p.box(0.78, 0.012, 0.5, mat ?? k.mat, x, 0.006, 0.32, 0, ((x * 7.31) % 0.08) - 0.04, 0);
