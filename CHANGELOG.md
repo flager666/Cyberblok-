@@ -6,6 +6,9 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-06 — Model Jasnowidza z Dysku
+- **Nowy model:** `public/models/jasnowidz.glb` (z Dysku Google, folder „3d”, plik „danekjasnowidz.glb”) podpięty pod slot podglądu `showcase`: stoi na podeście obok Fagatki w każdej lokacji i gra swój klip bezczynności w pętli. Slot można przepiąć w oknie modeli z Dysku.
+
 ### 2026-12-04 — Naturalny chód Fagatki
 - **Chód z motion capture (`src/three/proceduralGait.ts`, `customGlbRegistry.ts`):** zamiast proceduralnego cyklu z IK (stale ugięte kolana, sztywny tułów, ręce jak wahadło) gra odtwarza własny klip `walk` z `fagatka.glb`. Klip jest mierzony przy wczytaniu (długość kroku z ruchu biodra, 2 cykle w klipie, faza lewej stopy) i sterowany wspólną fazą z prędkością ruchu, więc stopy nie ślizgają się po podłodze, a przejście chód ↔ jog jest zsynchronizowane krokami. Proceduralny chód zostaje jako zapas dla modeli bez klipu chodu.
 - **Tempo:** pełne wychylenie / WASD to 1,28 pola/s (ok. 134 kroki/min) zamiast 1,41 (145 kroków/min, wyglądało na pośpiech); prędkość joggingu bez zmian (~2,9 pola/s). Jog nie jest już domieszywany do chodu przy normalnej prędkości.

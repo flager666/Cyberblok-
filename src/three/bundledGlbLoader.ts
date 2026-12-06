@@ -200,6 +200,20 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   {
+    // Jasnowidz (Dysk Google / 3d): rigged humanoid with a single idle clip, shown on the room's
+    // preview pedestal next to Fagatka (the 'showcase' slot can be re-pointed from the Drive modal).
+    slot: 'showcase',
+    url: './models/jasnowidz.glb',
+    fileName: 'jasnowidz.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'loop',
+    },
+  },
+  {
     slot: 'cyber_goat',
     url: './models/cyber_goat.glb',
     fileName: 'cyber_goat.glb',
