@@ -12,6 +12,7 @@ import {
   computeSkillModifiers,
   evaluatePassiveChecks,
   getDifficultyLabel,
+  isChoiceVisible,
   isJulkizacjaActive,
   resolveSkillCheck,
 } from '../game/rules';
@@ -98,11 +99,7 @@ export function DialogueBox({
 
   const visibleChoices = useMemo(() => {
     if (!node.choices) return [];
-    return node.choices.filter(
-      (ch) =>
-        !(ch.hideIfFlag && flags[ch.hideIfFlag]) &&
-        (!ch.showIfFlag || Boolean(flags[ch.showIfFlag]))
-    );
+    return node.choices.filter((ch) => isChoiceVisible(ch, flags));
   }, [node.choices, flags]);
 
   const passiveVoices = useMemo(() => evaluatePassiveChecks(node, stats), [node, stats]);

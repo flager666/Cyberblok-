@@ -3,7 +3,14 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
-import { buildProceduralGaitSet, type ProceduralGaitSet } from './proceduralGait';
+import {
+  bakePoseClip,
+  buildProceduralGaitSet,
+  composeUpperBodyClip,
+  resolveHumanoidRig,
+  type ProceduralGaitSet,
+  type SeatedPoseId,
+} from './proceduralGait';
 import type { TextureBank } from './textures';
 
 export type GlbTargetSlot =
@@ -226,6 +233,8 @@ export interface CustomGlbOptions {
   baseClip?: string;
   /** Randomly triggered idle breakers played over the base loop (`loop` animation mode only). */
   ambientGestures?: AmbientGestureOptions;
+  /** Seated loops baked from the rig at registration (`sit_cross`, `sit_trance`). */
+  proceduralPoses?: SeatedPoseId[];
 }
 
 export interface CustomGlbSlotSummary {
@@ -922,7 +931,17 @@ export async function registerCustomGlbFromBuffer(
   template.name = `CustomGLB_Template_${slot}`;
   template.add(gltf.scene);
 
-  const anims = gltf.animations ?? [];
+  let anims = gltf.animations ?? [];
+
+  if (options.proceduralPoses?.length) {
+    const rig = resolveHumanoidRig(template);
+    if (rig) {
+      const baked = options.proceduralPoses.map((pose) => bakePoseClip(template, rig, pose).clip);
+      anims = [...anims.filter((c) => !options.proceduralPoses!.includes(c.name as SeatedPoseId)), ...baked];
+    } else {
+      console.warn(`[customGlbRegistry] Seated poses skipped for „${fileName}”: no humanoid rig`);
+    }
+  }
 
   const wantsGait = options.proceduralGait ?? slot === 'player';
   let gait: ProceduralGaitSet | null = null;
@@ -1109,6 +1128,41 @@ export function graftAnimationClipBetweenSlots(
   return true;
 }
 
+/**
+ * Adds seated versions of gestures already on a slot (`look_around` -> `sit_look_around`): the
+ * gesture drives the torso and arms while the pelvis and legs stay in `basePose`. Returns the
+ * names of the clips that were created (gestures missing on the slot are skipped).
+ */
+export function addSeatedGestureComposites(
+  slot: GlbTargetSlot,
+  basePose: string,
+  gestures: readonly string[],
+  prefix = 'sit_'
+): string[] {
+  const entry = slotEntries.get(slot);
+  if (!entry) return [];
+  const base = entry.animations.find((c) => c.name === basePose);
+  const rig = base ? resolveHumanoidRig(entry.template) : null;
+  if (!base || !rig) return [];
+  const created: string[] = [];
+  for (const name of gestures) {
+    const composedName = `${prefix}${name}`;
+    if (entry.animations.some((c) => c.name === composedName)) {
+      created.push(composedName);
+      continue;
+    }
+    const gesture = entry.animations.find((c) => c.name === name);
+    if (!gesture) continue;
+    entry.animations = [...entry.animations, composeUpperBodyClip(gesture, base, rig, composedName)];
+    created.push(composedName);
+  }
+  entry.hasAnimations = entry.animations.length > 0;
+  entry.animationCount = entry.animations.length;
+  entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+  bumpVersion();
+  return created;
+}
+
 export function updateCustomGlbOptions(
   slot: GlbTargetSlot,
   patch: Partial<CustomGlbOptions>
@@ -1163,10 +1217,18 @@ export interface InstantiatedGlb {
  * optionally applies CyberBlok's neo-noir cel-shading, strips horizontal root motion (In-Place),
  * and sets up smart Idle/Walk animation control.
  */
+export interface CustomGlbInstanceOverrides {
+  /** Clip looped as the resting animation for this instance only. */
+  baseClip?: string;
+  /** Idle breakers for this instance; `null` disables the slot's gestures. */
+  ambientGestures?: AmbientGestureOptions | null;
+}
+
 export function instantiateCustomGlb(
   slot: GlbTargetSlot,
   tex: TextureBank,
-  overrideTargetHeight?: number
+  overrideTargetHeight?: number,
+  overrides: CustomGlbInstanceOverrides = {}
 ): InstantiatedGlb | null {
   const entry = slotEntries.get(slot);
   if (!entry) return null;
@@ -1245,7 +1307,13 @@ export function instantiateCustomGlb(
     entry.animationMode,
     entry.gait,
     scaleFactor,
-    { baseClip: entry.baseClip, ambientGestures: entry.ambientGestures }
+    {
+      baseClip: overrides.baseClip ?? entry.baseClip,
+      ambientGestures:
+        overrides.ambientGestures === null
+          ? undefined
+          : overrides.ambientGestures ?? entry.ambientGestures,
+    }
   );
 
   const finalWidth = Math.max(rawSize.x * scaleFactor, rawSize.z * scaleFactor, 0.5);

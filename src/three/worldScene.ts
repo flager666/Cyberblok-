@@ -329,8 +329,9 @@ export function buildPhysicalWorld3D(
       break;
     }
   }
+  // A south wall pierced by two doorways (Basement: stairs + Danek's den) is still a wall row.
   for (let y = map.rows - 1; y >= 0; y--) {
-    if (map.grid[y].filter((c) => c !== 1).length > 1) {
+    if (map.grid[y].filter((c) => c !== 1).length > 2) {
       lastMainFloorRow = y;
       break;
     }
@@ -1097,7 +1098,9 @@ export function buildPhysicalWorld3D(
                   : 0x38bdf8
                 : map.id === 'basement'
                   ? 0xffb86c
-                  : 0x5eead4;
+                  : map.id === 'danek_den'
+                    ? 0xc084fc
+                    : 0x5eead4;
         const dimFactor = isSteadyRedAct5 && flags.sharedLastCig ? 0.48 : 1.0;
 
         if (isServerRoom) {

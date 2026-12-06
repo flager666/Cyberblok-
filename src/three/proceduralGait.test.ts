@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
   bakeGaitClip,
+  bakePoseClip,
   buildProceduralGaitSet,
+  composeUpperBodyClip,
   resolveHumanoidRig,
   UE5_JOG_PROFILE,
   UE5_WALK_PROFILE,
@@ -218,4 +220,104 @@ test('proceduralGait: an authored walk with root motion is measured and preferre
   // The rig is back in its rest pose after measuring.
   const again = buildProceduralGaitSet(root)!;
   assert.ok(Math.abs(again.walk.strideLength - baked.walk.strideLength) < 1e-9);
+});
+
+function samplePose(
+  root: THREE.Object3D,
+  clip: THREE.AnimationClip,
+  names: string[],
+  bones: Map<string, THREE.Bone>,
+  time = 0
+): Record<string, THREE.Vector3> {
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(clip);
+  action.play();
+  action.time = time;
+  mixer.update(0);
+  root.updateMatrixWorld(true);
+  const out: Record<string, THREE.Vector3> = {};
+  for (const n of names) out[n] = bones.get(n)!.getWorldPosition(new THREE.Vector3());
+  mixer.stopAllAction();
+  mixer.uncacheRoot(root);
+  return out;
+}
+
+for (const pose of ['sit_cross', 'sit_trance'] as const) {
+  test(`proceduralGait: ${pose} sits cross-legged on the ground`, () => {
+    const { root, bones } = buildRig();
+    const rig = resolveHumanoidRig(root)!;
+    const info = bakePoseClip(root, rig, pose);
+    assert.equal(info.clip.name, pose);
+    const p = samplePose(
+      root,
+      info.clip,
+      ['Hip', 'L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Foot', 'R_Foot', 'Head', 'L_Hand', 'R_Hand'],
+      bones
+    );
+    const L = info.legLength;
+    // Pelvis low: the hip joints sit ~0.22 leg lengths above the ground (standing: ~1 leg length).
+    const hipH = (p.L_Thigh.y + p.R_Thigh.y) / 2 - info.groundHeight;
+    assert.ok(hipH > 0.12 * L && hipH < 0.35 * L, `hip height ${hipH / L} L`);
+    // Ankles near the ground, in front of the pelvis, crossed: each under the opposite knee.
+    for (const side of ['L', 'R'] as const) {
+      const other = side === 'L' ? 'R' : 'L';
+      const foot = p[`${side}_Foot`];
+      const ownKnee = p[`${side}_Calf`];
+      const otherKnee = p[`${other}_Calf`];
+      assert.ok(foot.y - info.groundHeight < 0.2 * L, `${side} ankle too high`);
+      assert.ok(foot.z > p.Hip.z + 0.2 * L, `${side} ankle not in front`);
+      assert.ok(Math.sign(foot.x) !== Math.sign(ownKnee.x), `${side} foot not crossed`);
+      assert.ok(Math.abs(foot.x - otherKnee.x) < Math.abs(foot.x - ownKnee.x), `${side} foot not under the other knee`);
+      // Knees out to the side and above the ankles.
+      assert.ok(Math.abs(ownKnee.x) > 0.3 * L, `${side} knee not out`);
+      assert.ok(ownKnee.y > foot.y, `${side} knee below ankle`);
+      // Legs are bent, never over-extended.
+      const thigh = p[`${side}_Thigh`];
+      assert.ok(thigh.distanceTo(foot) < 0.9 * (thigh.distanceTo(ownKnee) + ownKnee.distanceTo(foot)));
+    }
+    // Upright torso, head above the pelvis; trance hangs the head and drops the hands into the lap.
+    assert.ok(p.Head.y > p.Hip.y + 0.3 * L);
+    if (pose === 'sit_trance') {
+      assert.ok(Math.abs(p.L_Hand.x - p.R_Hand.x) < 0.5 * L, 'trance hands not in lap');
+    }
+    // Seamless loop.
+    for (const track of info.clip.tracks) {
+      const size = track.getValueSize();
+      const n = track.values.length;
+      for (let k = 0; k < size; k++) {
+        assert.ok(Math.abs(track.values[k] - track.values[n - size + k]) < 1e-6, `${track.name} seam`);
+      }
+    }
+  });
+}
+
+test('proceduralGait: composeUpperBodyClip keeps the seat and takes the torso from the gesture', () => {
+  const { root, bones } = buildRig();
+  const rig = resolveHumanoidRig(root)!;
+  const seat = bakePoseClip(root, rig, 'sit_cross').clip;
+  const walk = bakeGaitClip(root, rig, UE5_WALK_PROFILE).clip;
+  const composed = composeUpperBodyClip(walk, seat, rig, 'sit_walk');
+  assert.equal(composed.name, 'sit_walk');
+  assert.ok(Math.abs(composed.duration - walk.duration) < 1e-9);
+
+  const names = ['L_Foot', 'R_Foot', 'L_Calf', 'Hip', 'L_Hand', 'Head'];
+  const seated = samplePose(root, seat, names, bones);
+  const gesture = samplePose(root, walk, names, bones, walk.duration * 0.3);
+  const mixed = samplePose(root, composed, names, bones, walk.duration * 0.3);
+  // Legs and pelvis stay seated for the whole gesture.
+  for (const n of ['L_Foot', 'R_Foot', 'L_Calf', 'Hip']) {
+    assert.ok(mixed[n].distanceTo(seated[n]) < 1e-3, `${n} left the seat`);
+  }
+  // Spine, arms and head play the gesture's own tracks; the hands really move with it.
+  for (const name of ['Waist', 'Spine02', 'L_Upperarm', 'R_Forearm', 'Head']) {
+    const src = walk.tracks.find((t) => t.name === `${name}.quaternion`)!;
+    const dst = composed.tracks.find((t) => t.name === `${name}.quaternion`)!;
+    assert.deepEqual(Array.from(dst.values), Array.from(src.values), `${name} not from gesture`);
+  }
+  const later = samplePose(root, composed, names, bones, walk.duration * 0.8);
+  assert.ok(later.L_Hand.distanceTo(mixed.L_Hand) > 0.01, 'hand frozen');
+  assert.ok(gesture.L_Hand.y > 0);
+  // No gesture position/scale tracks leak in (root motion would lift the seated body).
+  const hipTracks = composed.tracks.filter((t) => t.name.endsWith('.position'));
+  assert.deepEqual(hipTracks.map((t) => t.name), ['Hip.position']);
 });

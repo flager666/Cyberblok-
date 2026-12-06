@@ -1,4 +1,5 @@
 import {
+  addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
   registerCustomGlbFromBuffer,
@@ -17,6 +18,8 @@ export interface BundledGlbAsset {
    * retargeting beyond dropping the source's rest-pose offsets (see `retargetClipTracks`).
    */
   graftClips?: ReadonlyArray<{ from: GlbTargetSlot; clips: readonly string[] }>;
+  /** Gestures re-composed over a seated base loop after grafting (`look_around` -> `sit_look_around`). */
+  seatedGestures?: { basePose: string; clips: readonly string[] };
 }
 
 /**
@@ -206,7 +209,7 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   {
-    // Danek Jasnowidz (Dysk Google / 3d): stands on the Street pavement in front of CyberBlok 4.
+    // Danek Jasnowidz (Dysk Google / 3d): sits cross-legged on the mattress in his den (Level -2).
     // The file ships a single stiff clip (`wait.001`: head moves 0.1 deg, fingers 0 deg), so the
     // whole performance is grafted from Kondzio and Fagatka. Must stay AFTER both of them: loading
     // is sequential and the graft needs the source slots registered.
@@ -219,12 +222,14 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'loop',
-      // Not the model's own `wait.001`, which the idle-name heuristic would otherwise pick.
-      baseClip: 'idle',
+      // Baked from the rig: tailor sitting and the slumped trance of the vision stages. Not the
+      // model's own `wait.001`, which the idle-name heuristic would otherwise pick.
+      proceduralPoses: ['sit_cross', 'sit_trance'],
+      baseClip: 'sit_cross',
       ambientGestures: {
-        clips: ['look_around', 'fold_arms', 'agree', 'greet_03'],
-        minDelaySec: 14,
-        maxDelaySec: 26,
+        clips: ['sit_look_around', 'sit_fold_arms', 'sit_agree', 'sit_frustrated_02'],
+        minDelaySec: 12,
+        maxDelaySec: 22,
       },
       // No procedural gait: the grafted mocap `walk`/`run` beat a baked IK cycle, and baking two
       // cycles at startup would be pure cost for a character that stands still.
@@ -236,6 +241,10 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       },
       { from: 'player', clips: ['greet_03', 'walk'] },
     ],
+    seatedGestures: {
+      basePose: 'sit_cross',
+      clips: ['look_around', 'fold_arms', 'agree', 'frustrated_02', 'clap'],
+    },
   },
   {
     slot: 'cyber_goat',
@@ -316,6 +325,9 @@ export function preloadBundledGlbModels(): Promise<void> {
               new RegExp(`^${clipName}$`)
             );
           }
+        }
+        if (asset.seatedGestures) {
+          addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);
         }
       } catch (err) {
         console.warn(`[bundledGlbLoader] Failed to load ${asset.url}:`, err);

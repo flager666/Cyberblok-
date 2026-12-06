@@ -11,7 +11,15 @@ export type ShellState =
 
 export type ActNumber = 1 | 2 | 3 | 4 | 5;
 
-export type MapId = 'capsule' | 'corridor' | 'basement' | 'server_room' | 'street' | 'alley' | 'shed';
+export type MapId =
+  | 'capsule'
+  | 'corridor'
+  | 'basement'
+  | 'server_room'
+  | 'street'
+  | 'alley'
+  | 'shed'
+  | 'danek_den';
 
 export type ActiveModal =
   | null
@@ -66,6 +74,25 @@ export type ShedDoorMethod = 'locked' | 'tech' | 'forced';
 export type GoatState = 'locked' | 'hacked' | 'calmed' | 'forced';
 export type GpuOutcome = 'none' | 'mounted' | 'sold' | 'gifted_flager';
 export type RedPixelOutcome = 'none' | 'patched_dns' | 'soldered_clean' | 'hijacked_ads' | 'taped_over';
+/**
+ * „Minority Control” (Danek Jasnowidz): three cycles, one per act. Per cycle: `gather` the three
+ * ingredients, `vision` (trance, target named), `target` (target removed, report back), then
+ * `rest` until the next act opens the next commission.
+ */
+export type DanekStage =
+  | 'unmet'
+  | 'c1_gather'
+  | 'c1_vision'
+  | 'c1_target'
+  | 'c1_rest'
+  | 'c2_gather'
+  | 'c2_vision'
+  | 'c2_target'
+  | 'c2_rest'
+  | 'c3_gather'
+  | 'c3_vision'
+  | 'c3_target'
+  | 'complete';
 
 export interface StoryFlags {
   nuggetsyDebuff: boolean;
@@ -168,6 +195,22 @@ export interface StoryFlags {
   redPixelHijackFailed: boolean;
   redPixelOutcome: RedPixelOutcome;
   redPixelCompleted: boolean;
+
+  // Side Quest (Akt I–III): „Minority Control: Najlepszy Temat na Mieście” (Danek Jasnowidz)
+  danekStage: DanekStage;
+  /** ingredients of the CURRENT cycle (reset when a new cycle starts) */
+  danekIng1: boolean;
+  danekIng2: boolean;
+  danekIng3: boolean;
+  /** Mapa Anomalii: caches revealed after cycle 1 / 2 / 3 */
+  danekMapUnlocked: boolean;
+  danekMapAlley: boolean;
+  danekMapFinal: boolean;
+  danekCache1: boolean;
+  danekCache2: boolean;
+  danekCache3: boolean;
+  danekCache4: boolean;
+  danekCache5: boolean;
 }
 
 export type StatKey = keyof PlayerStats;
@@ -232,7 +275,7 @@ export interface DialogueEffect {
   flags?: Partial<StoryFlags>;
   xp?: number;
   addItem?: Omit<InventoryItem, 'quantity'>;
-  removeItem?: string;
+  removeItem?: string | string[];
   addJournal?: JournalEntry;
   toast?: string;
   setAct?: ActNumber;
@@ -278,6 +321,8 @@ export interface DialogueChoice {
   flagReq?: keyof StoryFlags;
   flagReqValue?: string | boolean;
   showIfFlag?: keyof StoryFlags;
+  /** With `showIfFlag`: show only while the flag equals this value (e.g. a quest stage). */
+  showIfFlagValue?: string | boolean;
   hideIfFlag?: keyof StoryFlags;
   skillCheck?: SkillCheckDef;
   nextNodeId?: string;
@@ -414,6 +459,10 @@ export interface MapInteractable {
     | 'inpost_locker'
     | 'rysiek_stall'
     | 'jasnowidz'
+    | 'apocalypse_board'
+    | 'crt_stack'
+    | 'danek_jar'
+    | 'anomaly_cache'
     | 'alley_passage';
   solid: boolean;
   minAct?: ActNumber;

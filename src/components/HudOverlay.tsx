@@ -67,7 +67,9 @@ export function HudOverlay({
         ? 'Level 0 · Zaułek'
         : state.mapId === 'shed'
           ? 'Level 0 · Szopa'
-          : state.mapId === 'server_room' || state.mapId === 'basement'
+          : state.mapId === 'server_room' ||
+              state.mapId === 'basement' ||
+              state.mapId === 'danek_den'
             ? 'Level -2'
             : 'Level -1';
 

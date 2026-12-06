@@ -55,6 +55,7 @@ import {
   getXpRank,
   grantXp,
   hasNegativeStatus,
+  isChoiceVisible,
   isJulkizacjaActive,
   migrateSavedState,
   resolveEnding,
@@ -64,9 +65,10 @@ import {
   spendSkillPoint,
   tradeDdr4ForPotato,
 } from './rules';
+import { DANEK_CACHE_DIALOGUES, getDanekDenDialogue } from './danekQuest';
 import { MAPS } from './maps';
 import { DIALOGUES } from './script';
-import type { DialogueNode, SkillCheckDef } from './types';
+import type { DialogueNode, GameState, SkillCheckDef } from './types';
 
 test('initial state spawns cleanly with nuggetsy debuff and Act 1', () => {
   const state = createInitialState(true);
@@ -1721,4 +1723,140 @@ test('Act II fixes: Fifi check failure has its own beat, Paulina proof boosts th
       if (c.skillCheck) assert.ok(c.skillCheck.difficulty >= 8, `${c.skillCheck.id} < 8`);
     }
   }
+});
+
+test('Minority Control: Danek quest runs three cycles through dialogue effects', () => {
+  const D = DIALOGUES as Record<string, DialogueNode>;
+
+  // Old saves get the quest in its starting state.
+  const migrated = migrateSavedState({
+    act: 1,
+    mapId: 'corridor',
+    stats: { lutownica: 3, skrypty: 3, antyJulek: 3, ping: 20, kredyty: 50, autonomia: 1 },
+    flags: { tookJacket: true },
+  });
+  assert.ok(migrated);
+  assert.equal(migrated.flags.danekStage, 'unmet');
+  assert.equal(migrated.flags.danekMapUnlocked, false);
+  assert.equal(getDanekDenDialogue(migrated.flags, 1), 'danek_intro_1');
+
+  let state: GameState = { ...createInitialState(true), act: 1, mapId: 'danek_den' };
+  const choose = (nodeId: string, choiceId: string) => {
+    const choice = D[nodeId].choices!.find((c) => c.id === choiceId);
+    assert.ok(choice, `${nodeId}/${choiceId}`);
+    assert.ok(isChoiceVisible(choice, state.flags), `${choiceId} should be visible`);
+    if (choice.effects) state = applyDialogueEffect(state, choice.effects);
+    return choice;
+  };
+  const enter = (nodeId: string) => {
+    if (D[nodeId].effects) state = applyDialogueEffect(state, D[nodeId].effects!);
+  };
+  const has = (id: string) => state.inventory.some((i) => i.id === id && i.quantity > 0);
+
+  // Intro: the verbatim conversation, then the recipe; Danek reveals the miner.
+  assert.match(D.danek_intro_2.text, /wydział prewencji czasoprzestrzennej/);
+  assert.equal(D.danek_intro_3.speaker, 'fagatka');
+  choose('danek_intro_4', 'danek_intro_accept');
+  assert.equal(state.flags.danekStage, 'c1_gather');
+  assert.equal(state.flags.minerDiscovered, true);
+  assert.ok(getUnfinishedSideQuests(state.flags).includes('Minority Control'));
+  assert.equal(getDanekDenDialogue(state.flags, 1), 'danek_c1_waiting');
+  assert.match(getCurrentObjective(1, 'danek_den', state.flags), /Brakuje: koncentrat/);
+
+  // Cycle 1 ingredients are injected into the miner, Rysiek and vending conversations.
+  choose('act1_miner_after_cut', 'danek_c1_take_coolant');
+  choose('street_rysiek_before_act2', 'danek_c1_ask_rysiek');
+  assert.equal(D.danek_c1_ing2_rysiek.text, 'Znowu ten wariat coś gotuje? Weź to, tylko nie mów, że ode mnie.');
+  choose('act1_vending', 'danek_c1_take_lichen');
+  assert.ok(has('danek_coolant') && has('danek_cap_dust') && has('danek_catalyst'));
+  // Collected ingredients hide their choice, including the Cyber-Milk shortcut.
+  const lichen = D.act1_vending.choices!.find((c) => c.id === 'danek_c1_take_lichen')!;
+  assert.equal(isChoiceVisible(lichen, state.flags), false);
+  assert.equal(getDanekDenDialogue(state.flags, 1), 'danek_c1_brew_1');
+
+  enter('danek_c1_brew_1');
+  assert.equal(state.flags.danekStage, 'c1_vision');
+  assert.equal(state.flags.danekIng1, false);
+  assert.ok(!has('danek_coolant') && !has('danek_cap_dust') && !has('danek_catalyst'));
+  assert.match(getCurrentObjective(1, 'street', state.flags), /bezpiecznik/);
+
+  // Target A: brute force always works but costs HEP.
+  choose('shed_transformer_inspect', 'danek_c1_open_fuse_box');
+  const dmgBefore = state.flags.hepDamage;
+  choose('danek_c1_target_1', 'danek_c1_target_brute');
+  assert.equal(state.flags.danekStage, 'c1_target');
+  assert.ok(state.flags.hepDamage > dmgBefore);
+
+  const kredyty = state.stats.kredyty;
+  enter('danek_c1_reward_1');
+  assert.equal(state.flags.danekStage, 'c1_rest');
+  assert.equal(state.flags.danekMapUnlocked, true);
+  assert.equal(state.stats.kredyty, kredyty + 25);
+  assert.equal(getUnfinishedSideQuests(state.flags).includes('Minority Control'), false);
+
+  // The next cycle waits for Act II.
+  assert.equal(getDanekDenDialogue(state.flags, 1), 'danek_rest_sleep');
+  assert.equal(getDanekDenDialogue(state.flags, 2), 'danek_c2_intro_1');
+  state = { ...state, act: 2 };
+  choose('danek_c2_intro_1', 'danek_c2_accept');
+  assert.equal(state.flags.danekStage, 'c2_gather');
+  choose('kartofel_scrap_inspect', 'danek_c2_take_byte_first');
+  assert.equal(D.danek_c2_ing1_got_scrap.nextNodeId, 'kartofel_flager_briefing');
+  choose('act2_after_logs', 'danek_c2_take_dust');
+  choose('shed_goat_done', 'danek_c2_take_condensate');
+  enter('danek_c2_brew_1');
+  assert.equal(state.flags.danekStage, 'c2_vision');
+  choose('street_inpost_done', 'danek_c2_open_panel');
+  choose('danek_c2_target_1', 'danek_c2_target_brute');
+  enter('danek_c2_reward_1');
+  assert.equal(state.flags.danekStage, 'c2_rest');
+  assert.equal(state.flags.danekMapAlley, true);
+
+  // Cycle 3 in Act III, target C works even when the neighbour fled.
+  assert.equal(getDanekDenDialogue(state.flags, 2), 'danek_rest_sleep');
+  state = { ...state, act: 3 };
+  choose('danek_c3_intro_1', 'danek_c3_accept');
+  choose('street_junction_inspect', 'danek_c3_take_ozone');
+  choose('street_vending_inspect', 'danek_c3_take_filter');
+  choose('paulina_crate_empty', 'danek_c3_take_condensate');
+  enter('danek_c3_brew_1');
+  assert.equal(state.flags.danekStage, 'c3_vision');
+  choose('act1_neighbor_after_fled', 'danek_c3_fled_clock');
+  choose('danek_c3_target_fled', 'danek_c3_fled_brute');
+  assert.equal(getDanekDenDialogue(state.flags, 3), 'danek_c3_reward_1');
+  enter('danek_c3_reward_1');
+  assert.equal(state.flags.danekStage, 'complete');
+  assert.equal(state.flags.danekMapFinal, true);
+  assert.equal(getDanekDenDialogue(state.flags, 3), 'danek_complete_idle');
+  assert.match(resolveEnding(state.flags, state.stats, 'salata').summary, /Danek „Jasnowidz”/);
+});
+
+test('Minority Control: quest choices stay hidden outside their stage, caches follow the map', () => {
+  const D = DIALOGUES as Record<string, DialogueNode>;
+  const flags = createInitialState(true).flags;
+  const injected = Object.values(D).flatMap((n) => (n.choices ?? []).filter((c) => c.id.startsWith('danek_c')));
+  assert.ok(injected.length > 20);
+  for (const c of injected) {
+    if (c.showIfFlag === 'danekStage') assert.equal(isChoiceVisible(c, flags), false, c.id);
+  }
+  // A node that had no choices keeps a way out next to the quest step.
+  const fuse = D.shed_transformer_inspect.choices!;
+  assert.equal(fuse.length, 2);
+  assert.equal(isChoiceVisible(fuse[1], { ...flags, danekStage: 'c1_vision' }), true);
+  // ...and a node that continued keeps its continuation.
+  const scrap = D.kartofel_scrap_inspect.choices!;
+  assert.equal(scrap.at(-1)!.nextNodeId, 'kartofel_flager_briefing');
+
+  // Mapa Anomalii: every cache is shown by its map flag and hidden once looted.
+  const caches = Object.values(MAPS).flatMap((m) => m.interactables.filter((o) => o.kind === 'anomaly_cache'));
+  assert.equal(caches.length, 5);
+  for (const cache of caches) {
+    assert.ok(cache.showIfFlag && cache.hideIfFlag, cache.id);
+    const node = D[DANEK_CACHE_DIALOGUES[cache.id]];
+    assert.ok(node, cache.id);
+    assert.equal(node.effects?.flags?.[cache.hideIfFlag!], true, cache.id);
+  }
+  // The den door is gone from the basement after Act III like the rest of Level -2 errands.
+  const door = MAPS.basement.interactables.find((o) => o.id === 'basement_to_den')!;
+  assert.equal(door.maxAct, 3);
 });

@@ -66,7 +66,7 @@ export const SPEAKERS: Record<SpeakerId, SpeakerMeta> = {
   },
   danek: {
     name: 'DANEK JASNOWIDZ',
-    role: 'Ulica przed CyberBlokiem 4 · Wróżbita Sieciowy',
+    role: 'Suszarnia przy Piwnicy · Wydział Prewencji Czasoprzestrzennej',
     accentHex: '#a855f7',
   },
   sasiad: {

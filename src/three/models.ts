@@ -7,6 +7,7 @@ import {
   type CustomGlbAnimator,
   type GlbTargetSlot,
 } from './customGlbRegistry';
+import { getPrintoutMaterial } from './kit/interiorDetail';
 import type { TextureBank } from './textures';
 
 export interface CharacterRig {
@@ -476,6 +477,101 @@ function createSpinningFan(radius: number, bladeColor = 0x38bdf8): THREE.Group {
   return fanGroup;
 }
 
+/**
+ * Composite CRT monitor (swivel stand, case, tapered cathode-ray housing, glowing screen),
+ * centred on the case at (x, y, z). Shared by Fagatka's terminal and Danek's wall of CRTs.
+ */
+export function addCrtMonitor(
+  parent: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  scale: number,
+  mats: { darkSteel: THREE.Material; mattePlastic: THREE.Material; screen: THREE.Material },
+  withStand = true
+): THREE.Group {
+  const mon = new THREE.Group();
+  mon.position.set(x, y, z);
+  mon.rotation.y = yaw;
+  mon.scale.setScalar(scale);
+  if (withStand) {
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.07, 12), mats.darkSteel);
+    stand.position.set(0, -0.24, -0.03);
+    mon.add(stand);
+  }
+  const monitorCase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.28), mats.mattePlastic);
+  mon.add(monitorCase);
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.18), mats.darkSteel);
+  neck.position.set(0, -0.02, -0.19);
+  mon.add(neck);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.35), mats.screen);
+  screen.position.set(0, 0.01, 0.145);
+  mon.add(screen);
+  parent.add(mon);
+  return mon;
+}
+
+/** Danek's quest is in a vision phase: the anomaly glows and the CRTs bleed red. */
+function isDanekVision(flags: StoryFlags): boolean {
+  return /_vision$/.test(flags.danekStage);
+}
+
+let districtMapTexture: THREE.CanvasTexture | null = null;
+/** Hand-annotated district map for the Tablica Apokalipsy (canvas, cached). */
+function getDistrictMapTexture(): THREE.CanvasTexture {
+  if (districtMapTexture) return districtMapTexture;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 320;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#d9d3bf';
+  g.fillRect(0, 0, 512, 320);
+  // river and blocks
+  g.fillStyle = '#9fb4c4';
+  g.beginPath();
+  g.moveTo(0, 250);
+  g.bezierCurveTo(140, 210, 300, 300, 512, 230);
+  g.lineTo(512, 270);
+  g.bezierCurveTo(300, 330, 140, 250, 0, 290);
+  g.fill();
+  g.fillStyle = '#b9b19a';
+  for (let by = 18; by < 220; by += 46) {
+    for (let bx = 14; bx < 500; bx += 62) {
+      if ((bx * 7 + by * 3) % 5 === 0) continue;
+      g.fillRect(bx, by, 48, 34);
+    }
+  }
+  g.strokeStyle = '#6b6457';
+  g.lineWidth = 2;
+  for (let x = 8; x < 512; x += 62) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + 6, 240);
+    g.stroke();
+  }
+  g.font = 'bold 18px monospace';
+  g.fillStyle = '#1f2937';
+  g.fillText('CB4', 140, 120);
+  g.fillText('SEKTOR B', 330, 60);
+  g.fillText('ZAUŁEK', 200, 200);
+  g.font = 'italic 14px monospace';
+  g.fillStyle = '#991b1b';
+  g.fillText('!!! 3 DNI !!!', 300, 160);
+  g.fillText('nie klepie', 30, 300);
+  g.strokeStyle = '#b91c1c';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(330, 150, 26, 0, Math.PI * 2);
+  g.stroke();
+  districtMapTexture = new THREE.CanvasTexture(c);
+  districtMapTexture.colorSpace = THREE.SRGBColorSpace;
+  return districtMapTexture;
+}
+
+/** Top of the mattress in Danek's den (`dressDanekDen`), where his seated pose rests. */
+const DANEK_MATTRESS_TOP = 0.16;
+
 export function buildPropModel(
   obj: MapInteractable,
   tex: TextureBank,
@@ -492,9 +588,21 @@ export function buildPropModel(
 
   const skipCustomNpcFled = obj.kind === 'npc' && flags.neighborState === 'fled';
   if (!skipCustomNpcFled && hasCustomGlbSlot(obj.kind)) {
-    const customProp = instantiateCustomGlb(obj.kind as GlbTargetSlot, tex);
+    // Danek sits on his mattress: cross-legged with seated gestures, slumped in trance while a
+    // vision runs (the board pulses at the same time).
+    const seated = obj.kind === 'jasnowidz';
+    const customProp = instantiateCustomGlb(
+      obj.kind as GlbTargetSlot,
+      tex,
+      undefined,
+      seated && isDanekVision(flags) ? { baseClip: 'sit_trance', ambientGestures: null } : {}
+    );
     if (customProp) {
-      group.add(createContactShadow(customProp.footprintRadius, tex.contactShadow));
+      const seatLift = seated ? DANEK_MATTRESS_TOP : 0;
+      const shadow = createContactShadow(customProp.footprintRadius, tex.contactShadow);
+      shadow.position.y += seatLift;
+      group.add(shadow);
+      customProp.root.position.y += seatLift;
       group.add(customProp.root);
       if (customProp.animator) {
         animatedParts.animator = customProp.animator;
@@ -562,19 +670,6 @@ export function buildPropModel(
         group.add(leg);
       });
 
-      // Composite CRT monitor with tapered rear cathode-ray housing & swivel stand
-      const monStand = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.07, 12), darkSteel);
-      monStand.position.set(-0.1, 0.78, -0.05);
-      group.add(monStand);
-
-      const monitorCase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.28), mattePlastic);
-      monitorCase.position.set(-0.1, 1.02, -0.02);
-      group.add(monitorCase);
-
-      const crtRearNeck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.18), darkSteel);
-      crtRearNeck.position.set(-0.1, 1.0, -0.21);
-      group.add(crtRearNeck);
-
       const screenColor =
         act === 2 && flags.kondzioArrived
           ? 0xa78bfa
@@ -590,9 +685,8 @@ export function buildPropModel(
         roughness: 0.12,
         side: THREE.DoubleSide,
       });
-      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.35), screenMat);
-      screen.position.set(-0.1, 1.03, 0.125);
-      group.add(screen);
+      // Composite CRT monitor with tapered rear cathode-ray housing & swivel stand
+      addCrtMonitor(group, -0.1, 1.02, -0.02, 0, 1, { darkSteel, mattePlastic, screen: screenMat });
 
       // Sticky note tucked on CRT monitor corner
       const sticky = new THREE.Mesh(
@@ -2103,6 +2197,216 @@ export function buildPropModel(
       if (!visorOff) {
         animatedParts.beaconMesh = visor;
       }
+      break;
+    }
+
+    case 'apocalypse_board': {
+      // Tablica Apokalipsy: plywood board on the north wall (group centre = middle of 2 tiles)
+      const vision = isDanekVision(flags);
+      const wood = new THREE.MeshStandardMaterial({ color: 0x4a3423, roughness: 0.8 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.2, 0.04), wood);
+      board.position.set(0, 1.45, -0.46);
+      group.add(board);
+      const mapPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.7, 1.06),
+        new THREE.MeshStandardMaterial({ map: getDistrictMapTexture(), roughness: 0.9 })
+      );
+      mapPlane.position.set(0, 1.45, -0.437);
+      group.add(mapPlane);
+      const paper = getPrintoutMaterial();
+      for (const [px, py, rz] of [
+        [-0.98, 1.85, 0.12],
+        [0.99, 1.2, -0.1],
+        [-0.9, 0.98, -0.06],
+      ] as Array<[number, number, number]>) {
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.34), paper);
+        sheet.position.set(px, py, -0.432);
+        sheet.rotation.z = rz;
+        group.add(sheet);
+      }
+      // pins, and red twisted pair strung between them
+      const pins: Array<[number, number]> = [
+        [-0.62, 1.7],
+        [-0.3, 1.25],
+        [0.05, 1.62],
+        [0.38, 1.4],
+        [0.66, 1.78],
+        [0.2, 1.08],
+        [-0.55, 1.05],
+      ];
+      const pinMats = [0xef4444, 0xfacc15, 0x22d3ee, 0xa855f7].map(
+        (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })
+      );
+      pins.forEach(([px, py], i) => {
+        const pin = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pinMats[i % pinMats.length]);
+        pin.position.set(px, py, -0.41);
+        group.add(pin);
+      });
+      const stringMat = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.5 });
+      const links: Array<[number, number]> = [[0, 1], [1, 3], [3, 2], [2, 0], [3, 4], [1, 5], [5, 3], [6, 1], [6, 5]];
+      for (const [a, b] of links) {
+        const [ax, ay] = pins[a];
+        const [bx, by] = pins[b];
+        const curve = new THREE.QuadraticBezierCurve3(
+          new THREE.Vector3(ax, ay, -0.41),
+          new THREE.Vector3((ax + bx) / 2, (ay + by) / 2 - 0.05, -0.4),
+          new THREE.Vector3(bx, by, -0.41)
+        );
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.0045, 4, false), stringMat));
+      }
+      // the anomaly: a dull red sticker normally, a throbbing beacon during a vision
+      const anomaly = new THREE.Mesh(
+        new THREE.CircleGeometry(0.055, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0xff3b30,
+          emissive: 0xef4444,
+          emissiveIntensity: vision ? 2.4 : 0.35,
+        })
+      );
+      anomaly.position.set(0.38, 1.4, -0.405);
+      group.add(anomaly);
+      if (vision) {
+        animatedParts.beaconMesh = anomaly;
+        const glow = new THREE.PointLight(0xff2a2a, 1.6, 3.2, 2);
+        glow.position.set(0.38, 1.45, -0.1);
+        group.add(glow);
+      }
+      break;
+    }
+
+    case 'crt_stack': {
+      // Ściana kineskopów: steel rack in the NE corner, six CRTs facing Danek's mattress
+      group.add(createContactShadow(0.6, tex.contactShadow));
+      const vision = isDanekVision(flags);
+      const rackMat = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.55, metalness: 0.7 });
+      for (const sx of [-0.42, 0.42]) {
+        for (const sz of [-0.42, -0.02]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.75, 0.035), rackMat);
+          post.position.set(sx, 0.875, sz);
+          group.add(post);
+        }
+      }
+      for (const y of [0.05, 0.6, 1.15]) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.03, 0.46), rackMat);
+        shelf.position.set(0, y, -0.22);
+        group.add(shelf);
+      }
+      const palette = vision ? [0xef4444, 0xdc2626, 0xf87171] : [0x22d3ee, 0xa855f7, 0x22c55e, 0x38bdf8];
+      const slots: Array<[number, number]> = [
+        [-0.22, 0.27],
+        [0.22, 0.27],
+        [-0.22, 0.82],
+        [0.22, 0.82],
+        [-0.2, 1.37],
+        [0.21, 1.37],
+      ];
+      slots.forEach(([mx, my], i) => {
+        const color = palette[i % palette.length];
+        const screenMat = new THREE.MeshStandardMaterial({
+          map: tex.crtScreen,
+          // The screen texture is cyan, so in a vision the red has to come from a flat emissive.
+          color: vision ? color : 0xffffff,
+          emissive: color,
+          emissiveMap: vision ? null : tex.crtScreen,
+          emissiveIntensity: i === 4 ? 0.15 : vision ? 0.55 : 1.5,
+          roughness: 0.12,
+          side: THREE.DoubleSide,
+        });
+        addCrtMonitor(group, mx, my, -0.2, -0.32 + (i % 2) * 0.12, 0.72, { darkSteel, mattePlastic, screen: screenMat }, false);
+      });
+      const crtGlow = new THREE.PointLight(vision ? 0xff3030 : 0x4cc9f0, vision ? 1.5 : 1.1, 3.6, 2);
+      crtGlow.position.set(-0.3, 0.9, 0.35);
+      group.add(crtGlow);
+      const bundle = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.3, 1.5, -0.45),
+        new THREE.Vector3(0.38, 0.9, -0.47),
+        new THREE.Vector3(0.3, 0.05, -0.4),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(bundle, 10, 0.035, 6, false), mattePlastic));
+      break;
+    }
+
+    case 'danek_jar': {
+      // Danek's laboratory: a stool, a pickle jar with a USB immersion heater, a syringe
+      group.add(createContactShadow(0.35, tex.contactShadow));
+      const stoolMat = new THREE.MeshStandardMaterial({ color: 0x5a3b26, roughness: 0.75 });
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16), stoolMat);
+      seat.position.y = 0.46;
+      group.add(seat);
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.46, 6), stoolMat);
+        leg.position.set(Math.cos(a) * 0.13, 0.23, Math.sin(a) * 0.13);
+        leg.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12);
+        group.add(leg);
+      }
+      const stage = flags.danekStage;
+      const liquidHex = isDanekVision(flags) ? 0xe11d48 : /_gather$/.test(stage) ? 0x5b4a2a : 0x7c3aed;
+      const liquid = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.068, 0.11, 16),
+        new THREE.MeshStandardMaterial({
+          color: liquidHex,
+          emissive: liquidHex,
+          emissiveIntensity: isDanekVision(flags) ? 1.6 : 0.45,
+          roughness: 0.2,
+        })
+      );
+      liquid.position.set(0, 0.54, 0);
+      group.add(liquid);
+      const glass = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.075, 0.075, 0.18, 18, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.32, roughness: 0.05, side: THREE.DoubleSide })
+      );
+      glass.position.set(0, 0.57, 0);
+      glass.userData.keepStandardPBR = true;
+      group.add(glass);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.02, 16), brushedMetal);
+      lid.position.set(0, 0.67, 0);
+      group.add(lid);
+      const copper = new THREE.MeshStandardMaterial({ color: 0xb87333, roughness: 0.35, metalness: 0.85 });
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 18), copper);
+      coil.position.set(0.01, 0.53, 0);
+      coil.rotation.x = Math.PI / 2;
+      group.add(coil);
+      const usbLead = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.02, 0.68, 0),
+        new THREE.Vector3(0.12, 0.75, 0.05),
+        new THREE.Vector3(0.24, 0.4, 0.1),
+        new THREE.Vector3(0.34, 0.02, 0.2),
+      ]);
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(usbLead, 14, 0.008, 5, false), mattePlastic));
+      const syringe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8),
+        new THREE.MeshStandardMaterial({ color: 0xe5e7eb, transparent: true, opacity: 0.7 })
+      );
+      syringe.position.set(-0.12, 0.49, 0.06);
+      syringe.rotation.set(Math.PI / 2, 0, 0.6);
+      group.add(syringe);
+      break;
+    }
+
+    case 'anomaly_cache': {
+      // A cache Danek "saw": the vent-stash asset (never re-modelled) plus his red eye glyph
+      const vent = instantiateCustomGlb('vent_stash', tex, 0.42);
+      if (vent) {
+        group.add(vent.root);
+      } else {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.32), darkSteel);
+        box.position.y = 0.11;
+        group.add(box);
+      }
+      const glyph = new THREE.Mesh(
+        new THREE.RingGeometry(0.07, 0.1, 24),
+        new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xef4444, emissiveIntensity: 2.0, side: THREE.DoubleSide })
+      );
+      glyph.rotation.x = -Math.PI / 2;
+      glyph.position.set(0, 0.012, 0.32);
+      group.add(glyph);
+      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), glyph.material);
+      pupil.rotation.x = -Math.PI / 2;
+      pupil.position.set(0, 0.013, 0.32);
+      group.add(pupil);
+      animatedParts.beaconMesh = glyph;
       break;
     }
 

@@ -60,6 +60,8 @@ export function getInteriorStyle(mapId: string): InteriorStyle | null {
       return { wall: 'server', floor: 'serverTile', ceilingHeight: 2.65, trimHex: 0x0e1217 };
     case 'shed':
       return { wall: 'shed', floor: 'shedPlanks', ceilingHeight: 2.7, trimHex: 0x2a1c12 };
+    case 'danek_den':
+      return { wall: 'basement', floor: 'basementConcrete', ceilingHeight: 2.5, trimHex: 0x2a1a24 };
     default:
       return null;
   }
@@ -486,6 +488,151 @@ function dressShed(env: Env): void {
   d.floorDecal(DECAL.oil, 1.2, 1.0, k.decal, 4.6, 4.8, 0.4);
 }
 
+// =============================================================================================
+// DANEK'S DEN — converted drying room next to the Basement (8 × 7, floor x 1..6, y 1..5,
+// exit at 5,6). Tablica Apokalipsy (2..3,1), CRT wall (6,1), jar (1,2) and Danek (5,2) are
+// interactable models (models.ts); this adds the room around them.
+// =============================================================================================
+let printoutMat: THREE.MeshStandardMaterial | null = null;
+
+/** Fanfold dot-matrix printout: green bars, sprocket holes, ragged lines of "prophecy". */
+export function getPrintoutMaterial(): THREE.MeshStandardMaterial {
+  if (printoutMat) return printoutMat;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 192;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#ece6d3';
+  g.fillRect(0, 0, 128, 192);
+  g.fillStyle = '#cfe3c8';
+  for (let y = 0; y < 192; y += 24) g.fillRect(12, y, 104, 12);
+  g.fillStyle = '#9b958a';
+  for (let y = 6; y < 192; y += 12) {
+    g.beginPath();
+    g.arc(5, y, 2.2, 0, Math.PI * 2);
+    g.arc(123, y, 2.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  let seed = 11;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  g.fillStyle = '#2b2b33';
+  for (let y = 10; y < 186; y += 6) {
+    let x = 16;
+    const end = 30 + rnd() * 80;
+    while (x < end) {
+      const w = 2 + Math.floor(rnd() * 9);
+      g.fillRect(x, y, w, 2);
+      x += w + 2;
+    }
+  }
+  // the one circled line every prophet has
+  g.strokeStyle = '#c0262d';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(58, 98, 40, 7, -0.05, 0, Math.PI * 2);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  // dimmed albedo: bare paper under a caged bulb otherwise blooms to pure white
+  printoutMat = new THREE.MeshStandardMaterial({ map: t, color: 0x9a9488, roughness: 0.95, side: THREE.DoubleSide });
+  return printoutMat;
+}
+
+function dressDanekDen(env: Env): void {
+  const { k } = env;
+  const H = env.ctx.ceilingHeight;
+  const paper = getPrintoutMaterial();
+  const c = ceil(env);
+  const f = floorBoth(env);
+  const redCable = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
+  const blueCable = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.55 });
+
+  // Drying line along the north wall, above the Tablica (TPP only). The chase camera sits behind
+  // the player and the spring arm hugs side walls, so a line anywhere else hangs paper at lens
+  // height and fills the frame; up here it is only ever seen from across the room.
+  c.cable(
+    [
+      [1.05, H - 0.12, 1.22],
+      [2.6, H - 0.2, 1.26],
+      [4.4, H - 0.21, 1.26],
+      [6.0, H - 0.18, 1.24],
+      [6.95, H - 0.12, 1.22],
+    ],
+    0.006,
+    k.plasticWhite,
+    18
+  );
+  for (let x = 1.35, i = 0; x < 5.9; x += 0.38, i++) {
+    if (i % 4 === 3) continue;
+    const sag = 0.2 - Math.abs(x - 3.6) * 0.03;
+    const len = 0.24 + ((i * 7) % 3) * 0.04;
+    c.plane(0.2, len, paper, x, H - sag - len / 2 - 0.01, 1.27, 0, 0.18 * ((i % 2) * 2 - 1), 0.04 * ((i % 3) - 1));
+    c.box(0.025, 0.04, 0.012, i % 2 ? k.redPaint : k.plasticBeige, x - 0.05, H - sag - 0.005, 1.27);
+  }
+  cagedBulb(c, k, 3.6, 2.9, H, 0.4, true);
+  env.tppPools.push({ x: 3.6, z: 2.9, r: 1.7, color: 0xffb37a, k: 0.11 });
+
+  // Mattress under Danek, a pillow, a crumpled blanket and empty energy cans
+  const ticking = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.95 });
+  const blanket = new THREE.MeshStandardMaterial({ color: 0x4a1d24, roughness: 0.95 });
+  const pillow = new THREE.MeshStandardMaterial({ color: 0x8c8574, roughness: 0.95 });
+  f.box(1.95, 0.16, 0.95, ticking, 5.25, 0.08, 2.48);
+  f.box(1.97, 0.02, 0.97, k.fabricDark, 5.25, 0.005, 2.48);
+  f.box(0.5, 0.1, 0.34, pillow, 6.0, 0.2, 2.25, 0, 0.2, 0);
+  f.box(0.8, 0.06, 0.6, blanket, 4.6, 0.19, 2.65, 0.05, -0.35, 0.04);
+  for (const [cx, cz, lie] of [
+    [4.2, 3.2, 0],
+    [4.38, 3.05, 1],
+    [6.55, 3.3, 1],
+  ] as Array<[number, number, number]>) {
+    f.cyl(0.033, 0.033, 0.12, k.ledMagenta, cx, lie ? 0.033 : 0.06, cz, lie ? Math.PI / 2 : 0, lie ? 0.8 : 0, 0, 10);
+  }
+
+  // Dot-matrix printer on a crate by the east wall, fanfold paper spilling to the floor
+  f.box(0.5, 0.36, 0.42, k.cardboard, 6.62, 0.18, 2.75);
+  f.box(0.46, 0.13, 0.32, k.plasticBeige, 6.62, 0.425, 2.75);
+  f.box(0.36, 0.02, 0.1, k.plasticBlack, 6.62, 0.5, 2.68);
+  f.box(0.04, 0.03, 0.04, k.ledGreen, 6.8, 0.47, 2.92);
+  f.plane(0.26, 0.42, paper, 6.62, 0.36, 2.95, -0.35, 0, 0);
+  for (let i = 0; i < 4; i++) f.plane(0.26, 0.36, paper, 6.5 - i * 0.05, 0.012 + i * 0.004, 3.2 + i * 0.3, -Math.PI / 2, 0, 0.15 * (i % 2 ? 1 : -1));
+
+  // Red twisted pair: CRT wall -> Tablica, CRT wall -> Danek's headset
+  f.cable([[6.3, 0.02, 1.25], [5.2, 0.02, 1.18], [4.2, 0.02, 1.2], [3.6, 0.35, 1.12]], 0.012, redCable, 18);
+  f.cable([[6.35, 0.02, 1.35], [6.1, 0.02, 1.9], [5.7, 0.18, 2.2], [5.5, 0.75, 2.5]], 0.01, redCable, 18);
+  f.cable([[6.2, 0.02, 1.4], [5.0, 0.02, 1.32], [2.2, 0.02, 1.3], [1.6, 0.25, 2.2]], 0.01, blueCable, 18);
+
+  // West wall (TPP): an old „Frania” washing machine left over from the drying room, and printouts
+  const west = onWall(env, -1, 0, 1, 3.6);
+  if (west) {
+    west.p.cyl(0.3, 0.3, 0.72, k.plasticBeige, west.x, 0.36, 0.34, 0, 0, 0, 18);
+    west.p.cyl(0.32, 0.32, 0.04, k.paintedSteel, west.x, 0.74, 0.34, 0, 0, 0, 18);
+    west.p.box(0.12, 0.08, 0.06, k.plasticBlack, west.x, 0.55, 0.66);
+    west.o.decal(DECAL.rustDrip, 0.5, 0.7, k.decal, west.x + 0.4, 1.7, 0.012);
+    for (let i = 0; i < 3; i++) west.p.plane(0.26, 0.36, paper, west.x - 0.55 + i * 0.32, 1.55 + (i % 2) * 0.12, 0.012, 0, 0, 0.06 * (i - 1));
+  }
+  // East wall (both views): a column of taped printouts, all circled in red
+  const east = onWall(env, 1, 0, 7, 3.9);
+  if (east) {
+    for (let i = 0; i < 5; i++) {
+      east.p.plane(0.26, 0.36, paper, east.x - 0.6 + (i % 3) * 0.4, 1.2 + Math.floor(i / 3) * 0.5, 0.012, 0, 0, 0.05 * ((i % 3) - 1));
+    }
+    east.o.decal(DECAL.mold, 0.8, 0.6, k.decal, east.x + 0.3, 2.1, 0.012);
+  }
+  // South wall (TPP): drying rack hooks and a hand-painted eye over the door
+  const south = onWall(env, 0, 1, 6, 3.0);
+  if (south) {
+    coatHooks(south.p, k, south.x);
+    south.o.decal(DECAL.tagB, 0.7, 0.5, k.decal, south.x + 0.6, 1.8, 0.012);
+  }
+
+  const d = floorDecals(env);
+  d.floorDecal(DECAL.grime, 2.0, 1.6, k.decal, 3.2, 3.6, 0.3);
+  d.floorDecal(DECAL.footprints, 1.2, 1.4, k.decal, 4.9, 4.6, 0.2);
+}
+
 /**
  * Builds the kit shell (skins, trims, AO, ceiling) plus the per-location detail for an
  * interior map. Call after the cel pass; returns the TPP-only groups.
@@ -525,6 +672,9 @@ export function buildInteriorKit(
       break;
     case 'shed':
       dressShed(env);
+      break;
+    case 'danek_den':
+      dressDanekDen(env);
       break;
   }
   // light pools under real lamps (both views) and under TPP-only ceiling fixtures

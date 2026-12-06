@@ -1,3 +1,4 @@
+import { DANEK_CACHE_DIALOGUES, getDanekDenDialogue } from './game/danekQuest';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DialogueBox } from './components/DialogueBox';
 import { HudOverlay } from './components/HudOverlay';
@@ -117,12 +118,14 @@ import {
   resolveInitialTouchControls,
 } from './game/touchControls';
 import type {
+  ActNumber,
   CharacterBuild,
   CoreStatKey,
   DialogueChoice,
   GameState,
   MapInteractable,
   SkillRollResult,
+  StoryFlags,
   StreamAuditSummary,
 } from './game/types';
 import { preloadBundledGlbModels } from './three/bundledGlbLoader';
@@ -138,6 +141,7 @@ function readInitialMode():
   | 'street'
   | 'shed'
   | 'basement'
+  | 'den'
   | 'prologue'
   | 'epilogue' {
   if (typeof window === 'undefined') return 'normal';
@@ -145,6 +149,7 @@ function readInitialMode():
   if (params.get('prologue') === '1') return 'prologue';
   if (params.get('epilogue') === '1') return 'epilogue';
   if (params.get('basement') === '1') return 'basement';
+  if (params.get('den') === '1') return 'den';
   if (params.get('shed') === '1') return 'shed';
   if (params.get('street') === '1') return 'street';
   if (params.get('act5') === '1') return 'act5';
@@ -324,6 +329,31 @@ export default function App() {
           shedQuestStarted: true,
           shedDoorOpen: true,
           shedDoorMethod: 'tech',
+        },
+      };
+    }
+    if (mode === 'den') {
+      // Debug: Danek's den with the quest at the requested stage (?den=1&danek=c1_gather, &act=2)
+      const base = createInitialState(true);
+      const params = new URLSearchParams(window.location.search);
+      const stageParam = params.get('danek') as StoryFlags['danekStage'] | null;
+      const actParam = Number(params.get('act') ?? 1);
+      const act = (actParam >= 1 && actParam <= 3 ? actParam : 1) as ActNumber;
+      return {
+        ...base,
+        act,
+        mapId: 'danek_den',
+        mode: 'physical',
+        playerX: 5.5,
+        playerY: 5.0,
+        activeDialogueId: null,
+        flags: {
+          ...base.flags,
+          tookJacket: true,
+          nuggetsyDebuff: false,
+          routerFixed: true,
+          logsInspected: act >= 2,
+          danekStage: stageParam ?? 'unmet',
         },
       };
     }
@@ -1264,7 +1294,21 @@ export default function App() {
   const handleInteract = useCallback((obj: MapInteractable) => {
     sound.playUiClick();
     setState((prev) => {
+      const cacheDialogue = DANEK_CACHE_DIALOGUES[obj.id];
+      if (cacheDialogue) return { ...prev, activeDialogueId: cacheDialogue };
       switch (obj.id) {
+        case 'basement_to_den':
+          return { ...prev, mapId: 'danek_den', playerX: 5.5, playerY: 5.0 };
+        case 'den_to_basement':
+          return { ...prev, mapId: 'basement', playerX: 8.5, playerY: 5.2 };
+        case 'den_danek':
+          return { ...prev, activeDialogueId: getDanekDenDialogue(prev.flags, prev.act) };
+        case 'den_board':
+          return { ...prev, activeDialogueId: 'den_board_inspect' };
+        case 'den_crt':
+          return { ...prev, activeDialogueId: 'den_crt_inspect' };
+        case 'den_jar':
+          return { ...prev, activeDialogueId: 'den_jar_inspect' };
         case 'capsule_bigos':
           return { ...prev, activeDialogueId: 'act1_bigos' };
         case 'capsule_bed':
@@ -1377,8 +1421,6 @@ export default function App() {
             return { ...prev, activeDialogueId: 'street_melci_after_dismissed' };
           }
           return { ...prev, activeDialogueId: 'street_melci_1' };
-        case 'street_jasnowidz':
-          return { ...prev, activeDialogueId: 'street_jasnowidz_1' };
         case 'street_lamp':
           return { ...prev, activeDialogueId: 'street_lamp_inspect' };
         case 'street_ewaste':

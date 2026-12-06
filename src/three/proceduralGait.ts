@@ -798,6 +798,275 @@ export function bakeGaitClip(
 
 const IDENTITY = new THREE.Quaternion();
 
+export type SeatedPoseId = 'sit_cross' | 'sit_trance';
+
+export interface SeatedPoseInfo {
+  clip: THREE.AnimationClip;
+  /** Seat height of the hip joint above the ground, in model units. */
+  hipHeight: number;
+  /** World (model-space) ankle and knee positions of the solved pose, for diagnostics. */
+  leftAnkle: THREE.Vector3;
+  rightAnkle: THREE.Vector3;
+  leftKnee: THREE.Vector3;
+  rightKnee: THREE.Vector3;
+  groundHeight: number;
+  legLength: number;
+}
+
+/**
+ * Bakes a seated, looping pose for a humanoid rig: tailor sitting (legs crossed, knees out,
+ * hands on the knees) or the same seat slumped in a trance (head down, hands limp in the lap).
+ * The loop only breathes (thorax, clavicles, head sway), so the clip can be the base of an
+ * NPC that never stands up. Same pose machinery as `bakeGaitClip`: model-space delta rotations
+ * per bone, converted to local quaternions, plus a `Hip.position` track lowering the pelvis.
+ */
+export function bakePoseClip(
+  modelRoot: THREE.Object3D,
+  rig: HumanoidRig,
+  pose: SeatedPoseId,
+  fps = 15
+): SeatedPoseInfo {
+  modelRoot.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(modelRoot.matrixWorld).invert();
+  const allBones: THREE.Bone[] = [];
+  rig.hips.traverse((o) => {
+    if ((o as THREE.Bone).isBone) allBones.push(o as THREE.Bone);
+  });
+
+  const rest = new Map<THREE.Object3D, RestInfo>();
+  const tmpM = new THREE.Matrix4();
+  const tmpS = new THREE.Vector3();
+  const restOf = (obj: THREE.Object3D): RestInfo => {
+    let info = rest.get(obj);
+    if (info) return info;
+    tmpM.multiplyMatrices(rootInv, obj.matrixWorld);
+    const worldPos = new THREE.Vector3();
+    const worldQuat = new THREE.Quaternion();
+    tmpM.decompose(worldPos, worldQuat, tmpS);
+    const parentWorldQuat = new THREE.Quaternion();
+    if (obj.parent && obj.parent !== modelRoot) {
+      tmpM.multiplyMatrices(rootInv, obj.parent.matrixWorld);
+      tmpM.decompose(_v, parentWorldQuat, tmpS);
+    }
+    info = { worldPos, worldQuat, parentWorldQuat, localQuat: obj.quaternion.clone() };
+    rest.set(obj, info);
+    return info;
+  };
+  for (const b of allBones) restOf(b);
+  const P = (b: THREE.Object3D) => restOf(b).worldPos;
+
+  const hipsPos = P(rig.hips);
+  const up = snapToAxis(new THREE.Vector3().subVectors(P(rig.head), hipsPos).normalize());
+  const left = new THREE.Vector3().subVectors(P(rig.left.thigh), P(rig.right.thigh));
+  left.addScaledVector(up, -left.dot(up)).normalize();
+  const fwd = new THREE.Vector3().crossVectors(left, up).normalize();
+  const yawQ = (a: number) => axisAngle(up, a);
+  const pitchQ = (a: number) => axisAngle(left, a);
+  const rollQ = (a: number) => axisAngle(fwd, a);
+  const along = (v: THREE.Vector3, axis: THREE.Vector3) => v.dot(axis);
+
+  const thighLen = P(rig.left.calf).distanceTo(P(rig.left.thigh));
+  const calfLen = P(rig.left.foot).distanceTo(P(rig.left.calf));
+  const legLen = thighLen + calfLen;
+  const footJointH = Math.min(along(P(rig.left.foot), up), along(P(rig.right.foot), up));
+  const toeJointH = rig.left.toe ? along(P(rig.left.toe), up) : footJointH * 0.25;
+  const groundH = Math.max(0, toeJointH - (footJointH - toeJointH) * 0.25);
+
+  const trance = pose === 'sit_trance';
+  const duration = trance ? 6 : 4;
+  // Hip joint ~0.22 leg lengths above the seat: buttocks + pelvis depth of a seated adult.
+  const seatHipH = groundH + 0.22 * legLen;
+  const hipsDrop = seatHipH - along(hipsPos, up);
+  const hipsAnimPos = hipsPos.clone().addScaledVector(up, hipsDrop).addScaledVector(fwd, -0.04 * legLen);
+
+  const C = new Map<THREE.Object3D, THREE.Quaternion>();
+  const animPos = new Map<THREE.Object3D, THREE.Vector3>();
+  const getC = (b: THREE.Object3D): THREE.Quaternion => C.get(b) ?? IDENTITY;
+  const fkPos = (bone: THREE.Object3D): THREE.Vector3 => {
+    const cached = animPos.get(bone);
+    if (cached) return cached;
+    const parent = bone.parent!;
+    const pp = fkPos(parent);
+    const offset = new THREE.Vector3().subVectors(P(bone), P(parent)).applyQuaternion(getC(parent));
+    const pos = pp.clone().add(offset);
+    animPos.set(bone, pos);
+    return pos;
+  };
+
+  /** Two-bone IK in model space: sets C for `upper` and `lower` so `end` reaches `target`. */
+  const solveTwoBone = (
+    upper: THREE.Bone,
+    lower: THREE.Bone,
+    end: THREE.Bone,
+    target: THREE.Vector3,
+    poleHint: THREE.Vector3
+  ): THREE.Vector3 => {
+    const l1 = P(lower).distanceTo(P(upper));
+    const l2 = P(end).distanceTo(P(lower));
+    const root = fkPos(upper);
+    const parentC = getC(upper.parent!);
+    const d = new THREE.Vector3().subVectors(target, root);
+    const dist = THREE.MathUtils.clamp(d.length(), Math.abs(l1 - l2) + 1e-4, (l1 + l2) * 0.998);
+    const dHat = d.normalize();
+    const pole = poleHint.clone().addScaledVector(dHat, -poleHint.dot(dHat)).normalize();
+    const a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+    const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+    const mid = root.clone().addScaledVector(dHat, a).addScaledVector(pole, h);
+    const tip = root.clone().addScaledVector(dHat, dist);
+    const restUpper = new THREE.Vector3().subVectors(P(lower), P(upper)).normalize().applyQuaternion(parentC);
+    const cUpper = new THREE.Quaternion()
+      .setFromUnitVectors(restUpper, new THREE.Vector3().subVectors(mid, root).normalize())
+      .multiply(parentC);
+    C.set(upper, cUpper);
+    const restLower = new THREE.Vector3().subVectors(P(end), P(lower)).normalize().applyQuaternion(cUpper);
+    const cLower = new THREE.Quaternion()
+      .setFromUnitVectors(restLower, new THREE.Vector3().subVectors(tip, mid).normalize())
+      .multiply(cUpper);
+    C.set(lower, cLower);
+    return mid;
+  };
+
+  const ensure = (b: THREE.Bone) => {
+    if (!C.has(b) && b !== rig.hips) C.set(b, getC(b.parent!).clone());
+  };
+
+  const hipsParentInv = new THREE.Matrix4();
+  tmpM.multiplyMatrices(rootInv, rig.hips.parent!.matrixWorld);
+  hipsParentInv.copy(tmpM).invert();
+
+  const frameCount = Math.max(8, Math.round(duration * fps));
+  const times: number[] = [];
+  const quatValues = new Map<THREE.Bone, number[]>();
+  const hipPosValues: number[] = [];
+  const prevLocal = new Map<THREE.Bone, THREE.Quaternion>();
+  const knees = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+  const ankles = { left: new THREE.Vector3(), right: new THREE.Vector3() };
+
+  for (let i = 0; i <= frameCount; i++) {
+    const p = i === frameCount ? 0 : i / frameCount;
+    times.push((i / frameCount) * duration);
+    C.clear();
+    animPos.clear();
+
+    const breath = Math.sin(2 * Math.PI * p);
+    // Pelvis rolled slightly back on the seat; the slouch itself lives in the spine so seated
+    // gesture composites (which replace the spine) still sit upright on a level pelvis.
+    const cHips = pitchQ(-5 * DEG);
+    C.set(rig.hips, cHips);
+    animPos.set(rig.hips, hipsAnimPos);
+
+    const slouch = trance ? 20 * DEG : 11 * DEG;
+    const thoraxC = pitchQ(slouch + breath * (trance ? 0.8 : 1.3) * DEG).multiply(
+      yawQ(Math.sin(2 * Math.PI * p + 0.6) * (trance ? 0.5 : 1.5) * DEG)
+    );
+    rig.spine.forEach((bone, idx) => {
+      C.set(bone, cHips.clone().slerp(thoraxC, (idx + 1) / rig.spine.length));
+    });
+    const headC = trance
+      ? thoraxC.clone().multiply(pitchQ(32 * DEG + breath * 1.2 * DEG)).multiply(rollQ(9 * DEG))
+      : thoraxC
+          .clone()
+          .multiply(pitchQ(-6 * DEG))
+          .multiply(yawQ(Math.sin(2 * Math.PI * p) * 4 * DEG));
+    rig.neck.forEach((bone, idx) => {
+      C.set(bone, thoraxC.clone().slerp(headC, (idx + 1) / (rig.neck.length + 1)));
+    });
+    C.set(rig.head, headC);
+
+    // Legs: ankles crossed in front of the pelvis, each foot under the opposite knee.
+    allBones.forEach((b) => {
+      if (isAncestor(b, rig.left.thigh) || isAncestor(b, rig.right.thigh)) ensure(b);
+    });
+    for (const side of [1, -1] as const) {
+      const bones = side === 1 ? rig.left : rig.right;
+      const restAnkleH = along(P(bones.foot), up) - groundH;
+      const target = hipsAnimPos
+        .clone()
+        .addScaledVector(up, -along(hipsAnimPos, up) + groundH + restAnkleH * 0.75 + (side === 1 ? 0 : 0.04 * legLen))
+        .addScaledVector(fwd, (side === 1 ? 0.4 : 0.5) * legLen)
+        .addScaledVector(left, -side * 0.17 * legLen);
+      const pole = left.clone().multiplyScalar(side).addScaledVector(up, 0.35).addScaledVector(fwd, 0.25);
+      const knee = solveTwoBone(bones.thigh, bones.calf, bones.foot, target, pole);
+      (side === 1 ? knees.left : knees.right).copy(knee);
+      (side === 1 ? ankles.left : ankles.right).copy(target);
+      // Foot on its outer edge, toes pointing across to the other side.
+      const footC = yawQ(-side * 72 * DEG).multiply(rollQ(-side * 55 * DEG));
+      C.set(bones.foot, footC);
+      if (bones.toe) C.set(bones.toe, footC.clone());
+    }
+
+    // Arms: hands on the knees (trance: limp in the lap), elbows back and out.
+    allBones.forEach((b) => {
+      if (isAncestor(b, rig.left.upperarm) || isAncestor(b, rig.right.upperarm)) ensure(b);
+    });
+    for (const side of [1, -1] as const) {
+      const bones = side === 1 ? rig.left : rig.right;
+      const knee = side === 1 ? knees.left : knees.right;
+      const wrist = trance
+        ? hipsAnimPos
+            .clone()
+            .addScaledVector(fwd, 0.3 * legLen)
+            .addScaledVector(left, side * 0.1 * legLen)
+            .addScaledVector(up, 0.05 * legLen)
+        : knee
+            .clone()
+            .addScaledVector(up, 0.09 * legLen)
+            .addScaledVector(left, -side * 0.06 * legLen)
+            .addScaledVector(fwd, -0.04 * legLen);
+      wrist.addScaledVector(up, breath * 0.004 * legLen);
+      const pole = fwd.clone().multiplyScalar(-0.6).addScaledVector(left, side * 0.8).addScaledVector(up, -0.2);
+      solveTwoBone(bones.upperarm, bones.forearm, bones.hand, wrist, pole);
+      const handC = getC(bones.forearm).clone().multiply(pitchQ(trance ? -10 * DEG : 18 * DEG));
+      C.set(bones.hand, handC);
+    }
+
+    allBones.forEach(ensure);
+
+    for (const b of allBones) {
+      const r = restOf(b);
+      const cSelf = getC(b);
+      const cParent = b === rig.hips ? IDENTITY : getC(b.parent!);
+      const local = r.parentWorldQuat
+        .clone()
+        .invert()
+        .multiply(cParent.clone().invert())
+        .multiply(cSelf)
+        .multiply(r.parentWorldQuat)
+        .multiply(r.localQuat)
+        .normalize();
+      const prev = prevLocal.get(b);
+      if (prev && prev.dot(local) < 0) local.set(-local.x, -local.y, -local.z, -local.w);
+      prevLocal.set(b, local);
+      let arr = quatValues.get(b);
+      if (!arr) {
+        arr = [];
+        quatValues.set(b, arr);
+      }
+      arr.push(local.x, local.y, local.z, local.w);
+    }
+    const localHip = hipsAnimPos.clone().applyMatrix4(hipsParentInv);
+    hipPosValues.push(localHip.x, localHip.y, localHip.z);
+  }
+
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const [bone, values] of quatValues) {
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, times.slice(), values));
+  }
+  tracks.push(new THREE.VectorKeyframeTrack(`${rig.hips.name}.position`, times.slice(), hipPosValues));
+  const clip = new THREE.AnimationClip(pose, duration, tracks);
+  clip.userData = { procedural: true, seatedPose: pose };
+  return {
+    clip,
+    hipHeight: seatHipH - groundH,
+    leftAnkle: ankles.left,
+    rightAnkle: ankles.right,
+    leftKnee: knees.left,
+    rightKnee: knees.right,
+    groundHeight: groundH,
+    legLength: legLen,
+  };
+}
+
 /**
  * Timing of a looping locomotion clip, measured by playing it on the rig: how far the body
  * travels per left+right cycle, how many cycles the clip holds and where the left foot is
@@ -946,4 +1215,52 @@ export function buildProceduralGaitSet(
     jogCycle: measureLocomotionClip(modelRoot, rig, jog.clip, jog.strideLength),
     authoredWalk,
   };
+}
+
+/**
+ * Splices a gesture onto a seated pose: the spine subtree (torso, arms, neck, head) plays the
+ * gesture, everything else (pelvis, legs, `Hip.position`) holds the pose's first frame for the
+ * whole gesture. A plain crossfade cannot do this: bones the gesture animates would pull the
+ * legs back to the standing bind pose.
+ */
+export function composeUpperBodyClip(
+  gesture: THREE.AnimationClip,
+  basePose: THREE.AnimationClip,
+  rig: HumanoidRig,
+  name: string
+): THREE.AnimationClip {
+  const upper = new Set<string>();
+  const torsoRoot = rig.spine[0] ?? rig.neck[0] ?? rig.head;
+  torsoRoot.traverse((o) => {
+    if (!o.name) return;
+    upper.add(o.name);
+    upper.add(THREE.PropertyBinding.sanitizeNodeName(o.name));
+  });
+  const nodeOf = (track: THREE.KeyframeTrack) => {
+    const node = THREE.PropertyBinding.parseTrackName(track.name).nodeName;
+    return node.includes('/') ? node.slice(node.lastIndexOf('/') + 1) : node;
+  };
+  const duration = Math.max(gesture.duration, 1e-3);
+  const tracks: THREE.KeyframeTrack[] = [];
+  const covered = new Set<string>();
+  for (const track of gesture.tracks) {
+    const node = nodeOf(track);
+    if (!upper.has(node) || track.name.endsWith('.position') || track.name.endsWith('.scale')) continue;
+    tracks.push(track.clone());
+    covered.add(track.name);
+  }
+  for (const track of basePose.tracks) {
+    if (covered.has(track.name)) continue;
+    const size = track.getValueSize();
+    const first = Array.from(track.values.slice(0, size));
+    const TrackType = track.constructor as new (
+      name: string,
+      times: number[],
+      values: number[]
+    ) => THREE.KeyframeTrack;
+    tracks.push(new TrackType(track.name, [0, duration], [...first, ...first]));
+  }
+  const clip = new THREE.AnimationClip(name, duration, tracks);
+  clip.userData = { procedural: true, seatedGesture: gesture.name };
+  return clip;
 }

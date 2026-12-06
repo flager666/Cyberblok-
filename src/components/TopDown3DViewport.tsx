@@ -110,6 +110,15 @@ function getVisualSignature(mapId: MapId, act: ActNumber, flags: StoryFlags): st
     flags.kartofelFound ? 1 : 0,
     flags.paulinaCrateOpened ? 1 : 0,
     flags.redPixelOutcome,
+    flags.danekStage,
+    flags.danekMapUnlocked ? 1 : 0,
+    flags.danekMapAlley ? 1 : 0,
+    flags.danekMapFinal ? 1 : 0,
+    flags.danekCache1 ? 1 : 0,
+    flags.danekCache2 ? 1 : 0,
+    flags.danekCache3 ? 1 : 0,
+    flags.danekCache4 ? 1 : 0,
+    flags.danekCache5 ? 1 : 0,
   ].join('|');
 }
 
@@ -335,6 +344,8 @@ export function TopDown3DViewport({
             ? 0x080914
             : curMapId === 'shed'
               ? 0x080c14
+              : curMapId === 'danek_den'
+                ? 0x0c0812
               : curMapId === 'server_room' && curAct === 5
                 ? curFlags.sharedLastCig
                   ? 0x080408
@@ -1225,7 +1236,7 @@ export function TopDown3DViewport({
         ? 'Level 0 · Zaułek'
         : mapId === 'shed'
           ? 'Level 0 · Szopa'
-          : mapId === 'server_room' || mapId === 'basement'
+          : mapId === 'server_room' || mapId === 'basement' || mapId === 'danek_den'
             ? 'Level -2'
             : 'Level -1';
 

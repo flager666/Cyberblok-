@@ -1,3 +1,4 @@
+import { DANEK_DIALOGUES, injectDanekChoices } from './danekQuest';
 import type { DialogueNode } from './types';
 
 export const DIALOGUES: Record<string, DialogueNode> = {
@@ -3224,21 +3225,6 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     stageNote: 'Wypuszcza dym z e-fajki w stronę ciemnego nieba Nowej Warszawy.',
     text: 'Już pogadaliśmy, gwiazdo podziemia. Zmykaj na dół, zanim cię kwaśna mżawka całkiem rozpuści.',
   },
-  street_jasnowidz_1: {
-    id: 'street_jasnowidz_1',
-    speaker: 'danek',
-    stageNote:
-      'Stoi na chodniku w za dużym, przemoczonym płaszczu i wpatruje się w rozbłyski na taniej holo-kartce, jakby czytał z niej wyrok. Nie podnosi wzroku, kiedy podchodzisz.',
-    text: 'Nie pytaj mnie o przyszłość, młody. Przyszłość w tym mieście widzi każdy — wystarczy spojrzeć na licznik prądu. Ja czytam z zakłóceń, a zakłócenia ostatnio mówią jedno: w tym bloku ktoś wczoraj wpisał hasło, którego nie powinien znać.',
-    nextNodeId: 'street_jasnowidz_2',
-  },
-  street_jasnowidz_2: {
-    id: 'street_jasnowidz_2',
-    speaker: 'danek',
-    stageNote:
-      'Składa holo-kartkę, wreszcie spogląda ci w oczy i uśmiecha się z rezygnacją kogoś, kto słyszał tę rozmowę setki razy.',
-    text: 'Taryfa? Dwa kredyty za wróżbę, zero za prawdę. Prawda jest taka, że deszcz będzie padał jeszcze cztery dni, a ty i tak wrócisz na dół do swojej kapsuły. Idź. Ja tu jeszcze chwilę postoję.',
-  },
   street_lamp_inspect: {
     id: 'street_lamp_inspect',
     speaker: 'system',
@@ -5013,3 +4999,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     text: 'Kurwa, młody... serio oddajesz mi swojego Pascala? Wiesz co, wstawię ją prosto w główny węzeł stabilizacji. Jak wejdziesz do rdzenia Witek-Omegi w Akcie IV, ta bestia weźmie pierwsze uderzenie roju na swoją klatę. Masz moje słowo.',
   },
 };
+
+// Minority Control (Danek „Jasnowidz”): own nodes plus choices injected into existing ones.
+Object.assign(DIALOGUES, DANEK_DIALOGUES);
+injectDanekChoices(DIALOGUES);

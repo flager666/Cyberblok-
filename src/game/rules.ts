@@ -1,3 +1,4 @@
+import { getDanekObjective, isDanekCycleActive } from './danekQuest';
 import type {
   ActNumber,
   ArchetypeId,
@@ -320,6 +321,18 @@ export const INITIAL_FLAGS: StoryFlags = {
   redPixelHijackFailed: false,
   redPixelOutcome: 'none',
   redPixelCompleted: false,
+  danekStage: 'unmet',
+  danekIng1: false,
+  danekIng2: false,
+  danekIng3: false,
+  danekMapUnlocked: false,
+  danekMapAlley: false,
+  danekMapFinal: false,
+  danekCache1: false,
+  danekCache2: false,
+  danekCache3: false,
+  danekCache4: false,
+  danekCache5: false,
 };
 
 export const NEO_VINTED_SHOP: ShopItem[] = [
@@ -672,6 +685,14 @@ export function getDifficultyLabel(difficulty: number): string {
   if (difficulty <= 10) return 'Średni';
   if (difficulty <= 12) return 'Trudny';
   return 'Legendarny';
+}
+
+/** Whether a choice is listed at all (locked choices are still listed; hidden ones are not). */
+export function isChoiceVisible(choice: DialogueChoice, flags: StoryFlags): boolean {
+  if (choice.hideIfFlag && flags[choice.hideIfFlag]) return false;
+  if (!choice.showIfFlag) return true;
+  const val = flags[choice.showIfFlag];
+  return choice.showIfFlagValue !== undefined ? val === choice.showIfFlagValue : Boolean(val);
 }
 
 export function canSelectChoice(
@@ -1895,9 +1916,12 @@ export function applyDialogueEffect(
     }
   }
   if (effect.removeItem) {
-    nextInventory = nextInventory
-      .map((i) => (i.id === effect.removeItem ? { ...i, quantity: i.quantity - 1 } : i))
-      .filter((i) => i.quantity > 0);
+    const toRemove = Array.isArray(effect.removeItem) ? effect.removeItem : [effect.removeItem];
+    for (const itemId of toRemove) {
+      nextInventory = nextInventory
+        .map((i) => (i.id === itemId ? { ...i, quantity: i.quantity - 1 } : i))
+        .filter((i) => i.quantity > 0);
+    }
   }
 
   let nextJournal = state.journal;
@@ -2113,12 +2137,16 @@ export function resolveEnding(
         : flags.redPixelOutcome === 'hijacked_ads'
           ? ' Przez tydzień po finale w jego wizjerze wciąż leciała autopromocja streamu Fagatki.'
           : '';
+  const danekNote =
+    flags.danekStage === 'complete'
+      ? ' W suszarni obok Piwnicy Danek „Jasnowidz” wreszcie śpi na trzeźwo, a jego Tablica Apokalipsy od tygodni nie mrugnęła ani razu.'
+      : '';
   const localNote =
-    flags.neighborState === 'awakened'
+    (flags.neighborState === 'awakened'
       ? ` Sąsiad z 4B porzucił sekciarskie podcasty i prowadzi lokalny węzeł sąsiedzki.${redPixelNote}`
       : flags.vendingState === 'hacked_free'
         ? ` Automat na korytarzu do dziś wydaje darmowe pakiety mieszkańcom Poziomu -2.${redPixelNote}`
-        : redPixelNote;
+        : redPixelNote) + danekNote;
 
   if (chosen === 'cisza_radiowa') {
     return {
@@ -2158,15 +2186,18 @@ export function getUnfinishedSideQuests(flags: StoryFlags): string[] {
   if (flags.redPixelQuestStarted && !flags.redPixelCompleted) open.push('Czerwony Piksel Sąsiada 4B');
   if (flags.shedQuestStarted && !flags.cyberMilkObtained) open.push('Biały Szum');
   if (flags.kartofelQuestStarted && !flags.kartofelQuestCompleted) open.push('Kartofel Pauliny');
+  if (isDanekCycleActive(flags)) open.push('Minority Control');
   return open;
 }
 
 export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): string {
+  const danek = getDanekObjective(mapId, flags, act);
+  if (mapId === 'danek_den') return danek ?? 'Dziupla Danka — Wróć drzwiami do Piwnicy';
   if (mapId === 'shed') {
     if (!flags.cyberMilkObtained) {
       return 'Szopa przy ulicy („Biały Szum”) — Zdobądź porcję Cyber-Mleka od Cyber-Kozy (hakowanie, karmienie lub siła)';
     }
-    return 'Szopa przy ulicy — Wróć drzwiami na Ulicę przed CyberBlokiem 4';
+    return danek ?? 'Szopa przy ulicy — Wróć drzwiami na Ulicę przed CyberBlokiem 4';
   }
   if (mapId === 'alley') {
     if (flags.gpuQuestStarted && !flags.gpuAcquired && !flags.rysiekClosed) {
@@ -2178,7 +2209,7 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
     if (flags.kartofelQuestStarted && !flags.kartofelQuestCompleted && !flags.paulinaCrateOpened) {
       return 'Zaułek za CyberBlokiem 4 — Sprawdź Skrzynkę „Hydroponika – wersja beta” pod rurami (trop Pauliny)';
     }
-    return 'Zaułek za CyberBlokiem 4 — Sprawdź Kram Ryśka, Paczkomat 404 i skrzynkę lub wróć przesmykiem na Ulicę';
+    return danek ?? 'Zaułek za CyberBlokiem 4 — Sprawdź Kram Ryśka, Paczkomat 404 i skrzynkę lub wróć przesmykiem na Ulicę';
   }
   if (mapId === 'street') {
     if (flags.gpuQuestStarted && !flags.gpuAcquired && !flags.rysiekClosed) {
@@ -2198,6 +2229,7 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
         ? 'Ulica przed CyberBlokiem 4 — Wejdź do Szopy przy transformatorze („Biały Szum”) lub porozmawiaj z Melcią'
         : 'Ulica przed CyberBlokiem 4 — Zbadaj krzywą Szopę przy stacji transformatorowej („Biały Szum”)';
     }
+    if (danek) return danek;
     if (flags.melciState === 'unmet') {
       return 'Ulica przed CyberBlokiem 4 — Zagadaj do Myszki Melci pod latarnią, sprawdź Szopę lub wschodnie przejście do Zaułka';
     }
@@ -2222,6 +2254,8 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
   if (flags.gpuAcquired && !flags.gpuQuestCompleted && mapId === 'capsule') {
     return 'Relikt 1080 Ti — Podejdź do terminala w kapsule, przeserwisuj GTX 1080 Ti i zdecyduj o jej losie';
   }
+  // Side-quest hint on Level -2 only once the act's main errand there is done (Act I: router).
+  if (danek && (act !== 1 || flags.routerFixed)) return danek;
   if (act === 1) {
     if (!flags.tookJacket) {
       return 'Zabierz kurtkę i sprzęt z kapsuły (zbadaj też kratkę, karton DDR4 lub terminal)';
