@@ -404,6 +404,16 @@ export const MAPS: Record<MapId, TileMapDef> = {
         accent: '#ef4444',
       },
       {
+        id: 'street_jasnowidz',
+        label: 'Danek Jasnowidz',
+        hint: 'Stoi na chodniku i czyta przyszłość z zakłóceń sieci',
+        tileX: 6,
+        tileY: 2,
+        kind: 'jasnowidz',
+        solid: true,
+        accent: '#a855f7',
+      },
+      {
         id: 'street_ewaste',
         label: 'Worki z e-odpadami',
         hint: 'Stos czarnych worków pod ścianą bloku',

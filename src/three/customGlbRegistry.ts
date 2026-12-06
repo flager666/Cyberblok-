@@ -27,7 +27,8 @@ export type GlbTargetSlot =
   | 'ewaste_pile'
   | 'street_junction'
   | 'shed_door'
-  | 'kartofel_scrap';
+  | 'kartofel_scrap'
+  | 'jasnowidz';
 
 export type GlbAnimationMode = 'auto' | 'loop' | 'paused';
 
@@ -187,7 +188,25 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     defaultHeight: 0.58,
     celMode: 'prop',
   },
+  {
+    slot: 'jasnowidz',
+    label: 'Danek Jasnowidz (NPC)',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 1.62,
+    celMode: 'character',
+  },
 ];
+
+/**
+ * Idle-breaker gestures for a standing NPC: every `min..max` seconds one of `clips` is played
+ * once over the base loop. Keeps a character that never walks from reading as a shop mannequin.
+ */
+export interface AmbientGestureOptions {
+  /** clip names to pick from (names missing on the model are ignored) */
+  clips: string[];
+  minDelaySec: number;
+  maxDelaySec: number;
+}
 
 export interface CustomGlbOptions {
   scale: number;
@@ -200,6 +219,13 @@ export interface CustomGlbOptions {
    * rigs and drive them with a speed-synced blendspace. Defaults to true for the `player` slot.
    */
   proceduralGait?: boolean;
+  /**
+   * Clip looped as the resting animation, bypassing the idle-name heuristic. Needed when a model
+   * ships a poor stand-still clip whose name still matches the heuristic (Tripo's `wait.001`).
+   */
+  baseClip?: string;
+  /** Randomly triggered idle breakers played over the base loop (`loop` animation mode only). */
+  ambientGestures?: AmbientGestureOptions;
 }
 
 export interface CustomGlbSlotSummary {
@@ -223,6 +249,8 @@ interface StoredCustomGlbEntry extends CustomGlbSlotSummary {
   template: THREE.Group;
   animations: THREE.AnimationClip[];
   gait: ProceduralGaitSet | null;
+  baseClip?: string;
+  ambientGestures?: AmbientGestureOptions;
 }
 
 export interface CustomGlbAnimator {
@@ -273,13 +301,27 @@ export function hasCustomGlbSlot(slot: string): boolean {
 export function getCustomGlbSlotSummary(slot: GlbTargetSlot): CustomGlbSlotSummary | null {
   const entry = slotEntries.get(slot);
   if (!entry) return null;
-  const { template: _t, animations: _a, gait: _g, ...summary } = entry;
+  const {
+    template: _t,
+    animations: _a,
+    gait: _g,
+    baseClip: _b,
+    ambientGestures: _ag,
+    ...summary
+  } = entry;
   return summary;
 }
 
 export function getAllCustomGlbSummaries(): CustomGlbSlotSummary[] {
   return Array.from(slotEntries.values()).map(
-    ({ template: _t, animations: _a, gait: _g, ...summary }) => summary
+    ({
+      template: _t,
+      animations: _a,
+      gait: _g,
+      baseClip: _b,
+      ambientGestures: _ag,
+      ...summary
+    }) => summary
   );
 }
 
@@ -523,6 +565,52 @@ function buildGaitBlendAnimator(
   };
 }
 
+export interface AmbientGestureScheduler {
+  /** Advances the countdown; returns the clip name to start now, or null. */
+  update: (dt: number, busy: boolean) => string | null;
+  /** Restarts the countdown (called when a gesture or an external one-shot ends). */
+  reset: () => void;
+}
+
+/**
+ * Picks an idle breaker every `minDelaySec..maxDelaySec` seconds, never the same one twice in a
+ * row, and stays quiet while something else drives the character (`busy`). The RNG is injectable
+ * so the schedule is testable.
+ */
+export function createAmbientGestureScheduler(
+  options: AmbientGestureOptions,
+  rng: () => number = Math.random
+): AmbientGestureScheduler | null {
+  const pool = options.clips.filter((name) => name.length > 0);
+  if (pool.length === 0) return null;
+
+  const minDelay = Math.max(0.5, Math.min(options.minDelaySec, options.maxDelaySec));
+  const maxDelay = Math.max(minDelay, options.maxDelaySec);
+  const nextWait = () => minDelay + rng() * (maxDelay - minDelay);
+
+  let timer = 0;
+  let wait = nextWait();
+  let lastIdx = -1;
+
+  return {
+    reset: () => {
+      timer = 0;
+      wait = nextWait();
+    },
+    update: (dt: number, busy: boolean) => {
+      if (busy) return null;
+      timer += dt;
+      if (timer < wait) return null;
+      timer = 0;
+      wait = nextWait();
+      let idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
+      if (pool.length > 1 && idx === lastIdx) idx = (idx + 1) % pool.length;
+      lastIdx = idx;
+      return pool[idx];
+    },
+  };
+}
+
 function buildAnimator(
   slot: GlbTargetSlot,
   cloned: THREE.Group,
@@ -530,7 +618,8 @@ function buildAnimator(
   lockRootMotion: boolean,
   animationMode: GlbAnimationMode,
   gait: ProceduralGaitSet | null = null,
-  worldScale = 1
+  worldScale = 1,
+  extras: { baseClip?: string; ambientGestures?: AmbientGestureOptions } = {}
 ): CustomGlbAnimator | undefined {
   if (rawClips.length === 0 && !gait) return undefined;
 
@@ -581,11 +670,38 @@ function buildAnimator(
 
   // Non-player props/showcase or forced 'loop' mode: loop idle/primary clip cleanly in place
   if (animationMode === 'loop' || slot !== 'player') {
-    const loopClip = slot === 'player' ? primaryClip : idleClip ?? clips[0];
+    // An explicit base clip beats the name heuristic: Tripo ships stiff `wait.001` clips whose
+    // name matches /wait/ and which sit before a grafted, far richer `idle` in the clip list.
+    const requestedBase = extras.baseClip
+      ? clips.find((c) => c.name === extras.baseClip) ?? null
+      : null;
+    const loopClip = requestedBase ?? (slot === 'player' ? primaryClip : idleClip ?? clips[0]);
     const loopAction = mixer.clipAction(loopClip);
     loopAction.reset().play();
 
     let activeOneShot: THREE.AnimationAction | null = null;
+
+    const gestureNames = (extras.ambientGestures?.clips ?? []).filter(
+      (name) => name !== loopClip.name && clips.some((c) => c.name === name)
+    );
+    const gestures =
+      extras.ambientGestures && gestureNames.length > 0
+        ? createAmbientGestureScheduler({ ...extras.ambientGestures, clips: gestureNames })
+        : null;
+
+    const startOneShot = (target: THREE.AnimationClip, fade: number): void => {
+      const action = mixer.clipAction(target);
+      const fromAction = activeOneShot ?? loopAction;
+      activeOneShot = action;
+      action.enabled = true;
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = false;
+      action.reset().setEffectiveWeight(1).play();
+      if (fromAction !== action) {
+        fromAction.crossFadeTo(action, fade, false);
+      }
+    };
+
     mixer.addEventListener('finished', (e: { action?: THREE.AnimationAction }) => {
       if (activeOneShot && e.action === activeOneShot) {
         const finished = activeOneShot;
@@ -593,6 +709,7 @@ function buildAnimator(
         loopAction.enabled = true;
         loopAction.reset().setEffectiveWeight(1).play();
         finished.crossFadeTo(loopAction, 0.2, false);
+        gestures?.reset();
       }
     });
 
@@ -602,19 +719,15 @@ function buildAnimator(
       playOneShot: (clipPattern: RegExp) => {
         const target = clips.find((c) => clipPattern.test(c.name));
         if (!target) return false;
-        const action = mixer.clipAction(target);
-        const fromAction = activeOneShot ?? loopAction;
-        activeOneShot = action;
-        action.enabled = true;
-        action.setLoop(THREE.LoopOnce, 1);
-        action.clampWhenFinished = false;
-        action.reset().setEffectiveWeight(1).play();
-        if (fromAction !== action) {
-          fromAction.crossFadeTo(action, 0.12, false);
-        }
+        startOneShot(target, 0.12);
         return true;
       },
       update: (dt: number) => {
+        const gesture = gestures?.update(dt, activeOneShot !== null) ?? null;
+        if (gesture) {
+          const target = clips.find((c) => c.name === gesture);
+          if (target) startOneShot(target, 0.12);
+        }
         mixer.update(dt);
       },
     };
@@ -839,13 +952,126 @@ export async function registerCustomGlbFromBuffer(
     template,
     animations: anims,
     gait,
+    baseClip: options.baseClip,
+    ambientGestures: options.ambientGestures,
   };
 
   slotEntries.set(slot, entry);
   bumpVersion();
 
-  const { template: _t, animations: _a, gait: _g, ...summary } = entry;
+  const {
+    template: _t,
+    animations: _a,
+    gait: _g,
+    baseClip: _b,
+    ambientGestures: _ag,
+    ...summary
+  } = entry;
   return summary;
+}
+
+function nodeIndex(root: THREE.Object3D): Map<string, THREE.Object3D> {
+  const byName = new Map<string, THREE.Object3D>();
+  root.traverse((obj) => {
+    if (!obj.name) return;
+    if (!byName.has(obj.name)) byName.set(obj.name, obj);
+    const sanitized = THREE.PropertyBinding.sanitizeNodeName(obj.name);
+    if (sanitized && !byName.has(sanitized)) byName.set(sanitized, obj);
+  });
+  return byName;
+}
+
+function resolveTrackNode(
+  byName: Map<string, THREE.Object3D>,
+  rawNode: string
+): THREE.Object3D | null {
+  const shortNode = rawNode.includes('/') ? rawNode.slice(rawNode.lastIndexOf('/') + 1) : rawNode;
+  return (
+    byName.get(rawNode) ??
+    byName.get(shortNode) ??
+    byName.get(THREE.PropertyBinding.sanitizeNodeName(shortNode)) ??
+    null
+  );
+}
+
+/** A bone whose translation is real animation data rather than a baked rest-pose offset. */
+function isRootBone(node: THREE.Object3D): boolean {
+  if (/^(hips?|pelvis_root|boneroot|root)$/i.test(node.name)) return true;
+  return node instanceof THREE.Bone && !(node.parent instanceof THREE.Bone);
+}
+
+/**
+ * Hip-to-ankle length in rest pose (`L_Thigh` -> `L_Calf` -> `L_Foot` local offsets), used to
+ * rescale hip translation when a clip moves between rigs of different stature.
+ */
+export function measureLegLength(template: THREE.Object3D): number | null {
+  const byName = nodeIndex(template);
+  let calf: THREE.Object3D | null = null;
+  let foot: THREE.Object3D | null = null;
+  for (const node of byName.values()) {
+    if (!calf && /^l_?(calf|shin|lowerleg|leg01)$/i.test(node.name)) calf = node;
+    if (!foot && /^l_?(foot|ankle)$/i.test(node.name)) foot = node;
+  }
+  if (!calf || !foot) return null;
+  const len = calf.position.length() + foot.position.length();
+  return len > 1e-4 ? len : null;
+}
+
+/**
+ * Copies an AnimationClip between two rigs that share bone names (all CyberBlok characters are
+ * Tripo 2.0 rigs: the same 78 bones), keeping the TARGET model's own proportions.
+ *
+ * Tripo clips carry rotation + translation + scale tracks for every bone, but measured against the
+ * files: the scale tracks are a constant 1, and of 78 translation tracks only `Hip` actually moves —
+ * the other 77 are constants equal to the SOURCE rest pose. Copying them wholesale (what this used
+ * to do) therefore stamps the source skeleton's proportions onto the target: thighs, neck and
+ * clavicles shift by up to 0.077 on a ~1.0-unit-tall rig. Dropping them is motion-lossless.
+ * `Hip.position` is carried as a delta from the source rest pose, scaled by the leg-length ratio
+ * so a taller rig bobs and crouches proportionally, and re-anchored on the target's rest pose.
+ */
+export function retargetClipTracks(
+  srcClip: THREE.AnimationClip,
+  srcTemplate: THREE.Object3D,
+  dstTemplate: THREE.Object3D
+): THREE.AnimationClip | null {
+  const srcNodes = nodeIndex(srcTemplate);
+  const dstNodes = nodeIndex(dstTemplate);
+  const srcLeg = measureLegLength(srcTemplate);
+  const dstLeg = measureLegLength(dstTemplate);
+  const legRatio = srcLeg && dstLeg ? dstLeg / srcLeg : 1;
+
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const track of srcClip.tracks) {
+    const dotIdx = track.name.lastIndexOf('.');
+    if (dotIdx <= 0) continue;
+    const property = track.name.slice(dotIdx + 1);
+    const rawNode = track.name.slice(0, dotIdx);
+    const dstNode = resolveTrackNode(dstNodes, rawNode);
+    if (!dstNode) continue;
+
+    if (property === 'scale') continue;
+
+    if (property === 'position') {
+      if (!isRootBone(dstNode)) continue;
+      const clone = track.clone();
+      const srcNode = resolveTrackNode(srcNodes, rawNode);
+      if (srcNode) {
+        const vals = clone.values;
+        for (let i = 0; i + 2 < vals.length; i += 3) {
+          vals[i] = dstNode.position.x + (vals[i] - srcNode.position.x) * legRatio;
+          vals[i + 1] = dstNode.position.y + (vals[i + 1] - srcNode.position.y) * legRatio;
+          vals[i + 2] = dstNode.position.z + (vals[i + 2] - srcNode.position.z) * legRatio;
+        }
+      }
+      tracks.push(clone);
+      continue;
+    }
+
+    tracks.push(track.clone());
+  }
+
+  if (tracks.length === 0) return null;
+  return new THREE.AnimationClip(srcClip.name, srcClip.duration, tracks);
 }
 
 /**
@@ -870,34 +1096,11 @@ export function graftAnimationClipBetweenSlots(
   const srcClip = source.animations.find((c) => clipPattern.test(c.name));
   if (!srcClip) return false;
 
-  const targetNodeNames = new Set<string>();
-  target.template.traverse((obj) => {
-    if (obj.name) {
-      targetNodeNames.add(obj.name);
-      const sanitized = THREE.PropertyBinding.sanitizeNodeName(obj.name);
-      if (sanitized) targetNodeNames.add(sanitized);
-    }
-  });
-
-  const compatibleTracks = srcClip.tracks
-    .filter((track) => {
-      const dotIdx = track.name.lastIndexOf('.');
-      if (dotIdx <= 0) return false;
-      const rawNode = track.name.slice(0, dotIdx);
-      const shortNode = rawNode.includes('/') ? rawNode.slice(rawNode.lastIndexOf('/') + 1) : rawNode;
-      return (
-        targetNodeNames.has(rawNode) ||
-        targetNodeNames.has(shortNode) ||
-        targetNodeNames.has(THREE.PropertyBinding.sanitizeNodeName(shortNode))
-      );
-    })
-    .map((track) => track.clone());
-
-  if (compatibleTracks.length < 10) {
+  const graftedClip = retargetClipTracks(srcClip, source.template, target.template);
+  if (!graftedClip || graftedClip.tracks.length < 10) {
     return false;
   }
 
-  const graftedClip = new THREE.AnimationClip(srcClip.name, srcClip.duration, compatibleTracks);
   target.animations = [...target.animations, graftedClip];
   target.hasAnimations = target.animations.length > 0;
   target.animationCount = target.animations.length;
@@ -1041,7 +1244,8 @@ export function instantiateCustomGlb(
     entry.lockRootMotion,
     entry.animationMode,
     entry.gait,
-    scaleFactor
+    scaleFactor,
+    { baseClip: entry.baseClip, ambientGestures: entry.ambientGestures }
   );
 
   const finalWidth = Math.max(rawSize.x * scaleFactor, rawSize.z * scaleFactor, 0.5);

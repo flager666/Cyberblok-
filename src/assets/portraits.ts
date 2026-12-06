@@ -16,6 +16,7 @@ export type SpeakerId =
   | 'witek'
   | 'melci'
   | 'rysiek'
+  | 'danek'
   | 'sasiad'
   | 'ghost88'
   | 'system';
@@ -61,6 +62,11 @@ export const SPEAKERS: Record<SpeakerId, SpeakerMeta> = {
   rysiek: {
     name: 'RYSIEK „BGA”',
     role: 'Handlarz Złomem · Zaułek za CyberBlokiem 4',
+    accentHex: '#a855f7',
+  },
+  danek: {
+    name: 'DANEK JASNOWIDZ',
+    role: 'Ulica przed CyberBlokiem 4 · Wróżbita Sieciowy',
     accentHex: '#a855f7',
   },
   sasiad: {

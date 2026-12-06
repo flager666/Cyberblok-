@@ -11,6 +11,12 @@ export interface BundledGlbAsset {
   url: string;
   fileName: string;
   options: CustomGlbOptions;
+  /**
+   * Clips copied onto this model from slots loaded earlier in the list, by exact clip name.
+   * All CyberBlok characters are Tripo 2.0 rigs (the same 78 bones), so clips transfer with no
+   * retargeting beyond dropping the source's rest-pose offsets (see `retargetClipTracks`).
+   */
+  graftClips?: ReadonlyArray<{ from: GlbTargetSlot; clips: readonly string[] }>;
 }
 
 /**
@@ -200,9 +206,11 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   {
-    // Jasnowidz (Dysk Google / 3d): rigged humanoid with a single idle clip, shown on the room's
-    // preview pedestal next to Fagatka (the 'showcase' slot can be re-pointed from the Drive modal).
-    slot: 'showcase',
+    // Danek Jasnowidz (Dysk Google / 3d): stands on the Street pavement in front of CyberBlok 4.
+    // The file ships a single stiff clip (`wait.001`: head moves 0.1 deg, fingers 0 deg), so the
+    // whole performance is grafted from Kondzio and Fagatka. Must stay AFTER both of them: loading
+    // is sequential and the graft needs the source slots registered.
+    slot: 'jasnowidz',
     url: './models/jasnowidz.glb',
     fileName: 'jasnowidz.glb',
     options: {
@@ -211,7 +219,23 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'loop',
+      // Not the model's own `wait.001`, which the idle-name heuristic would otherwise pick.
+      baseClip: 'idle',
+      ambientGestures: {
+        clips: ['look_around', 'fold_arms', 'agree', 'greet_03'],
+        minDelaySec: 14,
+        maxDelaySec: 26,
+      },
+      // No procedural gait: the grafted mocap `walk`/`run` beat a baked IK cycle, and baking two
+      // cycles at startup would be pure cost for a character that stands still.
     },
+    graftClips: [
+      {
+        from: 'hologram',
+        clips: ['idle', 'look_around', 'fold_arms', 'agree', 'clap', 'frustrated_02', 'run'],
+      },
+      { from: 'player', clips: ['greet_03', 'walk'] },
+    ],
   },
   {
     slot: 'cyber_goat',
@@ -283,6 +307,15 @@ export function preloadBundledGlbModels(): Promise<void> {
         if (asset.slot === 'hologram' || asset.slot === 'player') {
           // Share compatible Tripo 2.0 `run` clip from kondzio.glb onto fagatka.glb (79/80 matching bones)
           graftAnimationClipBetweenSlots('hologram', 'player', /\brun\b/i);
+        }
+        for (const graft of asset.graftClips ?? []) {
+          for (const clipName of graft.clips) {
+            graftAnimationClipBetweenSlots(
+              graft.from,
+              asset.slot,
+              new RegExp(`^${clipName}$`)
+            );
+          }
         }
       } catch (err) {
         console.warn(`[bundledGlbLoader] Failed to load ${asset.url}:`, err);

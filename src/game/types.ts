@@ -413,6 +413,7 @@ export interface MapInteractable {
     | 'paulina_crate'
     | 'inpost_locker'
     | 'rysiek_stall'
+    | 'jasnowidz'
     | 'alley_passage';
   solid: boolean;
   minAct?: ActNumber;

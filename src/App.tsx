@@ -1377,6 +1377,8 @@ export default function App() {
             return { ...prev, activeDialogueId: 'street_melci_after_dismissed' };
           }
           return { ...prev, activeDialogueId: 'street_melci_1' };
+        case 'street_jasnowidz':
+          return { ...prev, activeDialogueId: 'street_jasnowidz_1' };
         case 'street_lamp':
           return { ...prev, activeDialogueId: 'street_lamp_inspect' };
         case 'street_ewaste':
