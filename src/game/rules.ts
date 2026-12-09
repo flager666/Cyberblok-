@@ -27,6 +27,8 @@ export const MIN_START_STAT = 1;
 export const MAX_START_STAT = 5;
 export const BASE_STAT_CAP = 5;
 export const SIGNATURE_STAT_CAP = 6;
+/** Hard ceiling for core stats from every source (points, gear, story rewards, shop). */
+export const ABSOLUTE_STAT_CAP = 10;
 export const XP_BASE_THRESHOLD = 100;
 export const XP_STEP_INCREMENT = 30;
 /** Base XP threshold for Level 1 -> 2 (progressive curve adds +30 XP per level). */
@@ -334,7 +336,11 @@ export const INITIAL_FLAGS: StoryFlags = {
   danekCache4: false,
   danekCache5: false,
   danekMinerTip: false,
+  goatValveShocked: false,
 };
+
+/** HEP restored by one sachet of „Elektrolity z Biedry”. */
+export const ELEKTROLITY_HEAL = 10;
 
 export const NEO_VINTED_SHOP: ShopItem[] = [
   {
@@ -351,7 +357,15 @@ export const NEO_VINTED_SHOP: ShopItem[] = [
     price: 30,
     description: 'Tani liquid miętowo-nikotynowy. Uspokaja nerwy przed rozmowami z Flagerem.',
     minAct: 1,
-    effectLabel: '+1 ANTY-JULEK',
+    effectLabel: '+1 ANTY-JULEK (do limitu cechy)',
+  },
+  {
+    id: 'elektrolity',
+    name: 'Elektrolity z Biedry (saszetka)',
+    price: 40,
+    description: 'Proszek o smaku „cytryna 2019” rozpuszczony w kranówie. Nie smakuje, ale stawia na nogi po porażeniu i kopniakach.',
+    minAct: 1,
+    effectLabel: 'Leczy 10% HEP (do kupienia wielokrotnie)',
   },
   {
     id: 'organic_potato',
@@ -743,17 +757,24 @@ export function canSelectChoice(
   return { allowed: true };
 }
 
+/** Applies a delta to a core stat; gains stop at ABSOLUTE_STAT_CAP but never lower a stat already above it. */
+function clampCoreStat(value: number, delta: number | undefined, min: number): number {
+  const next = value + (delta ?? 0);
+  if ((delta ?? 0) > 0) return Math.min(Math.max(value, ABSOLUTE_STAT_CAP), next);
+  return Math.max(min, next);
+}
+
 export function applyStatDelta(
   stats: PlayerStats,
   delta?: Partial<PlayerStats>
 ): PlayerStats {
   if (!delta) return stats;
   return {
-    lutownica: Math.max(1, stats.lutownica + (delta.lutownica ?? 0)),
-    skrypty: Math.max(1, stats.skrypty + (delta.skrypty ?? 0)),
-    antyJulek: Math.max(0, stats.antyJulek + (delta.antyJulek ?? 0)),
-    gadane: Math.max(1, stats.gadane + (delta.gadane ?? 0)),
-    cwaniactwo: Math.max(1, stats.cwaniactwo + (delta.cwaniactwo ?? 0)),
+    lutownica: clampCoreStat(stats.lutownica, delta.lutownica, 1),
+    skrypty: clampCoreStat(stats.skrypty, delta.skrypty, 1),
+    antyJulek: clampCoreStat(stats.antyJulek, delta.antyJulek, 0),
+    gadane: clampCoreStat(stats.gadane, delta.gadane, 1),
+    cwaniactwo: clampCoreStat(stats.cwaniactwo, delta.cwaniactwo, 1),
     ping: Math.max(8, Math.min(250, stats.ping + (delta.ping ?? 0))),
     kredyty: Math.max(0, stats.kredyty + (delta.kredyty ?? 0)),
     autonomia: Math.max(0, stats.autonomia + (delta.autonomia ?? 0)),
@@ -2037,9 +2058,19 @@ export function buyShopItem(state: GameState, itemId: string): { nextState: Game
     message = gastroFixAwarded
       ? 'Debuff „Przydziałowe Nuggetsy” usunięty (+25 XP). Prędkość poruszania przywrócona!'
       : 'Debuff „Przydziałowe Nuggetsy” usunięty. Prędkość poruszania przywrócona!';
+  } else if (item.id === 'elektrolity') {
+    const healed = Math.min(ELEKTROLITY_HEAL, state.flags.hepDamage);
+    nextFlags.hepDamage = state.flags.hepDamage - healed;
+    message = healed > 0 ? `Elektrolity wypite (+${healed}% HEP).` : 'Elektrolity wypite — HEP i tak był pełny.';
   } else if (item.id === 'efajki') {
-    nextStats.antyJulek += 1;
-    message = 'Paczka e-fajek w kieszeni (+1 ANTY-JULEK).';
+    // Repeatable item: it only tops ANTY-JULEK up to the allocation cap, never past it.
+    const cap = getStatCap('antyJulek', state.signatureStat);
+    if (nextStats.antyJulek < cap) {
+      nextStats.antyJulek += 1;
+      message = 'Paczka e-fajek w kieszeni (+1 ANTY-JULEK).';
+    } else {
+      message = `Paczka e-fajek w kieszeni — bez efektu (ANTY-JULEK na limicie ${cap}).`;
+    }
   } else if (item.id === 'organic_potato') {
     potatoAwarded = !state.claimedXpSources['milestone:kartofel_potato'];
     message = potatoAwarded
@@ -2051,17 +2082,19 @@ export function buyShopItem(state: GameState, itemId: string): { nextState: Game
       'Kupiono Pastę MX-31 + Termopady! Możesz teraz bezpiecznie przeserwisować GTX 1080 Ti przy terminalu.';
   } else if (item.id === 'firewall_mod') {
     nextFlags.boughtFirewall = true;
-    nextStats.skrypty += 2;
+    nextStats.skrypty = Math.min(Math.max(nextStats.skrypty, ABSOLUTE_STAT_CAP), nextStats.skrypty + 2);
     message = 'Zainstalowano Moduł Firewall v4 (+2 SKRYPTY).';
   } else if (item.id === 'cooling_kit') {
     nextFlags.boughtCooling = true;
-    nextStats.lutownica += 2;
+    nextStats.lutownica = Math.min(Math.max(nextStats.lutownica, ABSOLUTE_STAT_CAP), nextStats.lutownica + 2);
     nextStats.ping = Math.max(8, nextStats.ping - 10);
     message = 'Zamontowano chłodzenie cieczą (+2 LUTOWNICA, -10 ms PING).';
   }
 
   const nextInventory =
-    item.id === 'organic_potato'
+    item.id === 'elektrolity'
+      ? state.inventory
+      : item.id === 'organic_potato'
       ? addOrStackInventoryItem(state.inventory, ORGANIC_POTATO_ITEM)
       : [
           ...state.inventory,
@@ -2181,6 +2214,16 @@ export function resolveEnding(
  * Side quests that were started but not finished. The stream (Act III camera) is the point of no
  * return: afterwards the story moves to the Server Room and the street/capsule are gone for good.
  */
+/** HEP lost when the router minigame's 230 V lead is touched (Flager warned about it). */
+export const ROUTER_SHOCK_HEP = 5;
+
+export function applyRouterShock(state: GameState): GameState {
+  return {
+    ...state,
+    flags: { ...state.flags, hepDamage: Math.min(60, state.flags.hepDamage + ROUTER_SHOCK_HEP) },
+  };
+}
+
 export function getUnfinishedSideQuests(flags: StoryFlags): string[] {
   const open: string[] = [];
   // After the Kartofel spoof Rysiek is gone but the card still waits for its service in the capsule.
@@ -2298,6 +2341,10 @@ function getLocalObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): str
       return flags.fifiDriveFound
         ? 'Wróć do terminala w kapsule, by odszyfrować dysk Fifiego (albo dokończ rozmowę z Kondziem)'
         : 'Sprawdź Skrytkę 404 w Paczkomacie w Zaułku za CyberBlokiem 4 („Echa z 2020”) albo dokończ negocjacje z Kondziem';
+    }
+    const open = getUnfinishedSideQuests(flags);
+    if (open.length > 0) {
+      return `Otwarte wątki: ${open.join(' · ')} — decyzja czeka przy Hologramie Kondzia w kapsule`;
     }
     return 'Dokończ negocjacje z Hologramem Kondzia pośrodku kapsuły';
   }

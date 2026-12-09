@@ -344,7 +344,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successEffects: {
             flags: { ventStashLooted: true },
             stats: { kredyty: 60, skrypty: 1 },
-            xp: 50,
+            xp: 35,
             addItem: {
               id: 'hidden_sd_chip',
               name: 'Zaszyfrowany Chip z Kratki',
@@ -373,7 +373,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successEffects: {
             flags: { ventStashLooted: true },
             stats: { kredyty: 60, skrypty: 1 },
-            xp: 50,
+            xp: 35,
             addItem: {
               id: 'hidden_sd_chip',
               name: 'Zaszyfrowany Chip z Kratki',
@@ -492,7 +492,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successEffects: {
             flags: { vendingState: 'hacked_free', nuggetsyDebuff: false },
             stats: { autonomia: 1 },
-            xp: 55,
+            xp: 35,
             addJournal: {
               id: 'entry_vending_free',
               title: 'Automat w trybie FREE MODE',
@@ -523,7 +523,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successEffects: {
             flags: { vendingState: 'smashed', nuggetsyDebuff: false },
             stats: { kredyty: 45 },
-            xp: 55,
+            xp: 35,
             addJournal: {
               id: 'entry_vending_smash',
               title: 'Rozbrojony Automat Nuggets 2031',
@@ -546,6 +546,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Ścieżka „Julka” · Próba zasilenia pendrive’a syntetycznym mięsem',
         showIfFlag: 'kartofelFound',
         hideIfFlag: 'kartofelCharged',
+        // One shock is enough to learn that polymer nuggets don't conduct.
+        hideIfFlags: ['kartofelNuggetTried'],
         nextNodeId: 'kartofel_nugget_fail',
         effects: {
           hepDelta: -5,
@@ -590,6 +592,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Ścieżka „Julka” · Próba zasilenia pendrive’a nuggetsem z automatu',
         showIfFlag: 'kartofelFound',
         hideIfFlag: 'kartofelCharged',
+        // One shock is enough to learn that polymer nuggets don't conduct.
+        hideIfFlags: ['kartofelNuggetTried'],
         nextNodeId: 'kartofel_nugget_fail',
         effects: {
           hepDelta: -5,
@@ -617,6 +621,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Ścieżka „Julka” · Próba zasilenia pendrive’a syntetycznym nuggetsem',
         showIfFlag: 'kartofelFound',
         hideIfFlag: 'kartofelCharged',
+        // One shock is enough to learn that polymer nuggets don't conduct.
+        hideIfFlags: ['kartofelNuggetTried'],
         nextNodeId: 'kartofel_nugget_fail',
         effects: {
           hepDelta: -5,
@@ -683,7 +689,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               neighborState: 'awakened',
               hasBasementPassword: true,
             },
-            xp: 55,
+            xp: 35,
             addItem: {
               id: 'basement_pass',
               name: 'Karta Serwisowa Piwnicy od Sąsiada 4B',
@@ -722,7 +728,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               hasBasementPassword: true,
             },
             stats: { kredyty: 30 },
-            xp: 55,
+            xp: 35,
             addItem: {
               id: 'basement_pass',
               name: 'Karta Serwisowa Piwnicy od Sąsiada 4B',
@@ -756,7 +762,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               hasBasementPassword: true,
             },
             stats: { autonomia: 1 },
-            xp: 50,
+            xp: 35,
             addItem: {
               id: 'basement_pass',
               name: 'Karta Serwisowa Piwnicy od Sąsiada 4B',
@@ -854,7 +860,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         nextNodeId: 'redpixel_intro',
         effects: {
           flags: { redPixelQuestStarted: true },
-          xp: 20,
+          xp: 15,
           addJournal: {
             id: 'entry_redpixel_start',
             title: 'Czerwony Piksel Sąsiada 4B',
@@ -883,7 +889,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         nextNodeId: 'redpixel_intro',
         effects: {
           flags: { redPixelQuestStarted: true },
-          xp: 20,
+          xp: 15,
           addJournal: {
             id: 'entry_redpixel_start',
             title: 'Czerwony Piksel Sąsiada 4B',
@@ -957,7 +963,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               redPixelCompleted: true,
             },
             stats: { kredyty: 45 },
-            xp: 70,
+            xp: 45,
             addItem: {
               id: 'mocne_2031',
               name: 'Paczka „Mocnych 2031”',
@@ -970,7 +976,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               body: 'Wgrałeś do wizjera Sąsiada 4B czysty filtr DNS. Reklamy zniknęły, optyka świeci na spokojną zieleń, a Sąsiad odpalił 45 K i paczkę „Mocnych 2031”.',
               act: 1,
             },
-            toast: 'Czerwony Piksel ukończony! +45 K, +70 XP i Paczka „Mocnych 2031”',
+            toast: 'Czerwony Piksel ukończony! +45 K, +45 XP i Paczka „Mocnych 2031”',
           },
           failureEffects: {
             xp: 15,
@@ -1001,7 +1007,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               redPixelOutcome: 'soldered_clean',
               redPixelCompleted: true,
             },
-            xp: 65,
+            xp: 45,
             addItem: {
               id: 'alfa_beacon_chip',
               name: 'Moduł Nadajnika Sektora Alfa',
@@ -1014,7 +1020,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               body: 'Czystym lutem wyciąłeś z wizjera Sąsiada 4B moduł adware Sektora Alfa. Zatrzymałeś chip jako twardy dowód przeciwko Kondziowi.',
               act: 1,
             },
-            toast: 'Czerwony Piksel ukończony! Zdobyto Moduł Nadajnika Sektora Alfa (+65 XP)',
+            toast: 'Czerwony Piksel ukończony! Zdobyto Moduł Nadajnika Sektora Alfa (+45 XP)',
           },
           failureEffects: {
             xp: 15,
@@ -1041,14 +1047,14 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               redPixelCompleted: true,
             },
             stats: { kredyty: 60 },
-            xp: 55,
+            xp: 35,
             addJournal: {
               id: 'entry_redpixel_done',
               title: 'Czerwony Piksel — Przejęcie Reklam',
               body: 'Podmieniłeś w wizjerze Sąsiada 4B spam Sektora Alfa na własną autopromocję streamu i skasowałeś 60 K „za serwis”.',
               act: 1,
             },
-            toast: 'Ad-Hijack udany! +60 K i +55 XP',
+            toast: 'Ad-Hijack udany! +60 K i +35 XP',
           },
           failureEffects: {
             flags: { redPixelHijackFailed: true },
@@ -1075,14 +1081,14 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               redPixelCompleted: true,
             },
             stats: { autonomia: 1 },
-            xp: 45,
+            xp: 30,
             addJournal: {
               id: 'entry_redpixel_done',
               title: 'Czerwony Piksel — Terapia Taśmą',
               body: 'Zakleiłeś martwy piksel Sąsiada czarną taśmą izolacyjną i krótko wyjaśniłeś mu, że najpierw pion, potem gadżety.',
               act: 1,
             },
-            toast: 'Problem rozwiązany po staremu! +1 AUTONOMIA i +45 XP',
+            toast: 'Problem rozwiązany po staremu! +1 AUTONOMIA i +30 XP',
           },
           failureEffects: {
             xp: 15,
@@ -1176,7 +1182,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Daje +2 do testu SKRYPTY u Sąsiada 4B',
         effects: {
           flags: { redPixelHostsDumped: true },
-          xp: 25,
+          xp: 15,
           addItem: {
             id: 'hosts_alfablok',
             name: 'Plik `hosts.alfablok`',
@@ -1376,7 +1382,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_miner_cut',
         label: '[Odetnij pasożyta lutownicą] Wypnij koparkę i wyczyść linię bloku.',
-        sublabel: 'Biały Test LUTOWNICA · Koparka 3D gaśnie · Stałe -8 ms PING + +50 XP',
+        sublabel: 'Biały Test LUTOWNICA · Koparka 3D gaśnie · Stałe -8 ms PING + +35 XP',
         skillCheck: {
           id: 'lutownica:miner_cut',
           stat: 'lutownica',
@@ -1387,7 +1393,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successEffects: {
             flags: { minerState: 'cut' },
             stats: { ping: -8 },
-            xp: 50,
+            xp: 35,
             addJournal: {
               id: 'entry_miner_cut',
               title: 'Odcięta koparka w piwnicy',
@@ -1404,7 +1410,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_miner_hijack',
         label: '[Przepnij portfel wypłat na siebie] Zostaw koparkę włączoną, ale zgarnij jej urobek.',
-        sublabel: 'Czerwony Test SKRYPTY · Diody 3D zmieniają kolor na cyjan · +130 K + +55 XP',
+        sublabel: 'Czerwony Test SKRYPTY · Diody 3D zmieniają kolor na cyjan · +60 K + +35 XP',
         skillCheck: {
           id: 'skrypty:miner_hijack',
           stat: 'skrypty',
@@ -1414,15 +1420,15 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           failureNodeId: 'act1_miner_fail',
           successEffects: {
             flags: { minerState: 'hijacked' },
-            stats: { kredyty: 130, autonomia: 1 },
-            xp: 55,
+            stats: { kredyty: 60, autonomia: 1 },
+            xp: 35,
             addJournal: {
               id: 'entry_miner_hijack',
               title: 'Przejęta koparka w piwnicy',
-              body: 'Przepiąłeś cudzą koparkę na swój portfel (+130 K). Świeci teraz Twoim cyjanem.',
+              body: 'Przepiąłeś cudzą koparkę na swój portfel (+60 K). Świeci teraz Twoim cyjanem.',
               act: 1,
             },
-            toast: 'Przejęto koparkę! +130 Kredytów · +1 AUTONOMIA',
+            toast: 'Przejęto koparkę! +60 Kredytów · +1 AUTONOMIA',
           },
           failureEffects: {
             xp: 15,
@@ -1641,6 +1647,25 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   // =========================================================================
   // AKT II: NIEPROSZONY GOŚĆ
   // =========================================================================
+  act1_pubg_confirm: {
+    id: 'act1_pubg_confirm',
+    speaker: 'system',
+    stageNote: 'Kursor wisi nad ikoną PUBG. Wentylator terminala cichnie, jakby na coś czekał.',
+    text: 'Odpalenie PUBG zaczyna dłuższą scenę fabularną (Akt II), której nie da się przerwać w połowie. Otwarte wątki poczekają na ciebie po rozmowie — ale jeśli chcesz jeszcze coś domknąć, teraz jest dobry moment.',
+    choices: [
+      {
+        id: 'a1_pubg_launch',
+        label: 'Odpal PUBG.',
+        sublabel: 'Rozpocznij Akt II',
+        nextNodeId: 'act2_pubg_freeze',
+      },
+      {
+        id: 'a1_pubg_wait',
+        label: 'Jeszcze nie.',
+        sublabel: 'Wróć do eksploracji',
+      },
+    ],
+  },
   act2_pubg_freeze: {
     id: 'act2_pubg_freeze',
     speaker: 'system',
@@ -1672,12 +1697,37 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_kondzio_1',
     speaker: 'kondzio',
     stageNote: 'Spokojnie, ignorując Flagera',
-    text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Twoja dieta wciąż opiera się na bigosie i fajkach — i widzę, że nieźle narozrabiałeś już dziś na korytarzu.',
+    text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Twoja dieta wciąż opiera się na bigosie i fajkach — a na korytarzu cisza. Grzeczny dzień, jak na ciebie.',
     toneVariants: [
       {
         requireFlags: { neighborState: 'awakened' },
         stageNote: 'Uśmiecha się miękko, choć w kąciku oka przemyka chłodna kalkulacja',
         text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Zauważyłem, że właśnie wylogowałeś mojego najwierniejszego słuchacza z celi 4B — niezły spadek retencji na jednym piętrze. Cóż, bigos i fajki nadal robią swoje.',
+      },
+      {
+        requireFlags: { neighborState: 'reprogrammed' },
+        stageNote: 'Unosi brew, jakby oglądał cudzy, całkiem zgrabny kod',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Mój słuchacz z celi 4B od godziny nadaje na zupełnie innej częstotliwości. Ładna robota — choć wolałbym, żebyś przestrajał ludzi na moją falę, nie na swoją.',
+      },
+      {
+        requireFlags: { neighborState: 'fled' },
+        stageNote: 'Na moment przewija w powietrzu nagranie z kamery korytarza',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Mój słuchacz z celi 4B wybiegł dziś na klatkę w samych skarpetach i do teraz nie wrócił. Logi mówią, że ostatnią osobą przy jego drzwiach byłeś ty.',
+      },
+      {
+        requireFlags: { vendingState: 'smashed' },
+        stageNote: 'Spokojnie, ignorując Flagera',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Bigos, fajki — i rozbity automat z przydziałem na korytarzu. Spółdzielnia już liczy, komu dopisać szkodę.',
+      },
+      {
+        requireFlags: { vendingState: 'alarmed' },
+        stageNote: 'Spokojnie, ignorując Flagera',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Automat na twoim korytarzu wył dziś alarmem przez kwadrans. Subtelność nigdy nie była twoją mocną stroną.',
+      },
+      {
+        requireFlags: { vendingState: 'hacked_free' },
+        stageNote: 'Spokojnie, ignorując Flagera',
+        text: 'Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Automat na twoim korytarzu wydał dziś darmowy przydział i nikt nie wie dlaczego. Ja wiem.',
       },
     ],
     passiveChecks: [
@@ -1695,6 +1745,20 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_fagatka_2',
     speaker: 'fagatka',
     text: 'Co ty tu robisz, Kondzio? Przecież ty jesteś teraz... no, wielki. Widziałem cię na bilbordach w Sektorze Alfa. Miliony subskrypcji. Mój sąsiad z celi obok medytuje do twoich podcastów.',
+    toneVariants: [
+      {
+        requireFlags: { neighborState: 'awakened' },
+        text: 'Co ty tu robisz, Kondzio? Przecież ty jesteś teraz... no, wielki. Widziałem cię na bilbordach w Sektorze Alfa. Mój sąsiad z celi obok medytował do twoich podcastów — dopóki go dziś nie obudziłem.',
+      },
+      {
+        requireFlags: { neighborState: 'reprogrammed' },
+        text: 'Co ty tu robisz, Kondzio? Przecież ty jesteś teraz... no, wielki. Widziałem cię na bilbordach w Sektorze Alfa. Mój sąsiad z celi obok słuchał twoich podcastów, zanim przestawiłem mu wizjer.',
+      },
+      {
+        requireFlags: { neighborState: 'fled' },
+        text: 'Co ty tu robisz, Kondzio? Przecież ty jesteś teraz... no, wielki. Widziałem cię na bilbordach w Sektorze Alfa. Mój sąsiad z celi obok medytował do twoich podcastów — dopóki nie uciekł z krzykiem na klatkę.',
+      },
+    ],
     nextNodeId: 'act2_kondzio_2',
   },
   act2_kondzio_2: {
@@ -2015,7 +2079,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a2_enter_api',
         label: '„Wchodzę, ale chcę pełny dostęp do twojego API i tych 15 milionów widzów bez cenzury.”',
-        sublabel: 'Biznesowa · +1 SKRYPTY · +1 AUTONOMIA',
+        sublabel: 'Biznesowa · +1 SKRYPTY · +1 AUTONOMIA · Sama nie otwiera drogi na Farmę Pauliny',
         assertive: true,
         effects: {
           stats: { skrypty: 1, autonomia: 1 },
@@ -2030,7 +2094,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         toneLabels: {
           hostile: '„Po tym, jak próbowałeś mnie wyrolować, 60/40 to żart. 750 K na stół tu i teraz albo zamykam ci łącze.”',
         },
-        sublabel: 'Czerwony Test GADANE (ST 11) · Sukces: kontrakt 70/30 (+15% wypłaty za transmisję) i +250 K zaliczki',
+        sublabel: 'Czerwony Test GADANE (ST 11) · Sukces: kontrakt 70/30 (+15% wypłaty za transmisję) i +250 K zaliczki · Sama nie otwiera drogi na Farmę Pauliny',
         skillCheck: {
           id: 'gadane:kondzio_7030',
           stat: 'gadane',
@@ -2070,7 +2134,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             },
           ],
           successNodeId: 'act2_complete_7030',
-          failureNodeId: 'act2_complete',
+          failureNodeId: 'act2_kondzio_7030_refused',
           successEffects: {
             flags: { negotiated7030: true },
             stats: { kredyty: 250, autonomia: 1 },
@@ -2089,7 +2153,27 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         hideIfFlag: 'fifiQuestStarted',
         nextNodeId: 'fifi_impulse_1',
       },
+      {
+        id: 'a2_pause_generic',
+        label: '„Daj mi chwilę, Kondzio. Muszę jeszcze coś ogarnąć na mieście.”',
+        sublabel: 'Wróć do eksploracji · Decyzja poczeka przy hologramie w Kapsule',
+        showIfFlag: 'fifiQuestStarted',
+      },
     ],
+  },
+  act2_kondzio_7030_refused: {
+    id: 'act2_kondzio_7030_refused',
+    speaker: 'kondzio',
+    stageNote: 'Uśmiech nawet nie drgnie. Hologram przewija w powietrzu twoje statystyki, jakby czytał wyrok.',
+    text: 'Ładna próba. Ale twarz programu to ja, Fagatka — ty jesteś głosem, który mi się dziś opłaca. Sześćdziesiąt na czterdzieści i zaliczka bez zmian. Nie przeciągaj struny.',
+    toneVariants: [
+      {
+        tiers: ['hostile'],
+        stageNote: 'Hologram na sekundę traci kolor, jakby Kondzio zacisnął zęby',
+        text: 'Siedemset pięćdziesiąt? Po tym, jak próbowałeś mnie wyrolować? Bierzesz sześćdziesiąt na czterdzieści i dziękujesz, że w ogóle jeszcze gadamy.',
+      },
+    ],
+    nextNodeId: 'act2_complete',
   },
   act2_complete_7030: {
     id: 'act2_complete_7030',
@@ -3019,6 +3103,14 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         text: 'No proszę — ktoś z tego bloku w końcu wychodzi na ulicę z podniesioną głową. Szukasz tu konkretu czy tylko łapiesz oddech od piwnicznego ozonu?',
       },
     ],
+    effects: {
+      addJournal: {
+        id: 'entry_melci_start',
+        title: 'Zadanie poboczne: Sygnał pod latarnią',
+        body: 'Myszka Melci stoi pod migoczącą latarnią przed CyberBlokiem 4. Nie znosi narzekania na system ani tanich tekstów — z nią trzeba rozmawiać konkretem i z szacunkiem.',
+        act: 1,
+      },
+    },
     passiveChecks: [
       {
         id: 'passive_melci_cwaniactwo',
@@ -3141,7 +3233,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'street_melci_success_1',
           failureNodeId: 'street_melci_dismissed',
           successEffects: {
-            xp: 25,
+            xp: 15,
           },
           failureEffects: {
             xp: 10,
@@ -3191,7 +3283,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         gadane: 1,
         autonomia: 1,
       },
-      xp: 60,
+      xp: 40,
       addItem: {
         id: 'perk_biological_reset',
         name: 'Reset Biologiczny (Myszka Melci)',
@@ -3293,7 +3385,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         hideIfFlag: 'redPixelResistorFound',
         effects: {
           flags: { redPixelResistorFound: true },
-          xp: 25,
+          xp: 15,
           addItem: {
             id: 'resistor_470',
             name: 'Opornik 470 Ω z drukarki igłowej',
@@ -3325,7 +3417,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         hideIfFlag: 'redPixelHostsDumped',
         effects: {
           flags: { redPixelHostsDumped: true },
-          xp: 25,
+          xp: 15,
           addItem: {
             id: 'hosts_alfablok',
             name: 'Plik `hosts.alfablok`',
@@ -3355,6 +3447,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Ścieżka „Julka” · Próba zasilenia pendrive’a na ulicy',
         showIfFlag: 'kartofelFound',
         hideIfFlag: 'kartofelCharged',
+        // One shock is enough to learn that polymer nuggets don't conduct.
+        hideIfFlags: ['kartofelNuggetTried'],
         nextNodeId: 'kartofel_nugget_fail',
         effects: {
           hepDelta: -5,
@@ -3437,7 +3531,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'shed_door_tech_win',
           failureNodeId: 'shed_door_tech_fail',
           successEffects: {
-            xp: 35,
+            xp: 25,
             flags: {
               shedDoorOpen: true,
               shedDoorMethod: 'tech',
@@ -3466,7 +3560,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'shed_door_tech_win',
           failureNodeId: 'shed_door_tech_fail',
           successEffects: {
-            xp: 35,
+            xp: 25,
             flags: {
               shedDoorOpen: true,
               shedDoorMethod: 'tech',
@@ -3584,10 +3678,12 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         id: 'goat_naive_valve',
         label: '[Spróbuj po prostu nacisnąć zawór dozujący] Może blokada to tylko blef korporacji.',
         sublabel: 'Bezpośrednie dotknięcie zaworu przy aktywnym DRM_LOCK (ryzyko porażenia!)',
+        hideIfFlag: 'goatValveShocked',
         nextNodeId: 'shed_goat_shock',
         effects: {
           hepDelta: -10,
           visualFx: 'shock_glitch',
+          flags: { goatValveShocked: true },
           toast: 'DRM_LOCK! Kopniak i wyładowanie elektrostatyczne (-10% HEP)',
         },
       },
@@ -3611,7 +3707,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'shed_goat_hack_win',
           failureNodeId: 'shed_goat_hack_fail',
           successEffects: {
-            xp: 55,
+            xp: 35,
             flags: {
               goatState: 'hacked',
               cyberMilkObtained: true,
@@ -3645,7 +3741,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         flagReq: 'shedGrassTaken',
         nextNodeId: 'shed_goat_feed_win',
         effects: {
-          xp: 50,
+          xp: 35,
           removeItem: 'synth_grass',
           flags: {
             goatState: 'calmed',
@@ -3673,7 +3769,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         flagReq: 'shedCablesTaken',
         nextNodeId: 'shed_goat_feed_win',
         effects: {
-          xp: 50,
+          xp: 35,
           removeItem: 'copper_wires',
           flags: {
             goatState: 'calmed',
@@ -3702,7 +3798,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         hideIfFlag: 'soldDdr4',
         nextNodeId: 'shed_goat_feed_win',
         effects: {
-          xp: 50,
+          xp: 35,
           removeItem: 'ddr4_box',
           flags: {
             soldDdr4: true,
@@ -3744,7 +3840,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           successNodeId: 'shed_goat_force_win',
           failureNodeId: 'shed_goat_force_fail',
           successEffects: {
-            xp: 55,
+            xp: 35,
             hepDelta: -5,
             visualFx: 'shock_glitch',
             flags: {
@@ -3871,7 +3967,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         kartofelQuestStarted: true,
         kartofelFound: true,
       },
-      xp: 20,
+      xp: 15,
       addItem: {
         id: 'kartofel_bank_empty',
         name: 'Bio-Pendrive „Kartofel-Bank” (0%)',
@@ -3934,7 +4030,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           failureNodeId: 'paulina_crate_fail',
           successEffects: {
             flags: { paulinaCrateOpened: true },
-            xp: 30,
+            xp: 20,
             addItem: {
               id: 'organic_potato',
               name: 'Organiczny Ziemniak',
@@ -3963,7 +4059,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           failureNodeId: 'paulina_crate_fail',
           successEffects: {
             flags: { paulinaCrateOpened: true },
-            xp: 30,
+            xp: 20,
             addItem: {
               id: 'organic_potato',
               name: 'Organiczny Ziemniak',
@@ -4159,7 +4255,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             visualFx: 'shock_glitch',
             toast: 'Zwarcie na porcie USB-C! -5% HEP',
           },
-          xpOnSuccess: 20,
+          xpOnSuccess: 15,
           xpOnFailure: 5,
         },
       },

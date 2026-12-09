@@ -6,6 +6,8 @@ interface RouterMinigameProps {
   lutownica: number;
   onSuccess: (result: { flawless: boolean }) => void;
   onCancel: () => void;
+  /** Touching the 230 V lead hurts: the parent applies the HEP damage. */
+  onShock?: () => void;
 }
 
 const LEFT_PINS = [
@@ -23,7 +25,7 @@ const RIGHT_PINS = [
 
 const REQUIRED = { A: '1', B: '2', C: '3' };
 
-export function RouterMinigame({ lutownica, onSuccess, onCancel }: RouterMinigameProps) {
+export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: RouterMinigameProps) {
   const [selectedLeft, setSelectedLeft] = useState<string | null>(null);
   const [connections, setConnections] = useState<Record<string, string>>({});
   const [statusMsg, setStatusMsg] = useState(
@@ -43,7 +45,8 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel }: RouterMinigam
       setShortedFlash(true);
       setConnections({});
       setSelectedLeft(null);
-      setStatusMsg('ZWARCIE! Iskry poleciały z zasilacza — połączenia zresetowane!');
+      onShock?.();
+      setStatusMsg('ZWARCIE! Kopnęło cię 230 V (-5% HEP) — połączenia zresetowane!');
       window.setTimeout(() => setShortedFlash(false), 380);
       return;
     }

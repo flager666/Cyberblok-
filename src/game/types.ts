@@ -213,6 +213,8 @@ export interface StoryFlags {
   danekCache5: boolean;
   /** Danek told Fagatka to follow the thick cable from the junction box (reveals the miner). */
   danekMinerTip: boolean;
+  /** The naive valve press at the Cyber-Goat already shocked the player once. */
+  goatValveShocked: boolean;
 }
 
 export type StatKey = keyof PlayerStats;

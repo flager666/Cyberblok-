@@ -87,6 +87,7 @@ import {
   grantXp,
   hasNegativeStatus,
   getUnfinishedSideQuests,
+  applyRouterShock,
   KARTOFEL_CHARGED_ITEM,
   KARTOFEL_HUD_TOAST,
   sellDdr4InShop,
@@ -463,6 +464,13 @@ export default function App() {
       triggerVisualFx('slap_glitch');
     }
   }, [state.shell, state.activeDialogueId, triggerVisualFx]);
+
+  // The hologram hijack of the PUBG lobby (start of Act II).
+  useEffect(() => {
+    if (state.shell === 'playing' && state.activeDialogueId === 'act2_pubg_freeze') {
+      sound.playGlitch();
+    }
+  }, [state.shell, state.activeDialogueId]);
 
   useEffect(() => {
     if (state.shell === 'epilogue') return;
@@ -1298,6 +1306,16 @@ export default function App() {
       if (cacheDialogue) return { ...prev, activeDialogueId: cacheDialogue };
       switch (obj.id) {
         case 'basement_to_den':
+          if (!prev.flags.routerFixed) {
+            return {
+              ...prev,
+              toast: {
+                id: Date.now(),
+                text: 'Drzwi do suszarni zaryglowane od środka. Najpierw przepnij router — Flager czeka.',
+                tone: 'warn',
+              },
+            };
+          }
           return { ...prev, mapId: 'danek_den', playerX: 5.5, playerY: 5.0 };
         case 'den_to_basement':
           return { ...prev, mapId: 'basement', playerX: 8.5, playerY: 5.2 };
@@ -1400,7 +1418,9 @@ export default function App() {
         case 'corridor_to_basement':
           return { ...prev, mapId: 'basement', playerX: 2.5, playerY: 5.0 };
         case 'corridor_to_street': {
+          // Only after the router: in early Act I the shed would pull the player off the main job.
           const shouldHint =
+            prev.flags.routerFixed &&
             hasNegativeStatus(prev) &&
             !prev.flags.shedFlagerHintSeen &&
             !prev.flags.cyberMilkObtained;
@@ -1669,12 +1689,19 @@ export default function App() {
   }, []);
 
   const handleLaunchPubg = useCallback(() => {
-    sound.playGlitch();
-    setState((prev) => ({
-      ...prev,
-      activeModal: null,
-      activeDialogueId: 'act2_pubg_freeze',
-    }));
+    // Act II opens with a long uninterrupted scene, so confirm first and list open threads.
+    setState((prev) => {
+      const unfinished = getUnfinishedSideQuests(prev.flags);
+      return {
+        ...prev,
+        activeModal: null,
+        activeDialogueId: 'act1_pubg_confirm',
+        toast:
+          unfinished.length > 0
+            ? { id: Date.now(), text: `Otwarte wątki: ${unfinished.join(' · ')}`, tone: 'warn' }
+            : prev.toast,
+      };
+    });
   }, []);
 
   const handleInspectGpuAlert = useCallback(() => {
@@ -2008,6 +2035,7 @@ export default function App() {
                 lutownica={state.stats.lutownica}
                 onSuccess={handleRouterSuccess}
                 onCancel={() => setState((prev) => ({ ...prev, activeModal: null }))}
+                onShock={() => setState((prev) => applyRouterShock(prev))}
               />
             )}
 

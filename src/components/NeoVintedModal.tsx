@@ -202,7 +202,9 @@ export function NeoVintedModal({
               {visibleItems.map((item) => {
                 const finalPrice = Math.floor(item.price * discountFactor);
                 const alreadyOwned = Boolean(item.once && item.purchasedFlag && state.flags[item.purchasedFlag]);
-                const alreadyCured = item.id === 'tabletka' && !state.flags.nuggetsyDebuff;
+                const alreadyCured =
+                  (item.id === 'tabletka' && !state.flags.nuggetsyDebuff) ||
+                  (item.id === 'elektrolity' && state.flags.hepDamage <= 0);
                 const canAfford = state.stats.kredyty >= finalPrice;
                 const disabled = alreadyOwned || alreadyCured || !canAfford;
 
@@ -242,7 +244,9 @@ export function NeoVintedModal({
                       {alreadyOwned
                         ? 'Zainstalowano'
                         : alreadyCured
-                          ? 'Żołądek stabilny'
+                          ? item.id === 'elektrolity'
+                            ? 'HEP pełny'
+                            : 'Żołądek stabilny'
                           : canAfford
                             ? item.id === 'organic_potato' && ownedPotatoes > 0
                               ? `Kup kolejnego (${finalPrice} K · masz ×${ownedPotatoes})`

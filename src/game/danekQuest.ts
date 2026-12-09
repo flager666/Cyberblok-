@@ -411,7 +411,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
       removeItem: ['danek_coolant', 'danek_cap_dust', 'danek_catalyst'],
       flags: { danekStage: 'c1_vision', ...RESET_INGREDIENTS },
       visualFx: 'shock_glitch',
-      xp: 20,
+      xp: 15,
     },
   },
   danek_c1_brew_2: {
@@ -450,7 +450,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
           kind: 'white',
           successNodeId: 'danek_c1_target_done',
           failureNodeId: 'danek_c1_target_fail',
-          successEffects: { flags: { danekStage: 'c1_target' }, xp: 30, toast: 'Bezpiecznik z 2020 zlikwidowany. Wróć do Danka' },
+          successEffects: { flags: { danekStage: 'c1_target' }, xp: 20, toast: 'Bezpiecznik z 2020 zlikwidowany. Wróć do Danka' },
           failureEffects: { hepDelta: -5, visualFx: 'shock_glitch', toast: 'Kopnęło! -5 HEP' },
         },
       },
@@ -497,7 +497,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     nextNodeId: 'danek_c1_reward_2',
     effects: {
       flags: { danekStage: 'c1_rest', danekMapUnlocked: true },
-      xp: 40,
+      xp: 25,
       stats: { kredyty: 25 },
       addJournal: {
         id: 'danek_cycle1_done',
@@ -611,7 +611,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     text: 'Gruby czarny przewód, o którym mówił Danek, rzeczywiście nie idzie do mieszkań. Wije się po ścianie w prawy dolny róg piwnicy i znika za regałem. Za regałem coś buczy i grzeje jak piekarnik.',
     effects: {
       flags: { minerDiscovered: true },
-      xp: 30,
+      xp: 20,
       toast: 'Odkryto nielegalną koparkę krypto w rogu piwnicy!',
     },
   },

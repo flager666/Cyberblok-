@@ -21,6 +21,7 @@
 - 15. ZADANIE POBOCZNE (AKT II): „RELIKT 1080 Ti” (Kram „BGA” · Zaułek za CyberBlokiem 4) (24 węzłów)
 - 16. AKT III — TELEFONY NA ANTENIE (STREAM_CALLERS)
 - 17. EPILOG — CUTSCENKA KOŃCOWA (EPILOGUE_BEATS)
+- 18. ZADANIE POBOCZNE (AKT I–III): „MINORITY CONTROL” (Dziupla Danka · Piwnica) (75 węzłów)
 
 ---
 ## 1. AKT I: STAN UMYSŁU
@@ -1650,3 +1651,378 @@
 
 **[21 · ep_21_to_be_continued] SYSTEM IMPLANTU:**
 > Ciąg dalszy nastąpi…
+
+---
+## 18. ZADANIE POBOCZNE (AKT I–III): „MINORITY CONTROL” (Dziupla Danka · Piwnica)
+
+**[danek_intro_1] DANEK JASNOWIDZ**
+*Didaskalia: Przerobiona suszarnia obok Piwnicy. Na sznurach zamiast prania wiszą wydruki z drukarki igłowej, pod ścianą buczy stos monitorów CRT. Danek siedzi po turecku na materacu, w hełmie z folii miedzianej oklejonym elektrodami EKG.*
+> Widzisz tę czerwoną kropkę? To jest apokalipsa za trzy dni. Ale obraz mi się rozjeżdża, bo ten towar od chłopaków z góry to sama chemia z korpo. Potrzebuję czegoś czystego, mocniejszego, z charakterem. Jak zasnę na trzeźwo, to koniec — wyłączy mi się radar i nikt nie wyłapie anomalii.
+└─ → **[danek_intro_2] DANEK JASNOWIDZ**
+│   *Didaskalia: Wskazuje na tablicę: mapę dzielnicy przeszytą czerwonymi kablami ze skrętki. Obraz na monitorach drga jak stream w 144p.*
+│   > Słuchaj, Fagatka, nie patrz na mnie jak na ćpuna. Ja tu robię za cały wydział prewencji czasoprzestrzennej. Widzisz te mapy? Każda nitka to potencjalny koniec świata. Dopóki trzymam cykl i mam dobry temat, wyłapuję te anomalie, zanim się zmaterializują. Wystarczy skasować jeden drobny element z przeszłości i cyk — ludzkość kupuje sobie kolejny tydzień.
+│   └─ → **[danek_intro_3] FAGATKA**
+│   │   *Didaskalia: Zerkasz na otwartą szufladę pod stosem monitorów. Pełna fiolek, strzykawek i woreczków strunowych.*
+│   │   > Przecież masz pełną szufladę tego swojego stuffu.
+│   │   └─ → **[danek_intro_4] DANEK JASNOWIDZ**
+│   │   │   *Didaskalia: Zatrzaskuje szufladę kolanem, nie wstając z materaca.*
+│   │   │   > Ten? Ten już nie klepie, młody! Na tym to ja co najwyżej przewidzę, że jutro w automacie znowu zabraknie sosu do nuggetsów. Do wykrywania apokalipsy potrzebuję nowej receptury. Jak przerwę cykl i zasnę normalnie, to mój mózg zresetuje bufory. Wizje znikną, mapy zgasną i za tydzień wszyscy tu wyparujemy. Idziesz szukać składników, czy wolisz koniec świata?
+│   │   │   **Opcje odpowiedzi:**
+│   │   │   ├─ **[1]** „Dawaj tę recepturę. Ale jak się okaże, że ratuję świat przed brakiem sosu, to stawiasz nuggetsy.”
+│   │   │   │   └─ → **[danek_intro_recipe] DANEK JASNOWIDZ**
+│   │   │   │   │   *Didaskalia: Wyrywa ze sznura wydruk i dyktuje z niego jak z recepty.*
+│   │   │   │   │   > Po pierwsze: koncentrat z chłodzenia tej koparki, co za ścianą żre prąd z całego bloku. Nie widzisz jej? Idź od skrzynki rozdzielczej w Piwnicy za grubym czarnym kablem, który nie idzie do mieszkań. Po drugie: pył z kondensatorów z 2018 — Rysiek „BGA” ma tego pełne szuflady, tylko nie mów, że dla mnie. Po trzecie katalizator: zmutowany porost zza automatu z nuggetsami na Korytarzu. A jak masz dojścia do mleka od tej kozy z szopy, to jedna kropla też zadziała. Grzałkę USB i słoik mam swoje.
+│   │   │   │   │   *(koniec rozmowy)*
+│   │   │   ├─ **[2]** „Wolę koniec świata. Przynajmniej nie będę musiał wstawać na szóstą.”
+│   │   │   │   └─ → **[danek_intro_decline] DANEK JASNOWIDZ**
+│   │   │   │   │   *Didaskalia: Wzrusza ramionami i wraca wzrokiem do pulsującej kropki.*
+│   │   │   │   │   > Szanuję. Fatalizm to też jakiś temat. Jak zmienisz zdanie, to wiesz, gdzie mnie szukać. Ja się stąd nie ruszam — dosłownie, nogi mi zdrętwiały w 2029.
+│   │   │   │   │   *(koniec rozmowy)*
+
+**[danek_rest_sleep] DANEK JASNOWIDZ**
+*Didaskalia: Siedzi z zamkniętymi oczami, palce na kolanach. Monitory pokazują spokojny, zielony szum.*
+> Ćśś. Trzymam linię. Na razie miasto stoi — kupiliśmy mu tydzień. Nowy temat się jeszcze nie wykluł. Przyjdź, jak świat się przekręci o kolejny akt, to coś zobaczę.
+*(koniec rozmowy)*
+
+**[danek_c1_waiting] DANEK JASNOWIDZ**
+*Didaskalia: Bębni palcami w słoik z grzałką USB.*
+> Jeszcze nie komplet, młody. Koncentrat z koparki w Piwnicy, pył z kondensatorów od Ryśka albo z worków na Ulicy, porost zza automatu na Korytarzu. Bez wszystkich trzech nie odpalam — wyjdzie mi wizja w 144p i przewidzę co najwyżej deszcz.
+**Opcje odpowiedzi:**
+├─ **[1]** [Cyber-Mleko] Wpuść do słoika jedną kroplę Cyber-Mleka jako katalizator.
+│     _Mleko zostaje w ekwipunku_
+│   └─ → **[danek_c1_milk_drop] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Patrzy na kroplę pod światło gołej żarówki, jakby to był diament.*
+│   │   > Od kozy? Z DRM-em? O, to jest czysty temat. Organiczny, a jednak z licencją. Odłóż do fiolki, nie rozlej.
+│   │   *(koniec rozmowy)*
+├─ **[2]** „Dobra, dobra. Idę.”
+│   *(koniec rozmowy)*
+
+**[danek_c1_ing1_got] SYSTEM IMPLANTU**
+*Didaskalia: Nielegalna koparka · obieg chłodzenia*
+> Odkręcasz zawór spustowy i nabierasz do strzykawki gęstego, różowego płynu. Jest ciepły jak herbata i pachnie jak spalona płytka po energetyku. Koparka nawet nie zwalnia — jej to wszystko jedno.
+*(koniec rozmowy)*
+
+**[danek_c1_ing2_rysiek] RYSIEK „BGA”**
+*Didaskalia: Rysiek sięga pod blat, nawet nie patrząc, i wysypuje do woreczka strunowego szczyptę szarego pyłu z wylutowanych elektrolitów.*
+> Znowu ten wariat coś gotuje? Weź to, tylko nie mów, że ode mnie.
+*(koniec rozmowy)*
+
+**[danek_c1_ing2_ewaste_win] SYSTEM IMPLANTU**
+*Didaskalia: Worki z e-odpadami · płyta z 2018*
+> Znajdujesz płytę z datą 2018 na laminacie. Grot lutownicy, trzy ruchy i spuchnięte kondensatory wypadają do woreczka. Zgniatasz je w palcach na drobny, szary pył.
+*(koniec rozmowy)*
+
+**[danek_c1_ing2_ewaste_brute] SYSTEM IMPLANTU**
+*Didaskalia: Worki z e-odpadami · bez finezji*
+> Wyrywasz kondensatory kombinerkami razem z kawałkiem laminatu. Jeden jeszcze trzymał ładunek i strzela ci w palce. Pył jest, palce jakoś też.
+*(koniec rozmowy)*
+
+**[danek_c1_ing3_lichen] FAGATKA**
+*Didaskalia: Wsuwasz rękę w szparę za automatem. Na ciepłej obudowie zasilacza rośnie fioletowy porost, który leciutko świeci.*
+> Fuj. Ciepłe i miękkie. Jak to mnie przeżyje, to zgłaszam się do Sanepidu. Najpierw jednak do Danka.
+*(koniec rozmowy)*
+
+**[danek_c1_brew_1] DANEK JASNOWIDZ**
+*Didaskalia: Wsypuje, wlewa i wtrząsa wszystko do słoika. Grzałka USB syczy, płyn robi się krwistoczerwony.*
+> Koncentrat, pył, katalizator. Grzałka na pięć woltów, bo na dziewięciu wychodzi z tego chemia z korpo. Teraz cisza. Jak zacznę gadać od rzeczy, to znaczy, że działa.
+└─ → **[danek_c1_brew_2] SYSTEM IMPLANTU**
+│   *Didaskalia: Trans*
+│   > Danek wypija łyk prosto ze słoika, opada na materac i nieruchomieje z głową na piersi. Monitory CRT jeden po drugim przechodzą w czerwień. Na tablicy pulsuje kropka podpisana „ANOMALIA KRYTYCZNA”.
+│   └─ → **[danek_c1_vision] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Mówi z zamkniętymi oczami, wolno, jakby czytał z bufora.*
+│   │   > Widzę... puszkę. Transformator na Ulicy. W środku zardzewiały bezpiecznik, rocznik 2020. Za trzy dni ktoś go wymieni na nowy. Prąd w szopie skoczy, koza się zrestartuje, mleko pójdzie w chmurę, chmura spadnie na Sektor B... i nie ma Sektora B. Wyjmij ten bezpiecznik, zanim ktoś go naprawi.
+│   │   *(koniec rozmowy)*
+
+**[danek_c1_vision_reminder] DANEK JASNOWIDZ**
+*Didaskalia: Wciąż w transie. Kropka na tablicy pulsuje.*
+> Bezpiecznik... transformator... Ulica... Tik-tak, młody.
+*(koniec rozmowy)*
+
+**[danek_c1_target_1] SYSTEM IMPLANTU**
+*Didaskalia: Puszka transformatora · Efekt Motyla*
+> Pod zardzewiałą klapą siedzi rząd bezpieczników. Jeden wygląda na starszy od reszty: rdza, nalepka „2020”, a nad nim kable, które wciąż buczą.
+**Opcje odpowiedzi:**
+├─ **[1]** [LUTOWNICA] Odłącz zasilanie gałęzi i wykręć bezpiecznik jak człowiek.
+│     🎲 **Rzut 2k6 LUTOWNICA** (Biały, ST 8)
+│   ├─ ✔ SUKCES → **[danek_c1_target_done] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Bezpiecznik wychodzi z gniazda z cichym chrupnięciem rdzy. Nic nie wybucha, nic nie gaśnie. Gdzieś w oddali Cyber-Koza beczy, jakby straciła wątek.
+│   │   *(koniec rozmowy)*
+│   └─ ✘ PORAŻKA → **[danek_c1_target_fail] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Gałąź, którą odłączyłeś, nie była tą gałęzią. Prąd przechodzi ci przez łokieć i wraca ze zdziwieniem. Bezpiecznik siedzi dalej.
+│   │   └─ →
+│   │   │   ↪ [patrz: danek_c1_target_1]
+├─ **[2]** Wyrwij go kombinerkami. Co może pójść nie tak.
+│     _Zawsze działa · -10 HEP_
+│   └─ → **[danek_c1_target_brute] FAGATKA**
+│   │   *Didaskalia: Iskry. Zapach przypalonych włosów. Bezpiecznik w kombinerkach.*
+│   │   > AUĆ. Dobra. Ratowanie ludzkości jest przereklamowane, ale mam bezpiecznik.
+│   │   *(koniec rozmowy)*
+├─ **[3]** Zamknij klapę. Jeszcze nie teraz.
+│   *(koniec rozmowy)*
+
+**[danek_c1_reward_1] DANEK JASNOWIDZ**
+*Didaskalia: Otwiera oczy. Monitory wracają do zieleni, kropka na tablicy gaśnie.*
+> Czujesz to? Nie? No właśnie. Nic się nie stało — i to jest cały sukces mojego wydziału. Świat Uratowany. Na razie.
+└─ → **[danek_c1_reward_2] DANEK JASNOWIDZ**
+│   *Didaskalia: Podaje ci wydruk z mapą, na którym zakreślił długopisem kilka miejsc.*
+│   > Tylko ten Sektor B mnie martwi. Za często tam miga. Ktoś tam albo robi rewolucję, albo grilla na balkonie. Masz, to Mapa Anomalii. Tam, gdzie czasoprzestrzeń się przetarła, ludzie gubią rzeczy. Kredyty, fanty... Bierz, oni i tak myślą, że im się przyśniło.
+│   *(koniec rozmowy)*
+
+**[danek_c2_intro_1] DANEK JASNOWIDZ**
+*Didaskalia: Siedzi wyprostowany, oczy podkrążone. Na tablicy przybyło czerwonych nitek.*
+> Fagatka! Dobrze, że jesteś. Tamten temat już nie klepie — tolerancja, rozumiesz. Sektor B się rusza, a ja widzę go jak przez zaparowaną szybę. Potrzebuję jeszcze lepszego tematu.
+**Opcje odpowiedzi:**
+├─ **[1]** „Co tym razem? Tylko nic, co żyje i gryzie.”
+│   └─ → **[danek_c2_recipe] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Liczy na palcach, każdy palec owinięty taśmą miedzianą.*
+│   │   > Jeden: zgniły bajt. Weź odprysk pękniętej płyty z tej sterty w Piwnicy, tej z zielonym nalotem. Dwa: kurz z wentylatora projektora twojego kumpla z hologramu. Korporacyjne światło, najlepsze. Trzy: kondensat z obudowy kozy w szopie. Gryźć nie gryzie. Kopie.
+│   │   *(koniec rozmowy)*
+├─ **[2]** „Nie teraz, mam swoje apokalipsy.”
+│   *(koniec rozmowy)*
+
+**[danek_c2_waiting] DANEK JASNOWIDZ**
+*Didaskalia: Ogląda pusty słoik pod światło.*
+> Zgniły bajt z Piwnicy, kurz z projektora Kondzia — a jak tego hologramu już nie ma, to wydmuchaj kurz z moich kineskopów — i kondensat z kozy. Ani grama mniej, Fagatka. Na dwóch składnikach to ja zobaczę co najwyżej poniedziałek.
+*(koniec rozmowy)*
+
+**[danek_c2_ing1_got] FAGATKA**
+*Didaskalia: Odłamujesz róg pękniętej płyty. Na ścieżkach rośnie zielony nalot, jakby ktoś zostawił na niej kanapkę w 2024.*
+> Zgniły bajt. Nie wierzę, że to mówię na głos.
+*(koniec rozmowy)*
+
+**[danek_c2_ing1_got_scrap] FAGATKA**
+*Didaskalia: Odłamujesz róg pękniętej płyty z zielonym nalotem.*
+> Zgniły bajt dla Danka. Dobra, a teraz, co jeszcze tu leży...
+└─ → **[kartofel_flager_briefing] FLAGER**
+│   *Didaskalia: Trzask implantu słuchowego · Flager na zaszyfrowanym kanale*
+│   > O, wygrzebałeś mój stary Kartofel-Bank! Słuchaj uważnie, młody: muszę odszyfrować wrażliwy pakiet danych, ale każde wpięcie sprzętu do gniazdka w CyberBloku 4 od razu wystawia nas systemowi predykcyjnemu i procesowi Witek-Omega.
+│   └─ → **[kartofel_flager_briefing_2] FLAGER**
+│   │   > Potrzebujemy zasilania, które dla algorytmu jest „Biological Glitchem” — dokładnie tak, jak organiczne uprawy, które nie mają adresu MAC. Zdobądź prawdziwego, organicznego ziemniaka z Neo-Vinted albo poszukaj starej skrzynki od hydroponiki w Zaułku za blokiem, wschodnim przejściem z Ulicy, a potem wbij w niego elektrody w Ekwipunku [I].
+│   │   *(koniec rozmowy)*
+
+**[danek_c2_ing2_kondzio] KONDZIO**
+*Didaskalia: Hologram migocze, kiedy wsadzasz pędzelek w kratkę wentylatora projektora.*
+> Ej, ej, EJ! Co ty robisz z moim wentylatorem?! To jest sprzęt firmowy, mam na niego leasing!
+└─ → **[danek_c2_ing2_kondzio_2] FAGATKA**
+│   *Didaskalia: Zsypujesz szary kłąb kurzu do woreczka.*
+│   > Serwis. Darmowy. Dla jasnowidza. Nie pytaj, Kondzio, i tak ci się nie zmieści w Excelu.
+│   *(koniec rozmowy)*
+
+**[danek_c2_ing2_crt] DANEK JASNOWIDZ**
+*Didaskalia: Kiwa głową na stos monitorów, nie otwierając oczu.*
+> Kondzia już nie ma, ale jego kurz był tylko korporacyjnym światłem na wentylatorze. Moje kineskopy świecą od 2009. Wydmuchaj kratki z tyłu, wszystko, co spadnie, to twoje.
+**Opcje odpowiedzi:**
+├─ **[1]** Wydmuchaj kurz z wentylatorów kineskopów do woreczka.
+│   └─ → **[danek_c2_ing2_crt_got] FAGATKA**
+│   │   *Didaskalia: Z kratek wysypuje się szary, naelektryzowany kłąb. Jeden z monitorów na chwilę pokazuje twarz Kondzia.*
+│   │   > Dobra, tego nie widziałem. Kurz jest. Twarzy Kondzia w kineskopie nie było.
+│   │   *(koniec rozmowy)*
+├─ **[2]** Później.
+│   *(koniec rozmowy)*
+
+**[danek_miner_tip] SYSTEM IMPLANTU**
+*Didaskalia: Skrzynka rozdzielcza · wskazówka Danka*
+> Gruby czarny przewód, o którym mówił Danek, rzeczywiście nie idzie do mieszkań. Wije się po ścianie w prawy dolny róg piwnicy i znika za regałem. Za regałem coś buczy i grzeje jak piekarnik.
+*(koniec rozmowy)*
+
+**[danek_c2_ing3_goat] SYSTEM IMPLANTU**
+*Didaskalia: Cyber-Koza · radiator*
+> Zeskrobujesz z radiatora kozy kilka mętnych kropel do fiolki. Koza obraca łeb, patrzy na ciebie czerwoną diodą i wydaje dźwięk, który brzmi jak „DRM_LOCK: OFFENDED”.
+*(koniec rozmowy)*
+
+**[danek_c2_brew_1] DANEK JASNOWIDZ**
+*Didaskalia: Bajt, kurz i kondensat lądują w słoiku. Grzałka syczy na niebiesko.*
+> O. O tak. To jest temat z charakterem. Jakby ktoś zgrał całą dzielnicę na dyskietkę i zalał ją kompotem. Cisza teraz.
+└─ → **[danek_c2_brew_2] SYSTEM IMPLANTU**
+│   *Didaskalia: Trans*
+│   > Danek opada na materac. Monitory jeden po drugim robią się czerwone, drukarka igłowa sama z siebie wypluwa kartkę pełną cyfr „404”. Na tablicy pulsuje kropka nad Zaułkiem.
+│   └─ → **[danek_c2_vision] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Szepcze, a jego palce wystukują coś na kolanie jak na klawiaturze.*
+│   │   > Paczkomat... Skrytka 404 w Zaułku. Za panelem serwisowym wisi fioletowy kabelek. Za tydzień ktoś go podłączy, paczkomat dostanie aktualizację, aktualizacja otworzy wszystkie skrytki naraz, a w jednej z nich śpi coś, czego nikt nie powinien budzić. Odetnij fiolet. Tylko fiolet.
+│   │   *(koniec rozmowy)*
+
+**[danek_c2_vision_reminder] DANEK JASNOWIDZ**
+*Didaskalia: W transie. Drukarka cicho klekocze.*
+> Fiolet... Skrytka 404... Zaułek... nie zielony, zielony jest od ekspresu.
+*(koniec rozmowy)*
+
+**[danek_c2_target_1] SYSTEM IMPLANTU**
+*Didaskalia: Paczkomat „InPost-2026” · panel serwisowy*
+> Pod odklejoną naklejką „NIE OTWIERAĆ” jest panel serwisowy. Wiązka kabli: czerwony, czarny, zielony i jeden fioletowy, luźno zwisający, z końcówką owiniętą taśmą.
+**Opcje odpowiedzi:**
+├─ **[1]** [SKRYPTY] Uśpij panel z apki serwisowej i odepnij fiolet na zimno.
+│     🎲 **Rzut 2k6 SKRYPTY** (Biały, ST 8)
+│   ├─ ✔ SUKCES → **[danek_c2_target_done] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Panel gaśnie posłusznie, fioletowy kabelek wychodzi z gniazda bez oporu. Ekran paczkomatu wyświetla na sekundę „AKTUALIZACJA ANULOWANA”, a potem reklamę kebaba.
+│   │   *(koniec rozmowy)*
+│   └─ ✘ PORAŻKA → **[danek_c2_target_fail] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Apka serwisowa prosi o login z 2026 roku. Wpisujesz „admin”. Paczkomat odpowiada syreną i komunikatem „ZGŁOSZONO KRADZIEŻ”. Po minucie milknie, bo nikt nie przyjechał.
+│   │   └─ →
+│   │   │   ↪ [patrz: danek_c2_target_1]
+├─ **[2]** Szarpnij fiolet i uciekaj, zanim paczkomat zacznie krzyczeć.
+│     _Zawsze działa · -5 HEP_
+│   └─ → **[danek_c2_target_brute] FAGATKA**
+│   │   *Didaskalia: Szarpnięcie, iskra, syrena, cisza.*
+│   │   > Nikt nie widział. Nikt nigdy nie widzi. Fiolet jest mój.
+│   │   *(koniec rozmowy)*
+├─ **[3]** Zostaw panel w spokoju.
+│   *(koniec rozmowy)*
+
+**[danek_c2_reward_1] DANEK JASNOWIDZ**
+*Didaskalia: Budzi się z westchnieniem ulgi. Czerwone nitki na tablicy zwijają się w kłębek.*
+> Skrytki się nie otworzą. To, co w nich śpi, dalej śpi. Kolejny tydzień kupiony, Fagatka. Świat Uratowany. Na razie.
+└─ → **[danek_c2_reward_2] DANEK JASNOWIDZ**
+│   *Didaskalia: Dorysowuje długopisem kółko na twojej mapie.*
+│   > Ale Sektor B... Sektor B dalej miga. Teraz już wiem, że to nie grill. Grill tak nie miga. Masz, w Zaułku jest skrytka. Ktoś tam zostawił coś w 2028 i zapomniał, bo czas mu się tam zawinął.
+│   *(koniec rozmowy)*
+
+**[danek_c3_intro_1] DANEK JASNOWIDZ**
+*Didaskalia: Hełm z folii miedzianej ma nowe łaty. Danek nie mruga od dłuższej chwili.*
+> To ostatni raz, młody. Czuję, że po twoim streamie Ulica się dla nas zamknie, a ja bez Ulicy nie zbiorę tematu. Jedna, ostatnia receptura. Najmocniejsza.
+**Opcje odpowiedzi:**
+├─ **[1]** „Ostatni raz. Potem idziesz spać jak człowiek.”
+│   └─ → **[danek_c3_recipe] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Podaje ci pusty słoik po ogórkach.*
+│   │   > Ozon. Skrzynka sieciowa na Ulicy strzela, jak przelatuje dron — złap to do słoika i zakręć, zanim ucieknie. Potem filtr z automatu z nuggetsami na Ulicy, dziesięć lat ulicznych oparów. I kondensat z rur w Zaułku, tych nad skrzynką od hydroponiki. Woda z charakterem.
+│   │   *(koniec rozmowy)*
+├─ **[2]** „Najpierw własne sprawy. Wrócę.”
+│   *(koniec rozmowy)*
+
+**[danek_c3_waiting] DANEK JASNOWIDZ**
+*Didaskalia: Patrzy na zegar, którego nie ma.*
+> Ozon, filtr, kondensat. Ulica i Zaułek. Szybko, Fagatka — jak pójdzie stream, to po temacie.
+*(koniec rozmowy)*
+
+**[danek_c3_ing1_got] SYSTEM IMPLANTU**
+*Didaskalia: Skrzynka sieciowa · wyładowanie*
+> Czekasz z otwartym słoikiem, aż nad głową przeleci dron. Skrzynka strzela niebieską iskrą, a ty zakręcasz wieczko. W środku nic nie widać, ale słoik pachnie burzą.
+*(koniec rozmowy)*
+
+**[danek_c3_ing2_got] FAGATKA**
+*Didaskalia: Wysuwasz z boku automatu tłusty, czarny filtr powietrza.*
+> Dziesięć lat oparów z frytury i kwaśnego deszczu. Jeśli Danek to wypije, to sama zadzwonię po karetkę. Albo po egzorcystę.
+*(koniec rozmowy)*
+
+**[danek_c3_ing3_got] SYSTEM IMPLANTU**
+*Didaskalia: Rury kondensacyjne · Zaułek*
+> Podstawiasz butelkę pod najbardziej zardzewiałe kolano rury. Krople spadają wolno, z rytmem, jakby coś po drugiej stronie liczyło do stu.
+*(koniec rozmowy)*
+
+**[danek_c3_brew_1] DANEK JASNOWIDZ**
+*Didaskalia: Wieczko słoika z ozonem otwiera z namaszczeniem. Płyn w słoiku z grzałką zaczyna świecić sam z siebie.*
+> To jest to. Najlepszy temat na mieście. Jak nie zobaczę na tym końca świata, to znaczy, że go nie ma. Do zobaczenia po drugiej stronie, młody.
+└─ → **[danek_c3_brew_2] SYSTEM IMPLANTU**
+│   *Didaskalia: Trans*
+│   > Wszystkie monitory naraz robią się czerwone i na moment pokazują twarz Danka — tylko starszą. Kropka na tablicy pulsuje nad Korytarzem, tuż obok drzwi do celi 4B.
+│   └─ → **[danek_c3_vision] DANEK JASNOWIDZ**
+│   │   *Didaskalia: Głos ma spokojny, prawie trzeźwy.*
+│   │   > Budzik. Sąsiad z 4B ma budzik z 2019, który dzwoni Bajmem. Jutro zadzwoni o 6:30, sąsiad wstanie lewą nogą, kopnie kabel, kabel pójdzie do serwerowni... i dalej już nie widzę, bo dalej jest tylko szum. Budzik musi zniknąć.
+│   │   *(koniec rozmowy)*
+
+**[danek_c3_vision_reminder] DANEK JASNOWIDZ**
+*Didaskalia: W transie nuci coś pod nosem. Brzmi jak Bajm.*
+> Budzik... 4B... „co mi Panie dasz”... budzik.
+*(koniec rozmowy)*
+
+**[danek_c3_target_1] SĄSIAD Z CELI 4B**
+*Didaskalia: Sąsiad przytrzymuje drzwi celi 4B butem. Na półce za nim tyka plastikowy budzik w kształcie koguta.*
+> Budzik? Mój budzik z 2019? A po co ci budzik, młody? Ten kogut budzi mnie od sześciu lat i ani razu się nie spóźnił. To jest jedyna rzecz w tym bloku, która działa.
+**Opcje odpowiedzi:**
+├─ **[1]** [GADANE] „Ten budzik ma w firmware’ze backdoora z Chin. Słucha, jak śpisz.”
+│     🎲 **Rzut 2k6 GADANE** (Biały, ST 8)
+│   ├─ ✔ SUKCES → **[danek_c3_target_done] SĄSIAD Z CELI 4B**
+│   │   *Didaskalia: Zrywa koguta z półki i wciska ci go w ręce, jakby parzył.*
+│   │   > Z Chin?! Wiedziałem. WIEDZIAŁEM, że on się na mnie patrzy. Zabierz go. Zakop. Od jutra wstaję na wizjer.
+│   │   *(koniec rozmowy)*
+│   └─ ✘ PORAŻKA → **[danek_c3_target_fail] SĄSIAD Z CELI 4B**
+│   │   *Didaskalia: Mruży oczy za czerwonym wizjerem.*
+│   │   > Backdoor to ty masz w głowie, młody. Kogut zostaje.
+│   │   └─ →
+│   │   │   ↪ [patrz: danek_c3_target_1]
+├─ **[2]** [CWANIACTWO] Gdy patrzy w wizjer, podmień koguta na stary zegarek z kapsuły.
+│     _Zawsze działa · mniej XP_
+│   └─ → **[danek_c3_target_swap] FAGATKA**
+│   │   *Didaskalia: Kogut ląduje w kieszeni kurtki. Na półce tyka twój stary zegarek z wyświetlaczem LCD.*
+│   │   > Zamiana uczciwa. Mój też dzwoni. Tylko w innej tonacji.
+│   │   *(koniec rozmowy)*
+├─ **[3]** „Nieważne. Dobranoc.”
+│   *(koniec rozmowy)*
+
+**[danek_c3_target_fled] SYSTEM IMPLANTU**
+*Didaskalia: Drzwi celi 4B · zamknięte*
+> Sąsiada nie ma, ale zza drzwi 4B dobiega tykanie, a co jakiś czas krótki, testowy fragment Bajmu. Budzik stoi za drzwiami, podpięty do smart-gniazdka z diodą widoczną przez szparę.
+**Opcje odpowiedzi:**
+├─ **[1]** [SKRYPTY] Znajdź smart-gniazdko w sieci bloku i odetnij mu prąd na zawsze.
+│     🎲 **Rzut 2k6 SKRYPTY** (Biały, ST 8)
+│   ├─ ✔ SUKCES → **[danek_c3_target_fled_done] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Dioda gaśnie, Bajm urywa się w pół słowa. Za drzwiami 4B robi się cicho jak w serwerowni po awarii.
+│   │   *(koniec rozmowy)*
+│   └─ ✘ PORAŻKA → **[danek_c3_target_fled_fail] SYSTEM IMPLANTU**
+│   │   *Didaskalia: Efekt Motyla*
+│   │   > Gniazdko odrzuca połączenie i na złość odtwarza cały refren. Gdzieś piętro wyżej ktoś wali w kaloryfer.
+│   │   └─ →
+│   │   │   ↪ [patrz: danek_c3_target_fled]
+├─ **[2]** Wsadź śrubokręt w szparę i wyrwij kabel z gniazdka.
+│     _Zawsze działa · -5 HEP_
+│   └─ →
+│   │   ↪ [patrz: danek_c3_target_fled_done]
+├─ **[3]** Odejdź od drzwi.
+│   *(koniec rozmowy)*
+
+**[danek_c3_reward_1] DANEK JASNOWIDZ**
+*Didaskalia: Zdejmuje hełm z folii miedzianej. Pierwszy raz widzisz jego czoło: czerwone ślady po elektrodach.*
+> Cisza. Nigdzie nic nie miga. Nawet Sektor B. Wiesz, co to znaczy? Że przez najbliższy tydzień świat da sobie radę beze mnie. Świat Uratowany. Na razie — ale tym razem to „na razie” jest długie.
+└─ → **[danek_c3_reward_2] DANEK JASNOWIDZ**
+│   *Didaskalia: Kładzie się na materacu i mówi już z zamkniętymi oczami.*
+│   > Ostatnia przepowiednia, gratis. Jak zejdziesz tam, gdzie szumi najgłośniej, nie słuchaj tego, co krzyczy. Słuchaj tego, co milczy. A w szufladzie pod monitorami masz swoją działkę. Nie, nie tę. Tę drugą.
+│   *(koniec rozmowy)*
+
+**[danek_complete_idle] SYSTEM IMPLANTU**
+*Didaskalia: Przerobiona suszarnia obok Piwnicy. Na sznurach zamiast prania wiszą wydruki z drukarki igłowej, pod ścianą buczy stos monitorów CRT. Danek siedzi po turecku na materacu, w hełmie z folii miedzianej oklejonym elektrodami EKG.*
+> Danek śpi. Normalnie, na trzeźwo, z hełmem na piersi. Monitory pokazują spokojny szum, kropka na tablicy nie pulsuje. Świat — o dziwo — dalej istnieje.
+*(koniec rozmowy)*
+
+**[den_board_inspect] SYSTEM IMPLANTU**
+*Didaskalia: Tablica Apokalipsy*
+> Mapa dzielnicy przypięta do płyty pilśniowej, przeszyta czerwonymi kablami ze skrętki. Każdy kabel łączy pinezkę z wydrukiem: „SEKTOR B — ???”, „AUTOMAT — SOS”, „KOZA — !!!”. W rogu długopisem: „jak to czytasz, to znaczy, że żyjemy”.
+*(koniec rozmowy)*
+
+**[den_crt_inspect] SYSTEM IMPLANTU**
+*Didaskalia: Stos monitorów CRT*
+> Sześć monitorów kineskopowych na stalowym regale, każdy pokazuje inny szum. Danek twierdzi, że to kamery z przyszłości. Z tyłu wszystkie są podpięte do jednej listwy z 2009 roku.
+*(koniec rozmowy)*
+
+**[den_jar_inspect] SYSTEM IMPLANTU**
+*Didaskalia: Słoik z grzałką USB*
+> Słoik po ogórkach z miedzianą spiralą, kablem USB i strzykawką przyklejoną taśmą do boku. Na wieczku flamastrem: „TEMAT — NIE PIĆ (chyba że Danek)”.
+*(koniec rozmowy)*
+
+**[danek_cache_1] SYSTEM IMPLANTU**
+*Didaskalia: Skrytka z Mapy Anomalii · Korytarz*
+> Za luźną kratką wentylacji leży zawinięty w folię aluminiową rulon kredytów i karteczka: „Jeśli to znajdziesz, to znaczy, że Danek miał rację. Nie mów mu. — W.”
+*(koniec rozmowy)*
+
+**[danek_cache_2] SYSTEM IMPLANTU**
+*Didaskalia: Skrytka z Mapy Anomalii · Piwnica*
+> W szczelinie za rurą ciepłowniczą tkwi metalowa puszka po herbacie. W środku kredyty i wyblakła przepustka do serwerowni z datą 2027 i nazwiskiem zamazanym markerem.
+*(koniec rozmowy)*
+
+**[danek_cache_3] SYSTEM IMPLANTU**
+*Didaskalia: Skrytka z Mapy Anomalii · Ulica*
+> Pod luźną płytą chodnika, dokładnie tam, gdzie Danek narysował oko, leży wodoodporny woreczek z kredytami i paragonem z automatu: „SOS DO NUGGETSÓW — BRAK”. Data: jutro.
+*(koniec rozmowy)*
+
+**[danek_cache_4] SYSTEM IMPLANTU**
+*Didaskalia: Skrytka z Mapy Anomalii · Zaułek*
+> Za obluzowaną cegłą w ścianie Zaułka leży stary pendrive w kształcie kaczki i kredyty spięte gumką recepturką. Na pendrivie jeden plik: „SEKTOR_B_NIE_OTWIERAC.txt”, pusty.
+*(koniec rozmowy)*
+
+**[danek_cache_5] SYSTEM IMPLANTU**
+*Didaskalia: Skrytka z Mapy Anomalii · szuflada Danka*
+> W szufladzie pod monitorami, pod fiolkami „tematu, co już nie klepie”, leży koperta z twoim imieniem i kredytami. W środku kartka: „Dzięki, młody. Widziałem, że przyjdziesz. — D.”
+*(koniec rozmowy)*
