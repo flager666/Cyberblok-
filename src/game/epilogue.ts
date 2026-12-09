@@ -208,7 +208,7 @@ export const EPILOGUE_BEATS: readonly EpilogueBeat[] = [
     ambience: 'day',
     speaker: 'kondzio',
     speakerLabel: 'KONDZIO',
-    text: 'Mówiłem wam w trzydziestym pierwszym! «Jeśli to wszystko jebnie, załatwisz mi miejsce na tej farmie sałaty u Pauliny». No to jestem. I wiecie co? Paulina właśnie klnie w tunelu numer trzy, bo znowu siadła pompa wody.',
+    text: 'W trzydziestym pierwszym śmiałem się z każdego, kto gadał, że jak to wszystko jebnie, wylądujemy na farmie sałaty u Pauliny. No to jestem. I wiecie co? Paulina właśnie klnie w tunelu numer trzy, bo znowu siadła pompa wody.',
     stageCue: 'kondzio_parked',
     camera: { pos: [0.3, 1.95, 4.9], lookAt: [2.35, 1.32, 0.25], fov: 39, damp: 2.3 },
     minDurationMs: 6200,

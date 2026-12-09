@@ -156,7 +156,7 @@ export const CORE_STATS_META: Record<CoreStatKey, CoreStatMeta> = {
   },
   cwaniactwo: {
     key: 'cwaniactwo',
-    label: 'CWANIASTWO',
+    label: 'CWANIACTWO',
     short: 'CWA',
     domain: 'Percepcja i Haki',
     colorHex: '#a78bfa',
@@ -333,6 +333,7 @@ export const INITIAL_FLAGS: StoryFlags = {
   danekCache3: false,
   danekCache4: false,
   danekCache5: false,
+  danekMinerTip: false,
 };
 
 export const NEO_VINTED_SHOP: ShopItem[] = [
@@ -690,6 +691,7 @@ export function getDifficultyLabel(difficulty: number): string {
 /** Whether a choice is listed at all (locked choices are still listed; hidden ones are not). */
 export function isChoiceVisible(choice: DialogueChoice, flags: StoryFlags): boolean {
   if (choice.hideIfFlag && flags[choice.hideIfFlag]) return false;
+  if (choice.hideIfFlags?.some((f) => flags[f])) return false;
   if (!choice.showIfFlag) return true;
   const val = flags[choice.showIfFlag];
   return choice.showIfFlagValue !== undefined ? val === choice.showIfFlagValue : Boolean(val);
@@ -2181,7 +2183,10 @@ export function resolveEnding(
  */
 export function getUnfinishedSideQuests(flags: StoryFlags): string[] {
   const open: string[] = [];
-  if (flags.gpuQuestStarted && !flags.gpuQuestCompleted && !flags.rysiekClosed) open.push('Relikt 1080 Ti');
+  // After the Kartofel spoof Rysiek is gone but the card still waits for its service in the capsule.
+  if (flags.gpuQuestStarted && !flags.gpuQuestCompleted && (flags.gpuAcquired || !flags.rysiekClosed)) {
+    open.push('Relikt 1080 Ti');
+  }
   if (flags.fifiQuestStarted && !flags.fifiQuestCompleted) open.push('Echa z 2020');
   if (flags.redPixelQuestStarted && !flags.redPixelCompleted) open.push('Czerwony Piksel Sąsiada 4B');
   if (flags.shedQuestStarted && !flags.cyberMilkObtained) open.push('Biały Szum');
@@ -2191,6 +2196,15 @@ export function getUnfinishedSideQuests(flags: StoryFlags): string[] {
 }
 
 export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): string {
+  const objective = getLocalObjective(act, mapId, flags);
+  // Act I: side-quest hints on other maps must not hide the one job that moves the story on.
+  if (act === 1 && flags.tookJacket && !flags.routerFixed && !/router|Piwnic|Skrzynk[ęi] Rozdzielcz/i.test(objective)) {
+    return `${objective} · Główne: przepnij router w Piwnicy`;
+  }
+  return objective;
+}
+
+function getLocalObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): string {
   const danek = getDanekObjective(mapId, flags, act);
   if (mapId === 'danek_den') return danek ?? 'Dziupla Danka — Wróć drzwiami do Piwnicy';
   if (mapId === 'shed') {
@@ -2278,12 +2292,12 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
     if (flags.gpuQuestStarted && !flags.gpuQuestCompleted) {
       return flags.gpuAcquired
         ? 'Wróć do terminala w kapsule, by przeserwisować GTX 1080 Ti („Relikt 1080 Ti”)'
-        : 'Odwiedź Kram „BGA” Ryśka w zaułku na Ulicy („Relikt 1080 Ti”) albo dokończ negocjacje z Kondziem';
+        : 'Odwiedź Kram „BGA” Ryśka w Zaułku za CyberBlokiem 4 („Relikt 1080 Ti”) albo dokończ negocjacje z Kondziem';
     }
     if (flags.fifiQuestStarted && !flags.fifiQuestCompleted) {
       return flags.fifiDriveFound
         ? 'Wróć do terminala w kapsule, by odszyfrować dysk Fifiego (albo dokończ rozmowę z Kondziem)'
-        : 'Sprawdź Skrytkę 404 w Paczkomacie na Ulicy („Echa z 2020”) albo dokończ negocjacje z Kondziem';
+        : 'Sprawdź Skrytkę 404 w Paczkomacie w Zaułku za CyberBlokiem 4 („Echa z 2020”) albo dokończ negocjacje z Kondziem';
     }
     return 'Dokończ negocjacje z Hologramem Kondzia pośrodku kapsuły';
   }

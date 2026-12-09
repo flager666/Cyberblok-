@@ -385,7 +385,7 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                   <div className="border border-slate-800 bg-slate-950/70 p-2.5">
                     <div className="text-[10px] text-slate-400 uppercase">KONTRAKT Z KONDZIEM</div>
                     <div className="mt-0.5 text-sm font-bold text-amber-300">
-                      {flags.negotiated7030 ? '70/30 (+15%)' : 'Standard 50/50'}
+                      {flags.negotiated7030 ? '70/30 (+15% wypłaty)' : 'Standard 60/40'}
                     </div>
                   </div>
                   <div className="border border-slate-800 bg-slate-950/70 p-2.5">

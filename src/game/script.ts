@@ -286,7 +286,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_bed_inspect_vent',
         label: '[Zbadaj kratkę wentylacyjną pod podłogą] Sprawdź, czy ktoś nie schował tam fantów.',
-        sublabel: 'Biały Test CWANIASTWO · Odkrywa ukryty obiekt 3D w kapsule',
+        sublabel: 'Biały Test CWANIACTWO · Odkrywa ukryty obiekt 3D w kapsule',
         hideIfFlag: 'ventStashDiscovered',
         skillCheck: {
           id: 'cwaniactwo:vent_search',
@@ -321,7 +321,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   act1_vent_miss: {
     id: 'act1_vent_miss',
     speaker: 'fagatka',
-    text: 'Tylko kurz i stara folia po fajkach. Może coś mi się przywidziało — wrócę tu, jak wyostrzę CWANIASTWO.',
+    text: 'Tylko kurz i stara folia po fajkach. Może coś mi się przywidziało — wrócę tu, jak wyostrzę CWANIACTWO.',
   },
 
   act1_vent_stash: {
@@ -362,7 +362,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_stash_cwa',
         label: '[Zbadaj ślady palców na pokrętle] Odgadnij stary kod z wytartych cyfr.',
-        sublabel: 'Biały Test CWANIASTWO · +60 K + Chip (+1 SKRYPTY)',
+        sublabel: 'Biały Test CWANIACTWO · +60 K + Chip (+1 SKRYPTY)',
         skillCheck: {
           id: 'cwaniactwo:vent_pick',
           stat: 'cwaniactwo',
@@ -384,7 +384,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           },
           failureEffects: {
             xp: 15,
-            toast: 'Błędna kombinacja — zwiększ CWANIASTWO lub użyj LUTOWNICY',
+            toast: 'Błędna kombinacja — zwiększ CWANIACTWO lub użyj LUTOWNICY',
           },
         },
       },
@@ -707,7 +707,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_neigh_reprog',
         label: '[Przeprogramuj częstotliwość słuchawek] Podmień podcast Kondzia na surowe archiwum Flagera.',
-        sublabel: 'Czerwony Test CWANIASTWO · Zmienia kolor słuchawek 3D na cyjan + +30 K',
+        sublabel: 'Czerwony Test CWANIACTWO · Zmienia kolor słuchawek 3D na cyjan + +30 K',
         skillCheck: {
           id: 'cwaniactwo:neighbor_reprogram',
           stat: 'cwaniactwo',
@@ -723,6 +723,12 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             },
             stats: { kredyty: 30 },
             xp: 55,
+            addItem: {
+              id: 'basement_pass',
+              name: 'Karta Serwisowa Piwnicy od Sąsiada 4B',
+              description: 'Zawiera schemat styków routera (+2 do testów w piwnicy).',
+              category: 'quest',
+            },
             toast: 'Przeprogramowano słuchawki Sąsiada! +30 K + Karta Serwisowa',
           },
           failureEffects: {
@@ -751,6 +757,12 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             },
             stats: { autonomia: 1 },
             xp: 50,
+            addItem: {
+              id: 'basement_pass',
+              name: 'Karta Serwisowa Piwnicy od Sąsiada 4B',
+              description: 'Zawiera schemat styków routera (+2 do testów w piwnicy).',
+              category: 'quest',
+            },
             addJournal: {
               id: 'entry_neighbor_fled',
               title: 'Sąsiad 4B spionizowany',
@@ -924,7 +936,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'redpixel_try_dns',
         label: '„Dawaj port diagnostyczny — wrzucę ci czysty filtr DNS i wytnę domenę Sektora Alfa.”',
-        sublabel: 'Biały Test SKRYPTY (DT 10) · +2 z plikiem hosts.alfablok',
+        sublabel: 'Biały Test SKRYPTY (ST 9) · +2 z plikiem hosts.alfablok',
         skillCheck: {
           id: 'skrypty:redpixel_dns',
           stat: 'skrypty',
@@ -969,7 +981,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'redpixel_try_solder',
         label: '„Nie ruszaj łbem — wylutuję ci ten chip adware na żywo i zepnę zasilanie opornikiem.”',
-        sublabel: 'Biały Test LUTOWNICA (DT 10) · +2 z Opornikiem 470 Ω z e-odpadów',
+        sublabel: 'Biały Test LUTOWNICA (ST 9) · +2 z Opornikiem 470 Ω z e-odpadów',
         skillCheck: {
           id: 'lutownica:redpixel_solder',
           stat: 'lutownica',
@@ -1013,8 +1025,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'redpixel_try_hijack',
-        label: '„Daj na sekundę, przełączę kanał…” (Podmień reklamy na promo swojego streamu o 20:00)',
-        sublabel: 'Czerwony Test CWANIACTWO (DT 11) · +60 K + fioletowy wizjer 3D',
+        label: '„Daj na sekundę, przełączę kanał…” (Podmień reklamy na promo swojego kanału)',
+        sublabel: 'Czerwony Test CWANIACTWO (ST 9) · +60 K + fioletowy wizjer 3D',
         hideIfFlag: 'redPixelHijackFailed',
         skillCheck: {
           id: 'cwaniactwo:redpixel_hijack',
@@ -1048,7 +1060,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'redpixel_try_tape',
         label: '[Czarna taśma izolacyjna] „Przestań jęczeć — zaklejamy diodę i wracasz do pionu.”',
-        sublabel: 'Czerwony Test ANTY-JULEK (DT 9) · +1 AUTONOMIA + przygaszony wizjer 3D',
+        sublabel: 'Czerwony Test ANTY-JULEK (ST 9) · +1 AUTONOMIA + przygaszony wizjer 3D',
         assertive: true,
         skillCheck: {
           id: 'antyJulek:redpixel_tape',
@@ -1304,7 +1316,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a1_r_search_miner',
         label: '[Prześledź dziwne buczenie w piwnicy] Sprawdź, dokąd ucieka prąd ze skrzynki.',
-        sublabel: 'Biały Test CWANIASTWO · Odkrywa ukrytą koparkę krypto w rogu piwnicy 3D',
+        sublabel: 'Biały Test CWANIACTWO · Odkrywa ukrytą koparkę krypto w rogu piwnicy 3D',
         hideIfFlag: 'minerDiscovered',
         skillCheck: {
           id: 'cwaniactwo:basement_miner_find',
@@ -1352,7 +1364,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   act1_miner_miss: {
     id: 'act1_miner_miss',
     speaker: 'fagatka',
-    text: 'Ciemno tu jak w dupie u Witka — sam szum rur. Może jak podbiję CWANIASTWO, wyłapię źródło tego brzęczenia.',
+    text: 'Ciemno tu jak w dupie u Witka — sam szum rur. Może jak podbiję CWANIACTWO, wyłapię źródło tego brzęczenia.',
   },
 
   act1_miner: {
@@ -1504,7 +1516,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act1_router_done',
     speaker: 'fagatka',
     stageNote: 'Kontrolka zmienia kolor z czerwieni na zieleń. Dźwięk przywróconej sieci.',
-    text: 'Mam ping na poziomie 20 ms. Jestem geniuszem.',
+    text: 'Ping zjechał tak nisko, że ten blok tego nie pamięta. Jestem geniuszem.',
     effects: {
       flags: { routerFixed: true, neoVintedUnlocked: true },
       stats: { ping: -48 },
@@ -1518,14 +1530,26 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     text: 'Jesteś cwelem, ale moim cwelem. Masz tu bliczka na szlugi. Tytuł przelewu: „szlugi i obladzanie”.',
     toneVariants: [
       {
-        tiers: ['warm', 'trusted'],
-        stageNote: 'W słuchawce słychać krótkie, niemal zadowolone prychnięcie',
-        text: 'Dobra robota, młody — czysto i bez marudzenia. Może jeszcze będą z ciebie ludzie. Masz tu bliczka na szlugi, tytuł jak zawsze: „szlugi i obladzanie”.',
+        tiers: ['tense', 'hostile'],
+        requireFlags: { talkedBackAct1: true },
+        stageNote: 'Ton lodowaty, bez cienia żartu',
+        text: 'Wreszcie. Po tym twoim porannym pyskowaniu myślałem, że zjarasz całą piwnicę. Masz bliczka na szlugi — i nie każ mi więcej czekać.',
       },
       {
         tiers: ['tense', 'hostile'],
         stageNote: 'Ton lodowaty, bez cienia żartu',
-        text: 'Wreszcie. Po tym twoim porannym pyskowaniu myślałem, że zjarasz całą piwnicę. Masz bliczka na szlugi — i nie każ mi więcej czekać.',
+        text: 'Wreszcie. Już myślałem, że zjarasz całą piwnicę. Masz bliczka na szlugi — i nie każ mi więcej czekać.',
+      },
+      {
+        tiers: ['warm', 'trusted'],
+        requireFlags: { negotiatedHigherBlik: true },
+        stageNote: 'W słuchawce słychać krótkie, niemal zadowolone prychnięcie',
+        text: 'Dobra robota, młody. Drogo mnie kosztujesz, ale przynajmniej działa. Masz tu bliczka na szlugi razem z tą twoją premią nocną, tytuł jak zawsze: „szlugi i obladzanie”.',
+      },
+      {
+        tiers: ['warm', 'trusted'],
+        stageNote: 'W słuchawce słychać krótkie, niemal zadowolone prychnięcie',
+        text: 'Dobra robota, młody — czysto i bez marudzenia. Może jeszcze będą z ciebie ludzie. Masz tu bliczka na szlugi, tytuł jak zawsze: „szlugi i obladzanie”.',
       },
     ],
     nextNodeId: 'act1_fagatka_ddr4_chat',
@@ -1534,6 +1558,12 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act1_fagatka_ddr4_chat',
     speaker: 'fagatka',
     text: 'Dzięki. A tak w ogóle, mamy dzisiaj jakiś grupowy byznes? Znalazłem skrzynkę starych pamięci DDR4.',
+    toneVariants: [
+      {
+        requireFlags: { collectedDdr4: false },
+        text: 'Dzięki. A tak w ogóle, mamy dzisiaj jakiś grupowy byznes? W kapsule stoi karton ze starymi DDR4, jeszcze do niego nie zajrzałem.',
+      },
+    ],
     choices: [
       {
         id: 'a1_flager_press_secret',
@@ -1589,6 +1619,10 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'flager',
     text: 'Wystaw te DDR4 na Neo-Vinted, kolekcjonerzy kupią wszystko. Tylko nie rozwal tego hajsu od razu. Pamiętasz, co ustaliliśmy? Nigdy nie bądź jak Julek. Julek to stan umysłu.',
     toneVariants: [
+      {
+        requireFlags: { collectedDdr4: false },
+        text: 'To zgarnij ten karton z kapsuły i wystaw te DDR4 na Neo-Vinted, kolekcjonerzy kupią wszystko. Tylko nie rozwal tego hajsu od razu. Pamiętasz, co ustaliliśmy? Nigdy nie bądź jak Julek. Julek to stan umysłu.',
+      },
       {
         julkizacja: true,
         stageNote: 'Przez trzask łącza przebija szczera irytacja',
@@ -1692,8 +1726,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     choices: [
       {
         id: 'a2_expose_backdoor',
-        label: '„Gówno prawda o żadnym backdoorze z 2022. Podpiąłeś się przez sieć naszego korytarza — i dobrze wiem, jak handlowałeś ruchem z Sektorem Alfa!”',
-        sublabel: 'Czerwony Test CWANIASTWO · Zdemaskuj kłamstwo Kondzia (+1 AUTONOMIA, +1 ANTY-JULEK)',
+        label: '„Gówno prawda z tym backdoorem z 2022. Podpiąłeś się przez sieć naszego korytarza — i dobrze wiem, jak handlowałeś ruchem z Sektorem Alfa!”',
+        sublabel: 'Czerwony Test CWANIACTWO · Zdemaskuj kłamstwo Kondzia (+1 AUTONOMIA, +1 ANTY-JULEK)',
         skillCheck: {
           id: 'cwaniactwo:kondzio_expose',
           stat: 'cwaniactwo',
@@ -1728,7 +1762,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a2_sniff_holo',
         label: '[Wszczep cichy sniffer pakietów] Podrzuć mikro-skrypt do jego wiązki holograficznej w trakcie rozmowy.',
-        sublabel: 'Czerwony Test SKRYPTY · Dodaje cyjanowy pierścień sniffera na hologramie 3D + +1 SKRYPTY',
+        sublabel: 'Czerwony Test SKRYPTY (ST 11) · +1 SKRYPTY · +1 do renegocjacji kontraktu',
         skillCheck: {
           id: 'skrypty:kondzio_sniffer',
           stat: 'skrypty',
@@ -1766,13 +1800,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act2_kondzio_sniff_win',
     speaker: 'system',
     stageNote: 'Cienki cyjanowy pierścień diagnostyczny zapala się cicho u podstawy hologramu Kondzia',
-    text: 'SNIFFER PODPIĘTY // Przechwycono klucze szyfrujące transmisji Kondzia (+1 SKRYPTY). Nawet tego nie zauważył.',
+    text: 'SNIFFER PODPIĘTY // Przechwycono klucze szyfrujące transmisji Kondzia (+1 SKRYPTY). Hologram na ułamek sekundy łapie zakłócenie — Kondzio mruga, ale udaje, że nic się nie stało.',
     nextNodeId: 'act2_flager_3',
   },
   act2_flager_3: {
     id: 'act2_flager_3',
     speaker: 'flager',
-    text: 'Bo to cwel, ale mój cwel. Nauczył się.',
+    text: 'Bo to mój cwel, Kondzio. Słucha, zanim kupi. Gadaj, z czym przychodzisz.',
     toneVariants: [
       {
         tiers: ['warm', 'trusted'],
@@ -1781,7 +1815,16 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         tiers: ['hostile', 'tense'],
+        requireFlags: { kondzioExposed: true },
         text: 'Pysk ma niewyparzony, fakt, ale przynajmniej nie śpi. Zostaw go i przejdź do konkretu.',
+      },
+      {
+        requireFlags: { kondzioExposed: true },
+        text: 'Bo to cwel, ale mój cwel. Nauczył się.',
+      },
+      {
+        tiers: ['hostile', 'tense'],
+        text: 'Gapi się w ten twój hologram jak w akwarium, ale przynajmniej nie śpi. Przejdź do konkretu.',
       },
     ],
     nextNodeId: 'act2_kondzio_4',
@@ -1812,7 +1855,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'a2_clash_check_fifi',
         label: '„Czekaj... Fifi nigdy nie grał tym deckiem po 2020 roku. Ty już wtedy testowałeś na nas swój algorytm matchmakingu?”',
-        sublabel: 'Rzut 2k6 CWANIASTWO · Wyciągnij prawdę o Fifim i triadzie z 2020 (+1 CWANIASTWO, +45 XP)',
+        sublabel: 'Rzut 2k6 CWANIACTWO · Wyciągnij prawdę o Fifim i triadzie z 2020 (+1 CWANIACTWO, +45 XP)',
         skillCheck: {
           id: 'cwaniactwo:fifi_clash_analysis',
           stat: 'cwaniactwo',
@@ -1825,7 +1868,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             flags: { fifiBackstoryKnown: true },
             stats: { cwaniactwo: 1, autonomia: 1 },
             xp: 45,
-            toast: 'Rozgryziono rolę Fifiego z 2020! +1 CWANIASTWO · +1 AUTONOMIA',
+            toast: 'Rozgryziono rolę Fifiego z 2020! +1 CWANIACTWO · +1 AUTONOMIA',
           },
           failureEffects: {
             xp: 15,
@@ -1940,7 +1983,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   act2_flager_paulina: {
     id: 'act2_flager_paulina',
     speaker: 'flager',
-    text: 'Młody, on nie kłamie. Wbiłem właśnie w router w piwnicy, ten co go przed chwilą łatałeś — tam faktycznie jest wpis z jutra, leżał w buforze od wczoraj. A co do Pauliny... Prawdziwa ziemia i słońce to dla algorytmu szum. Sałata nie ma adresu MAC i nie potrzebuje aktualizacji sterowników. Wyparowała z topologii sieci. A ty wyceniaj swoje życie jak starą, dobrą 1080 Ti — zero telemetrii, zero kagańca, czysta moc.',
+    text: 'Młody, on nie kłamie. Wbiłem właśnie w router w piwnicy, ten co go przed chwilą łatałeś — tam faktycznie jest wpis z jutra, leżał w buforze od wczoraj. A co do Pauliny... Prawdziwa ziemia i słońce to dla algorytmu szum. Sałata nie ma adresu MAC i nie potrzebuje aktualizacji sterowników. Wyparowała z topologii sieci.',
     nextNodeId: 'act2_kondzio_choice',
   },
   act2_kondzio_choice: {
@@ -1987,7 +2030,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         toneLabels: {
           hostile: '„Po tym, jak próbowałeś mnie wyrolować, 60/40 to żart. 750 K na stół tu i teraz albo zamykam ci łącze.”',
         },
-        sublabel: 'Czerwony Test GADANE · +250 K ekstra zaliczki na start Aktu III',
+        sublabel: 'Czerwony Test GADANE (ST 11) · Sukces: kontrakt 70/30 (+15% wypłaty za transmisję) i +250 K zaliczki',
         skillCheck: {
           id: 'gadane:kondzio_7030',
           stat: 'gadane',
@@ -2008,6 +2051,11 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               flag: 'flagerSecretKnown',
               bonus: 1,
               label: 'Wiesz o interesach z 2023',
+            },
+            {
+              flag: 'kondzioSniffed',
+              bonus: 1,
+              label: 'Sniffer na hologramie — widzisz, jak Kondzio liczy ryzyko',
             },
             {
               flag: 'fifiQuestCompleted',
@@ -2107,9 +2155,6 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     },
   },
 
-  // =========================================================================
-  // AKT III: PIONIZACJA (Transmisja na żywo)
-  // =========================================================================
   act2_fifi_truth_fail: {
     id: 'act2_fifi_truth_fail',
     speaker: 'kondzio',
@@ -2118,6 +2163,9 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     nextNodeId: 'act2_kondzio_logs',
   },
 
+  // =========================================================================
+  // AKT III: PIONIZACJA (Transmisja na żywo)
+  // =========================================================================
   act3_stream_point_of_no_return: {
     id: 'act3_stream_point_of_no_return',
     speaker: 'flager',
@@ -2991,7 +3039,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'melci_step1_a',
         label:
-          '„Ping mam wzorowy, 20 ms. A wyszedłem na fajkę, bo na dole śmierdzi ozonem i starym bigosem. Masz ogień?”',
+          '„Ping mam pod kontrolą. A wyszedłem na fajkę, bo na dole śmierdzi ozonem i starym bigosem. Masz ogień?”',
         sublabel: 'Pewna siebie / klimatyczna · Pozytywne nastawienie',
         effects: {
           flags: { melciWarned: false },
@@ -3131,7 +3179,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'system',
     stageNote:
       'Ekran powoli rozjaśnia się po krótkim wyciemnieniu. Fagatka stoi wypoczęty, z czystą głową i nowym zapasem energii.',
-    text: 'Nanoboty medyczne wycofały wypowiedzenie. Rezerwa biologiczna (HEP) i maksymalna tarcza zwiększone o 15% (+1 ANTY-JULEK, +1 GADANE, +1 AUTONOMIA, +1 Max Tarcza w Cyberprzestrzeni).',
+    text: 'Nanoboty medyczne wycofały wypowiedzenie. Pierwszy raz od tygodni oddychasz pełną piersią, a w głowie nie szumi ci żaden algorytm.',
     effects: {
       flags: {
         melciState: 'success',
@@ -3157,7 +3205,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         body: 'Przekonałeś Myszkę Melci pod migoczącą latarnią przed CyberBlokiem 4. Nanoboty medyczne wycofały wypowiedzenie: +15% HEP, +1 ANTY-JULEK, +1 GADANE, +1 AUTONOMIA i +1 Max Tarcza w Akcie IV.',
         act: 1,
       },
-      toast: 'PERK: Reset Biologiczny (+15% HEP · +1 ANTY-JULEK · +1 GADANE · +1 Tarcza)',
+      toast: 'PERK: Reset Biologiczny (+15% HEP · +1 ANTY-JULEK · +1 GADANE · +1 AUTONOMIA · +1 Max Tarcza)',
     },
   },
   street_melci_slap_1: {
@@ -3521,7 +3569,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'shed_goat_intro',
     speaker: 'system',
     stageNote: 'Cyber-Koza podpięta grubym kablem do starego akumulatora · Status: DRM_LOCK: MILK_DENIED',
-    text: 'W kącie szopy, pod mrugającą diodą przemysłową, stoi Cyber-Koza podpięta grubym przewodem zasilającym do starego akumulatora. Z jej matowej, poprzecieranej sierści wystają miedziane radiatory, jedno oko zastępuje tani czerwony skaner optyczny, a pod brzuchem lśni chromowany moduł dozujący z zaworem ciśnieniowym i czerwoną diodą „DRM_LOCK: MILK_DENIED”. Zwierzę nerwowo przeżuwa kawałek starej skrętki sieciowej i drży od przegrzania.',
+    text: 'W kącie szopy stoi Cyber-Koza: z sierści wystają miedziane radiatory, jedno oko to tani czerwony skaner, a pod brzuchem świeci zawór dozownika z diodą „DRM_LOCK: MILK_DENIED”. Nerwowo żuje kawałek skrętki i drży od przegrzania.',
     passiveChecks: [
       {
         id: 'passive_shed_goat_cwa',
@@ -3834,7 +3882,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       addJournal: {
         id: 'entry_quest_kartofel',
         title: 'Zadanie poboczne: Ziemniak bez adresu MAC',
-        body: 'Znalazłeś rozładowany Bio-Pendrive „Kartofel-Bank” (0%) na Poziomie -2. Zdobądź prawdziwego, organicznego ziemniaka — na czarnym rynku Neo-Vinted (wymiana za DDR4 albo 40 K) lub w porzuconej skrzynce Pauliny w ciemnym zaułku obok szopy na Ulicy — i połącz oba przedmioty w Ekwipunku [I].',
+        body: 'Znalazłeś rozładowany Bio-Pendrive „Kartofel-Bank” (0%) na Poziomie -2. Zdobądź prawdziwego, organicznego ziemniaka — na czarnym rynku Neo-Vinted (wymiana za DDR4 albo 40 K) lub w porzuconej skrzynce Pauliny w Zaułku za CyberBlokiem 4 (wschodnie przejście z Ulicy) — i połącz oba przedmioty w Ekwipunku [I].',
         act: 1,
       },
       toast: 'Zdobyto: Bio-Pendrive „Kartofel-Bank” (0%) · Nowe zadanie: Ziemniak bez adresu MAC',
@@ -3844,7 +3892,13 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'kartofel_flager_briefing',
     speaker: 'flager',
     stageNote: 'Trzask implantu słuchowego · Flager na zaszyfrowanym kanale',
-    text: 'O, wygrzebałeś mój stary Kartofel-Bank! Słuchaj uważnie, młody: muszę odszyfrować wrażliwy pakiet danych, ale każde wpięcie sprzętu do gniazdka w CyberBloku 4 od razu wystawia nas systemowi predykcyjnemu i procesowi Witek-Omega.\n\nPotrzebujemy zasilania, które dla algorytmu jest „Biological Glitchem” — dokładnie tak, jak sałata Pauliny, która nie ma adresu MAC. Zdobądź prawdziwego, organicznego ziemniaka z Neo-Vinted albo poszukaj starej skrzynki Pauliny w zaułku obok szopy na ulicy, a potem wbij w niego elektrody w Ekwipunku [I].',
+    text: 'O, wygrzebałeś mój stary Kartofel-Bank! Słuchaj uważnie, młody: muszę odszyfrować wrażliwy pakiet danych, ale każde wpięcie sprzętu do gniazdka w CyberBloku 4 od razu wystawia nas systemowi predykcyjnemu i procesowi Witek-Omega.',
+    nextNodeId: 'kartofel_flager_briefing_2',
+  },
+  kartofel_flager_briefing_2: {
+    id: 'kartofel_flager_briefing_2',
+    speaker: 'flager',
+    text: 'Potrzebujemy zasilania, które dla algorytmu jest „Biological Glitchem” — dokładnie tak, jak organiczne uprawy, które nie mają adresu MAC. Zdobądź prawdziwego, organicznego ziemniaka z Neo-Vinted albo poszukaj starej skrzynki od hydroponiki w Zaułku za blokiem, wschodnim przejściem z Ulicy, a potem wbij w niego elektrody w Ekwipunku [I].',
   },
   kartofel_scrap_done: {
     id: 'kartofel_scrap_done',
@@ -3855,8 +3909,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   paulina_crate_inspect: {
     id: 'paulina_crate_inspect',
     speaker: 'system',
-    stageNote: 'Ciemny zaułek obok szopy na Ulicy · Skrzynka „Hydroponika – wersja beta”',
-    text: 'W wilgotnym cieniu między betonową ścianą a krzywą szopą leży porzucona, zakurzona skrzynka z wyblakłym markerem „Hydroponika – wersja beta” — dawny eksperyment Pauliny. Przez zmatowiałe wieko widać w ciemnej ziemi jednego, lekko podwiędłego, ale stuprocentowo organicznego ziemniaka. Pokrywę trzyma zardzewiała kłódka.',
+    stageNote: 'Zaułek za CyberBlokiem 4, pod rurami kondensacyjnymi · Skrzynka „Hydroponika – wersja beta”',
+    text: 'W wilgotnym cieniu pod kapiącymi rurami kondensacyjnymi Zaułka leży porzucona, zakurzona skrzynka z wyblakłym markerem „Hydroponika – wersja beta” — dawny eksperyment Pauliny. Przez zmatowiałe wieko widać w ciemnej ziemi jednego, lekko podwiędłego, ale stuprocentowo organicznego ziemniaka. Pokrywę trzyma zardzewiała kłódka.',
     passiveChecks: [
       {
         id: 'p_paulina_crate_cwa',
@@ -3870,7 +3924,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'paulina_crate_cwa_check',
         label: '[Spostrzegawczość] Wypatrz luz w zawiasie i otwórz skrzynkę bez hałasu.',
-        sublabel: 'Biały Test CWANIASTWO (ST 8) · Zdobywasz Organicznego Ziemniaka',
+        sublabel: 'Biały Test CWANIACTWO (ST 8) · Zdobywasz Organicznego Ziemniaka',
         skillCheck: {
           id: 'cwaniactwo:paulina_crate',
           stat: 'cwaniactwo',
@@ -3892,7 +3946,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           },
           failureEffects: {
             xp: 10,
-            toast: 'Zardzewiały zawias stawia opór — spróbuj lutownicą albo rozwiń CWANIASTWO.',
+            toast: 'Zardzewiały zawias stawia opór — spróbuj lutownicą albo rozwiń CWANIACTWO.',
           },
         },
       },
@@ -3983,7 +4037,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'fifi_impulse_1',
     speaker: 'fagatka',
     stageNote: 'Patrzy na zapisany wpis z 2020-04-12: „Pierwszy mecz Clash Royale — inicjacja węzła Fifi → Kondzio”',
-    text: 'Pierdolenie. Fifi nie był żadnym botem z korporacyjnego Excela. Zanim zniknął z sieci cztery lata temu, zostawił mi cynk o skrytce na zewnątrz — w starym paczkomacie za szopą. Mówił, żebym tam zajrzał, dopiero jak „system zacznie się powtarzać”. Chyba właśnie nadszedł ten moment.',
+    text: 'Pierdolenie. Fifi nie był żadnym botem z korporacyjnego Excela. Zanim zniknął z sieci cztery lata temu, zostawił mi cynk o skrytce na zewnątrz — w starym paczkomacie w Zaułku za blokiem. Mówił, żebym tam zajrzał, dopiero jak „system zacznie się powtarzać”. Chyba właśnie nadszedł ten moment.',
     nextNodeId: 'fifi_impulse_2',
   },
   fifi_impulse_2: {
@@ -3996,7 +4050,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       addJournal: {
         id: 'entry_quest_fifi_2020',
         title: 'Zadanie poboczne: Echa z 2020 — Skrytka Fifiego',
-        body: 'Wyjdź na Ulicę przed CyberBlokiem 4 i sprawdź wrak starego Paczkomatu „InPost-2026” (Skrytka 404) w ciemnej wnęce za szopą z Cyber-Kozą. Odzyskaj to, co zostawił Fifi, zanim system zamknie pętlę.',
+        body: 'Wyjdź na Ulicę, przejdź wschodnim przejściem do Zaułka za CyberBlokiem 4 i sprawdź wrak starego Paczkomatu „InPost-2026” (Skrytka 404) przy kontenerze. Odzyskaj to, co zostawił Fifi, zanim system zamknie pętlę.',
         act: 2,
       },
       toast: 'Nowe zadanie (Akt II): Echa z 2020 — Skrytka Fifiego',
@@ -4006,7 +4060,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'street_inpost_before_act2',
     speaker: 'system',
     stageNote: 'Wrak starego Paczkomatu „InPost-2026” wciśnięty między betonową ścianę a kontener na e-odpady',
-    text: 'Żółto-czarna obudowa pokryta graffiti i wypalona kwaśnym deszczem. Większość skrytek dawno wyłamano, ale na samym dole skrytka nr 404 ma wciąż zablokowany, choć pęknięty zamek elektroniczny, a ze zbitego ekranu zwisa luźny port serwisowy USB-C.\n\nNa razie nie masz żadnego tropu ani kodu do tej skrytki — warto tu wrócić, gdy odkryjesz w Akcie II, kto grzebał w logach z 2020 roku.',
+    text: 'Żółto-czarna obudowa pokryta graffiti i wypalona kwaśnym deszczem. Większość skrytek dawno wyłamano, ale na samym dole skrytka nr 404 ma wciąż zablokowany, choć pęknięty zamek elektroniczny, a ze zbitego ekranu zwisa luźny port serwisowy USB-C.\n\nNa razie nie masz żadnego tropu ani kodu do tej skrytki — ktoś musiałby ci najpierw powiedzieć, czego tu w ogóle szukać.',
   },
   street_inpost_inspect: {
     id: 'street_inpost_inspect',
@@ -4313,18 +4367,18 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         id: 'klucz_anomalii',
         name: 'Klucz Anomalii (Dysk Fifiego)',
         description:
-          'Token dostępowy z 2027 roku do nieoznakowanych węzłów serwisowych + fizyczny dysk SATA z naklejką z Clash Royale. Obniża trudność negocjacji z Kondziem (-1), wzmacnia analizę logów i odblokowuje unikalny dialog w Akcie V.',
+          'Token dostępowy z 2027 roku do nieoznakowanych węzłów serwisowych + fizyczny dysk SATA z naklejką z Clash Royale. Pomaga w negocjacjach z Kondziem, jeśli jeszcze trwają (+1), wzmacnia analizę logów i odblokowuje unikalny dialog w Akcie V.',
         category: 'quest',
       },
-      stats: { autonomia: 15 },
+      stats: { autonomia: 2 },
       xp: 120,
       addJournal: {
         id: 'entry_quest_fifi_done',
         title: 'Ukończono: Echa z 2020 — Skrytka Fifiego',
-        body: 'Odszyfrowałeś FIFI_BACKUP_2027.LOG offline i zdobyłeś Klucz Anomalii (+15 Autonomii, +120 XP). Wiesz już, że Kondzio sam jest pionkiem systemu (-1 trudności w finałowych negocjacjach oraz premia do analizy logów).',
+        body: 'Odszyfrowałeś FIFI_BACKUP_2027.LOG offline i zdobyłeś Klucz Anomalii (+2 Autonomii, +120 XP). Wiesz już, że Kondzio sam jest pionkiem systemu: +1 w negocjacjach z nim, jeśli jeszcze trwają, i premia do analizy logów.',
         act: 2,
       },
-      toast: 'Ukończono „Echa z 2020”! Zdobyto: Klucz Anomalii · +15 AUTONOMII · +120 XP',
+      toast: 'Ukończono „Echa z 2020”! Zdobyto: Klucz Anomalii · +2 AUTONOMII · +120 XP',
     },
   },
 
@@ -4342,11 +4396,17 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       addJournal: {
         id: 'entry_quest_1080ti_start',
         title: 'Zadanie poboczne: Relikt 1080 Ti (Zaułek za CyberBlokiem 4)',
-        body: 'Na Neo-Vinted pojawiło się ogłoszenie: autentyczna GTX 1080 Ti 11GB z 2017 roku u Ryśka „BGA” w zaułku na Ulicy (150 K). Zbadaj kartę przed zakupem, zanim zgarną ją drony ze skupu e-odpadów.',
+        body: 'Na Neo-Vinted pojawiło się ogłoszenie: autentyczna GTX 1080 Ti 11GB z 2017 roku u Ryśka „BGA” w Zaułku za CyberBlokiem 4 (150 K). Zbadaj kartę przed zakupem, zanim zgarną ją drony ze skupu e-odpadów.',
         act: 2,
       },
-      toast: 'Nowe zadanie poboczne: „Relikt 1080 Ti” — Zaułek na Ulicy (Poziom 0)',
+      toast: 'Nowe zadanie poboczne: „Relikt 1080 Ti” — Zaułek za CyberBlokiem 4 (Poziom 0)',
     },
+  },
+  gpu_alert_flager_replay: {
+    id: 'gpu_alert_flager_replay',
+    speaker: 'flager',
+    stageNote: 'Odtwarzasz zapisaną wiadomość głosową z alertu Neo-Vinted.',
+    text: 'Młody, rusz dupę. Ta karta powstała przed erą korporacyjnych blokad sprzętowych. Zero telemetrii, zero zaszytego DRM, czysta moc obliczeniowa. Tylko patrz mu na ręce, bo Rysiek z zaułka potrafi sprzedać cegłę owiniętą w radiator. Kram stoi w Zaułku za CyberBlokiem 4.',
   },
   street_rysiek_before_act2: {
     id: 'street_rysiek_before_act2',
@@ -4420,6 +4480,8 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         sublabel: 'Bez rzutu (odkryłeś koparkę w Piwnicy w Akcie I) · Zbija cenę do 50 K i ujawnia usterkę termopadów',
         showIfFlag: 'minerDiscovered',
         hideIfFlag: 'gpuDefectFound',
+        // A failed bluff burns the haggling: Rysiek won't drop the price for anything after that.
+        hideIfFlags: ['gpuBluffFailed'],
         effects: {
           flags: { gpuQuestStarted: true, gpuDefectFound: true, gpuNegotiatedPrice: 50 },
           xp: 25,
@@ -4432,6 +4494,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
         label: '„Daj tu ją na chwilę, zakręcę wentylatorem i zerknę między żeberka radiatora.”',
         sublabel: 'Biały Test 2k6 LUTOWNICA (8+) · Sukces: 60 K lub wymiana za DDR4 / Porażka: zostaje 150 K',
         hideIfFlag: 'minerDiscovered',
+        hideIfFlags: ['gpuBluffFailed'],
         skillCheck: {
           id: 'lutownica:rysiek_inspect_gpu',
           stat: 'lutownica',
@@ -4698,7 +4761,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'gpu_pay_70',
         label: 'Rzuć mu 70 Kredytów i zgarnij GTX 1080 Ti',
-        sublabel: 'Koszt: 70 K · Uważaj — nie sprawdziłeś stanu pasty, ale łatwo ją ogarniesz na biurku',
+        sublabel: 'Koszt: 70 K · Pasta do wymiany — ogarniesz ją na biurku w kapsule',
         req: { stat: 'kredyty', min: 70, label: 'KREDYTY' },
         effects: {
           stats: { kredyty: -70 },
@@ -4764,7 +4827,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'gpu_service_check',
         label: '[Naprawa ręczna] Rozkręć chłodzenie, zeskrob spaloną pastę i zrób ręczny undervolting',
-        sublabel: 'Biały Test 2k6 LUTOWNICA (7+) · Przywraca pełną sprawność bez wydawania kredytów',
+        sublabel: 'Biały Test 2k6 LUTOWNICA (ST 8) · Przywraca pełną sprawność bez wydawania kredytów',
         skillCheck: {
           id: 'lutownica:gpu_blind_repair',
           stat: 'lutownica',
@@ -4863,15 +4926,22 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'gpu_capsule_monologue_2',
     speaker: 'flager',
     stageNote: 'Przez chwilę słychać tylko ciche klikanie klawiatury po drugiej stronie łącza.',
-    text: 'Wiesz, dlaczego dzisiaj w 2031 roku ten kawałek krzemu z 2017 jest wart więcej niż połowa tego sektora? Bo to była ostatnia prawdziwa karta z surową mocą. Ostatnia generacja, zanim korporacje wmówiły ludziom, że nie potrzebują wydajności, bo wszystko im „domaluje” jakiś pieprzony Neural Rendering. Fałszywe klatki, halucynacje z sieci neuronowych, mydło skalowane przez algorytmy z chmury... Cały ten współczesny sprzęt to jedna wielka proteza dla Julków, którzy nawet nie widzą, że połowa obrazu na ich monitorze jest zmyślona przez system predykcyjny.\n\nA 1080 Ti? Ona nie zgaduje. Ona nie ma rdzeni Tensor, nie ma zaszytej telemetrii, nie pyta serwera w Sektorze Alfa o pozwolenie na wyrenderowanie piksela. Jak jej każesz policzyć geometrię albo przepchnąć pakiet, to bierze to na klatę czystą, brutalną rasteryzacją. Surowy krzem, zero ściemy. Wpinaj ją w układ, zrób lekki undervolting, żeby nie wyjebało korków na całym Poziomie -2, i pokażmy tym korporacyjnym algorytmom, jak wygląda prawdziwa moc obliczeniowa.',
+    text: 'Wiesz, dlaczego dzisiaj w 2031 roku ten kawałek krzemu z 2017 jest wart więcej niż połowa tego sektora? Bo to była ostatnia prawdziwa karta z surową mocą. Ostatnia generacja, zanim korporacje wmówiły ludziom, że nie potrzebują wydajności, bo wszystko im „domaluje” jakiś pieprzony Neural Rendering. Fałszywe klatki, halucynacje z sieci neuronowych, mydło skalowane przez algorytmy z chmury... Cały ten współczesny sprzęt to jedna wielka proteza dla Julków, którzy nawet nie widzą, że połowa obrazu na ich monitorze jest zmyślona przez system predykcyjny.',
+    nextNodeId: 'gpu_capsule_monologue_3',
+  },
+  gpu_capsule_monologue_3: {
+    id: 'gpu_capsule_monologue_3',
+    speaker: 'flager',
+    stageNote: 'Flager na moment przestaje stukać w klawiaturę.',
+    text: 'A 1080 Ti? Ona nie zgaduje. Ona nie ma rdzeni Tensor, nie ma zaszytej telemetrii, nie pyta serwera w Sektorze Alfa o pozwolenie na wyrenderowanie piksela. Jak jej każesz policzyć geometrię albo przepchnąć pakiet, to bierze to na klatę czystą, brutalną rasteryzacją. Surowy krzem, zero ściemy. Wpinaj ją w układ, zrób lekki undervolting, żeby nie wyjebało korków na całym Poziomie -2, i pokażmy tym korporacyjnym algorytmom, jak wygląda prawdziwa moc obliczeniowa.',
     choices: [
       {
         id: 'gpu_react_tech',
         label: '„Szyna 352-bitowa w 2031 roku... Nic dziwnego, że korpo chce to wycofać z obiegu. Podpinam.”',
-        sublabel: '+5 Autonomii · Testujesz kartę na biurku i wybierasz jej ostateczne przeznaczenie',
+        sublabel: '+1 Autonomii · Testujesz kartę na biurku i wybierasz jej ostateczne przeznaczenie',
         effects: {
-          stats: { autonomia: 5 },
-          toast: '+5 AUTONOMII · Czysty krzem GP102 przemawia do rozsądku',
+          stats: { autonomia: 1 },
+          toast: '+1 AUTONOMII · Czysty krzem GP102 przemawia do rozsądku',
         },
         nextNodeId: 'gpu_capsule_decision',
       },
@@ -4899,14 +4969,14 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'gpu_decide_mount',
         label: '„Zostaje u mnie — wpinam ją na riserze PCIe prosto pod mój terminal.”',
-        sublabel: 'Stały perk „Złota Era Krzemu” (+1 do testów 2k6 w Akcie III, -15% przegrzania w Akcie IV) · +10 Autonomii · +100 EXP',
+        sublabel: 'Stały perk „Złota Era Krzemu” (+1 do testów 2k6 w Akcie III, -15% przegrzania w Akcie IV) · +2 Autonomii · +100 EXP',
         effects: {
           removeItem: 'gtx_1080_ti',
           flags: {
             gpuOutcome: 'mounted',
             gpuQuestCompleted: true,
           },
-          stats: { autonomia: 10 },
+          stats: { autonomia: 2 },
           xp: 100,
           addItem: {
             id: 'perk_zlota_era_krzemu',
@@ -4918,10 +4988,10 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           addJournal: {
             id: 'entry_quest_1080ti_done',
             title: 'Ukończono: Relikt 1080 Ti — Złota Era Krzemu',
-            body: 'Zamontowałeś GTX 1080 Ti na zewnętrznym riserze PCIe (+10 Autonomii, +100 EXP). Stały perk „Złota Era Krzemu” wspiera cię w Akcie III (+1 do testów 2k6) i Akcie IV (-15% przegrzania broni).',
+            body: 'Zamontowałeś GTX 1080 Ti na zewnętrznym riserze PCIe (+2 Autonomii, +100 EXP). Stały perk „Złota Era Krzemu” wspiera cię w Akcie III (+1 do testów 2k6) i Akcie IV (-15% przegrzania broni).',
             act: 2,
           },
-          toast: 'PERK: Złota Era Krzemu! +10 AUTONOMII · +100 EXP',
+          toast: 'PERK: Złota Era Krzemu! +2 AUTONOMII · +100 EXP',
         },
         nextNodeId: 'gpu_outcome_mount',
       },
@@ -4951,7 +5021,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
       {
         id: 'gpu_decide_flager',
         label: '„Flager, u ciebie w centrum dowodzenia zrobi większą robotę niż u mnie. Wysyłam ją kurierem.”',
-        sublabel: '+15 Autonomii · +90 EXP · W Akcie IV Flager daje darmową tarczę pochłaniającą pierwszy atak roju',
+        sublabel: '+1 Autonomii · +90 EXP · W Akcie IV Flager daje darmową tarczę pochłaniającą pierwszy atak roju',
         effects: {
           removeItem: 'gtx_1080_ti',
           flags: {
@@ -4959,7 +5029,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
             gpuOverheatingFault: false,
             gpuQuestCompleted: true,
           },
-          stats: { autonomia: 15 },
+          stats: { autonomia: 1 },
           xp: 90,
           addItem: {
             id: 'perk_flager_1080ti_uplink',
@@ -4971,10 +5041,10 @@ export const DIALOGUES: Record<string, DialogueNode> = {
           addJournal: {
             id: 'entry_quest_1080ti_done',
             title: 'Ukończono: Relikt 1080 Ti — Prezent dla Flagera',
-            body: 'Wysłałeś GTX 1080 Ti do centrum dowodzenia Flagera (+15 Autonomii, +90 EXP). W Akcie IV zapewni ci to jednorazową, darmową tarczę pochłaniającą pierwszy atak roju.',
+            body: 'Wysłałeś GTX 1080 Ti do centrum dowodzenia Flagera (+1 Autonomii, +90 EXP). W Akcie IV zapewni ci to jednorazową, darmową tarczę pochłaniającą pierwszy atak roju.',
             act: 2,
           },
-          toast: 'Wysłano 1080 Ti Flagerowi! +15 AUTONOMII · +90 EXP · Bonusowa Tarcza w Akcie IV',
+          toast: 'Wysłano 1080 Ti Flagerowi! +1 AUTONOMII · +90 EXP · Bonusowa Tarcza w Akcie IV',
         },
         nextNodeId: 'gpu_outcome_flager',
       },

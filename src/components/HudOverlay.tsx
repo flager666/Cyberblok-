@@ -26,6 +26,9 @@ interface HudOverlayProps {
   onRestart: () => void;
 }
 
+/** AUTONOMIA grows by +1/+2 per decision; a thorough run ends around 10. */
+const AUTONOMIA_BAR_MAX = 10;
+
 const ACT_TITLES: Record<number, string> = {
   1: 'AKT I · STAN UMYSŁU',
   2: 'AKT II · NIEPROSZONY GOŚĆ',
@@ -725,14 +728,14 @@ export function HudOverlay({
                   <div className="flex justify-between text-emerald-300">
                     <span>ADP</span>
                     <span className="tabular-nums">
-                      {Math.min(100, Math.round((state.stats.autonomia / 15) * 100))}%
+                      {Math.min(100, Math.round((state.stats.autonomia / AUTONOMIA_BAR_MAX) * 100))}%
                     </span>
                   </div>
                   <div className="h-1.5 w-full bg-slate-900 border border-emerald-500/40">
                     <div
                       className="h-full bg-emerald-400"
                       style={{
-                        width: `${Math.min(100, Math.max(20, Math.round((state.stats.autonomia / 15) * 100)))}%`,
+                        width: `${Math.min(100, Math.max(20, Math.round((state.stats.autonomia / AUTONOMIA_BAR_MAX) * 100)))}%`,
                       }}
                     />
                   </div>

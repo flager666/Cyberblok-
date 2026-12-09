@@ -211,6 +211,8 @@ export interface StoryFlags {
   danekCache3: boolean;
   danekCache4: boolean;
   danekCache5: boolean;
+  /** Danek told Fagatka to follow the thick cable from the junction box (reveals the miner). */
+  danekMinerTip: boolean;
 }
 
 export type StatKey = keyof PlayerStats;
@@ -324,6 +326,8 @@ export interface DialogueChoice {
   /** With `showIfFlag`: show only while the flag equals this value (e.g. a quest stage). */
   showIfFlagValue?: string | boolean;
   hideIfFlag?: keyof StoryFlags;
+  /** Hidden when any of these flags is set (for choices that need more than one `hideIfFlag`). */
+  hideIfFlags?: (keyof StoryFlags)[];
   skillCheck?: SkillCheckDef;
   nextNodeId?: string;
   effects?: DialogueEffect;

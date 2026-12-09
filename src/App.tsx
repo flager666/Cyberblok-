@@ -1306,6 +1306,10 @@ export default function App() {
         case 'den_board':
           return { ...prev, activeDialogueId: 'den_board_inspect' };
         case 'den_crt':
+          // Act III fallback for cycle 2: Kondzio's hologram is gone, the CRT fans hold the same dust.
+          if (prev.flags.danekStage === 'c2_gather' && !prev.flags.danekIng2 && prev.act >= 3) {
+            return { ...prev, activeDialogueId: 'danek_c2_ing2_crt' };
+          }
           return { ...prev, activeDialogueId: 'den_crt_inspect' };
         case 'den_jar':
           return { ...prev, activeDialogueId: 'den_jar_inspect' };
@@ -1516,6 +1520,9 @@ export default function App() {
               : 'kartofel_scrap_inspect',
           };
         case 'basement_router':
+          if (prev.flags.danekMinerTip && !prev.flags.minerDiscovered) {
+            return { ...prev, activeDialogueId: 'danek_miner_tip' };
+          }
           if (prev.flags.routerFixed) {
             if (
               prev.flags.redPixelQuestStarted &&
@@ -1675,7 +1682,8 @@ export default function App() {
     setState((prev) => ({
       ...prev,
       activeModal: null,
-      activeDialogueId: 'gpu_alert_flager',
+      // Replaying the tip must not re-announce the quest.
+      activeDialogueId: prev.flags.gpuQuestStarted ? 'gpu_alert_flager_replay' : 'gpu_alert_flager',
     }));
   }, []);
 

@@ -922,7 +922,7 @@ test('Echa z 2020: Skrytka Fifiego — migration, 4 locker paths, HEP damage, Kl
   assert.equal(afterDecrypt.flags.fifiQuestCompleted, true);
   assert.equal(afterDecrypt.inventory.some((i) => i.id === 'fifi_ssd'), false);
   assert.equal(afterDecrypt.inventory.some((i) => i.id === 'klucz_anomalii'), true);
-  assert.equal(afterDecrypt.stats.autonomia, afterCode.stats.autonomia + 15);
+  assert.equal(afterDecrypt.stats.autonomia, afterCode.stats.autonomia + 2);
   assert.equal(afterDecrypt.xp, 130);
 
   // 5. Mechanical impact: +1 bonus on Act II Kondzio negotiation & Act V DualSign log analysis
@@ -1035,12 +1035,12 @@ test('Relikt 1080 Ti: migration, thermal paste shop, negotiations, Flager monolo
   assert.equal(afterBluffFail.flags.gpuNegotiatedPrice, 180);
 
   // 5. Flager monologue technical reaction awards +5 Autonomii
-  const techReact = DIALOGUES.gpu_capsule_monologue_2.choices?.find(
+  const techReact = DIALOGUES.gpu_capsule_monologue_3.choices?.find(
     (c) => c.id === 'gpu_react_tech'
   );
   assert.ok(techReact?.effects);
   const afterTechReact = applyDialogueEffect(migrated, techReact.effects);
-  assert.equal(afterTechReact.stats.autonomia, migrated.stats.autonomia + 5);
+  assert.equal(afterTechReact.stats.autonomia, migrated.stats.autonomia + 1);
 
   // 6. All 3 Stage 3 endings apply exact rewards & remove raw gtx_1080_ti item
   const withCard = {
@@ -1066,7 +1066,7 @@ test('Relikt 1080 Ti: migration, thermal paste shop, negotiations, Flager monolo
   const mounted = applyDialogueEffect(withCard, mountChoice.effects);
   assert.equal(mounted.flags.gpuOutcome, 'mounted');
   assert.equal(mounted.flags.gpuQuestCompleted, true);
-  assert.equal(mounted.stats.autonomia, withCard.stats.autonomia + 10);
+  assert.equal(mounted.stats.autonomia, withCard.stats.autonomia + 2);
   assert.equal(mounted.xp, 100);
   assert.equal(mounted.inventory.some((i) => i.id === 'gtx_1080_ti'), false);
   assert.equal(mounted.inventory.some((i) => i.id === 'perk_zlota_era_krzemu'), true);
@@ -1082,7 +1082,7 @@ test('Relikt 1080 Ti: migration, thermal paste shop, negotiations, Flager monolo
   assert.equal(gifted.flags.gpuOutcome, 'gifted_flager');
   assert.equal(gifted.flags.gpuOverheatingFault, false);
   assert.equal(gifted.flags.gpuQuestCompleted, true);
-  assert.equal(gifted.stats.autonomia, withCard.stats.autonomia + 15);
+  assert.equal(gifted.stats.autonomia, withCard.stats.autonomia + 1);
   assert.equal(gifted.xp, 90);
   assert.equal(gifted.inventory.some((i) => i.id === 'perk_flager_1080ti_uplink'), true);
 
@@ -1758,6 +1758,9 @@ test('Minority Control: Danek quest runs three cycles through dialogue effects',
   assert.equal(D.danek_intro_3.speaker, 'fagatka');
   choose('danek_intro_4', 'danek_intro_accept');
   assert.equal(state.flags.danekStage, 'c1_gather');
+  assert.equal(state.flags.danekMinerTip, true);
+  // Danek only points at the cable; the find itself happens at the junction box.
+  enter('danek_miner_tip');
   assert.equal(state.flags.minerDiscovered, true);
   assert.ok(getUnfinishedSideQuests(state.flags).includes('Minority Control'));
   assert.equal(getDanekDenDialogue(state.flags, 1), 'danek_c1_waiting');

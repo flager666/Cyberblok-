@@ -88,7 +88,13 @@ interface DanekCycle {
   done: DanekStage;
   /** Act in which the cycle can be started. */
   minAct: ActNumber;
-  ingredients: { flag: IngredientFlag; label: string; where: string; mapId: MapId }[];
+  ingredients: {
+    flag: IngredientFlag;
+    label: string;
+    where: string;
+    mapId: MapId;
+    fallback?: { fromAct: ActNumber; label: string; where: string; mapId: MapId };
+  }[];
   itemIds: string[];
   targetLabel: string;
   targetWhere: string;
@@ -120,7 +126,14 @@ export const DANEK_CYCLES: readonly DanekCycle[] = [
     minAct: 2,
     ingredients: [
       { flag: 'danekIng1', label: 'zgniły bajt', where: 'sterta e-odpadów w Piwnicy', mapId: 'basement' },
-      { flag: 'danekIng2', label: 'kurz z wentylatora projektora Kondzia', where: 'Kapsuła', mapId: 'capsule' },
+      {
+        flag: 'danekIng2',
+        label: 'kurz z wentylatora projektora Kondzia',
+        where: 'Kapsuła',
+        mapId: 'capsule',
+        // Kondzio's hologram leaves after Act II; the CRT fans in the den hold the same dust.
+        fallback: { fromAct: 3, label: 'kurz z wentylatorów CRT', where: 'dziupla Danka', mapId: 'danek_den' },
+      },
       { flag: 'danekIng3', label: 'kondensat z Cyber-Kozy', where: 'Szopa przy Ulicy', mapId: 'shed' },
     ],
     itemIds: ['danek_rotten_byte', 'danek_projector_dust', 'danek_goat_condensate'],
@@ -194,9 +207,16 @@ export function isDanekCycleActive(flags: StoryFlags): boolean {
   return /_(gather|vision|target)$/.test(flags.danekStage);
 }
 
+type CycleIngredient = DanekCycle['ingredients'][number];
+const resolveIngredient = (ing: CycleIngredient, act: ActNumber) =>
+  ing.fallback && act >= ing.fallback.fromAct ? { ...ing, ...ing.fallback } : ing;
+
 /** HUD objective for the quest, or null when it has nothing to say on this map. */
 export function getDanekObjective(mapId: MapId, flags: StoryFlags, act: ActNumber): string | null {
   const stage = flags.danekStage;
+  if (stage === 'c1_gather' && !flags.danekIng1 && !flags.minerDiscovered && mapId === 'basement') {
+    return 'Minority Control — Idź od Skrzynki Rozdzielczej za grubym kablem Danka (ukryta koparka)';
+  }
   if (mapId === 'danek_den') {
     if (stage === 'unmet') return 'Dziupla Danka — Pogadaj z Jasnowidzem na materacu';
     const cycle = getDanekCycle(stage);
@@ -205,6 +225,7 @@ export function getDanekObjective(mapId: MapId, flags: StoryFlags, act: ActNumbe
         ? 'Minority Control — Oddaj Dankowi wszystkie trzy składniki'
         : `Minority Control — Brakuje: ${cycle.ingredients
             .filter((i) => !flags[i.flag])
+            .map((i) => resolveIngredient(i, act))
             .map((i) => `${i.label} (${i.where})`)
             .join(' · ')}`;
     }
@@ -225,7 +246,10 @@ export function getDanekObjective(mapId: MapId, flags: StoryFlags, act: ActNumbe
         ? 'Minority Control — Masz komplet. Wejdź do dziupli Danka (drzwi w dolnej ścianie Piwnicy)'
         : null;
     }
-    const here = cycle.ingredients.filter((i) => !flags[i.flag] && i.mapId === mapId);
+    const here = cycle.ingredients
+      .filter((i) => !flags[i.flag])
+      .map((i) => resolveIngredient(i, act))
+      .filter((i) => i.mapId === mapId);
     if (here.length === 0) return null;
     return `Minority Control — Składnik dla Danka tutaj: ${here.map((i) => i.label).join(' · ')}`;
   }
@@ -279,7 +303,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
         label: '„Dawaj tę recepturę. Ale jak się okaże, że ratuję świat przed brakiem sosu, to stawiasz nuggetsy.”',
         nextNodeId: 'danek_intro_recipe',
         effects: {
-          flags: { danekStage: 'c1_gather', ...RESET_INGREDIENTS, minerDiscovered: true },
+          flags: { danekStage: 'c1_gather', ...RESET_INGREDIENTS, danekMinerTip: true },
           xp: 10,
           addJournal: {
             id: 'quest_minority_control',
@@ -292,7 +316,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
       },
       {
         id: 'danek_intro_decline',
-        label: '„Wolę koniec świata. Przynajmniej nie będę musiała wstawać na szóstą.”',
+        label: '„Wolę koniec świata. Przynajmniej nie będę musiał wstawać na szóstą.”',
         nextNodeId: 'danek_intro_decline',
       },
     ],
@@ -307,7 +331,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_intro_recipe',
     speaker: 'danek',
     stageNote: 'Wyrywa ze sznura wydruk i dyktuje z niego jak z recepty.',
-    text: 'Po pierwsze: koncentrat z chłodzenia tej koparki, co za ścianą żre prąd z całego bloku — tam, w Piwnicy, już ci ją pokazałem w myślach. Po drugie: pył z kondensatorów z 2018 — Rysiek „BGA” ma tego pełne szuflady, tylko nie mów, że dla mnie. Po trzecie katalizator: zmutowany porost zza automatu z nuggetsami na Korytarzu. A jak masz dojścia do mleka od tej kozy z szopy, to jedna kropla też zadziała. Grzałkę USB i słoik mam swoje.',
+    text: 'Po pierwsze: koncentrat z chłodzenia tej koparki, co za ścianą żre prąd z całego bloku. Nie widzisz jej? Idź od skrzynki rozdzielczej w Piwnicy za grubym czarnym kablem, który nie idzie do mieszkań. Po drugie: pył z kondensatorów z 2018 — Rysiek „BGA” ma tego pełne szuflady, tylko nie mów, że dla mnie. Po trzecie katalizator: zmutowany porost zza automatu z nuggetsami na Korytarzu. A jak masz dojścia do mleka od tej kozy z szopy, to jedna kropla też zadziała. Grzałkę USB i słoik mam swoje.',
   },
 
   danek_rest_sleep: {
@@ -456,7 +480,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_c1_target_fail',
     speaker: 'system',
     stageNote: 'Efekt Motyla',
-    text: 'Gałąź, którą odłączyłaś, nie była tą gałęzią. Prąd przechodzi ci przez łokieć i wraca ze zdziwieniem. Bezpiecznik siedzi dalej.',
+    text: 'Gałąź, którą odłączyłeś, nie była tą gałęzią. Prąd przechodzi ci przez łokieć i wraca ze zdziwieniem. Bezpiecznik siedzi dalej.',
     nextNodeId: 'danek_c1_target_1',
   },
   danek_c1_target_brute: {
@@ -526,7 +550,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_c2_waiting',
     speaker: 'danek',
     stageNote: 'Ogląda pusty słoik pod światło.',
-    text: 'Zgniły bajt z Piwnicy, kurz z projektora Kondzia, kondensat z kozy. Ani grama mniej, Fagatka. Na dwóch składnikach to ja zobaczę co najwyżej poniedziałek.',
+    text: 'Zgniły bajt z Piwnicy, kurz z projektora Kondzia — a jak tego hologramu już nie ma, to wydmuchaj kurz z moich kineskopów — i kondensat z kozy. Ani grama mniej, Fagatka. Na dwóch składnikach to ja zobaczę co najwyżej poniedziałek.',
   },
   danek_c2_ing1_got: {
     id: 'danek_c2_ing1_got',
@@ -553,6 +577,43 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     speaker: 'fagatka',
     stageNote: 'Zsypujesz szary kłąb kurzu do woreczka.',
     text: 'Serwis. Darmowy. Dla jasnowidza. Nie pytaj, Kondzio, i tak ci się nie zmieści w Excelu.',
+  },
+  danek_c2_ing2_crt: {
+    id: 'danek_c2_ing2_crt',
+    speaker: 'danek',
+    stageNote: 'Kiwa głową na stos monitorów, nie otwierając oczu.',
+    text: 'Kondzia już nie ma, ale jego kurz był tylko korporacyjnym światłem na wentylatorze. Moje kineskopy świecą od 2009. Wydmuchaj kratki z tyłu, wszystko, co spadnie, to twoje.',
+    choices: [
+      {
+        id: 'danek_c2_take_crt_dust',
+        label: 'Wydmuchaj kurz z wentylatorów kineskopów do woreczka.',
+        nextNodeId: 'danek_c2_ing2_crt_got',
+        effects: {
+          flags: { danekIng2: true },
+          xp: 15,
+          addItem: DANEK_ITEMS.projectorDust,
+          toast: `Składnik dla Danka: ${DANEK_ITEMS.projectorDust.name}`,
+        },
+      },
+      { id: 'danek_c2_crt_leave', label: 'Później.' },
+    ],
+  },
+  danek_c2_ing2_crt_got: {
+    id: 'danek_c2_ing2_crt_got',
+    speaker: 'fagatka',
+    stageNote: 'Z kratek wysypuje się szary, naelektryzowany kłąb. Jeden z monitorów na chwilę pokazuje twarz Kondzia.',
+    text: 'Dobra, tego nie widziałem. Kurz jest. Twarzy Kondzia w kineskopie nie było.',
+  },
+  danek_miner_tip: {
+    id: 'danek_miner_tip',
+    speaker: 'system',
+    stageNote: 'Skrzynka rozdzielcza · wskazówka Danka',
+    text: 'Gruby czarny przewód, o którym mówił Danek, rzeczywiście nie idzie do mieszkań. Wije się po ścianie w prawy dolny róg piwnicy i znika za regałem. Za regałem coś buczy i grzeje jak piekarnik.',
+    effects: {
+      flags: { minerDiscovered: true },
+      xp: 30,
+      toast: 'Odkryto nielegalną koparkę krypto w rogu piwnicy!',
+    },
   },
   danek_c2_ing3_goat: {
     id: 'danek_c2_ing3_goat',
@@ -766,7 +827,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_c3_target_1',
     speaker: 'sasiad',
     stageNote: 'Sąsiad przytrzymuje drzwi celi 4B butem. Na półce za nim tyka plastikowy budzik w kształcie koguta.',
-    text: 'Budzik? Mój budzik z 2019? A po co ci budzik, mała? Ten kogut budzi mnie od sześciu lat i ani razu się nie spóźnił. To jest jedyna rzecz w tym bloku, która działa.',
+    text: 'Budzik? Mój budzik z 2019? A po co ci budzik, młody? Ten kogut budzi mnie od sześciu lat i ani razu się nie spóźnił. To jest jedyna rzecz w tym bloku, która działa.',
     choices: [
       {
         id: 'danek_c3_target_talk',
@@ -802,7 +863,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_c3_target_fail',
     speaker: 'sasiad',
     stageNote: 'Mruży oczy za czerwonym wizjerem.',
-    text: 'Backdoor to ty masz w głowie, mała. Kogut zostaje.',
+    text: 'Backdoor to ty masz w głowie, młody. Kogut zostaje.',
     nextNodeId: 'danek_c3_target_1',
   },
   danek_c3_target_swap: {
@@ -997,7 +1058,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
       addJournal: {
         id: 'danek_cache_lore_5',
         title: 'Sekret Dziupli: Koperta od Danka',
-        body: 'Danek zostawił mi kopertę, zanim w ogóle go poznałam. Albo naprawdę widzi przyszłość, albo pisze takie koperty do wszystkich.',
+        body: 'Danek zostawił mi kopertę, zanim w ogóle go poznałem. Albo naprawdę widzi przyszłość, albo pisze takie koperty do wszystkich.',
         act: 3,
       },
       toast: 'Skrytka z Mapy Anomalii: +30 K',
