@@ -60,6 +60,10 @@ export function HudOverlay({
       ? 'Przebij się przez 3 sektory (WASD / Pad Analog + Spacja/A + X/B Bomba) i zniszcz WITEK-OMEGA'
       : getCurrentObjective(state.act, state.mapId, state.flags);
   const mapDef = MAPS[state.mapId];
+  // On touch the compact objective card would sit under dialogues and full-screen modals.
+  const touchHudHidden = Boolean(state.activeDialogueId || state.activeModal);
+  // The header already names the place, so the collapsed card shows only the task after „Miejsce — …”.
+  const objectiveTask = objective.includes(' — ') ? objective.slice(objective.indexOf(' — ') + 3) : objective;
   const julkizacja = isJulkizacjaActive(state.stats, state.flags);
   const hepPercent = getHepPercent(state.act, state.flags);
   const xpProgress = getXpProgress(state.xp);
@@ -78,7 +82,7 @@ export function HudOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between md:p-4"
+      className={`fixed inset-0 ${mobileMenuOpen ? 'z-40' : 'z-20'} pointer-events-none flex flex-col justify-between md:p-4`}
       style={{
         paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
         paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
@@ -86,12 +90,28 @@ export function HudOverlay({
         paddingRight: 'max(0.625rem, env(safe-area-inset-right))',
       }}
     >
+      {/* Open menu sits above the touch controls; tapping outside it closes it */}
+      {mobileMenuOpen && (
+        <div
+          aria-hidden="true"
+          data-testid="hud-menu-backdrop"
+          className="fixed inset-0 pointer-events-auto bg-black/25"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
       {/* Top Perimeter HUD: compact smartphone header + full desktop corner clusters */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         {/* Top-Left: Act, Location & Live Objective */}
         <div
+          data-testid="hud-objective-card"
           onClick={() => setObjectiveExpanded((prev) => !prev)}
-          className={`pointer-events-auto ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} flex-1 min-w-0 bg-[#0b0f15]/90 border border-slate-700/80 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 max-w-md shadow-lg cursor-pointer md:cursor-default`}
+          className={`pointer-events-auto ${
+            touchControlsEnabled
+              ? touchHudHidden
+                ? 'hidden'
+                : 'block max-w-[min(28rem,calc(100vw-7.5rem))] phone-land:max-w-[44vw]'
+              : 'hidden md:block max-w-md'
+          } flex-1 min-w-0 bg-[#0b0f15]/90 border border-slate-700/80 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-lg cursor-pointer md:cursor-default`}
         >
           <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono text-[#38bdf8] tracking-wider truncate">
             <span className="shrink-0">{ACT_TITLES[state.act]}</span>
@@ -113,13 +133,18 @@ export function HudOverlay({
             )}
           </div>
           <div
+            data-testid="hud-objective-text"
             className={`text-[11px] sm:text-sm font-medium text-slate-100 mt-0.5 leading-snug ${
-              objectiveExpanded ? '' : 'line-clamp-2 md:line-clamp-none'
+              objectiveExpanded
+                ? ''
+                : touchControlsEnabled
+                  ? 'line-clamp-1'
+                  : 'line-clamp-2 md:line-clamp-none'
             }`}
           >
-            {objective}
+            {touchControlsEnabled && !objectiveExpanded ? objectiveTask : objective}
           </div>
-          <div className="mt-1 flex md:hidden items-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums">
+          <div className={`mt-1 flex ${touchControlsEnabled ? '' : 'md:hidden'} items-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums`}>
             <span className="text-[#38bdf8] font-semibold">POZ {xpProgress.level}</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-amber-400 font-semibold">
@@ -151,7 +176,7 @@ export function HudOverlay({
           {/* Mobile hairline XP bar integrated inside Top-Left card */}
           <div
             data-testid="hud-xp-bar-mobile"
-            className="mt-1 md:hidden"
+            className={`mt-1 ${touchControlsEnabled ? '' : 'md:hidden'}`}
             title={`Poziom ${xpProgress.level}: ${xpProgress.xpInLevel} / ${xpProgress.xpForNextLevel} XP`}
           >
             <div className="h-1 w-full bg-slate-900 overflow-hidden">
@@ -297,6 +322,30 @@ export function HudOverlay({
 
           {/* Smartphone Compact Toolbar (< md): Inventory, Pause, and Collapsible Menu */}
           <div className={`${touchControlsEnabled ? 'flex' : 'flex md:hidden'} items-center gap-1.5`}>
+            {touchControlsEnabled && (
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="hud-inventory-btn-touch"
+                aria-label="Ekwipunek, karta postaci i dziennik"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setMobileMenuOpen(false);
+                  onToggleInventory();
+                }}
+                className="relative w-[44px] h-[44px] bg-[#0b0f15]/92 border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer"
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <rect x="4" y="7" width="16" height="13" rx="1.5" />
+                  <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M4 12h16" />
+                </svg>
+                {state.skillPoints > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-amber-400 text-[#0b0f15] text-[10px] font-mono font-bold leading-[18px] text-center">
+                    +{state.skillPoints}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               tabIndex={-1}
@@ -307,7 +356,7 @@ export function HudOverlay({
                 e.currentTarget.blur();
                 setMobileMenuOpen((prev) => !prev);
               }}
-              className={`w-9 h-9 border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`${touchControlsEnabled ? 'w-[44px] h-[44px]' : 'w-9 h-9'} border flex items-center justify-center cursor-pointer transition-colors ${
                 mobileMenuOpen
                   ? 'bg-[#0b2336]/95 border-[#38bdf8] text-[#7dd3fc]'
                   : 'bg-[#0b0f15]/92 border-slate-700 text-slate-200'
@@ -497,8 +546,8 @@ export function HudOverlay({
 
           {/* Collapsible Smartphone Utility Dropdown (< md) */}
           {mobileMenuOpen && (
-            <div className={`${touchControlsEnabled ? '' : 'md:hidden'} mt-1 w-60 max-h-[75vh] overflow-y-auto bg-[#0b0f15]/96 border border-slate-700/90 shadow-xl p-1.5 flex flex-col gap-1 text-xs font-mono`}>
-              <div className="px-2.5 py-1.5 border-b border-slate-800 text-[11px]">
+            <div className={`${touchControlsEnabled ? '' : 'md:hidden'} mt-1 w-60 phone-land:w-[min(30rem,62vw)] phone-land:grid phone-land:grid-cols-2 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-[#0b0f15]/96 border border-slate-700/90 shadow-xl p-1.5 flex flex-col gap-1 text-xs font-mono`}>
+              <div className={`${touchControlsEnabled ? 'hidden' : ''} px-2.5 py-1.5 border-b border-slate-800 text-[11px]`}>
                 <div className="text-[#38bdf8] truncate">
                   {ACT_TITLES[state.act]} · {state.mode === 'cyberspace' ? 'CYBERPRZESTRZEŃ' : mapDef.title}
                 </div>
@@ -517,11 +566,11 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onToggleInventory();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Ekwipunek / Postać</span>
                 <span className={state.skillPoints > 0 ? 'text-amber-300' : 'text-slate-500'}>
-                  {state.skillPoints > 0 ? `+${state.skillPoints} PKT` : 'I'}
+                  {state.skillPoints > 0 ? `+${state.skillPoints} PKT` : touchControlsEnabled ? '' : 'I'}
                 </span>
               </button>
               <div className="px-2.5 py-2 text-slate-200" data-testid="hud-brightness">
@@ -546,10 +595,10 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onPause();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Pauza</span>
-                <span className="text-slate-500">P</span>
+                {!touchControlsEnabled && <span className="text-slate-500">P</span>}
               </button>
               <button
                 type="button"
@@ -557,10 +606,10 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onOpenSaveSlots();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Zapisz / Wczytaj</span>
-                <span className="text-slate-500">F5</span>
+                {!touchControlsEnabled && <span className="text-slate-500">F5</span>}
               </button>
               <button
                 type="button"
@@ -568,7 +617,7 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onOpenDriveModels();
                 }}
-                className="w-full px-2.5 py-2 text-left text-[#7dd3fc] active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="touch:hidden w-full px-2.5 py-2 touch:min-h-[44px] text-left text-[#7dd3fc] active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Modele 3D (.glb)</span>
                 <span className="text-sky-400">3D</span>
@@ -579,7 +628,7 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onToggleTouchControls();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Sterowanie dotyk.</span>
                 <span className={touchControlsEnabled ? 'text-emerald-400' : 'text-slate-500'}>
@@ -592,7 +641,7 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onToggleNarrator();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Lektor AI</span>
                 <span className={narratorEnabled ? 'text-emerald-400' : 'text-slate-500'}>
@@ -605,7 +654,7 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onToggleMute();
                 }}
-                className="w-full px-2.5 py-2 text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
                 <span>Dźwięk</span>
                 <span className={state.muted ? 'text-rose-400' : 'text-emerald-400'}>
@@ -618,7 +667,7 @@ export function HudOverlay({
                   setMobileMenuOpen(false);
                   onRestart();
                 }}
-                className="w-full px-2.5 py-2 text-left text-rose-300 active:bg-[#2a1218] border-t border-slate-800 mt-0.5 pt-2 flex items-center justify-between"
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-rose-300 active:bg-[#2a1218] border-t border-slate-800 mt-0.5 pt-2 flex items-center justify-between"
               >
                 <span>Restart gry</span>
                 <span className="text-rose-500">↺</span>
@@ -633,7 +682,7 @@ export function HudOverlay({
               data-testid="hud-xp-popup"
               role="status"
               aria-live="polite"
-              className={`pointer-events-none ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} px-2.5 py-1 sm:px-3 bg-[#09121c]/95 border text-[11px] sm:text-xs font-mono tabular-nums shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
+              className={`pointer-events-none ${touchControlsEnabled ? 'block max-w-[60vw] truncate' : 'hidden md:block'} px-2.5 py-1 sm:px-3 bg-[#09121c]/95 border text-[11px] sm:text-xs font-mono tabular-nums shadow-lg transition-opacity duration-200 motion-reduce:transition-none ${
                 state.lastXpEvent.leveledUp
                   ? 'border-amber-400 text-amber-300'
                   : 'border-[#38bdf8]/75 text-[#7dd3fc]'
@@ -660,9 +709,7 @@ export function HudOverlay({
         {state.mode === 'physical' && !state.activeDialogueId ? (
           <div
             data-testid="concept-status-box"
-            className={`pointer-events-none ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 w-56 shadow-[0_0_20px_rgba(56,189,248,0.14)] ${
-              touchControlsEnabled ? 'mb-36' : ''
-            }`}
+            className={`pointer-events-none ${touchControlsEnabled ? 'hidden' : 'hidden md:block'} bg-[#070d14]/92 border border-[#38bdf8]/65 px-3 py-2 w-56 shadow-[0_0_20px_rgba(56,189,248,0.14)]`}
           >
             <div className="flex items-center justify-between border-b border-[#38bdf8]/35 pb-1 mb-1.5">
               <span className="text-[11px] font-mono font-bold tracking-widest text-[#e2e8f0]">

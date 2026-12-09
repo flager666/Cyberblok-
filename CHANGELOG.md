@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-09 — Menu i HUD na smartfonie
+- **HUD dotykowy (`HudOverlay.tsx`):** w lewym górnym rogu stała karta z celem w jednej linii (dotknięcie rozwija pełny tekst; zwinięta pomija nazwę miejsca, którą pokazuje nagłówek), HEP, kredytami, poziomem i paskiem XP. Wcześniej na dotyku cel i HEP były tylko w menu „…”. Karta znika na czas dialogów i modali, w poziomie zajmuje najwyżej ~44% szerokości. Popup „+XP” widoczny także na telefonie.
+- **Przyciski HUD:** osobny przycisk Ekwipunku (z licznikiem punktów rozwoju) obok „…”; oba 44×44 px. Otwarte menu „…” leży nad przyciskami dotykowymi, ma tło zamykające po dotknięciu obok, w poziomie układa się w dwie kolumny; bez „Modeli 3D” i skrótów klawiszowych na dotyku.
+- **Ekran startowy (`TitleScreen.tsx`):** przewija się, gdy nie mieści się w oknie (w poziomie przyciski były ucinane); w poziomie mniejsze logo i opis w dwóch liniach, w pionie przyciski na całą szerokość. Na dotyku bez „Pobierz projekt (.zip)”, bez stopki z WASD/Enter, a „Sterowanie” opisuje joystick i przyciski zamiast klawiatury.
+- **Etykieta nad obiektem (`TopDown3DViewport.tsx`):** nie wychodzi poza ekran i nie wchodzi pod kartę celu.
+- **Modale:** Pauza z safe-area, w poziomie w dwóch kolumnach (mieści się bez przewijania), bez ZIP i „Modeli 3D” na dotyku; Neo-Vinted, Zapis/Wczytaj i Stream na dotyku na cały ekran z safe-area; minigra routera z większymi polami. Cele dotyku w pikselach (44 px), bo na telefonach root ma 13 px i klasy w `rem` dawały ~36 px.
+- **Nowy wariant CSS `touch-port:`** (dotyk + pion) obok `touch:` i `phone-land:`.
+
 ### 2026-12-09 — Akty I i II: błędy, balans i tempo
 - **Danek (`danekQuest.ts`, `App.tsx`):** cykl 2 da się skończyć w Akcie III — gdy hologram Kondzia zniknął, kurz zbiera się z wentylatorów CRT w dziupli (ten sam przedmiot i flaga). Danek nie odkrywa już koparki za gracza: daje wskazówkę (`danekMinerTip`), którą realizuje się przy routerze w Piwnicy. Formy żeńskie z questa zamienione na męskie (Fagatka zostaje mężczyzną, jak w całym skrypcie).
 - **Cele HUD (`rules.ts`):** Paczkomat, kram Ryśka i skrzynka Pauliny wskazują Zaułek za CyberBlokiem 4 (wcześniej „ulica”/„za szopą”). W Akcie I cel poboczny dopisuje „Główne: przepnij router w Piwnicy”. W Akcie II, gdy nic konkretnego nie czeka, HUD wylicza otwarte wątki i przypomina, że decyzja czeka przy hologramie.

@@ -34,10 +34,11 @@ export function NeoVintedModal({
     <div
       role="dialog"
       aria-label="Terminal Kapsuły — Neo-Vinted i Gry"
-      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 touch:p-0"
     >
-      <div className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
+      {/* On touch the terminal fills the screen like the character card (safe-area aware). */}
+      <div className="w-full max-w-3xl bg-[#0b1016] border border-slate-700 shadow-2xl p-6 max-h-[90vh] overflow-y-auto overscroll-contain touch:max-w-none touch:h-full touch:max-h-none touch:border-0 touch:px-[max(1rem,env(safe-area-inset-left))] touch:pr-[max(1rem,env(safe-area-inset-right))] touch:pt-[max(0.75rem,env(safe-area-inset-top))] touch:pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800 touch:sticky touch:top-0 touch:z-10 touch:bg-[#0b1016] touch:pb-2.5 touch:pt-1 touch:-mt-1">
           <div>
             <div className="text-xs font-mono text-[#38bdf8]">
               TERMINAL FAGATKI <span aria-hidden="true">·</span> POZIOM -2
@@ -45,7 +46,7 @@ export function NeoVintedModal({
                 <span className="text-emerald-400"> · OVERCLOCK (-15% CENY)</span>
               )}
             </div>
-            <h2 className="font-display font-bold text-3xl text-white tracking-wide mt-0.5">
+            <h2 className="font-display font-bold text-3xl touch:text-2xl text-white tracking-wide mt-0.5">
               NEO-VINTED &amp; SYSTEM
             </h2>
           </div>
@@ -59,9 +60,11 @@ export function NeoVintedModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 bg-[#161e29] hover:bg-[#1f2a39] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
+              aria-label="Zamknij terminal"
+              className="px-3.5 py-2 touch:min-h-[44px] touch:min-w-[44px] bg-[#161e29] hover:bg-[#1f2a39] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
             >
-              Zamknij
+              <span className="touch:hidden">Zamknij</span>
+              <span className="hidden touch:inline text-base">✕</span>
             </button>
           </div>
         </div>
@@ -198,7 +201,7 @@ export function NeoVintedModal({
               Brak połączenia z rynkiem Neo-Vinted. Najpierw napraw światłowód w piwnicy CyberBloku 4.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 phone-land:grid-cols-2 gap-3">
               {visibleItems.map((item) => {
                 const finalPrice = Math.floor(item.price * discountFactor);
                 const alreadyOwned = Boolean(item.once && item.purchasedFlag && state.flags[item.purchasedFlag]);
@@ -235,7 +238,7 @@ export function NeoVintedModal({
                         onBuy(item.id);
                         setFeedback(`Zrealizowano zakup: ${item.name} (${finalPrice} K)`);
                       }}
-                      className={`w-full py-2 text-xs font-mono uppercase tracking-wider transition-colors ${
+                      className={`w-full py-2 touch:min-h-[44px] text-xs font-mono uppercase tracking-wider transition-colors ${
                         disabled
                           ? 'bg-slate-800/80 text-slate-500 cursor-not-allowed'
                           : 'bg-[#1a2737] hover:bg-[#23354b] border border-slate-600 text-slate-100 cursor-pointer'

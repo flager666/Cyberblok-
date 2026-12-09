@@ -250,9 +250,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
   return (
     <div
       id="modal-stream-duel"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-3 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-3 backdrop-blur-md touch:p-0"
     >
-      <div className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden border-2 border-red-500/70 bg-[#070a10] shadow-[0_0_60px_rgba(239,68,68,0.28)]">
+      <div className="relative flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden touch:max-w-none touch:h-full touch:max-h-none touch:border-0 touch:pl-[env(safe-area-inset-left)] touch:pr-[env(safe-area-inset-right)] touch:pt-[env(safe-area-inset-top)] touch:pb-[env(safe-area-inset-bottom)] border-2 border-red-500/70 bg-[#070a10] shadow-[0_0_60px_rgba(239,68,68,0.28)]">
         {/* Top Broadcast Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-500/40 bg-red-950/30 px-5 py-3">
           <div className="flex items-center gap-3">

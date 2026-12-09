@@ -1162,8 +1162,21 @@ export function TopDown3DViewport({
           projWorldPos.set(cx, 1.82, cz).project(camera);
           const rect = canvas.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0 && projWorldPos.z < 1) {
-            const sx = (projWorldPos.x * 0.5 + 0.5) * rect.width;
-            const sy = (-projWorldPos.y * 0.5 + 0.5) * rect.height;
+            // Keep the whole tag on screen: near the edges it slides inward instead of being cut off.
+            const margin = 8;
+            const halfW = labelEl.offsetWidth / 2;
+            const tagH = labelEl.offsetHeight;
+            const rawX = rect.left + (projWorldPos.x * 0.5 + 0.5) * rect.width;
+            const rawY = rect.top + (-projWorldPos.y * 0.5 + 0.5) * rect.height;
+            const sx = Math.min(Math.max(rawX, margin + halfW), window.innerWidth - margin - halfW);
+            let sy = Math.min(Math.max(rawY, margin + tagH), window.innerHeight - margin);
+            // Do not slide under the HUD's objective card: drop below it instead.
+            const card = document.querySelector<HTMLElement>('[data-testid="hud-objective-card"]');
+            if (card && card.offsetParent) {
+              const c = card.getBoundingClientRect();
+              const overlapsX = sx - halfW < c.right && sx + halfW > c.left;
+              if (overlapsX && sy - tagH < c.bottom + margin) sy = c.bottom + margin + tagH;
+            }
             labelEl.style.opacity = '1';
             labelEl.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0) translate(-50%, -100%)`;
           } else {
@@ -1254,7 +1267,7 @@ export function TopDown3DViewport({
         className="fixed left-0 top-0 z-10 pointer-events-none transition-opacity duration-100"
       >
         {nearest && !inputLocked && (
-          <div className="px-2.5 py-1 bg-[#080d14]/95 border border-[#38bdf8] text-[11px] font-mono text-slate-100 whitespace-nowrap shadow-lg">
+          <div className="max-w-[80vw] truncate px-2.5 py-1 bg-[#080d14]/95 border border-[#38bdf8] text-[11px] font-mono text-slate-100 whitespace-nowrap shadow-lg">
             {!touchControlsEnabled && (
               <span className="text-[#38bdf8] font-bold mr-1.5">[E / Pad A]</span>
             )}

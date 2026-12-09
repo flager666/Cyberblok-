@@ -71,8 +71,19 @@ export function TitleScreen({
       />
       <div aria-hidden="true" className="absolute inset-0 crt-scanlines" />
 
+      {/* Scrolls when a short (landscape) phone screen cannot fit the lockup and the buttons */}
+      <div
+        className="relative z-10 h-full overflow-y-auto overscroll-contain"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
+      <div className="min-h-full flex flex-col justify-between gap-6 phone-land:gap-3">
       {/* Top safe margin spacer */}
-      <div className="relative z-10 px-8 md:px-14 pt-8 flex items-center justify-between">
+      <div className="relative z-10 px-8 md:px-14 pt-8 phone-land:px-6 phone-land:pt-4 touch-port:px-6 flex items-center justify-between">
         <div className="text-xs font-mono tracking-widest text-slate-400">
           CYBERBLOK 4 <span aria-hidden="true">·</span> POZIOM -2 <span aria-hidden="true">·</span> 2031
         </div>
@@ -87,11 +98,11 @@ export function TitleScreen({
       </div>
 
       {/* Left-third negative-space hero lockup */}
-      <div className="relative z-10 px-8 md:px-14 max-w-2xl">
+      <div className="relative z-10 px-8 md:px-14 phone-land:px-6 touch-port:px-6 max-w-2xl">
         {/* Custom inline SVG industrial cyberpunk emblem */}
         <svg
           viewBox="0 0 540 160"
-          className="w-full max-w-[500px] h-auto mb-5"
+          className="w-full max-w-[500px] phone-land:max-w-[300px] h-auto mb-5 phone-land:mb-2"
           role="img"
           aria-label="CyberBlok 4: Protokół Pionizacja"
         >
@@ -131,18 +142,18 @@ export function TitleScreen({
           </g>
         </svg>
 
-        <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-lg mb-8">
+        <p className="text-slate-300 text-base md:text-lg leading-relaxed max-w-lg mb-8 phone-land:text-sm phone-land:mb-3 phone-land:line-clamp-2 touch-port:text-[15px] touch-port:mb-6">
           Top-down narrative RPG z Poziomu -2. Pięć aktów od spalonego routera w piwnicy, przez
           transmisję na piętnaście milionów widzów, po starcie z WITEK-OMEGA w rdzeniu sieci.
         </p>
 
         {/* Primary title actions */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 phone-land:gap-2 touch-port:flex-col touch-port:items-stretch">
           <button
             type="button"
             data-start="true"
             onClick={onStart}
-            className="px-7 py-3.5 bg-[#38bdf8] hover:bg-[#7dd3fc] active:translate-y-px text-[#061018] font-display font-bold text-xl tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="px-7 py-3.5 phone-land:py-2.5 phone-land:min-h-[44px] phone-land:text-lg touch-port:py-4 bg-[#38bdf8] hover:bg-[#7dd3fc] active:translate-y-px text-[#061018] font-display font-bold text-xl tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Rozpocznij grę
           </button>
@@ -153,7 +164,7 @@ export function TitleScreen({
               data-testid="title-continue-btn"
               title={latestSaveSummary ? `Najnowszy zapis: ${latestSaveSummary}` : 'Kontynuuj ostatni zapis'}
               onClick={onContinue}
-              className="px-6 py-3.5 bg-[#121821] hover:bg-[#1a2330] border border-slate-600 text-slate-100 font-display font-semibold text-xl tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="px-6 py-3.5 phone-land:py-2.5 phone-land:min-h-[44px] phone-land:text-lg bg-[#121821] hover:bg-[#1a2330] border border-slate-600 text-slate-100 font-display font-semibold text-xl tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               Kontynuuj
             </button>
@@ -163,7 +174,7 @@ export function TitleScreen({
             type="button"
             data-testid="title-load-slots-btn"
             onClick={onOpenLoadSlots}
-            className="px-5 py-3.5 bg-[#121821]/95 hover:bg-[#1a2330] border border-slate-700 text-slate-200 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="px-5 py-3.5 phone-land:py-2.5 phone-land:min-h-[44px] bg-[#121821]/95 hover:bg-[#1a2330] border border-slate-700 text-slate-200 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {hasSavedRun ? 'Wczytaj slot' : 'Wczytaj / Importuj'}
           </button>
@@ -172,7 +183,7 @@ export function TitleScreen({
             type="button"
             onClick={() => setShowControls((v) => !v)}
             aria-expanded={showControls}
-            className="px-5 py-3.5 bg-[#0e131a]/90 hover:bg-[#18212d] border border-slate-700 text-slate-300 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="px-5 py-3.5 phone-land:py-2.5 phone-land:min-h-[44px] bg-[#0e131a]/90 hover:bg-[#18212d] border border-slate-700 text-slate-300 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {showControls ? 'Ukryj sterowanie' : 'Sterowanie'}
           </button>
@@ -181,7 +192,7 @@ export function TitleScreen({
             href="/cyberblok-4-projekt.zip"
             download="cyberblok-4-projekt.zip"
             data-testid="title-download-zip-btn"
-            className="px-5 py-3.5 bg-[#0e1824]/95 hover:bg-[#162638] border border-[#38bdf8]/60 text-[#7dd3fc] text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="touch:hidden px-5 py-3.5 bg-[#0e1824]/95 hover:bg-[#162638] border border-[#38bdf8]/60 text-[#7dd3fc] text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Pobierz projekt (.zip)
           </a>
@@ -207,7 +218,29 @@ export function TitleScreen({
         )}
 
         {showControls && (
-          <div className="mt-5 p-4 bg-[#0d1218]/95 border border-slate-700/80 max-w-lg text-sm text-slate-300 space-y-1.5">
+          <div className="hidden touch:block mt-4 phone-land:mt-2 p-3 bg-[#0d1218]/95 border border-slate-700/80 max-w-lg text-sm text-slate-300 space-y-1.5">
+            <div className="font-mono text-xs text-[#38bdf8] mb-1">STEROWANIE DOTYKOWE</div>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-400">Ruch</span>
+              <span className="text-slate-100">Joystick po lewej</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-400">Rozmowa / użycie</span>
+              <span className="text-slate-100">AKCJA (lub dotknij podpowiedzi)</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-400">Bieg / kamera</span>
+              <span className="text-slate-100">Przytrzymaj BIEG · TPP</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-400">Ekwipunek / menu</span>
+              <span className="text-slate-100">Ikony w prawym górnym rogu</span>
+            </div>
+          </div>
+        )}
+
+        {showControls && (
+          <div className="touch:hidden mt-5 p-4 bg-[#0d1218]/95 border border-slate-700/80 max-w-lg text-sm text-slate-300 space-y-1.5">
             <div className="font-mono text-xs text-[#38bdf8] mb-2">
               KLAWISZOLOGIA &amp; PEŁNA OBSŁUGA GAMEPADA (XBOX / DUALSENSE / SWITCH)
             </div>
@@ -240,12 +273,16 @@ export function TitleScreen({
       </div>
 
       {/* Clean single-line borderless control hint in bottom safe margin */}
-      <div className="relative z-10 px-8 md:px-14 pb-7 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-slate-400">
+      <div className="touch:hidden relative z-10 px-8 md:px-14 pb-7 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-slate-400">
         <div>
           WASD / Pad Analog Ruch <span aria-hidden="true">·</span> E / Pad A Interakcja <span aria-hidden="true">·</span>{' '}
           I / Select Ekwipunek <span aria-hidden="true">·</span> Esc / Start Pauza
         </div>
         <div>Naciśnij Enter, Spację lub Pad [A], aby rozpocząć</div>
+      </div>
+      {/* Keeps the bottom gap on touch, where the keyboard hint row is hidden */}
+      <div aria-hidden="true" className="hidden touch:block h-4" />
+      </div>
       </div>
     </section>
   );

@@ -75,7 +75,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
     <div
       role="dialog"
       aria-label="Minigra: Przepięcie Światłowodu"
-      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 phone-land:p-2"
     >
       <div
         className={`w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#0c1016] border ${
@@ -94,7 +94,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
           <button
             type="button"
             onClick={onCancel}
-            className="px-3 py-1.5 bg-[#151c26] hover:bg-[#1e2938] border border-slate-700 text-xs font-mono text-slate-300 cursor-pointer"
+            className="px-3 py-1.5 touch:min-h-[44px] bg-[#151c26] hover:bg-[#1e2938] border border-slate-700 text-xs font-mono text-slate-300 cursor-pointer"
           >
             Anuluj
           </button>
@@ -117,7 +117,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
                     sound.playUiClick();
                     setSelectedLeft(pin.id);
                   }}
-                  className={`w-full px-3.5 py-3 border text-left transition-colors flex items-center justify-between cursor-pointer ${
+                  className={`w-full px-3.5 py-3 touch:min-h-[48px] phone-land:py-2 border text-left transition-colors flex items-center justify-between cursor-pointer ${
                     isSelected
                       ? 'bg-[#172536] border-[#38bdf8] text-white'
                       : linkedTo

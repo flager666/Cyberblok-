@@ -498,9 +498,9 @@ export function SaveSlotsModal({
       aria-modal="true"
       aria-label="Zapisz i wczytaj grę"
       data-testid="save-slots-modal"
-      className="fixed inset-0 z-50 bg-black/84 flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/84 flex items-center justify-center p-3 sm:p-5 touch:p-0"
     >
-      <div className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[#0b1016] border border-slate-700 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[90dvh] flex flex-col bg-[#0b1016] border border-slate-700 shadow-2xl overflow-hidden touch:max-w-none touch:h-full touch:max-h-none touch:border-0 touch:pl-[env(safe-area-inset-left)] touch:pr-[env(safe-area-inset-right)] touch:pt-[env(safe-area-inset-top)] touch:pb-[env(safe-area-inset-bottom)]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>

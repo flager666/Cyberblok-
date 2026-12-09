@@ -32,19 +32,25 @@ export function PauseModal({
     <div
       role="dialog"
       aria-label="Gra wstrzymana"
-      className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4 phone-land:p-2"
+      style={{
+        paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
+        paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.5rem, env(safe-area-inset-right))',
+      }}
     >
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-[#0b1016] border border-slate-700 p-4 sm:p-6 shadow-2xl">
-        <div className="text-xs font-mono text-[#38bdf8] tracking-widest">SYSTEM WSTRZYMANY</div>
-        <h2 className="font-display font-bold text-4xl text-white tracking-wide mt-1 mb-5">
+      <div className="w-full max-w-md phone-land:max-w-2xl max-h-[90dvh] phone-land:max-h-full overflow-y-auto overscroll-contain bg-[#0b1016] border border-slate-700 p-4 sm:p-6 phone-land:p-3 shadow-2xl">
+        <div className="text-xs font-mono text-[#38bdf8] tracking-widest phone-land:hidden">SYSTEM WSTRZYMANY</div>
+        <h2 className="font-display font-bold text-4xl phone-land:text-2xl text-white tracking-wide mt-1 mb-5 phone-land:mt-0 phone-land:mb-2">
           PAUZA
         </h2>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-2">
           <button
             type="button"
             onClick={onResume}
-            className="w-full py-3 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-display font-bold text-xl tracking-wider uppercase cursor-pointer"
+            className="phone-land:col-span-2 phone-land:py-2 w-full py-3 bg-[#38bdf8] hover:bg-[#7dd3fc] text-[#051018] font-display font-bold text-xl tracking-wider uppercase cursor-pointer"
           >
             Wznów grę
           </button>
@@ -52,21 +58,21 @@ export function PauseModal({
             type="button"
             data-testid="pause-save-slots-btn"
             onClick={onOpenSaveSlots}
-            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+            className="w-full py-2.5 px-3 touch:min-h-[44px] bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
           >
             <span>Zapisz / Wczytaj grę</span>
-            <span className="font-mono text-xs text-[#7dd3fc]">F5 / F9</span>
+            <span className="touch:hidden font-mono text-xs text-[#7dd3fc]">F5 / F9</span>
           </button>
           <button
             type="button"
             data-testid="pause-drive-models-btn"
             onClick={onOpenDriveModels}
-            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+            className="touch:hidden w-full py-2.5 px-3 touch:min-h-[44px] bg-[#111c29] hover:bg-[#19283a] border border-[#38bdf8]/60 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
           >
             <span>Modele 3D z Dysku Google</span>
             <span className="font-mono text-xs text-[#7dd3fc]">.GLB</span>
           </button>
-          <div className="w-full py-2.5 px-3 bg-[#111c29] border border-slate-700 text-slate-100 text-sm" data-testid="pause-brightness">
+          <div className="w-full py-2.5 px-3 touch:min-h-[44px] bg-[#111c29] border border-slate-700 text-slate-100 text-sm" data-testid="pause-brightness">
             <div className="flex items-center justify-between mb-1.5">
               <span>Jasność</span>
               <span className="font-mono text-xs text-[#7dd3fc]">{Math.round(brightness * 100)}%</span>
@@ -77,7 +83,7 @@ export function PauseModal({
             href="/cyberblok-4-projekt.zip"
             download="cyberblok-4-projekt.zip"
             data-testid="pause-download-zip-btn"
-            className="w-full py-2.5 px-3 bg-[#111c29] hover:bg-[#19283a] border border-slate-700 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
+            className="touch:hidden w-full py-2.5 px-3 touch:min-h-[44px] bg-[#111c29] hover:bg-[#19283a] border border-slate-700 text-slate-100 text-sm font-medium flex items-center justify-between cursor-pointer transition-colors"
           >
             <span>Pobierz wszystkie pliki projektu</span>
             <span className="font-mono text-xs text-[#7dd3fc]">.ZIP</span>
@@ -87,13 +93,15 @@ export function PauseModal({
             data-testid="pause-narrator-toggle-btn"
             aria-pressed={narratorEnabled}
             onClick={onToggleNarrator}
-            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+            className={`w-full py-2.5 px-3 touch:min-h-[44px] border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
               narratorEnabled
                 ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
                 : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
             }`}
           >
-            <span>Lektor AI (czytanie dialogów [N])</span>
+            <span>
+              Lektor AI (czytanie dialogów<span className="touch:hidden"> [N]</span>)
+            </span>
             <span
               className={`font-mono text-xs font-bold ${
                 narratorEnabled ? 'text-[#38bdf8]' : 'text-slate-400'
@@ -107,7 +115,7 @@ export function PauseModal({
             data-testid="pause-touch-toggle-btn"
             aria-pressed={touchControlsEnabled}
             onClick={onToggleTouchControls}
-            className={`w-full py-2.5 px-3 border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+            className={`w-full py-2.5 px-3 touch:min-h-[44px] border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
               touchControlsEnabled
                 ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
                 : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
@@ -125,14 +133,14 @@ export function PauseModal({
           <button
             type="button"
             onClick={onRestart}
-            className="w-full py-2.5 bg-[#141c27] hover:bg-[#1d293a] border border-slate-700 text-slate-100 text-sm font-medium cursor-pointer"
+            className="w-full py-2.5 touch:min-h-[44px] bg-[#141c27] hover:bg-[#1d293a] border border-slate-700 text-slate-100 text-sm font-medium cursor-pointer"
           >
             Zacznij od nowa
           </button>
           <button
             type="button"
             onClick={onTitle}
-            className="w-full py-2.5 bg-[#0e131b] hover:bg-[#161e2b] border border-slate-800 text-slate-300 text-sm font-medium cursor-pointer"
+            className="w-full py-2.5 touch:min-h-[44px] bg-[#0e131b] hover:bg-[#161e2b] border border-slate-800 text-slate-300 text-sm font-medium cursor-pointer"
           >
             Wróć do ekranu tytułowego
           </button>

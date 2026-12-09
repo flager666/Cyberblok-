@@ -3,6 +3,14 @@
 /* Phone UI variants: `touch:` = touch controls on (class on <html>), `phone-land:` = phone held sideways. */
 @custom-variant touch (&:where(.touch-ui, .touch-ui *));
 @custom-variant phone-land (@media (orientation: landscape) and (max-height: 540px));
+/* `touch-port:` = touch controls on and the screen held upright. */
+@custom-variant touch-port {
+  @media (orientation: portrait) {
+    &:where(.touch-ui, .touch-ui *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --font-display: "Barlow Condensed", system-ui, sans-serif;
