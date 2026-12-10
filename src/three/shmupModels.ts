@@ -770,3 +770,217 @@ export function buildWitekBossShip3D(): BossShipVisual {
     thrusterFlames,
   };
 }
+
+export interface BossMechVisual {
+  group: THREE.Group;
+  hullMat: THREE.MeshStandardMaterial;
+  coreMesh: THREE.Mesh;
+  coreMat: THREE.MeshStandardMaterial;
+  coreHalo: THREE.Mesh;
+  eyeMat: THREE.MeshBasicMaterial;
+  /** yaw pivot of the back-mounted heavy cannon (rotation.y aims it) */
+  cannonPivot: THREE.Group;
+  cannonGlowMat: THREE.MeshBasicMaterial;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  leftLeg: THREE.Group;
+  rightLeg: THREE.Group;
+  thrusterFlames: THREE.Mesh[];
+}
+
+/**
+ * WITEK-OMEGA's phase 2/3 mech form, built in the same faceted crimson-orange language as the
+ * battleship. It is laid out for the shooter's near top-down camera: −Z is „up” on screen (head),
+ * +Z points at the player (feet and claws), +Y faces the camera (chest, core, cannon on top).
+ * The heavy cannon sits on the right shoulder; its muzzle matches the engine's cannon origin.
+ */
+export function buildWitekMech3D(): BossMechVisual {
+  const group = new THREE.Group();
+
+  const hullMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626,
+    emissive: 0x7c2d12,
+    emissiveIntensity: 0.8,
+    roughness: 0.3,
+    metalness: 0.68,
+    flatShading: true,
+  });
+  const armorMat = new THREE.MeshStandardMaterial({
+    color: 0x7f1d1d,
+    emissive: 0x450a0a,
+    emissiveIntensity: 0.55,
+    roughness: 0.34,
+    metalness: 0.78,
+    flatShading: true,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0xff5522,
+    emissive: 0xf97316,
+    emissiveIntensity: 1.85,
+    roughness: 0.18,
+    metalness: 0.72,
+    flatShading: true,
+  });
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0xfb923c,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.5,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const withWire = (mesh: THREE.Mesh, grow = 1.04) => {
+    const wire = new THREE.Mesh(mesh.geometry, wireMat);
+    wire.scale.copy(mesh.scale).multiplyScalar(grow);
+    wire.position.copy(mesh.position);
+    wire.rotation.copy(mesh.rotation);
+    return wire;
+  };
+
+  // Pelvis + torso (chest faces the camera)
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 0.9), armorMat);
+  pelvis.position.set(0, 0.6, 0.85);
+  group.add(pelvis);
+
+  const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), hullMat);
+  torso.scale.set(1.25, 0.8, 1.05);
+  torso.position.set(0, 1.1, -0.35);
+  group.add(torso, withWire(torso));
+
+  // Head with a V visor
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), hullMat);
+  head.scale.set(0.95, 0.9, 1.1);
+  head.position.set(0, 1.5, -1.75);
+  group.add(head, withWire(head));
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 0.12), eyeMat);
+    eye.position.set(side * 0.2, 1.98, -1.68);
+    eye.rotation.y = side * 0.35;
+    group.add(eye);
+  }
+  for (const side of [-1, 1]) {
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 4), trimMat);
+    horn.rotation.x = -Math.PI / 2;
+    horn.rotation.z = side * 0.35;
+    horn.position.set(side * 0.38, 1.6, -2.35);
+    group.add(horn);
+  }
+
+  // Chest reactor core
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0xffedd5,
+    emissive: 0xe879f9,
+    emissiveIntensity: 2.8,
+    roughness: 0.12,
+    metalness: 0.92,
+  });
+  const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), coreMat);
+  coreMesh.position.set(0, 2.0, -0.3);
+  group.add(coreMesh);
+  const coreHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.78, 0.05, 8, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
+  );
+  coreHalo.rotation.x = Math.PI / 2;
+  coreHalo.position.copy(coreMesh.position);
+  group.add(coreHalo);
+
+  // Shoulders, arms and claws (reaching toward the player)
+  const buildArm = (side: -1 | 1) => {
+    const arm = new THREE.Group();
+    arm.position.set(side * 1.65, 1.15, -0.85);
+    const pauldron = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), hullMat);
+    pauldron.scale.set(1.2, 0.9, 1.0);
+    arm.add(pauldron, withWire(pauldron));
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.26, 1.4, 6), armorMat);
+    upper.rotation.x = Math.PI / 2;
+    upper.position.set(side * 0.35, -0.1, 0.85);
+    arm.add(upper);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 1.2, 6), hullMat);
+    fore.rotation.x = Math.PI / 2;
+    fore.position.set(side * 0.45, 0, 1.95);
+    arm.add(fore, withWire(fore));
+    for (let f = -1; f <= 1; f++) {
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.75, 4), trimMat);
+      claw.rotation.x = Math.PI / 2;
+      claw.rotation.z = f * 0.3;
+      claw.position.set(side * 0.45 + f * 0.2, 0, 2.85);
+      arm.add(claw);
+    }
+    group.add(arm);
+    return arm;
+  };
+  const leftArm = buildArm(-1);
+  const rightArm = buildArm(1);
+
+  // Legs with hover-jet feet
+  const thrusterFlames: THREE.Mesh[] = [];
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff5522, transparent: true, opacity: 0.85 });
+  const buildLeg = (side: -1 | 1) => {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.62, 0.45, 1.2);
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 1.0), hullMat);
+    thigh.position.set(side * 0.08, 0, 0.45);
+    leg.add(thigh, withWire(thigh));
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.66, 0.95), armorMat);
+    shin.position.set(side * 0.15, 0, 1.35);
+    leg.add(shin);
+    const foot = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 4), trimMat);
+    foot.rotation.x = Math.PI / 2;
+    foot.position.set(side * 0.15, 0, 1.95);
+    leg.add(foot);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.1, 6), flameMat);
+    flame.rotation.x = Math.PI / 2;
+    flame.position.set(side * 0.15, -0.1, 2.75);
+    leg.add(flame);
+    thrusterFlames.push(flame);
+    group.add(leg);
+    return leg;
+  };
+  const leftLeg = buildLeg(-1);
+  const rightLeg = buildLeg(1);
+
+  // Back-mounted heavy cannon over the right shoulder. Engine muzzle offset: (+30 px, +26 px)
+  // from the boss centre = (+0.88, +0.76) scene units with the shooter's 1/34 scale.
+  const cannonPivot = new THREE.Group();
+  cannonPivot.position.set(0.88, 2.55, -1.3);
+  const breech = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 1.1), armorMat);
+  cannonPivot.add(breech, withWire(breech));
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 1.9, 8), hullMat);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0, 1.25);
+  cannonPivot.add(barrel, withWire(barrel));
+  for (const z of [0.7, 1.3, 1.9]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.1), trimMat);
+    fin.position.set(0, 0, z);
+    cannonPivot.add(fin);
+  }
+  const cannonGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xef4444,
+    transparent: true,
+    opacity: 0.2,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const muzzleGlow = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), cannonGlowMat);
+  muzzleGlow.position.set(0, 0, 2.25);
+  cannonPivot.add(muzzleGlow);
+  group.add(cannonPivot);
+
+  return {
+    group,
+    hullMat,
+    coreMesh,
+    coreMat,
+    coreHalo,
+    eyeMat,
+    cannonPivot,
+    cannonGlowMat,
+    leftArm,
+    rightArm,
+    leftLeg,
+    rightLeg,
+    thrusterFlames,
+  };
+}

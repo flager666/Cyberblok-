@@ -6,6 +6,29 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-10 — Cyberprzestrzeń: wolniejsza progresja, trudniejsze etapy, WITEK-OMEGA statek → mech
+- **Broń od zera:**
+  - start zawsze z poziomem 1 (pojedynczy pocisk do przodu), bez rakiet; `skrypty` podbijają tylko obrażenia;
+  - kapsuła rakiet daje tylko rakiety, bez dodatkowego poziomu.
+- **Trafienia — tarcza chroni broń:**
+  - trafienie przy tarczy zabiera 1 segment tarczy;
+  - trafienie bez tarczy zabiera statek i jedno ulepszenie (najpierw rakiety, potem poziom broni, min. 1), a tarcza wraca do pełna.
+- **Etapy po ok. 2 min:**
+  - 25+ fal na etap, nowe wejścia `sweep_left` / `sweep_right` (wrogowie wlatują z boku po skosie);
+  - mnożniki `STAGE_DIFFICULTY`: HP wrogów ×1 / ×1,25 / ×1,5, szybsze strzały i pociski, szersze salwy na etapie 3.
+- **Kapsuły broni:** 1 na etapie 1, 1 + rakiety na etapie 2, 2 na etapie 3. Pełne uzbrojenie dopiero pod koniec etapu 3.
+- **WITEK-OMEGA (22 000 HP), 3 fazy:**
+  - **Faza 1 — statek:** dotychczasowe ruchy i ataki.
+  - **Przy 66% HP — transformacja (ok. 2,2 s):** nietykalny, działka skrzydłowe odpadają, statek składa się w mecha.
+  - **Faza 2 — mech:**
+    - szybki przelot z jednej krawędzi pola na drugą, po każdym okrąg 16 pocisków;
+    - ciężkie działo na plecach: czerwona linia śledzi gracza (1,6 s), blokuje się i miga (0,5 s), potem wiązka niszczy statek jednym strzałem, także przy pełnej tarczy;
+    - bomba EMP przerywa ładowanie działa.
+  - **Faza 3 (od 33% HP) — mech w furii:** łańcuchy 2–3 przelotów, okręgi 24 pocisków w dwóch prędkościach, spirale, działo szybsze (1,1 s + 0,35 s).
+- **Nowy model:** proceduralny mech (`buildWitekMech3D` w `shmupModels.ts`) z obrotowym działem na plecach, linią celowania, wiązką i smugą przelotu.
+- **„Ponów od poziomu N”:** po porażce gra startuje od etapu (albo od bossa), na którym zginąłeś, z wyposażeniem z wejścia na ten etap.
+- **Skrót DEV:** fazy 2 i 3 startują jako mech (ok. 60% i 25% HP).
+
 ### 2026-12-10 — Minimalny HUD walki w cyberprzestrzeni
 - **Cały poziom aktu IV (etapy 1–3 i WITEK-OMEGA)** pokazuje tylko:
   - statki (życia) i segmenty tarczy w lewym górnym rogu;

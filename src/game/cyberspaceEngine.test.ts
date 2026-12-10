@@ -2,12 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceToStage,
+  applyCheckpoint,
+  BOSS_PHASE2_FRACTION,
+  BOSS_TRANSFORM_TIME,
   createCyberWorld,
+  destroyPlayerShip,
+  getBossCannonLine,
   getCyberSnapshot,
+  isPointInCannonBeam,
+  MECH_DASH_MARGIN,
+  MECH_TUNING,
+  setBossMechPhase,
   spawnWitekBoss,
+  STAGE_DIFFICULTY,
+  STAGE_DURATIONS,
+  STAGE_WAVES,
   stepCyberWorld,
   triggerKartofelPowerbank,
   triggerSmartBomb,
+  type CyberWorld,
 } from './cyberspaceEngine';
 
 const IDLE_INPUT = {
@@ -119,114 +132,15 @@ test('3-stage progression advances Stage 1 -> Stage 2 -> Stage 3 -> Cosmic Boss 
   assert.ok(Math.abs(world.boss.y - world.boss.targetY) <= 26);
 });
 
-test('Destroying WITEK-OMEGA wing turrets and core transitions through Phases 1-3 to climax', () => {
-  const world = createCyberWorld(6, true, true);
+function bossInPlace(world: CyberWorld) {
   spawnWitekBoss(world);
   world.boss.entering = false;
   world.boss.y = world.boss.targetY;
-  world.player.weapon = 'laser';
-  world.player.weaponLevel = 4;
+}
 
-  // Target left turret, then right turret, then center core with direct laser fire
-  world.player.x = world.boss.x + world.boss.leftTurret.offsetX;
-  for (let i = 0; i < 90 && !world.boss.leftTurret.destroyed; i++) {
-    world.player.invulnTimer = 1;
-    world.player.x = world.boss.x + world.boss.leftTurret.offsetX;
-    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
-  }
-  assert.equal(world.boss.leftTurret.destroyed, true);
-
-  for (let i = 0; i < 90 && !world.boss.rightTurret.destroyed; i++) {
-    world.player.invulnTimer = 1;
-    world.player.x = world.boss.x + world.boss.rightTurret.offsetX;
-    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
-  }
-  assert.equal(world.boss.rightTurret.destroyed, true);
-
-  for (let i = 0; i < 240 && !world.climaxReported; i++) {
-    world.player.invulnTimer = 1;
-    world.player.x = world.boss.x;
-    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
-  }
-
-  const snap = getCyberSnapshot(world);
-  assert.equal(world.boss.destroyed, true);
-  assert.equal(snap.bossPhase, 3);
-  assert.equal(snap.frozen, true);
-  assert.equal(world.climaxReported, true);
-});
-
-test('WITEK-OMEGA Phase 1, Phase 2, and Phase 3 execute distinct attack patterns and 2D movement', () => {
-  const world = createCyberWorld(5, true);
-  spawnWitekBoss(world);
-  world.boss.entering = false;
-  world.boss.y = world.boss.targetY;
-  world.player.invulnTimer = 99;
-
-  // --- Phase 1: Pendulum Feints + ZAPORA KLESZCZOWA & FALA ZAPOROWA Z LUKĄ ---
-  const seenPhase1Patterns = new Set<string>();
-  const phase1YPositions = new Set<number>();
-  for (let i = 0; i < 95; i++) {
-    stepCyberWorld(world, 0.05, IDLE_INPUT);
-    seenPhase1Patterns.add(world.boss.attackName);
-    phase1YPositions.add(Math.round(world.boss.y));
-  }
-  assert.equal(world.boss.phase, 1);
-  assert.ok(seenPhase1Patterns.has('ZAPORA KLESZCZOWA'));
-  assert.ok(seenPhase1Patterns.has('FALA ZAPOROWA Z LUKĄ'));
-  assert.ok(phase1YPositions.size > 3, 'Phase 1 should vary vertical Y as well as X');
-
-  // --- Phase 2: Figure-8 Stalker + PODWÓJNA HELISA, WŁÓCZNIA KWANTU & ŚLEDZĄCY MEGA-LASER ---
-  world.boss.hp = Math.round(world.boss.maxHp * 0.55);
-  world.boss.phase = 2;
-  world.boss.phaseTime = 0;
-  world.boss.patternIndex = 0;
-  world.boss.attackTimer = 0.05;
-  world.boss.subBurstCount = 0;
-  world.bullets = [];
-
-  const seenPhase2Patterns = new Set<string>();
-  for (let i = 0; i < 140; i++) {
-    stepCyberWorld(world, 0.05, IDLE_INPUT);
-    seenPhase2Patterns.add(world.boss.attackName);
-  }
-  assert.ok(seenPhase2Patterns.has('PODWÓJNA HELISA'));
-  assert.ok(seenPhase2Patterns.has('WŁÓCZNIA KWANTU'));
-  assert.ok(seenPhase2Patterns.has('ŚLEDZĄCY MEGA-LASER'));
-  assert.ok(
-    world.bullets.some((b) => !b.fromPlayer && b.kind === 'enemy_needle'),
-    'Phase 2 double helix and spear should emit high-speed enemy_needle projectiles'
-  );
-
-  // --- Phase 3: Erratic Jukes + Ramming Lunge (SZARŻA TARANUJĄCA!) & SUPERNOWA OMEGA ---
-  world.boss.hp = Math.round(world.boss.maxHp * 0.22);
-  world.boss.phase = 3;
-  world.boss.phaseTime = 0;
-  world.boss.patternIndex = 0;
-  world.boss.laserState = 'idle';
-  world.boss.attackTimer = 0.05;
-  world.boss.lungeState = 'none';
-  world.boss.lungeTimer = 0.4;
-
-  const seenLungeStates = new Set<string>();
-  let maxBossY = world.boss.y;
-  for (let i = 0; i < 80; i++) {
-    stepCyberWorld(world, 0.05, IDLE_INPUT);
-    seenLungeStates.add(world.boss.lungeState);
-    if (world.boss.y > maxBossY) maxBossY = world.boss.y;
-  }
-  assert.ok(seenLungeStates.has('telegraph'), 'Phase 3 should telegraph ramming lunge');
-  assert.ok(seenLungeStates.has('lunge'), 'Phase 3 should execute forward ramming lunge');
-  assert.ok(maxBossY > 240, 'Phase 3 ramming lunge should surge deep down the arena');
-});
-
-test('Player defeat is genuinely reachable when shield and lives hit 0', () => {
-  const world = createCyberWorld(1, false);
-  world.player.lives = 1;
-  world.player.shield = 1;
-  world.player.invulnTimer = 0;
+function enemyShotAtPlayer(world: CyberWorld, id: number) {
   world.bullets.push({
-    id: 777,
+    id,
     x: world.player.x,
     y: world.player.y,
     vx: 0,
@@ -237,7 +151,345 @@ test('Player defeat is genuinely reachable when shield and lives hit 0', () => {
     kind: 'enemy_orb',
     life: 2,
   });
+}
 
+test('Every run starts with a single forward shot and no missiles, whatever the skrypty', () => {
+  for (const skrypty of [1, 5, 6, 10]) {
+    const world = createCyberWorld(skrypty, true, true, true);
+    assert.equal(world.player.weaponLevel, 1);
+    assert.equal(world.player.hasMissiles, false);
+    stepCyberWorld(world, 0.016, { ...IDLE_INPUT, fireHeld: true });
+    assert.equal(world.bullets.filter((b) => b.fromPlayer).length, 1);
+    assert.equal(world.bullets[0].vx, 0, 'the single shot goes straight ahead');
+  }
+});
+
+test('A hit while the shield holds costs only shield; a hit without shield costs a ship and an upgrade', () => {
+  const world = createCyberWorld(3, false);
+  world.player.weaponLevel = 3;
+  world.player.hasMissiles = true;
+  const shield = world.player.shield;
+
+  world.player.invulnTimer = 0;
+  enemyShotAtPlayer(world, 9001);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.player.shield, shield - 1);
+  assert.equal(world.player.lives, 3);
+  assert.equal(world.player.weaponLevel, 3);
+  assert.equal(world.player.hasMissiles, true);
+
+  // Drain the shield to 0, then take an unshielded hit: missiles go first
+  world.player.shield = 0;
+  world.player.invulnTimer = 0;
+  world.hitstop = 0;
+  enemyShotAtPlayer(world, 9002);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.player.lives, 2);
+  assert.equal(world.player.hasMissiles, false);
+  assert.equal(world.player.weaponLevel, 3);
+  assert.equal(world.player.shield, world.player.maxShield, 'respawn refills the shield');
+
+  // Next lost ship drops a weapon level
+  world.player.shield = 0;
+  world.player.invulnTimer = 0;
+  world.hitstop = 0;
+  enemyShotAtPlayer(world, 9003);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.player.lives, 1);
+  assert.equal(world.player.weaponLevel, 2);
+});
+
+test('Missile capsule adds missiles only; weapon capsules level up to 4', () => {
+  const world = createCyberWorld(3, false);
+  const drop = (kind: 'weapon' | 'missile', id: number) => {
+    world.powerUps.push({
+      id,
+      x: world.player.x,
+      y: world.player.y,
+      vy: 0,
+      kind,
+      weaponColor: world.player.weapon,
+      cycleTimer: 9,
+      age: 0,
+    });
+    stepCyberWorld(world, 0.016, IDLE_INPUT);
+  };
+  drop('missile', 1);
+  assert.equal(world.player.hasMissiles, true);
+  assert.equal(world.player.weaponLevel, 1);
+  for (let i = 0; i < 5; i++) drop('weapon', 10 + i);
+  assert.equal(world.player.weaponLevel, 4);
+});
+
+test('Stages last about two minutes, get harder, and hand out weapon capsules sparingly', () => {
+  for (const stage of [1, 2, 3] as const) {
+    assert.ok(STAGE_DURATIONS[stage] >= 110 && STAGE_DURATIONS[stage] <= 130);
+    const waves = STAGE_WAVES[stage];
+    assert.ok(waves.length >= 25, `stage ${stage} should have many waves`);
+    assert.ok(waves.every((wv, i) => i === 0 || wv.time >= waves[i - 1].time), 'waves sorted');
+    assert.ok(waves[waves.length - 1].time < STAGE_DURATIONS[stage]);
+  }
+  const capsules = ([1, 2, 3] as const).map(
+    (s) => STAGE_WAVES[s].filter((wv) => wv.dropKind === 'weapon').length
+  );
+  assert.deepEqual(capsules, [1, 1, 2]);
+  assert.equal(STAGE_WAVES[2].filter((wv) => wv.dropKind === 'missile').length, 1);
+  assert.ok(STAGE_DIFFICULTY[3].speed > STAGE_DIFFICULTY[1].speed);
+  assert.ok(STAGE_DIFFICULTY[3].fire < STAGE_DIFFICULTY[1].fire);
+  assert.ok(STAGE_DIFFICULTY[3].hp > STAGE_DIFFICULTY[1].hp);
+});
+
+test('Stage timer runs 1 -> 2 -> 3 -> WITEK-OMEGA only at the end of stage 3', () => {
+  const world = createCyberWorld(4, false);
+  const seenStages = new Set<number>();
+  let bossAt = -1;
+  let t = 0;
+  for (let i = 0; i < 9000 && bossAt < 0; i++) {
+    world.player.invulnTimer = 5;
+    world.enemies = [];
+    world.bullets = world.bullets.filter((b) => b.fromPlayer);
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    t += 0.05;
+    seenStages.add(world.stage);
+    if (world.boss.active) bossAt = t;
+  }
+  assert.deepEqual([...seenStages].sort(), [1, 2, 3]);
+  assert.ok(bossAt > 330, `boss should arrive after ~6 minutes, came at ${bossAt.toFixed(0)}s`);
+  assert.equal(world.checkpoint.stage, 'boss');
+});
+
+test('Sweep waves cross the screen diagonally from the side', () => {
+  const world = createCyberWorld(4, false);
+  world.stageTimer = STAGE_WAVES[1][2].time - 0.01;
+  world.waveCursor = 2;
+  assert.equal(STAGE_WAVES[1][2].xPattern, 'sweep_left');
+  world.player.invulnTimer = 99;
+  stepCyberWorld(world, 0.05, IDLE_INPUT);
+  const sweepers = world.enemies.filter((e) => e.sweepVx !== undefined);
+  assert.ok(sweepers.length > 0);
+  const startX = sweepers[0].x;
+  assert.ok(startX < 0, 'enters from off-screen left');
+  for (let i = 0; i < 30; i++) stepCyberWorld(world, 0.05, IDLE_INPUT);
+  assert.ok(sweepers[0].x > startX + 200);
+});
+
+test('WITEK-OMEGA phase 1 is the battleship with its pendulum feints and two attack patterns', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  world.player.invulnTimer = 99;
+  const seen = new Set<string>();
+  const ys = new Set<number>();
+  for (let i = 0; i < 95; i++) {
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    seen.add(world.boss.attackName);
+    ys.add(Math.round(world.boss.y));
+  }
+  assert.equal(world.boss.phase, 1);
+  assert.equal(world.boss.form, 'ship');
+  assert.ok(seen.has('ZAPORA KLESZCZOWA'));
+  assert.ok(seen.has('FALA ZAPOROWA Z LUKĄ'));
+  assert.ok(ys.size > 3);
+});
+
+test('At 2/3 HP the ship transforms into a mech: invulnerable meanwhile, wing cannons gone', () => {
+  const world = createCyberWorld(6, true);
+  bossInPlace(world);
+  world.boss.hp = Math.round(world.boss.maxHp * BOSS_PHASE2_FRACTION) + 5;
+  world.player.weapon = 'laser';
+  world.player.weaponLevel = 4;
+  for (let i = 0; i < 40 && world.boss.form === 'ship'; i++) {
+    world.player.invulnTimer = 1;
+    world.player.x = world.boss.x;
+    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
+  }
+  assert.equal(world.boss.form, 'transforming');
+  assert.equal(world.boss.phase, 2);
+  assert.equal(world.boss.leftTurret.destroyed, true);
+  assert.equal(world.boss.rightTurret.destroyed, true);
+  const hpAtTransform = world.boss.hp;
+
+  let steps = 0;
+  while (world.boss.form === 'transforming' && steps < 200) {
+    world.player.invulnTimer = 1;
+    world.player.x = world.boss.x;
+    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
+    steps++;
+  }
+  assert.equal(world.boss.hp, hpAtTransform, 'no damage while transforming');
+  assert.ok(Math.abs(steps * 0.05 - BOSS_TRANSFORM_TIME) < 0.4);
+  assert.equal(world.boss.form, 'mech');
+  assert.equal(getCyberSnapshot(world).bossForm, 'mech');
+});
+
+test('Mech dashes from one side of the arena to the other and fires a ring after each dash', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, 2, 0.6);
+  world.boss.cannonCooldown = 99; // isolate the dash
+  world.player.invulnTimer = 99;
+  world.player.y = world.height - 60;
+
+  const startSide = world.boss.x < world.width / 2 ? 'left' : 'right';
+  let ringFired = false;
+  let sawDash = false;
+  for (let i = 0; i < 120 && !ringFired; i++) {
+    const before = world.bullets.filter((b) => !b.fromPlayer).length;
+    const dashing = world.boss.dashState === 'dash';
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    if (dashing) sawDash = true;
+    const after = world.bullets.filter((b) => !b.fromPlayer).length;
+    if (dashing && world.boss.dashState === 'none' && after - before >= MECH_TUNING[2].ringCount) {
+      ringFired = true;
+    }
+  }
+  assert.ok(sawDash);
+  assert.ok(ringFired, 'a ring of bullets follows the dash');
+  const endX = world.boss.x;
+  const target = startSide === 'left' ? world.width - MECH_DASH_MARGIN : MECH_DASH_MARGIN;
+  assert.ok(Math.abs(endX - target) < 1, `dash ends on the far side (${endX} vs ${target})`);
+});
+
+test('Heavy cannon: the red line tracks, locks, then the beam destroys the ship even with full shield', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, 2, 0.6);
+  world.boss.dashCooldown = 99;
+  world.boss.cannonCooldown = 0.01;
+  world.player.invulnTimer = 0;
+  world.player.x = world.width / 2;
+  world.player.y = world.height - 120;
+  const shield = world.player.shield;
+
+  let lockedAt = -1;
+  let firedAt = -1;
+  let t = 0;
+  for (let i = 0; i < 120 && firedAt < 0; i++) {
+    // keep the player safe from stray bullets so only the beam can hit
+    world.bullets = world.bullets.filter((b) => b.fromPlayer);
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    t += 0.05;
+    if (world.boss.cannonState === 'tracking') {
+      const line = getBossCannonLine(world);
+      assert.ok(line && line.state === 'tracking');
+    }
+    if (world.boss.cannonState === 'locked' && lockedAt < 0) lockedAt = t;
+    if (world.boss.cannonState === 'firing' && firedAt < 0) firedAt = t;
+    if (world.player.lives < 3) break;
+  }
+  assert.ok(lockedAt > 0, 'cannon locks before firing');
+  assert.ok(firedAt - lockedAt >= MECH_TUNING[2].cannonLock - 0.06, 'lock warns before the shot');
+  // the beam resolves within its firing window
+  for (let i = 0; i < 6; i++) stepCyberWorld(world, 0.05, IDLE_INPUT);
+  assert.equal(world.player.lives, 2, 'one-shot ship kill');
+  assert.equal(shield, world.player.maxShield);
+});
+
+test('Cannon beam geometry: on the line is hit, off the line is safe', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, 2, 0.6);
+  world.boss.cannonState = 'firing';
+  world.boss.cannonTimer = 0.2;
+  world.boss.cannonAimX = world.boss.x + 30;
+  world.boss.cannonAimY = world.height;
+  const line = getBossCannonLine(world)!;
+  assert.ok(line);
+  assert.ok(isPointInCannonBeam(line, world.boss.x + 30, 600));
+  assert.ok(!isPointInCannonBeam(line, world.boss.x + 30 + 80, 600));
+  assert.ok(!isPointInCannonBeam(line, world.boss.x + 30, world.boss.y - 100), 'nothing behind the muzzle');
+
+  // stepping aside avoids the beam
+  world.player.invulnTimer = 0;
+  world.player.x = world.boss.x + 200;
+  world.player.y = 600;
+  world.bullets = [];
+  stepCyberWorld(world, 0.05, IDLE_INPUT);
+  assert.equal(world.player.lives, 3);
+});
+
+test('destroyPlayerShip ignores the shield but respects invulnerability and the Flager uplink', () => {
+  const world = createCyberWorld(5, true, false, false, { flagerGpuAegis: true });
+  world.player.invulnTimer = 1;
+  assert.equal(destroyPlayerShip(world), false);
+  world.player.invulnTimer = 0;
+  assert.equal(destroyPlayerShip(world), true);
+  assert.equal(world.player.lives, 3, 'the uplink absorbs the first shot');
+  world.player.invulnTimer = 0;
+  destroyPlayerShip(world);
+  assert.equal(world.player.lives, 2);
+});
+
+test('Phase 3 mech fury chains two or more dashes in a row', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, 3, 0.25);
+  world.boss.cannonCooldown = 99;
+  world.player.invulnTimer = 99;
+  world.player.y = world.height - 60;
+  let maxChain = 0;
+  let chain = 0;
+  let prevState = world.boss.dashState;
+  for (let i = 0; i < 160; i++) {
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    if (prevState === 'dash' && world.boss.dashState !== 'dash') {
+      chain += 1;
+      maxChain = Math.max(maxChain, chain);
+      if (world.boss.dashChainLeft === 0) chain = 0;
+    }
+    prevState = world.boss.dashState;
+  }
+  assert.ok(maxChain >= 2, `expected a dash chain, got ${maxChain}`);
+});
+
+test('Full fight: ship -> mech -> fury -> climax', () => {
+  const world = createCyberWorld(6, true, true);
+  bossInPlace(world);
+  world.player.weapon = 'laser';
+  world.player.weaponLevel = 4;
+  world.player.hasMissiles = true;
+  const phases = new Set<number>();
+  for (let i = 0; i < 4000 && !world.climaxReported; i++) {
+    world.player.invulnTimer = 1;
+    world.player.x = world.boss.x;
+    world.player.y = 560;
+    stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
+    phases.add(world.boss.phase);
+  }
+  assert.deepEqual([...phases].sort(), [1, 2, 3]);
+  assert.equal(world.boss.destroyed, true);
+  assert.equal(world.climaxReported, true);
+});
+
+test('Checkpoint restarts at the stage reached with the loadout held on entry', () => {
+  const world = createCyberWorld(4, false);
+  world.player.weaponLevel = 3;
+  world.player.hasMissiles = true;
+  advanceToStage(world, 2);
+  assert.deepEqual(world.checkpoint, {
+    stage: 2,
+    weapon: 'vulcan',
+    weaponLevel: 3,
+    hasMissiles: true,
+    bombs: world.player.bombs,
+  });
+  const retry = createCyberWorld(4, false);
+  applyCheckpoint(retry, world.checkpoint);
+  assert.equal(retry.stage, 2);
+  assert.equal(retry.player.weaponLevel, 3);
+  assert.equal(retry.player.hasMissiles, true);
+
+  const bossRetry = createCyberWorld(4, false);
+  applyCheckpoint(bossRetry, { ...world.checkpoint, stage: 'boss' });
+  assert.equal(bossRetry.boss.active, true);
+  assert.equal(bossRetry.boss.phase, 1);
+});
+
+test('Player defeat is genuinely reachable when shield and lives hit 0', () => {
+  const world = createCyberWorld(1, false);
+  world.player.lives = 1;
+  world.player.shield = 0;
+  world.player.invulnTimer = 0;
+  enemyShotAtPlayer(world, 777);
   stepCyberWorld(world, 0.016, IDLE_INPUT);
   assert.equal(world.player.lives, 0);
   assert.equal(world.defeated, true);

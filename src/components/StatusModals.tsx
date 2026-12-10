@@ -153,6 +153,8 @@ export function PauseModal({
 interface GameOverModalProps {
   snapshot: GameSnapshot;
   onRetryBoss?: () => void;
+  /** label of the retry button (the cyberspace checkpoint decides where it restarts) */
+  retryLabel?: string;
   onReplayEpilogue?: () => void;
   onRestart: () => void;
   onTitle: () => void;
@@ -161,6 +163,7 @@ interface GameOverModalProps {
 export function GameOverModal({
   snapshot,
   onRetryBoss,
+  retryLabel = 'Powtórz walkę z WITEK-OMEGA',
   onReplayEpilogue,
   onRestart,
   onTitle,
@@ -263,7 +266,7 @@ export function GameOverModal({
               onClick={onRetryBoss}
               className="px-6 py-3 bg-[#ea580c] hover:bg-[#f97316] text-white font-display font-bold text-xl tracking-wider uppercase cursor-pointer whitespace-nowrap"
             >
-              Powtórz walkę z WITEK-OMEGA
+              {retryLabel}
             </button>
           )}
           {isVictory && onReplayEpilogue && (

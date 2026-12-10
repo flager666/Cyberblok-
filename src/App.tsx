@@ -120,6 +120,7 @@ import {
   type BossStartConfig,
   type BossTestConfig,
 } from './game/bossTest';
+import type { CyberCheckpoint } from './game/cyberspaceEngine';
 import { BossTestModal } from './components/BossTestModal';
 import {
   isTouchGhostClickBlocked,
@@ -408,6 +409,8 @@ export default function App() {
     typeof window === 'undefined' ? null : readUrlBossStart(window.location.search)
   );
   const [bossTestOpen, setBossTestOpen] = useState(false);
+  // „Ponów” after a cyberspace defeat restarts at the stage (or boss) reached, with that loadout
+  const [cyberCheckpoint, setCyberCheckpoint] = useState<CyberCheckpoint | null>(null);
   const devRunRef = useRef(false);
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(() =>
     resolveInitialTouchControls()
@@ -617,6 +620,7 @@ export default function App() {
   const openCharacterCreation = useCallback(() => {
     sound.playUiClick();
     devRunRef.current = false;
+    setCyberCheckpoint(null);
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -653,6 +657,7 @@ export default function App() {
     // a real save never resumes inside a dev boss test
     devRunRef.current = false;
     setBossStart(null);
+    setCyberCheckpoint(null);
     setActiveVisualFx(null);
     setSaveModal((prev) => ({ ...prev, open: false }));
     if (loaded.mode === 'cyberspace') {
@@ -881,6 +886,7 @@ export default function App() {
   const returnToTitle = useCallback(() => {
     sound.playUiClick();
     devRunRef.current = false;
+    setCyberCheckpoint(null);
     setState((prev) => ({ ...createInitialState(false), muted: prev.muted }));
   }, []);
 
@@ -1793,6 +1799,7 @@ export default function App() {
 
   const handleBossClimax = useCallback(() => {
     sound.playGlitch();
+    setCyberCheckpoint(null);
     setState((prev) => {
       const prevLevel = prev.level;
       const next = grantXp(
@@ -1815,30 +1822,34 @@ export default function App() {
     });
   }, []);
 
-  const handleBossDefeat = useCallback((phaseReached: number, hpRemaining: number) => {
-    setState((prev) => {
-      const rank = getXpRank(prev.xp, prev.level);
-      return {
-        ...prev,
-        shell: 'gameover',
-        snapshot: {
-          outcome: 'defeat',
-          endingTitle: 'Synapsy Przepalone',
-          endingSummary:
-            'WITEK-OMEGA zalał Twój bufor neuronowy rdzawym kodem. Flager odciął kevlarowy kabel w ostatniej milisekundzie — możesz spróbować ponownie wejść do rdzenia.',
-          actReached: 4,
-          level: prev.level,
-          xp: prev.xp,
-          xpRankTitle: rank.title,
-          stats: { ...prev.stats },
-          playTimeSeconds: prev.playTimeSeconds,
-          bossPhaseReached: phaseReached,
-          bossHpPercent: hpRemaining,
-          flags: { ...prev.flags },
-        },
-      };
-    });
-  }, []);
+  const handleBossDefeat = useCallback(
+    (phaseReached: number, hpRemaining: number, checkpoint: CyberCheckpoint) => {
+      setCyberCheckpoint(checkpoint);
+      setState((prev) => {
+        const rank = getXpRank(prev.xp, prev.level);
+        return {
+          ...prev,
+          shell: 'gameover',
+          snapshot: {
+            outcome: 'defeat',
+            endingTitle: 'Synapsy Przepalone',
+            endingSummary:
+              'WITEK-OMEGA zalał Twój bufor neuronowy rdzawym kodem. Flager odciął kevlarowy kabel w ostatniej milisekundzie — możesz spróbować ponownie wejść do rdzenia.',
+            actReached: 4,
+            level: prev.level,
+            xp: prev.xp,
+            xpRankTitle: rank.title,
+            stats: { ...prev.stats },
+            playTimeSeconds: prev.playTimeSeconds,
+            bossPhaseReached: phaseReached,
+            bossHpPercent: hpRemaining,
+            flags: { ...prev.flags },
+          },
+        };
+      });
+    },
+    []
+  );
 
   const handleRetryBoss = useCallback(() => {
     sound.playUiClick();
@@ -1863,6 +1874,7 @@ export default function App() {
       document.activeElement.blur();
     }
     devRunRef.current = true;
+    setCyberCheckpoint(null);
     setBossTestOpen(false);
     setBossStart(getBossStartConfig(cfg));
     setBossRunKey((k) => k + 1);
@@ -2004,6 +2016,7 @@ export default function App() {
               goldenSilicon={state.flags.gpuOutcome === 'mounted'}
               flagerGpuAegis={state.flags.gpuOutcome === 'gifted_flager'}
               bossStart={bossStart}
+              resumeFrom={cyberCheckpoint}
               paused={
                 state.shell !== 'playing' ||
                 Boolean(activeDialogue) ||
@@ -2152,6 +2165,11 @@ export default function App() {
             <GameOverModal
               snapshot={state.snapshot}
               onRetryBoss={state.mode === 'cyberspace' ? handleRetryBoss : undefined}
+              retryLabel={
+                !cyberCheckpoint || cyberCheckpoint.stage === 'boss'
+                  ? 'Powtórz walkę z WITEK-OMEGA'
+                  : `Ponów od poziomu ${cyberCheckpoint.stage}`
+              }
               onReplayEpilogue={
                 state.snapshot.outcome === 'victory' &&
                 isGoodEndingId(state.snapshot.flags.endingId)

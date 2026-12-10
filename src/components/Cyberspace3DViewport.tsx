@@ -13,17 +13,22 @@ import {
   buildEnemyMesh3D,
   buildPlayerShip3D,
   buildWitekBossShip3D,
+  buildWitekMech3D,
   createDeckNormalTexture,
   createDeckPlateTexture,
   type EnemyVisualEntry,
 } from '../three/shmupModels';
 import { sound } from '../game/audio';
 import {
+  applyCheckpoint,
+  BOSS_TRANSFORM_TIME,
   createCyberWorld,
+  getBossCannonLine,
   getCyberSnapshot,
   stepCyberWorld,
   triggerKartofelPowerbank,
   triggerSmartBomb,
+  type CyberCheckpoint,
   type CyberWorld,
   type EnemyKind,
   type ShmupSnapshot,
@@ -43,13 +48,15 @@ interface Cyberspace3DViewportProps {
   flagerGpuAegis?: boolean;
   /** start in front of WITEK-OMEGA with this loadout (dev shortcut); null = from stage 1 */
   bossStart?: BossStartConfig | null;
+  /** „Ponów” after a defeat: restart at this stage / the boss with the loadout held there */
+  resumeFrom?: CyberCheckpoint | null;
   paused: boolean;
   touchControlsEnabled?: boolean;
   onUseKartofelPowerbank?: () => void;
   /** opens the game's pause menu (the fight shows no App-level HUD) */
   onPause?: () => void;
   onClimaxReached: () => void;
-  onDefeat: (stageReached: number, hpRemaining: number) => void;
+  onDefeat: (stageReached: number, hpRemaining: number, checkpoint: CyberCheckpoint) => void;
 }
 
 const SCALE = 1 / 34;
@@ -82,6 +89,7 @@ export function Cyberspace3DViewport({
   goldenSilicon = false,
   flagerGpuAegis = false,
   bossStart = null,
+  resumeFrom = null,
   paused,
   touchControlsEnabled = false,
   onUseKartofelPowerbank,
@@ -154,7 +162,12 @@ export function Cyberspace3DViewport({
       flagerGpuAegis,
     });
     if (bossStart) applyBossStart(world, bossStart);
+    else if (resumeFrom) applyCheckpoint(world, resumeFrom);
     worldRef.current = world;
+    if (import.meta.env.DEV) {
+      // dev-only handle for Playwright checks of the boss phases
+      (window as unknown as { __cyberWorld?: CyberWorld }).__cyberWorld = world;
+    }
     setHud(getCyberSnapshot(world));
 
     const isSoftwareGl = detectSoftwareWebGL();
@@ -371,6 +384,60 @@ export function Cyberspace3DViewport({
     const bossVis = buildWitekBossShip3D();
     bossVis.group.visible = false;
     scene.add(bossVis.group);
+    // Phase 2–3 mech form, the heavy cannon's red aim line / beam and the dash streak
+    const mechVis = buildWitekMech3D();
+    mechVis.group.visible = false;
+    scene.add(mechVis.group);
+    const stripGeo = new THREE.PlaneGeometry(1, 1);
+    stripGeo.rotateX(-Math.PI / 2);
+    stripGeo.translate(0, 0, 0.5); // starts at its origin and runs along +Z
+    const aimMat = new THREE.MeshBasicMaterial({
+      color: 0xff1f1f,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const aimLine = new THREE.Mesh(stripGeo, aimMat);
+    aimLine.visible = false;
+    aimLine.renderOrder = 3;
+    scene.add(aimLine);
+    const beamGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xff3b2f,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beamGlow = new THREE.Mesh(stripGeo, beamGlowMat);
+    beamGlow.visible = false;
+    beamGlow.renderOrder = 3;
+    scene.add(beamGlow);
+    const beamCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfff1e6,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beamCore = new THREE.Mesh(stripGeo, beamCoreMat);
+    beamCore.visible = false;
+    beamCore.renderOrder = 4;
+    scene.add(beamCore);
+    const dashStreakMat = new THREE.MeshBasicMaterial({
+      color: 0xf97316,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const dashStreak = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), dashStreakMat);
+    dashStreak.visible = false;
+    scene.add(dashStreak);
 
     // 6. Enemy 3D Visual Map (cached by enemy ID for crisp silhouettes)
     const enemyVisuals = new Map<number, EnemyVisualEntry>();
@@ -415,7 +482,7 @@ export function Cyberspace3DViewport({
     bulletMesh.count = 0;
     scene.add(bulletMesh);
 
-    const MAX_ENEMY_BULLETS = 240;
+    const MAX_ENEMY_BULLETS = 360;
     const enemyBulletMesh = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.22, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -602,6 +669,19 @@ export function Cyberspace3DViewport({
             sound.playBossWarning();
             triggerGamepadRumble(0.6, 0.8, 250);
           } else if (snd === 'stage_clear') sound.playStageClear();
+          else if (snd === 'transform') {
+            sound.playBossWarning();
+            sound.playGlitch();
+            triggerGamepadRumble(0.5, 0.7, 400);
+          } else if (snd === 'dash') {
+            sound.playFirewall();
+            triggerGamepadRumble(0.3, 0.5, 120);
+          } else if (snd === 'cannon_charge') sound.playGlitch();
+          else if (snd === 'cannon_fire') {
+            sound.playExplosion(true);
+            sound.playShock();
+            triggerGamepadRumble(0.9, 1.0, 320);
+          }
         }
 
         if (world.climaxReported && !climaxFired) {
@@ -613,7 +693,8 @@ export function Cyberspace3DViewport({
           sound.playDefeat();
           callbacksRef.current.onDefeat(
             world.stage,
-            world.boss.active ? Math.round((world.boss.hp / world.boss.maxHp) * 100) : 100
+            world.boss.active ? Math.round((world.boss.hp / world.boss.maxHp) * 100) : 100,
+            world.checkpoint
           );
         }
 
@@ -716,122 +797,213 @@ export function Cyberspace3DViewport({
         bombRing.visible = false;
       }
 
-      // --- Sync Boss Dreadnought WITEK-OMEGA (3 Phases, Dynamic Pitch/Bank & Lunge Telegraph) ---
-      if (world.boss.active && !world.boss.destroyed) {
-        const bx = toX(world.boss.x, world.width);
-        const bz = toZ(world.boss.y, world.height) + 3.45;
-        bossVis.group.visible = true;
-        bossVis.group.position.set(bx, 0.35, bz);
-
-        // Dynamic roll banking (Z) and dive pitching (X, with +0.34 base tilt toward arcade camera)
-        const targetRoll = THREE.MathUtils.clamp(-world.boss.vx * 0.0014, -0.32, 0.32);
-        const targetPitch = 0.34 + THREE.MathUtils.clamp(world.boss.vy * 0.0016, -0.22, 0.34);
-        bossVis.group.rotation.z += (targetRoll - bossVis.group.rotation.z) * 0.18;
-        bossVis.group.rotation.x += (targetPitch - bossVis.group.rotation.x) * 0.18;
-
-        // Phase-reactive reactor spin multiplier & core color
-        const spinMult = world.boss.phase === 3 ? 2.1 : world.boss.phase === 2 ? 1.45 : 1.0;
+      // --- Sync WITEK-OMEGA: battleship (phase 1) → transformation → mech (phases 2–3) ---
+      const boss = world.boss;
+      if (boss.active && !boss.destroyed) {
+        const bx = toX(boss.x, world.width);
+        const bz = toZ(boss.y, world.height);
         const phaseCoreHex =
-          world.boss.phase === 3
-            ? 0xef4444
-            : world.boss.phase === 2
-              ? 0xe879f9
-              : 0xf97316;
+          boss.phase === 3 ? 0xef4444 : boss.phase === 2 ? 0xe879f9 : 0xf97316;
+        const spinMult = boss.phase === 3 ? 2.1 : boss.phase === 2 ? 1.45 : 1.0;
+        const tf =
+          boss.form === 'transforming'
+            ? 1 - boss.transformTimer / BOSS_TRANSFORM_TIME
+            : boss.form === 'mech'
+              ? 1
+              : 0;
+        const shipScale = 1 - THREE.MathUtils.smoothstep(tf, 0, 0.6);
+        const mechScale = THREE.MathUtils.smoothstep(tf, 0.35, 1);
 
-        // Multi-axis 3D Gyroscope Omega Reactor Core
-        bossVis.coreMesh.rotation.y = world.elapsed * 2.1 * spinMult;
-        bossVis.coreMesh.rotation.x = world.elapsed * 1.3 * spinMult;
-        bossVis.coreHalo.rotation.z = -world.elapsed * 1.6 * spinMult;
-        bossVis.innerCoreRing.rotation.x = world.elapsed * 2.8 * spinMult;
-        bossVis.innerCoreRing.rotation.y = world.elapsed * 1.9 * spinMult;
-        bossVis.outerCoreRing.rotation.y = -world.elapsed * 2.2 * spinMult;
-        bossVis.outerCoreRing.rotation.z = world.elapsed * 1.4 * spinMult;
-        bossVis.radarDish.rotation.y = world.elapsed * 3.4 * spinMult;
+        // Battleship (phase 1, folding away while transforming)
+        bossVis.group.visible = shipScale > 0.01;
+        if (bossVis.group.visible) {
+          bossVis.group.position.set(bx, 0.35, bz + 3.45);
+          bossVis.group.scale.setScalar(Math.max(0.01, shipScale));
+          bossVis.group.rotation.y = boss.form === 'transforming' ? tf * Math.PI * 1.4 : 0;
+          const targetRoll = THREE.MathUtils.clamp(-boss.vx * 0.0014, -0.32, 0.32);
+          const targetPitch = 0.34 + THREE.MathUtils.clamp(boss.vy * 0.0016, -0.22, 0.34);
+          bossVis.group.rotation.z += (targetRoll - bossVis.group.rotation.z) * 0.18;
+          bossVis.group.rotation.x += (targetPitch - bossVis.group.rotation.x) * 0.18;
 
-        bossVis.coreMat.emissive.setHex(world.boss.hitFlash > 0 ? 0xffffff : phaseCoreHex);
-        bossVis.hullMat.emissive.setHex(
-          world.boss.hitFlash > 0
-            ? 0x9a3412
-            : world.boss.phase === 3
-              ? 0x450a0a
-              : world.boss.phase === 2
-                ? 0x3b0764
-                : 0x431407
-        );
+          bossVis.coreMesh.rotation.y = world.elapsed * 2.1 * spinMult;
+          bossVis.coreMesh.rotation.x = world.elapsed * 1.3 * spinMult;
+          bossVis.coreHalo.rotation.z = -world.elapsed * 1.6 * spinMult;
+          bossVis.innerCoreRing.rotation.x = world.elapsed * 2.8 * spinMult;
+          bossVis.innerCoreRing.rotation.y = world.elapsed * 1.9 * spinMult;
+          bossVis.outerCoreRing.rotation.y = -world.elapsed * 2.2 * spinMult;
+          bossVis.outerCoreRing.rotation.z = world.elapsed * 1.4 * spinMult;
+          bossVis.radarDish.rotation.y = world.elapsed * 3.4 * spinMult;
+          bossVis.coreMat.emissive.setHex(
+            boss.hitFlash > 0 || boss.form === 'transforming' ? 0xffffff : phaseCoreHex
+          );
+          bossVis.hullMat.emissive.setHex(boss.hitFlash > 0 ? 0x9a3412 : 0x431407);
 
-        // Articulated forward mandibles spread open during Mega Laser OR Phase 3 Ramming Lunge
-        const mandibleSpread =
-          world.boss.laserState === 'firing' || world.boss.lungeState === 'lunge'
-            ? 0.3 + Math.sin(world.elapsed * 35) * 0.04
-            : world.boss.laserState === 'charging' || world.boss.lungeState === 'telegraph'
-              ? 0.18
-              : Math.sin(world.elapsed * 2.2) * 0.03;
-        bossVis.leftMandible.rotation.y = mandibleSpread;
-        bossVis.rightMandible.rotation.y = -mandibleSpread;
+          const mandibleSpread = boss.form === 'transforming' ? 0.2 + tf * 0.5 : Math.sin(world.elapsed * 2.2) * 0.03;
+          bossVis.leftMandible.rotation.y = mandibleSpread;
+          bossVis.rightMandible.rotation.y = -mandibleSpread;
 
-        // Wing Cannon Turrets dynamically track the player fighter
-        bossVis.leftTurretGroup.visible = !world.boss.leftTurret.destroyed;
-        bossVis.rightTurretGroup.visible = !world.boss.rightTurret.destroyed;
-        const aimL = THREE.MathUtils.clamp(
-          Math.atan2(px - (bx - 3.76), pz - (bz + 0.82)),
-          -0.65,
-          0.65
-        );
-        const aimR = THREE.MathUtils.clamp(
-          Math.atan2(px - (bx + 3.76), pz - (bz + 0.82)),
-          -0.65,
-          0.65
-        );
-        bossVis.leftTurretGroup.rotation.y = aimL;
-        bossVis.rightTurretGroup.rotation.y = aimR;
+          bossVis.leftTurretGroup.visible = !boss.leftTurret.destroyed;
+          bossVis.rightTurretGroup.visible = !boss.rightTurret.destroyed;
+          bossVis.leftTurretGroup.rotation.y = THREE.MathUtils.clamp(
+            Math.atan2(px - (bx - 3.76), pz - (bz + 3.45 + 0.82)),
+            -0.65,
+            0.65
+          );
+          bossVis.rightTurretGroup.rotation.y = THREE.MathUtils.clamp(
+            Math.atan2(px - (bx + 3.76), pz - (bz + 3.45 + 0.82)),
+            -0.65,
+            0.65
+          );
+          bossVis.leftTurretMat.emissive.setHex(boss.leftTurret.hitFlash > 0 ? 0xffffff : phaseCoreHex);
+          bossVis.rightTurretMat.emissive.setHex(boss.rightTurret.hitFlash > 0 ? 0xffffff : phaseCoreHex);
 
-        bossVis.leftTurretMat.emissive.setHex(
-          world.boss.leftTurret.hitFlash > 0 ? 0xffffff : phaseCoreHex
-        );
-        bossVis.rightTurretMat.emissive.setHex(
-          world.boss.rightTurret.hitFlash > 0 ? 0xffffff : phaseCoreHex
-        );
-
-        const lungeBoost =
-          world.boss.lungeState === 'lunge' || world.boss.lungeState === 'telegraph' ? 1.55 : 1.0;
-        const tfScale = (0.9 + Math.sin(world.elapsed * 32) * 0.22) * lungeBoost;
-        for (const fl of bossVis.thrusterFlames) {
-          fl.scale.set(1, tfScale, 1);
-        }
-
-        // Mega Laser Charge/Fire Beam OR Phase 3 Ramming Lunge 3D Danger Corridor Telegraph
-        if (world.boss.laserState === 'charging') {
-          bossVis.laserBeam.visible = true;
-          bossVis.laserBeam.scale.set(0.24, 1, 0.24);
-          bossVis.laserMat.color.setHex(0xfde047);
-          bossVis.laserMat.opacity = 0.48 + Math.sin(world.elapsed * 38) * 0.3;
-        } else if (world.boss.laserState === 'firing') {
-          bossVis.laserBeam.visible = true;
-          bossVis.laserBeam.scale.set(1.25 + Math.sin(world.elapsed * 40) * 0.15, 1, 1.25);
-          bossVis.laserMat.color.setHex(world.boss.phase === 3 ? 0xef4444 : 0xf97316);
-          bossVis.laserMat.opacity = 0.92;
-        } else if (world.boss.lungeState === 'telegraph') {
-          bossVis.laserBeam.visible = true;
-          bossVis.laserBeam.scale.set(2.4, 0.55, 0.35);
-          bossVis.laserMat.color.setHex(0xef4444);
-          bossVis.laserMat.opacity = 0.38 + Math.sin(world.elapsed * 45) * 0.25;
-        } else {
+          const tfScale = 0.9 + Math.sin(world.elapsed * 32) * 0.22;
+          for (const fl of bossVis.thrusterFlames) {
+            fl.scale.set(1, tfScale, 1);
+          }
           bossVis.laserBeam.visible = false;
         }
 
-        bossLight.color.setHex(phaseCoreHex);
-        bossLight.position.set(bx, 2.8, bz + 1.2);
+        // Mech (phases 2–3)
+        mechVis.group.visible = mechScale > 0.01;
+        if (mechVis.group.visible) {
+          mechVis.group.position.set(bx, 0.35, bz);
+          mechVis.group.scale.setScalar(Math.max(0.01, mechScale));
+          mechVis.group.rotation.y = boss.form === 'transforming' ? (1 - tf) * -Math.PI * 1.2 : 0;
+          const dashing = boss.dashState === 'dash';
+          const windup = boss.dashState === 'windup';
+          const targetRoll = THREE.MathUtils.clamp(-boss.vx * 0.0005, -0.5, 0.5);
+          mechVis.group.rotation.z += (targetRoll - mechVis.group.rotation.z) * 0.25;
+          mechVis.group.rotation.x = windup ? -0.12 : 0;
+
+          mechVis.coreMesh.rotation.y = world.elapsed * 2.4 * spinMult;
+          mechVis.coreMesh.rotation.x = world.elapsed * 1.5 * spinMult;
+          mechVis.coreHalo.rotation.z = -world.elapsed * 1.8 * spinMult;
+          mechVis.coreMat.emissive.setHex(boss.hitFlash > 0 ? 0xffffff : phaseCoreHex);
+          const windupFlash = windup && Math.sin(world.elapsed * 60) > 0;
+          mechVis.hullMat.emissive.setHex(
+            boss.hitFlash > 0 || windupFlash ? 0xb45309 : boss.phase === 3 ? 0x5b0b0b : 0x4a1d3d
+          );
+          mechVis.eyeMat.color.setHex(boss.phase === 3 ? 0xff4d4d : 0xfef08a);
+
+          // Arms swing back for the dash, claws reach forward otherwise
+          const armSwing = dashing ? 0.55 : windup ? 0.35 : Math.sin(world.elapsed * 2.6) * 0.08;
+          mechVis.leftArm.rotation.y = armSwing;
+          mechVis.rightArm.rotation.y = -armSwing;
+          const stride = Math.sin(world.elapsed * 5) * 0.12;
+          mechVis.leftLeg.rotation.x = stride;
+          mechVis.rightLeg.rotation.x = -stride;
+
+          const flameBoost = dashing ? 2.4 : windup ? 1.5 : 1;
+          const flameScale = (0.9 + Math.sin(world.elapsed * 34) * 0.2) * flameBoost;
+          for (const fl of mechVis.thrusterFlames) {
+            fl.scale.set(1, flameScale, 1);
+          }
+
+          // Heavy cannon aims along the red line
+          const cannonLine = getBossCannonLine(world);
+          const aimYaw = cannonLine ? Math.atan2(cannonLine.dx, cannonLine.dy) : Math.sin(world.elapsed * 0.8) * 0.15;
+          mechVis.cannonPivot.rotation.y += (aimYaw - mechVis.cannonPivot.rotation.y) * 0.3;
+          mechVis.cannonGlowMat.opacity = !cannonLine
+            ? 0.15
+            : cannonLine.state === 'tracking'
+              ? 0.25 + cannonLine.progress * 0.5
+              : cannonLine.state === 'locked'
+                ? Math.sin(world.elapsed * 50) > 0
+                  ? 1
+                  : 0.55
+                : 1;
+        }
+
+        // Red aim line (tracking → locked) and the one-shot beam
+        const line = mechVis.group.visible ? getBossCannonLine(world) : null;
+        if (line) {
+          const ox = toX(line.x0, world.width);
+          const oz = toZ(line.y0, world.height);
+          const yaw = Math.atan2(line.dx, line.dy);
+          const len = line.length * SCALE;
+          if (line.state === 'firing') {
+            aimLine.visible = false;
+            beamGlow.visible = true;
+            beamCore.visible = true;
+            const fade = 1 - line.progress * 0.6;
+            const w = line.halfWidth * 2 * SCALE;
+            beamGlow.position.set(ox, 0.62, oz);
+            beamGlow.rotation.y = yaw;
+            beamGlow.scale.set(w * (1.7 + Math.sin(world.elapsed * 70) * 0.15), 1, len);
+            beamGlowMat.opacity = 0.75 * fade;
+            beamCore.position.set(ox, 0.66, oz);
+            beamCore.rotation.y = yaw;
+            beamCore.scale.set(w * 0.55, 1, len);
+            beamCoreMat.opacity = fade;
+          } else {
+            beamGlow.visible = false;
+            beamCore.visible = false;
+            aimLine.visible = true;
+            aimLine.position.set(ox, 0.6, oz);
+            aimLine.rotation.y = yaw;
+            const locked = line.state === 'locked';
+            aimLine.scale.set(
+              locked ? 0.3 : 0.12 + line.progress * 0.1 + Math.sin(world.elapsed * 22) * 0.03,
+              1,
+              len
+            );
+            aimMat.opacity = locked
+              ? Math.sin(world.elapsed * 60) > 0
+                ? 1
+                : 0.35
+              : 0.6 + line.progress * 0.3 + Math.sin(world.elapsed * 18) * 0.1;
+          }
+        } else {
+          aimLine.visible = false;
+          beamGlow.visible = false;
+          beamCore.visible = false;
+        }
+
+        // Dash streak between the start of the dash and the mech
+        if (mechVis.group.visible && boss.dashState === 'dash') {
+          const fromX = toX(boss.dashFromX, world.width);
+          const span = Math.abs(bx - fromX);
+          dashStreak.visible = span > 0.2;
+          dashStreak.position.set((bx + fromX) / 2, 0.5, bz + 0.4);
+          dashStreak.scale.set(span, 1, 2.6);
+          dashStreakMat.opacity = 0.42;
+        } else if (dashStreak.visible) {
+          dashStreakMat.opacity *= 0.82;
+          if (dashStreakMat.opacity < 0.03) dashStreak.visible = false;
+        }
+
+        bossLight.color.setHex(line?.state === 'locked' || line?.state === 'firing' ? 0xef4444 : phaseCoreHex);
+        bossLight.position.set(bx, 2.8, bz + (boss.form === 'ship' ? 4.65 : 1.2));
         bossLight.intensity =
-          world.boss.laserState === 'firing' || world.boss.lungeState === 'lunge' ? 8.5 : 5.5;
+          line?.state === 'firing'
+            ? 9.5
+            : line?.state === 'locked'
+              ? 7
+              : boss.form === 'transforming'
+                ? 5 + Math.sin(world.elapsed * 40) * 3
+                : 5.5;
       } else if (world.boss.destroyed && world.frozenClimax) {
         // Boss sinking & breaking apart during climax
-        bossVis.group.visible = world.climaxTimer < 1.9;
-        bossVis.group.position.y = 0.35 - world.climaxTimer * 1.4;
-        bossVis.group.rotation.z += 0.012;
+        const dying = world.boss.form === 'ship' ? bossVis.group : mechVis.group;
+        bossVis.group.visible = false;
+        mechVis.group.visible = false;
+        dying.visible = world.climaxTimer < 1.9;
+        dying.position.y = 0.35 - world.climaxTimer * 1.4;
+        dying.rotation.z += 0.012;
         bossVis.laserBeam.visible = false;
+        aimLine.visible = false;
+        beamGlow.visible = false;
+        beamCore.visible = false;
+        dashStreak.visible = false;
         bossLight.intensity = Math.max(0, 6.5 - world.climaxTimer * 3.5);
       } else {
         bossVis.group.visible = false;
+        mechVis.group.visible = false;
+        aimLine.visible = false;
+        beamGlow.visible = false;
+        beamCore.visible = false;
+        dashStreak.visible = false;
         bossLight.intensity = 0;
       }
 

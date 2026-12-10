@@ -1,4 +1,11 @@
-import { createCyberWorld, spawnWitekBoss, type CyberWorld, type WeaponKind } from './cyberspaceEngine';
+import {
+  createCyberWorld,
+  recordCheckpoint,
+  setBossMechPhase,
+  spawnWitekBoss,
+  type CyberWorld,
+  type WeaponKind,
+} from './cyberspaceEngine';
 import { ABSOLUTE_STAT_CAP, CORE_STATS_ORDER, KARTOFEL_CHARGED_ITEM } from './rules';
 import type { CoreStatKey, GameState } from './types';
 
@@ -83,14 +90,11 @@ export function applyBossStart(world: CyberWorld, start: BossStartConfig): void 
   world.player.weaponLevel = start.weaponLevel;
   world.player.hasMissiles = start.missiles;
   if (start.phase === 2) {
-    world.boss.hp = Math.round(world.boss.maxHp * 0.55);
-    world.boss.phase = 2;
-    world.boss.attackName = 'PODWÓJNA HELISA';
+    setBossMechPhase(world, 2, 0.6);
   } else if (start.phase === 3) {
-    world.boss.hp = Math.round(world.boss.maxHp * 0.25);
-    world.boss.phase = 3;
-    world.boss.attackName = 'SUPERNOWA OMEGA';
+    setBossMechPhase(world, 3, 0.25);
   }
+  recordCheckpoint(world, 'boss');
 }
 
 /** What the loadout gives in the fight, computed by the real engine (shown in the modal). */

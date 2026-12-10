@@ -64,7 +64,10 @@ test('applyBossStart puts the boss in place at the requested phase with the chos
   assert.equal(world.boss.active, true);
   assert.equal(world.boss.entering, false);
   assert.equal(world.boss.phase, 3);
+  assert.equal(world.boss.form, 'mech', 'phase 3 starts as the mech, without the transform');
   assert.equal(world.boss.hp, Math.round(world.boss.maxHp * 0.25));
+  assert.equal(world.checkpoint.stage, 'boss');
+  assert.equal(world.checkpoint.weapon, 'laser');
   assert.equal(world.player.weapon, 'laser');
   assert.equal(world.player.weaponLevel, 2);
   assert.equal(world.player.hasMissiles, false);
@@ -79,8 +82,9 @@ test('loadout preview follows the engine: shields, bombs, Złoty Krzem, Flager a
   assert.equal(full.flagerAegis, 1);
   assert.equal(previewBossLoadout({ ...cfg, gpu: 'mounted' }).goldenSilicon, true);
   const fromStage1 = previewBossLoadout({ ...cfg, start: 'stage1', stats: { ...cfg.stats, skrypty: 6 } });
-  assert.equal(fromStage1.weaponLevel, 2);
-  assert.equal(fromStage1.missiles, true);
+  // From stage 1 everyone starts with the single forward shot, whatever the skrypty
+  assert.equal(fromStage1.weaponLevel, 1);
+  assert.equal(fromStage1.missiles, false);
 });
 
 test('?boss=1&phase=2 URL shortcut still works', () => {

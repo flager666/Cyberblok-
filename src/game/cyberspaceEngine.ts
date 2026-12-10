@@ -1,4 +1,4 @@
-// Raiden (PC Engine) inspired 3-Stage Vertical Top-Down Shooter + Cosmic Battleship Boss WITEK-OMEGA
+// Raiden (PC Engine) inspired 3-Stage Vertical Top-Down Shooter + WITEK-OMEGA (ship → mech) boss.
 // Pure, deterministic simulation module decoupled from Three.js/React for fast unit testing.
 
 export type StageNumber = 1 | 2 | 3;
@@ -14,7 +14,11 @@ export type ShmupSoundEvent =
   | 'bomb'
   | 'hit'
   | 'warning'
-  | 'stage_clear';
+  | 'stage_clear'
+  | 'transform'
+  | 'dash'
+  | 'cannon_charge'
+  | 'cannon_fire';
 
 export interface ShmupEnemy {
   id: number;
@@ -32,6 +36,8 @@ export interface ShmupEnemy {
   scoreValue: number;
   hitFlash: number;
   dropKind?: PowerUpKind;
+  /** set for enemies that enter from a side and cross the screen diagonally */
+  sweepVx?: number;
 }
 
 export interface ShmupBullet {
@@ -69,7 +75,11 @@ export interface BossTurret {
   hitFlash: number;
 }
 
-export type BossLungeState = 'none' | 'telegraph' | 'lunge' | 'recover';
+/** WITEK-OMEGA is a battleship in phase 1 and a mech from phase 2 on. */
+export type BossForm = 'ship' | 'transforming' | 'mech';
+export type BossDashState = 'none' | 'windup' | 'dash';
+/** Back-mounted heavy cannon: the red aim line tracks, then locks, then the one-shot beam fires. */
+export type BossCannonState = 'idle' | 'tracking' | 'locked' | 'firing';
 
 export interface WitekBossShip {
   active: boolean;
@@ -92,12 +102,21 @@ export interface WitekBossShip {
   subBurstCount: number;
   spiralAngle: number;
   feintTimer: number;
-  dashVx: number;
-  lungeState: BossLungeState;
-  lungeTimer: number;
-  lungeTargetX: number;
-  laserState: 'idle' | 'charging' | 'firing';
-  laserTimer: number;
+  form: BossForm;
+  transformTimer: number;
+  dashState: BossDashState;
+  dashTimer: number;
+  dashCooldown: number;
+  dashFromX: number;
+  dashToX: number;
+  /** dashes still to do in the current chain (phase 3 chains 2–3) */
+  dashChainLeft: number;
+  dashCount: number;
+  cannonState: BossCannonState;
+  cannonTimer: number;
+  cannonCooldown: number;
+  cannonAimX: number;
+  cannonAimY: number;
   leftTurret: BossTurret;
   rightTurret: BossTurret;
   explosionTimer: number;
@@ -115,11 +134,20 @@ export interface PooledParticle {
   color: string;
 }
 
+export type WavePattern =
+  | 'left'
+  | 'right'
+  | 'center'
+  | 'spread'
+  | 'v_formation'
+  | 'sweep_left'
+  | 'sweep_right';
+
 export interface StageWaveEvent {
   time: number;
   kind: EnemyKind;
   count: number;
-  xPattern: 'left' | 'right' | 'center' | 'spread' | 'v_formation';
+  xPattern: WavePattern;
   dropKind?: PowerUpKind;
 }
 
@@ -132,6 +160,15 @@ export interface ShmupInput {
   moveY?: number;
   fireHeld: boolean;
   bombPressed: boolean;
+}
+
+/** Where „Ponów” restarts after a defeat: the stage (or the boss) and the loadout held on entry. */
+export interface CyberCheckpoint {
+  stage: StageNumber | 'boss';
+  weapon: WeaponKind;
+  weaponLevel: number;
+  hasMissiles: boolean;
+  bombs: number;
 }
 
 export interface ShmupSnapshot {
@@ -152,8 +189,9 @@ export interface ShmupSnapshot {
   bossHp: number;
   bossMaxHp: number;
   bossPhase: 1 | 2 | 3;
+  bossForm: BossForm;
   bossAttackName: string;
-  bossLungeState: BossLungeState;
+  bossCannonState: BossCannonState;
   bossLeftAlive: boolean;
   bossRightAlive: boolean;
   goldenSilicon: boolean;
@@ -215,6 +253,7 @@ export interface CyberWorld {
   bannerTimer: number;
   warningTimer: number;
   pendingSounds: ShmupSoundEvent[];
+  checkpoint: CyberCheckpoint;
 }
 
 export const STAGE_NAMES: Record<StageNumber, string> = {
@@ -223,50 +262,224 @@ export const STAGE_NAMES: Record<StageNumber, string> = {
   3: 'POZIOM 3 · GŁĘBOKA PRÓŻNIA RDZENIA',
 };
 
-const STAGE_DURATIONS: Record<StageNumber, number> = {
-  1: 24,
-  2: 26,
-  3: 22, // Followed immediately by Boss Dreadnought WITEK-OMEGA!
+export const STAGE_DURATIONS: Record<StageNumber, number> = {
+  1: 120,
+  2: 120,
+  3: 120, // Followed immediately by WITEK-OMEGA
 };
 
-const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
-  1: [
-    { time: 1.5, kind: 'scout', count: 4, xPattern: 'left' },
-    { time: 4.0, kind: 'scout', count: 4, xPattern: 'right' },
-    { time: 6.5, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
-    { time: 8.2, kind: 'turret', count: 2, xPattern: 'spread' },
-    { time: 10.5, kind: 'scout', count: 5, xPattern: 'v_formation' },
-    { time: 13.5, kind: 'heavy', count: 1, xPattern: 'center' },
-    { time: 16.0, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'missile' },
-    { time: 17.5, kind: 'turret', count: 2, xPattern: 'spread' },
-    { time: 19.5, kind: 'scout', count: 5, xPattern: 'v_formation' },
-    { time: 21.5, kind: 'heavy', count: 2, xPattern: 'spread' },
-  ],
-  2: [
-    { time: 1.4, kind: 'interceptor', count: 4, xPattern: 'left' },
-    { time: 3.8, kind: 'interceptor', count: 4, xPattern: 'right' },
-    { time: 6.0, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
-    { time: 7.5, kind: 'cruiser', count: 1, xPattern: 'center' },
-    { time: 10.5, kind: 'turret', count: 3, xPattern: 'spread' },
-    { time: 13.2, kind: 'interceptor', count: 5, xPattern: 'v_formation' },
-    { time: 15.8, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'bomb' },
-    { time: 17.8, kind: 'heavy', count: 2, xPattern: 'spread' },
-    { time: 20.5, kind: 'cruiser', count: 1, xPattern: 'left' },
-    { time: 22.8, kind: 'cruiser', count: 1, xPattern: 'right' },
-  ],
-  3: [
-    { time: 1.4, kind: 'interceptor', count: 5, xPattern: 'v_formation' },
-    { time: 4.2, kind: 'heavy', count: 2, xPattern: 'spread' },
-    { time: 6.8, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
-    { time: 9.0, kind: 'cruiser', count: 2, xPattern: 'spread' },
-    { time: 12.5, kind: 'interceptor', count: 5, xPattern: 'left' },
-    { time: 14.8, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'shield' },
-    { time: 16.5, kind: 'cruiser', count: 1, xPattern: 'center' },
-    { time: 19.0, kind: 'heavy', count: 2, xPattern: 'spread' },
-  ],
+/**
+ * Per-stage difficulty: enemy HP multiplier, fire-cooldown multiplier (lower = fires more often)
+ * and enemy bullet speed multiplier. Stage 1 is already sharper than the old tutorial pace.
+ */
+export const STAGE_DIFFICULTY: Record<StageNumber, { hp: number; fire: number; speed: number }> = {
+  1: { hp: 1.0, fire: 0.8, speed: 1.0 },
+  2: { hp: 1.25, fire: 0.68, speed: 1.1 },
+  3: { hp: 1.5, fire: 0.58, speed: 1.2 },
+};
+
+type WaveDef = Omit<StageWaveEvent, 'time'>;
+
+/** One wave every `every` seconds starting at `start`. */
+function waveSeq(start: number, every: number, defs: WaveDef[]): StageWaveEvent[] {
+  return defs.map((d, i) => ({ ...d, time: Math.round((start + i * every) * 10) / 10 }));
+}
+
+function w(kind: EnemyKind, count: number, xPattern: WavePattern, dropKind?: PowerUpKind): WaveDef {
+  return dropKind ? { kind, count, xPattern, dropKind } : { kind, count, xPattern };
+}
+
+function sortedWaves(...groups: StageWaveEvent[][]): StageWaveEvent[] {
+  return groups.flat().sort((a, b) => a.time - b.time);
+}
+
+// Weapon capsules are scarce on purpose (slow progression): 1 in stage 1, 1 + missiles in stage 2,
+// 2 in stage 3 — catching all of them reaches level 4 with missiles only late in stage 3.
+export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
+  1: sortedWaves(
+    waveSeq(2, 3.6, [
+      w('scout', 4, 'left'),
+      w('scout', 4, 'right'),
+      w('scout', 4, 'sweep_left'),
+      w('turret', 2, 'spread'),
+      w('scout', 5, 'v_formation'),
+      w('scout', 4, 'sweep_right'),
+      w('heavy', 1, 'center'),
+      w('scout', 5, 'left'),
+      w('scout', 5, 'right'),
+      w('turret', 3, 'spread'),
+    ]),
+    [{ time: 40, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' }],
+    waveSeq(44, 3.6, [
+      w('scout', 5, 'v_formation'),
+      w('heavy', 2, 'spread'),
+      w('scout', 5, 'sweep_left'),
+      w('turret', 3, 'spread'),
+      w('scout', 5, 'sweep_right'),
+      w('interceptor', 3, 'left'),
+      w('scout', 7, 'v_formation'),
+      w('heavy', 1, 'center'),
+      w('turret', 2, 'spread'),
+      w('scout', 5, 'left'),
+    ]),
+    [{ time: 82, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'shield' }],
+    waveSeq(86, 3.4, [
+      w('scout', 5, 'sweep_left'),
+      w('scout', 5, 'sweep_right'),
+      w('heavy', 2, 'spread'),
+      w('turret', 3, 'spread'),
+      w('interceptor', 5, 'v_formation'),
+      w('scout', 7, 'v_formation'),
+      w('heavy', 3, 'spread'),
+      w('cruiser', 1, 'center'),
+      w('scout', 5, 'left'),
+      w('scout', 5, 'right'),
+    ])
+  ),
+  2: sortedWaves(
+    waveSeq(2, 3.4, [
+      w('interceptor', 4, 'left'),
+      w('interceptor', 4, 'right'),
+      w('interceptor', 5, 'sweep_left'),
+      w('turret', 3, 'spread'),
+      w('heavy', 2, 'spread'),
+      w('interceptor', 5, 'v_formation'),
+      w('scout', 6, 'sweep_right'),
+      w('cruiser', 1, 'center'),
+      w('interceptor', 5, 'left'),
+      w('turret', 3, 'spread'),
+    ]),
+    [{ time: 38, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' }],
+    waveSeq(41, 3.4, [
+      w('interceptor', 5, 'sweep_right'),
+      w('heavy', 2, 'spread'),
+      w('interceptor', 7, 'v_formation'),
+      w('cruiser', 1, 'left'),
+      w('scout', 6, 'sweep_left'),
+      w('turret', 4, 'spread'),
+      w('interceptor', 5, 'right'),
+      w('heavy', 3, 'spread'),
+    ]),
+    [{ time: 70, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'missile' }],
+    waveSeq(73, 3.2, [
+      w('interceptor', 5, 'sweep_left'),
+      w('interceptor', 5, 'sweep_right'),
+      w('cruiser', 2, 'spread'),
+      w('turret', 4, 'spread'),
+      w('interceptor', 7, 'v_formation'),
+      w('heavy', 3, 'spread'),
+      w('scout', 7, 'v_formation'),
+      w('cruiser', 1, 'center'),
+      w('interceptor', 5, 'left'),
+      w('interceptor', 5, 'right'),
+      w('heavy', 2, 'spread'),
+      w('cruiser', 1, 'right'),
+      w('interceptor', 7, 'v_formation'),
+    ]),
+    [{ time: 100, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'bomb' }]
+  ),
+  3: sortedWaves(
+    waveSeq(2, 3.2, [
+      w('interceptor', 5, 'v_formation'),
+      w('heavy', 2, 'spread'),
+      w('interceptor', 6, 'sweep_left'),
+      w('cruiser', 1, 'center'),
+      w('interceptor', 6, 'sweep_right'),
+      w('turret', 4, 'spread'),
+      w('heavy', 3, 'spread'),
+      w('interceptor', 5, 'left'),
+      w('interceptor', 5, 'right'),
+      w('cruiser', 2, 'spread'),
+    ]),
+    [
+      { time: 30, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
+      { time: 60, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'shield' },
+      { time: 88, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'weapon' },
+      { time: 104, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'bomb' },
+    ],
+    waveSeq(36, 3.0, [
+      w('interceptor', 7, 'v_formation'),
+      w('scout', 7, 'sweep_left'),
+      w('scout', 7, 'sweep_right'),
+      w('heavy', 3, 'spread'),
+      w('cruiser', 1, 'left'),
+      w('cruiser', 1, 'right'),
+      w('turret', 4, 'spread'),
+      w('interceptor', 6, 'sweep_left'),
+      w('interceptor', 6, 'sweep_right'),
+      w('heavy', 3, 'spread'),
+      w('interceptor', 7, 'v_formation'),
+      w('cruiser', 1, 'center'),
+      w('turret', 4, 'spread'),
+      w('interceptor', 5, 'left'),
+      w('interceptor', 5, 'right'),
+      w('heavy', 3, 'spread'),
+      w('cruiser', 2, 'spread'),
+      w('interceptor', 7, 'v_formation'),
+      w('scout', 7, 'v_formation'),
+      w('interceptor', 6, 'sweep_left'),
+      w('interceptor', 6, 'sweep_right'),
+      w('cruiser', 2, 'spread'),
+      w('heavy', 3, 'spread'),
+      w('interceptor', 7, 'v_formation'),
+      w('turret', 4, 'spread'),
+    ])
+  ),
 };
 
 const POOL_SIZE = 180;
+const PLAYER_HITBOX = 9;
+
+// --- WITEK-OMEGA tuning ---
+export const BOSS_MAX_HP = 22000;
+const BOSS_TURRET_HP = 2600;
+/** Phase 2 (mech) starts at 2/3 HP, phase 3 (mech fury) at 1/3. */
+export const BOSS_PHASE2_FRACTION = 2 / 3;
+export const BOSS_PHASE3_FRACTION = 1 / 3;
+export const BOSS_TRANSFORM_TIME = 2.2;
+/** Mech dash lanes: the two sides of the arena it crosses between. */
+export const MECH_DASH_MARGIN = 110;
+/** The mech hovers a little lower than the battleship so it clears the boss bar on screen. */
+const MECH_HOVER_OFFSET = 40;
+const MECH_CANNON_OFFSET_X = 30;
+const MECH_CANNON_OFFSET_Y = 26;
+/** Half-width of the heavy cannon beam (player hitbox is added on top). */
+export const CANNON_BEAM_HALF_WIDTH = 22;
+const CANNON_BEAM_LENGTH = 1400;
+
+interface MechTuning {
+  dashCooldown: number;
+  dashWindup: number;
+  dashTime: number;
+  ringCount: number;
+  cannonCooldown: number;
+  cannonTrack: number;
+  cannonLock: number;
+  cannonFire: number;
+}
+
+export const MECH_TUNING: Record<2 | 3, MechTuning> = {
+  2: {
+    dashCooldown: 3.5,
+    dashWindup: 0.35,
+    dashTime: 0.3,
+    ringCount: 16,
+    cannonCooldown: 6.0,
+    cannonTrack: 1.6,
+    cannonLock: 0.5,
+    cannonFire: 0.25,
+  },
+  3: {
+    dashCooldown: 2.6,
+    dashWindup: 0.22,
+    dashTime: 0.24,
+    ringCount: 24,
+    cannonCooldown: 4.2,
+    cannonTrack: 1.1,
+    cannonLock: 0.35,
+    cannonFire: 0.25,
+  },
+};
 
 function createBossShip(width: number): WitekBossShip {
   return {
@@ -278,42 +491,50 @@ function createBossShip(width: number): WitekBossShip {
     targetY: 165,
     vx: 105,
     vy: 0,
-    hp: 900,
-    maxHp: 900,
+    hp: BOSS_MAX_HP,
+    maxHp: BOSS_MAX_HP,
     phase: 1,
     phaseTime: 0,
     patternIndex: 0,
     attackName: 'ZAPORA KLESZCZOWA',
     hitFlash: 0,
-    attackTimer: 1.2,
+    attackTimer: 1.1,
     subBurstTimer: 0,
     subBurstCount: 0,
     spiralAngle: 0,
     feintTimer: 2.0,
-    dashVx: 0,
-    lungeState: 'none',
-    lungeTimer: 3.4,
-    lungeTargetX: width / 2,
-    laserState: 'idle',
-    laserTimer: 0,
+    form: 'ship',
+    transformTimer: 0,
+    dashState: 'none',
+    dashTimer: 0,
+    dashCooldown: 1.5,
+    dashFromX: width / 2,
+    dashToX: width / 2,
+    dashChainLeft: 0,
+    dashCount: 0,
+    cannonState: 'idle',
+    cannonTimer: 0,
+    cannonCooldown: 3.0,
+    cannonAimX: width / 2,
+    cannonAimY: 600,
     leftTurret: {
       side: 'left',
       offsetX: -128,
       offsetY: 28,
-      hp: 210,
-      maxHp: 210,
+      hp: BOSS_TURRET_HP,
+      maxHp: BOSS_TURRET_HP,
       destroyed: false,
-      fireCooldown: 1.25,
+      fireCooldown: 1.1,
       hitFlash: 0,
     },
     rightTurret: {
       side: 'right',
       offsetX: 128,
       offsetY: 28,
-      hp: 210,
-      maxHp: 210,
+      hp: BOSS_TURRET_HP,
+      maxHp: BOSS_TURRET_HP,
       destroyed: false,
-      fireCooldown: 1.55,
+      fireCooldown: 1.4,
       hitFlash: 0,
     },
     explosionTimer: 0,
@@ -346,7 +567,6 @@ export function createCyberWorld(
 
   const maxShield =
     2 + (boughtFirewall ? 1 : 0) + (serverCooled ? 1 : 0) + (biologicalReset ? 1 : 0);
-  const startWeaponLevel = skrypty >= 6 ? 2 : 1;
   const startBombs = 3 + (boughtFirewall ? 1 : 0);
   const goldenSilicon = Boolean(options?.goldenSilicon);
   const flagerAegisCharges = options?.flagerGpuAegis ? 1 : 0;
@@ -375,8 +595,9 @@ export function createCyberWorld(
       invulnTimer: 2.0,
       hitFlash: 0,
       weapon: 'vulcan',
-      weaponLevel: startWeaponLevel,
-      hasMissiles: skrypty >= 5,
+      // Everyone starts with a single forward shot; upgrades come only from capsules.
+      weaponLevel: 1,
+      hasMissiles: false,
       fireCooldown: 0,
       missileCooldown: 0,
       bombs: startBombs,
@@ -404,7 +625,43 @@ export function createCyberWorld(
     bannerTimer: 4.2,
     warningTimer: 0,
     pendingSounds: [],
+    checkpoint: {
+      stage: 1,
+      weapon: 'vulcan',
+      weaponLevel: 1,
+      hasMissiles: false,
+      bombs: startBombs,
+    },
   };
+}
+
+/** Stores the current loadout as the „Ponów” checkpoint for the given stage (or the boss). */
+export function recordCheckpoint(world: CyberWorld, stage: StageNumber | 'boss') {
+  const pl = world.player;
+  world.checkpoint = {
+    stage,
+    weapon: pl.weapon,
+    weaponLevel: pl.weaponLevel,
+    hasMissiles: pl.hasMissiles,
+    bombs: pl.bombs,
+  };
+}
+
+/** Restarts a fresh world at a checkpoint (stage 2/3 or the boss) with that loadout. */
+export function applyCheckpoint(world: CyberWorld, cp: CyberCheckpoint) {
+  const pl = world.player;
+  pl.weapon = cp.weapon;
+  pl.weaponLevel = Math.max(1, Math.min(4, Math.round(cp.weaponLevel)));
+  pl.hasMissiles = cp.hasMissiles;
+  pl.bombs = Math.max(0, Math.min(6, Math.round(cp.bombs)));
+  if (cp.stage === 'boss') {
+    advanceToStage(world, 3);
+    spawnWitekBoss(world);
+  } else if (cp.stage !== 1) {
+    advanceToStage(world, cp.stage);
+  } else {
+    recordCheckpoint(world, 1);
+  }
 }
 
 export function spawnParticles(
@@ -446,6 +703,7 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
   world.player.shield = Math.min(world.player.maxShield, world.player.shield + 1);
   world.statusBanner = `${STAGE_NAMES[stage]}`;
   world.bannerTimer = 4.2;
+  recordCheckpoint(world, stage);
 }
 
 export function spawnWitekBoss(world: CyberWorld) {
@@ -457,23 +715,32 @@ export function spawnWitekBoss(world: CyberWorld) {
   world.statusBanner = 'UWAGA! OKRĘT FLAGOWY WITEK-OMEGA WCHODZI NA ORBITĘ BOJOWĄ!';
   world.bannerTimer = 4.6;
   world.pendingSounds.push('warning');
+  recordCheckpoint(world, 'boss');
+}
+
+function enemyStatsFor(kind: EnemyKind) {
+  const statsByKind: Record<EnemyKind, { hp: number; radius: number; vy: number; score: number }> = {
+    scout: { hp: 22, radius: 18, vy: 170, score: 150 },
+    interceptor: { hp: 34, radius: 19, vy: 220, score: 250 },
+    turret: { hp: 60, radius: 22, vy: 95, score: 350 },
+    heavy: { hp: 130, radius: 30, vy: 82, score: 750 },
+    carrier: { hp: 44, radius: 24, vy: 112, score: 500 },
+    cruiser: { hp: 230, radius: 36, vy: 64, score: 1200 },
+  };
+  return statsByKind[kind];
 }
 
 function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
   const w = world.width;
-  const statsByKind: Record<EnemyKind, { hp: number; radius: number; vy: number; score: number }> = {
-    scout: { hp: 18, radius: 18, vy: 165, score: 150 },
-    interceptor: { hp: 28, radius: 19, vy: 215, score: 250 },
-    turret: { hp: 46, radius: 22, vy: 95, score: 350 },
-    heavy: { hp: 95, radius: 30, vy: 82, score: 750 },
-    carrier: { hp: 36, radius: 24, vy: 112, score: 500 },
-    cruiser: { hp: 155, radius: 36, vy: 64, score: 1200 },
-  };
-  const cfg = statsByKind[ev.kind];
+  const cfg = enemyStatsFor(ev.kind);
+  const diff = STAGE_DIFFICULTY[world.stage];
+  const hp = Math.round(cfg.hp * diff.hp);
 
   for (let i = 0; i < ev.count; i++) {
     let x = w / 2;
     let y = -45 - i * 48;
+    let vy = cfg.vy;
+    let sweepVx: number | undefined;
     if (ev.xPattern === 'left') {
       x = 120 + (i % 3) * 65;
     } else if (ev.xPattern === 'right') {
@@ -487,6 +754,13 @@ function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
       const offset = i - mid;
       x = w / 2 + offset * 76;
       y = -50 - Math.abs(offset) * 44;
+    } else if (ev.xPattern === 'sweep_left' || ev.xPattern === 'sweep_right') {
+      // A stream entering from one side and crossing the screen diagonally.
+      const fromLeft = ev.xPattern === 'sweep_left';
+      x = fromLeft ? -40 - i * 58 : w + 40 + i * 58;
+      y = 70 + i * 12;
+      sweepVx = (fromLeft ? 1 : -1) * 195;
+      vy = 72;
     } else {
       x = w / 2 + (i - (ev.count - 1) / 2) * 84;
     }
@@ -494,19 +768,20 @@ function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
     world.enemies.push({
       id: world.nextId++,
       kind: ev.kind,
-      x: Math.max(55, Math.min(w - 55, x)),
+      x: sweepVx === undefined ? Math.max(55, Math.min(w - 55, x)) : x,
       y,
-      vx: 0,
-      vy: cfg.vy,
+      vx: sweepVx ?? 0,
+      vy,
       radius: cfg.radius,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
+      hp,
+      maxHp: hp,
       age: 0,
-      fireCooldown: 0.75 + i * 0.22,
+      fireCooldown: (0.75 + i * 0.22) * diff.fire,
       patternPhase: i * 1.1,
       scoreValue: cfg.score,
       hitFlash: 0,
       dropKind: ev.kind === 'carrier' ? ev.dropKind ?? 'weapon' : undefined,
+      sweepVx,
     });
   }
 }
@@ -604,7 +879,7 @@ function pickNearestTarget(world: CyberWorld, px: number, py: number): { x: numb
   let best: { x: number; y: number } | null = null;
   let bestDist = Infinity;
   for (const e of world.enemies) {
-    if (e.y < 0 || e.y > world.height) continue;
+    if (e.y < 0 || e.y > world.height || e.x < 0 || e.x > world.width) continue;
     const d = Math.hypot(e.x - px, e.y - py);
     if (d < bestDist) {
       bestDist = d;
@@ -641,26 +916,31 @@ export function triggerSmartBomb(world: CyberWorld): boolean {
   // Heavy AoE damage to all active enemies
   for (let i = world.enemies.length - 1; i >= 0; i--) {
     const e = world.enemies[i];
-    e.hp -= 140;
+    e.hp -= 160;
     e.hitFlash = 0.2;
     if (e.hp <= 0) {
       destroyEnemy(world, i);
     }
   }
 
-  // Heavy damage to WITEK-OMEGA Boss and its turrets
-  if (world.boss.active && !world.boss.destroyed && !world.boss.entering) {
-    if (!world.boss.leftTurret.destroyed) {
-      world.boss.leftTurret.hp -= 70;
-      world.boss.leftTurret.hitFlash = 0.2;
-      checkTurretDestroyed(world, world.boss.leftTurret);
+  // Heavy damage to WITEK-OMEGA, its turrets — and it cancels a charging heavy cannon
+  const b = world.boss;
+  if (b.active && !b.destroyed && !b.entering) {
+    if (!b.leftTurret.destroyed) {
+      b.leftTurret.hp -= b.leftTurret.maxHp * 0.3;
+      b.leftTurret.hitFlash = 0.2;
+      checkTurretDestroyed(world, b.leftTurret);
     }
-    if (!world.boss.rightTurret.destroyed) {
-      world.boss.rightTurret.hp -= 70;
-      world.boss.rightTurret.hitFlash = 0.2;
-      checkTurretDestroyed(world, world.boss.rightTurret);
+    if (!b.rightTurret.destroyed) {
+      b.rightTurret.hp -= b.rightTurret.maxHp * 0.3;
+      b.rightTurret.hitFlash = 0.2;
+      checkTurretDestroyed(world, b.rightTurret);
     }
-    damageBossCore(world, 95);
+    if (b.cannonState === 'tracking' || b.cannonState === 'locked') {
+      b.cannonState = 'idle';
+      b.cannonCooldown = 2.0;
+    }
+    damageBossCore(world, b.maxHp * 0.025);
   }
 
   return true;
@@ -720,7 +1000,7 @@ function destroyEnemy(world: CyberWorld, index: number) {
   if (e.dropKind) {
     world.powerUps.push({
       id: world.nextId++,
-      x: e.x,
+      x: Math.max(40, Math.min(world.width - 40, e.x)),
       y: e.y,
       vy: 82,
       kind: e.dropKind,
@@ -751,47 +1031,88 @@ function checkTurretDestroyed(world: CyberWorld, turret: BossTurret) {
   world.bannerTimer = 2.6;
 }
 
+/** Phase 1 → 2: the battleship stops, sheds its wing cannons and unfolds into a mech. */
+function startMechTransform(world: CyberWorld) {
+  const b = world.boss;
+  b.phase = 2;
+  b.form = 'transforming';
+  b.transformTimer = BOSS_TRANSFORM_TIME;
+  b.phaseTime = 0;
+  b.patternIndex = 0;
+  b.subBurstCount = 0;
+  b.attackTimer = 1.2;
+  b.attackName = 'TRANSFORMACJA';
+  b.hp = Math.min(b.hp, Math.round(b.maxHp * BOSS_PHASE2_FRACTION));
+  for (const turret of [b.leftTurret, b.rightTurret]) {
+    if (!turret.destroyed) {
+      turret.hp = 0;
+      checkTurretDestroyed(world, turret);
+    }
+  }
+  world.trauma = Math.min(1, world.trauma + 0.5);
+  world.statusBanner = 'WITEK-OMEGA · FAZA 2: TRANSFORMACJA W MECHA!';
+  world.bannerTimer = 3.2;
+  world.pendingSounds.push('transform');
+  spawnParticles(world, b.x, b.y, 30, '#e879f9', 80, 280, 4.2);
+}
+
+/** Puts the boss straight into its mech form (used by the dev shortcut and checkpoints). */
+export function setBossMechPhase(world: CyberWorld, phase: 2 | 3, hpFraction: number) {
+  const b = world.boss;
+  b.phase = phase;
+  b.form = 'mech';
+  b.transformTimer = 0;
+  b.hp = Math.round(b.maxHp * hpFraction);
+  b.leftTurret.destroyed = true;
+  b.leftTurret.hp = 0;
+  b.rightTurret.destroyed = true;
+  b.rightTurret.hp = 0;
+  b.phaseTime = 0;
+  b.patternIndex = 0;
+  b.subBurstCount = 0;
+  b.dashState = 'none';
+  b.dashChainLeft = 0;
+  b.dashCooldown = 1.2;
+  b.cannonState = 'idle';
+  b.cannonCooldown = phase === 3 ? 2.2 : 2.8;
+  b.attackTimer = 1.0;
+  b.attackName = phase === 3 ? 'FURIA MECHA' : 'PRZESKOK + PIERŚCIEŃ';
+}
+
 function damageBossCore(world: CyberWorld, amount: number) {
   const b = world.boss;
   if (!b.active || b.destroyed) return;
+  // Invulnerable while unfolding into the mech
+  if (b.form === 'transforming') return;
   // Slightly armored while both turrets are still up
-  const mult = !b.leftTurret.destroyed && !b.rightTurret.destroyed ? 0.8 : 1.0;
+  const mult = b.form === 'ship' && !b.leftTurret.destroyed && !b.rightTurret.destroyed ? 0.8 : 1.0;
   b.hp = Math.max(0, b.hp - amount * mult);
   b.hitFlash = 0.08;
 
   const hpFrac = b.hp / b.maxHp;
-  if (hpFrac <= 0.3 && b.phase < 3) {
+  if (b.phase === 1 && hpFrac <= BOSS_PHASE2_FRACTION) {
+    startMechTransform(world);
+    return;
+  }
+  if (b.phase === 2 && hpFrac <= BOSS_PHASE3_FRACTION) {
     b.phase = 3;
     b.phaseTime = 0;
     b.patternIndex = 0;
-    b.attackTimer = 0.25;
     b.subBurstCount = 0;
-    b.lungeState = 'none';
-    b.lungeTimer = 2.2;
-    b.attackName = 'SUPERNOWA OMEGA';
+    b.attackTimer = 0.6;
+    b.dashCooldown = Math.min(b.dashCooldown, 0.8);
+    b.attackName = 'FURIA MECHA';
     world.trauma = Math.min(1, world.trauma + 0.5);
-    world.statusBanner = 'WITEK-OMEGA · FAZA 3: PRZECIĄŻENIE OMEGA — SZARŻA I SUPERNOWA!';
+    world.statusBanner = 'WITEK-OMEGA · FAZA 3: FURIA MECHA — ŁAŃCUCHY PRZESKOKÓW!';
     world.bannerTimer = 3.2;
     world.pendingSounds.push('warning');
     spawnParticles(world, b.x, b.y, 28, '#ef4444', 80, 260, 4.2);
-  } else if (hpFrac <= 0.65 && b.phase < 2) {
-    b.phase = 2;
-    b.phaseTime = 0;
-    b.patternIndex = 0;
-    b.attackTimer = 0.35;
-    b.subBurstCount = 0;
-    b.attackName = 'PODWÓJNA HELISA';
-    world.trauma = Math.min(1, world.trauma + 0.38);
-    world.statusBanner = 'WITEK-OMEGA · FAZA 2: PROTOKÓŁ KWANTU — PODWÓJNA HELISA I LASER!';
-    world.bannerTimer = 3.2;
-    world.pendingSounds.push('warning');
-    spawnParticles(world, b.x, b.y, 24, '#e879f9', 70, 240, 3.8);
   }
 
   if (b.hp <= 0) {
     b.destroyed = true;
-    b.laserState = 'idle';
-    b.lungeState = 'none';
+    b.cannonState = 'idle';
+    b.dashState = 'none';
     b.explosionTimer = 0;
     world.score += 15000;
     for (const eb of world.bullets) {
@@ -801,7 +1122,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
     world.frozenClimax = true;
     world.climaxTimer = 0;
     world.trauma = 0.85;
-    world.statusBanner = 'OKRĘT FLAGOWY WITEK-OMEGA ZNISZCZONY — PRZEJĘCIE RDZENIA!';
+    world.statusBanner = 'WITEK-OMEGA ZNISZCZONY — PRZEJĘCIE RDZENIA!';
     world.bannerTimer = 4.0;
     world.pendingSounds.push('big_explosion');
     spawnParticles(world, b.x, b.y, 60, '#f97316', 100, 380, 5.5);
@@ -809,58 +1130,86 @@ function damageBossCore(world: CyberWorld, amount: number) {
   }
 }
 
+/** Loses a ship together with one weapon upgrade (missiles first, then a weapon level). */
+function loseShip(world: CyberWorld) {
+  const pl = world.player;
+  pl.lives -= 1;
+  spawnParticles(world, pl.x, pl.y, 36, '#f97316', 90, 300, 4.4);
+  world.pendingSounds.push('big_explosion');
+
+  if (pl.lives <= 0) {
+    pl.lives = 0;
+    pl.shield = 0;
+    world.defeated = true;
+    return;
+  }
+
+  if (pl.hasMissiles) {
+    pl.hasMissiles = false;
+  } else {
+    pl.weaponLevel = Math.max(1, pl.weaponLevel - 1);
+  }
+  // Respawn with full shield, invulnerability and cleared nearby enemy bullets
+  pl.shield = pl.maxShield;
+  pl.invulnTimer = 2.4;
+  world.bullets = world.bullets.filter(
+    (b) => b.fromPlayer || Math.hypot(b.x - pl.x, b.y - pl.y) > 170
+  );
+  world.statusBanner = `STATEK STRACONY — POZOSTAŁE STATKI: ${pl.lives}`;
+  world.bannerTimer = 2.4;
+}
+
+/** Flager's 1080 Ti uplink absorbs the first hit of any kind completely. */
+function absorbWithAegis(world: CyberWorld): boolean {
+  const pl = world.player;
+  if (pl.flagerAegisCharges <= 0) return false;
+  pl.flagerAegisCharges -= 1;
+  pl.invulnTimer = 1.6;
+  pl.hitFlash = 0.12;
+  world.hitstop = 0.04;
+  world.trauma = Math.min(1, world.trauma + 0.22);
+  world.pendingSounds.push('powerup');
+  spawnParticles(world, pl.x, pl.y, 26, '#facc15', 85, 240, 3.8);
+  spawnParticles(world, pl.x, pl.y, 14, '#38bdf8', 70, 200, 3.2);
+  world.statusBanner = 'FLAGER (1080 Ti UPLINK): „Tarcza trzyma! Pierwszy atak pochłonięty!”';
+  world.bannerTimer = 3.2;
+  return true;
+}
+
+/**
+ * A regular hit. While the shield holds it only costs one shield segment (the weapon is safe);
+ * a hit with no shield left costs a ship and one weapon upgrade.
+ */
 function damagePlayer(world: CyberWorld) {
   const pl = world.player;
   if (pl.invulnTimer > 0) return;
-
-  // Hidden Option C (Prezent dla Flagera): Flager's 1080 Ti Uplink absorbs the first hit completely!
-  if (pl.flagerAegisCharges > 0) {
-    pl.flagerAegisCharges -= 1;
-    pl.invulnTimer = 1.6;
-    pl.hitFlash = 0.12;
-    world.hitstop = 0.04;
-    world.trauma = Math.min(1, world.trauma + 0.22);
-    world.pendingSounds.push('powerup');
-    spawnParticles(world, pl.x, pl.y, 26, '#facc15', 85, 240, 3.8);
-    spawnParticles(world, pl.x, pl.y, 14, '#38bdf8', 70, 200, 3.2);
-    world.statusBanner =
-      'FLAGER (1080 Ti UPLINK): „Tarcza trzyma! Pierwszy atak roju pochłonięty!”';
-    world.bannerTimer = 3.2;
-    return;
-  }
+  if (absorbWithAegis(world)) return;
 
   world.hitstop = 0.055;
   world.trauma = Math.min(1, world.trauma + 0.5);
   pl.hitFlash = 0.2;
   world.pendingSounds.push('hit');
 
-  if (pl.shield > 1) {
+  if (pl.shield > 0) {
     pl.shield -= 1;
     pl.invulnTimer = 1.25;
     spawnParticles(world, pl.x, pl.y, 18, '#38bdf8', 70, 220, 3.4);
     return;
   }
+  loseShip(world);
+}
 
-  // Lose a ship life
-  pl.lives -= 1;
-  spawnParticles(world, pl.x, pl.y, 36, '#f97316', 90, 300, 4.4);
-  world.pendingSounds.push('big_explosion');
-
-  if (pl.lives <= 0) {
-    pl.shield = 0;
-    world.defeated = true;
-    return;
-  }
-
-  // Respawn with invulnerability and cleared nearby enemy bullets
-  pl.shield = pl.maxShield;
-  pl.weaponLevel = Math.max(1, pl.weaponLevel - 1);
-  pl.invulnTimer = 2.4;
-  world.bullets = world.bullets.filter(
-    (b) => b.fromPlayer || Math.hypot(b.x - pl.x, b.y - pl.y) > 170
-  );
-  world.statusBanner = `PANCERZ PRZEBITY — POZOSTAŁE STATKI: ${pl.lives}`;
-  world.bannerTimer = 2.4;
+/** The heavy cannon's one-shot: destroys the ship whatever the shield. Returns true if it hit. */
+export function destroyPlayerShip(world: CyberWorld): boolean {
+  const pl = world.player;
+  if (pl.invulnTimer > 0 || world.defeated) return false;
+  if (absorbWithAegis(world)) return true;
+  world.hitstop = 0.08;
+  world.trauma = Math.min(1, world.trauma + 0.8);
+  pl.hitFlash = 0.25;
+  world.pendingSounds.push('hit');
+  loseShip(world);
+  return true;
 }
 
 function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
@@ -886,8 +1235,7 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
     world.bannerTimer = 2.2;
   } else if (pu.kind === 'missile') {
     pl.hasMissiles = true;
-    pl.weaponLevel = Math.min(4, pl.weaponLevel + 1);
-    world.statusBanner = 'ZAINSTALOWANO RAKIETY SAMONAPROWADZAJĄCE [M]!';
+    world.statusBanner = 'ZAINSTALOWANO RAKIETY SAMONAPROWADZAJĄCE!';
     world.bannerTimer = 2.4;
   } else if (pu.kind === 'bomb') {
     pl.bombs = Math.min(6, pl.bombs + 1);
@@ -897,6 +1245,385 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
     pl.shield = pl.maxShield;
     world.statusBanner = 'TARCZE STATKU FAGATKA-01 ZREGENEROWANE!';
     world.bannerTimer = 2.2;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// WITEK-OMEGA helpers
+// ---------------------------------------------------------------------------------------------
+
+function pushEnemyBullet(
+  world: CyberWorld,
+  x: number,
+  y: number,
+  angle: number,
+  speed: number,
+  kind: 'enemy_orb' | 'enemy_needle' | 'boss_plasma',
+  radius: number,
+  life = 4.8
+) {
+  world.bullets.push({
+    id: world.nextId++,
+    x,
+    y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    radius,
+    damage: 1,
+    fromPlayer: false,
+    kind,
+    life,
+  });
+}
+
+/** Muzzle of the back-mounted heavy cannon (world units). */
+export function getBossCannonOrigin(world: CyberWorld): { x: number; y: number } {
+  const b = world.boss;
+  return { x: b.x + MECH_CANNON_OFFSET_X, y: b.y + MECH_CANNON_OFFSET_Y };
+}
+
+export interface BossCannonLine {
+  state: BossCannonState;
+  x0: number;
+  y0: number;
+  /** unit direction */
+  dx: number;
+  dy: number;
+  length: number;
+  halfWidth: number;
+  /** 0..1 progress through the current cannon state */
+  progress: number;
+}
+
+/** The red aim line / beam of the heavy cannon, or null while it is idle. */
+export function getBossCannonLine(world: CyberWorld): BossCannonLine | null {
+  const b = world.boss;
+  if (!b.active || b.destroyed || b.form !== 'mech' || b.cannonState === 'idle') return null;
+  const o = getBossCannonOrigin(world);
+  let dx = b.cannonAimX - o.x;
+  let dy = b.cannonAimY - o.y;
+  const d = Math.hypot(dx, dy) || 1;
+  dx /= d;
+  dy /= d;
+  const t = MECH_TUNING[b.phase === 3 ? 3 : 2];
+  const total =
+    b.cannonState === 'tracking' ? t.cannonTrack : b.cannonState === 'locked' ? t.cannonLock : t.cannonFire;
+  return {
+    state: b.cannonState,
+    x0: o.x,
+    y0: o.y,
+    dx,
+    dy,
+    length: CANNON_BEAM_LENGTH,
+    halfWidth: CANNON_BEAM_HALF_WIDTH,
+    progress: Math.max(0, Math.min(1, 1 - b.cannonTimer / total)),
+  };
+}
+
+/** True when a point lies inside the beam corridor (in front of the muzzle). */
+export function isPointInCannonBeam(line: BossCannonLine, px: number, py: number, pad = 0): boolean {
+  const rx = px - line.x0;
+  const ry = py - line.y0;
+  const along = rx * line.dx + ry * line.dy;
+  if (along < 0 || along > line.length) return false;
+  const perp = Math.abs(rx * line.dy - ry * line.dx);
+  return perp <= line.halfWidth + pad;
+}
+
+function emitBossRing(world: CyberWorld, count: number, twoSpeeds: boolean) {
+  const b = world.boss;
+  b.spiralAngle += 0.37;
+  for (let s = 0; s < count; s++) {
+    const a = b.spiralAngle + (s / count) * Math.PI * 2;
+    const fast = twoSpeeds && s % 2 === 1;
+    pushEnemyBullet(
+      world,
+      b.x,
+      b.y + 30,
+      a,
+      fast ? 270 : 200,
+      fast ? 'enemy_needle' : 'boss_plasma',
+      fast ? 5.8 : 7.2
+    );
+  }
+  spawnParticles(world, b.x, b.y + 30, 16, '#f97316', 80, 240, 3.6);
+}
+
+function updateBossShipPhase(world: CyberWorld, dt: number) {
+  const b = world.boss;
+  const pl = world.player;
+
+  // Variable pendulum with sudden braking feints & vertical surge
+  b.feintTimer -= dt;
+  if (b.feintTimer <= 0) {
+    const towardPlayer = pl.x >= b.x ? 1 : -1;
+    const feintFlip = (b.patternIndex % 2 === 0 ? 1 : -1) * towardPlayer;
+    b.vx = feintFlip * (115 + (b.patternIndex % 3) * 24);
+    b.feintTimer = 1.5 + (b.patternIndex % 3) * 0.4;
+  }
+  const surge = 1 + 0.48 * Math.sin(b.phaseTime * 3.1);
+  b.x += b.vx * surge * dt;
+  const desiredY = b.targetY + Math.sin(b.phaseTime * 2.3) * 24;
+  b.vy = (desiredY - b.y) * 4.5;
+  b.y += b.vy * dt;
+  if (b.x > world.width - 175) {
+    b.x = world.width - 175;
+    b.vx = -Math.abs(b.vx);
+  } else if (b.x < 175) {
+    b.x = 175;
+    b.vx = Math.abs(b.vx);
+  }
+
+  // Wing cannons: predictive 2-orb pincer shells
+  for (const turret of [b.leftTurret, b.rightTurret]) {
+    if (turret.destroyed) continue;
+    turret.fireCooldown -= dt;
+    if (turret.fireCooldown <= 0) {
+      const tx = b.x + turret.offsetX;
+      const ty = b.y + turret.offsetY;
+      const aimX = Math.max(40, Math.min(world.width - 40, pl.x + pl.vx * 0.3));
+      const aimY = pl.y + pl.vy * 0.2;
+      const a = Math.atan2(aimY - ty, aimX - tx);
+      for (const spread of [-0.14, 0.14]) {
+        pushEnemyBullet(world, tx, ty + 14, a + spread, 250, 'enemy_orb', 6.5, 4.5);
+      }
+      turret.fireCooldown = 1.6;
+    }
+  }
+
+  // Staggered aimed plasma waves
+  if (b.subBurstCount > 0) {
+    b.subBurstTimer -= dt;
+    if (b.subBurstTimer <= 0) {
+      b.subBurstCount -= 1;
+      b.subBurstTimer = 0.22;
+      const spokes = b.subBurstCount % 2 === 0 ? 6 : 5;
+      const baseAim = Math.atan2(pl.y - (b.y + 40), pl.x - b.x);
+      for (let s = 0; s < spokes; s++) {
+        pushEnemyBullet(world, b.x, b.y + 42, baseAim + (s - (spokes - 1) / 2) * 0.21, 230, 'boss_plasma', 7);
+      }
+    }
+  }
+
+  b.attackTimer -= dt;
+  if (b.attackTimer <= 0) {
+    const pat = b.patternIndex;
+    b.patternIndex += 1;
+    if (pat % 2 === 0) {
+      b.attackName = 'ZAPORA KLESZCZOWA';
+      b.subBurstCount = 3;
+      b.subBurstTimer = 0.01;
+      b.attackTimer = 1.75;
+    } else {
+      // 10-orb curtain wall with a safe 2-column gap away from the player's column
+      b.attackName = 'FALA ZAPOROWA Z LUKĄ';
+      const totalCols = 10;
+      const playerCol = Math.floor(((pl.x - 90) / (world.width - 180)) * totalCols);
+      const gapCol = ((playerCol + 4) % (totalCols - 2)) + 1;
+      for (let c = 0; c < totalCols; c++) {
+        if (c === gapCol || c === gapCol + 1) continue;
+        const bx = 95 + (c / (totalCols - 1)) * (world.width - 190);
+        world.bullets.push({
+          id: world.nextId++,
+          x: bx,
+          y: b.y + 46,
+          vx: (bx - b.x) * 0.18,
+          vy: 225,
+          radius: 7.2,
+          damage: 1,
+          fromPlayer: false,
+          kind: 'boss_plasma',
+          life: 4.8,
+        });
+      }
+      b.attackTimer = 1.5;
+    }
+  }
+
+  if (Math.abs(pl.x - b.x) < 130 && Math.abs(pl.y - b.y) < 58) {
+    damagePlayer(world);
+  }
+}
+
+function updateBossTransform(world: CyberWorld, dt: number) {
+  const b = world.boss;
+  b.transformTimer -= dt;
+  b.vx = (world.width / 2 - b.x) * 3.2;
+  b.x += b.vx * dt;
+  b.vy = (b.targetY - b.y) * 3.2;
+  b.y += b.vy * dt;
+  b.explosionTimer += dt;
+  if (b.explosionTimer >= 0.3) {
+    b.explosionTimer = 0;
+    spawnParticles(world, b.x + (Math.random() - 0.5) * 160, b.y + (Math.random() - 0.5) * 60, 10, '#e879f9', 60, 200, 3.4);
+  }
+  if (b.transformTimer <= 0) {
+    b.transformTimer = 0;
+    b.form = 'mech';
+    b.phaseTime = 0;
+    b.dashState = 'none';
+    b.dashChainLeft = 0;
+    b.dashCooldown = 1.2;
+    b.cannonState = 'idle';
+    b.cannonCooldown = 2.8;
+    b.attackTimer = 1.4;
+    b.attackName = 'PRZESKOK + PIERŚCIEŃ';
+    world.trauma = Math.min(1, world.trauma + 0.4);
+    spawnParticles(world, b.x, b.y, 34, '#f97316', 90, 320, 4.6);
+  }
+}
+
+function updateBossMechPhase(world: CyberWorld, dt: number) {
+  const b = world.boss;
+  const pl = world.player;
+  const fury = b.phase === 3;
+  const t = MECH_TUNING[fury ? 3 : 2];
+  const leftX = MECH_DASH_MARGIN;
+  const rightX = world.width - MECH_DASH_MARGIN;
+
+  // --- Movement: hover / dash windup / dash ---
+  if (b.dashState === 'none') {
+    const hoverVx = Math.sin(b.phaseTime * (fury ? 1.6 : 0.9)) * (fury ? 85 : 55);
+    b.vx = hoverVx;
+    b.x = Math.max(leftX, Math.min(rightX, b.x + b.vx * dt));
+    const desiredY = b.targetY + MECH_HOVER_OFFSET + Math.sin(b.phaseTime * 2.1) * 18;
+    b.vy = (desiredY - b.y) * 4.2;
+    b.y += b.vy * dt;
+
+    b.dashCooldown -= dt;
+    const chaining = b.dashChainLeft > 0;
+    if (b.cannonState === 'idle' && (b.dashCooldown <= 0 || chaining)) {
+      if (!chaining) {
+        // Phase 3 chains 2–3 dashes in a row
+        b.dashChainLeft = fury ? 2 + (b.dashCount % 2) : 1;
+      }
+      b.dashState = 'windup';
+      b.dashTimer = t.dashWindup;
+      b.dashFromX = b.x;
+      b.dashToX = b.x < world.width / 2 ? rightX : leftX;
+      b.attackName = fury ? 'FURIA: ŁAŃCUCH PRZESKOKÓW' : 'PRZESKOK + PIERŚCIEŃ';
+    }
+  } else if (b.dashState === 'windup') {
+    b.dashTimer -= dt;
+    // crouch back slightly before launching
+    b.vx = 0;
+    b.vy = (b.targetY + MECH_HOVER_OFFSET - 14 - b.y) * 8;
+    b.y += b.vy * dt;
+    if (b.dashTimer <= 0) {
+      b.dashState = 'dash';
+      b.dashTimer = t.dashTime;
+      b.dashFromX = b.x;
+      world.pendingSounds.push('dash');
+      world.trauma = Math.min(1, world.trauma + 0.18);
+    }
+  } else {
+    b.dashTimer -= dt;
+    const k = Math.max(0, Math.min(1, 1 - Math.max(0, b.dashTimer) / t.dashTime));
+    const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const nextX = b.dashFromX + (b.dashToX - b.dashFromX) * eased;
+    b.vx = (nextX - b.x) / Math.max(dt, 1e-4);
+    b.x = nextX;
+    b.vy = (b.targetY + MECH_HOVER_OFFSET - b.y) * 6;
+    b.y += b.vy * dt;
+    if (b.dashTimer <= 0) {
+      b.x = b.dashToX;
+      b.vx = 0;
+      b.dashState = 'none';
+      b.dashCount += 1;
+      b.dashChainLeft = Math.max(0, b.dashChainLeft - 1);
+      emitBossRing(world, t.ringCount, fury);
+      if (b.dashChainLeft > 0) {
+        b.dashCooldown = 0;
+      } else {
+        b.dashCooldown = t.dashCooldown;
+      }
+    }
+  }
+
+  // --- Heavy back cannon: track → lock → one-shot beam ---
+  if (b.cannonState === 'idle') {
+    b.cannonCooldown -= dt;
+    if (b.cannonCooldown <= 0 && b.dashState === 'none' && b.dashChainLeft === 0) {
+      b.cannonState = 'tracking';
+      b.cannonTimer = t.cannonTrack;
+      b.cannonAimX = pl.x;
+      b.cannonAimY = pl.y;
+      b.attackName = 'CIĘŻKIE DZIAŁO';
+      world.pendingSounds.push('cannon_charge');
+    }
+  } else if (b.cannonState === 'tracking') {
+    // The line follows the player with a slight lag
+    const follow = Math.min(1, dt * (fury ? 7 : 5));
+    b.cannonAimX += (pl.x - b.cannonAimX) * follow;
+    b.cannonAimY += (pl.y - b.cannonAimY) * follow;
+    b.cannonTimer -= dt;
+    if (b.cannonTimer <= 0) {
+      b.cannonState = 'locked';
+      b.cannonTimer = t.cannonLock;
+      world.pendingSounds.push('warning');
+    }
+  } else if (b.cannonState === 'locked') {
+    b.cannonTimer -= dt;
+    if (b.cannonTimer <= 0) {
+      b.cannonState = 'firing';
+      b.cannonTimer = t.cannonFire;
+      world.trauma = Math.min(1, world.trauma + 0.55);
+      world.pendingSounds.push('cannon_fire');
+      const o = getBossCannonOrigin(world);
+      spawnParticles(world, o.x, o.y, 22, '#ef4444', 90, 300, 4.4);
+    }
+  } else {
+    const line = getBossCannonLine(world);
+    if (line && isPointInCannonBeam(line, pl.x, pl.y, PLAYER_HITBOX)) {
+      destroyPlayerShip(world);
+    }
+    b.cannonTimer -= dt;
+    if (b.cannonTimer <= 0) {
+      b.cannonState = 'idle';
+      b.cannonCooldown = t.cannonCooldown;
+    }
+  }
+
+  // --- Light attacks between dashes: aimed needles (phase 2) / spinning spirals (phase 3) ---
+  if (b.subBurstCount > 0) {
+    b.subBurstTimer -= dt;
+    if (b.subBurstTimer <= 0) {
+      b.subBurstCount -= 1;
+      b.subBurstTimer = 0.15;
+      b.spiralAngle += 0.48;
+      const spokes = 8;
+      const isNeedleWave = b.subBurstCount % 2 === 1;
+      for (let s = 0; s < spokes; s++) {
+        pushEnemyBullet(
+          world,
+          b.x,
+          b.y + 36,
+          b.spiralAngle + (s / spokes) * Math.PI * 2,
+          isNeedleWave ? 275 : 225,
+          isNeedleWave ? 'enemy_needle' : 'boss_plasma',
+          isNeedleWave ? 5.8 : 7.2
+        );
+      }
+    }
+  }
+  b.attackTimer -= dt;
+  if (b.attackTimer <= 0 && b.dashState === 'none' && b.cannonState !== 'firing') {
+    if (fury) {
+      b.subBurstCount = 4;
+      b.subBurstTimer = 0.01;
+      b.attackTimer = 1.6;
+    } else {
+      const aim = Math.atan2(pl.y - (b.y + 36), pl.x - b.x);
+      for (const spread of [-0.16, 0, 0.16]) {
+        pushEnemyBullet(world, b.x, b.y + 36, aim + spread, 285, 'enemy_needle', 5.8, 4.5);
+      }
+      b.attackTimer = 1.5;
+    }
+  }
+
+  // Mech body is narrower and taller than the battleship
+  if (Math.abs(pl.x - b.x) < 62 && Math.abs(pl.y - b.y) < 72) {
+    damagePlayer(world);
   }
 }
 
@@ -927,7 +1654,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     if (p.life <= 0) p.active = false;
   }
 
-  // Victory chain-explosion climax after destroying WITEK-OMEGA Battleship
+  // Victory chain-explosion climax after destroying WITEK-OMEGA
   if (world.frozenClimax) {
     world.climaxTimer += dt;
     world.boss.explosionTimer += dt;
@@ -1002,11 +1729,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       world.waveCursor += 1;
     }
 
-    // End of stage check once timer passes stageDuration and screen is clear (or grace cap)
+    // End of stage once the timer passes stageDuration, or the screen is clear near the end
     const wavesDone = world.waveCursor >= waves.length;
     if (
       wavesDone &&
-      (world.stageTimer >= world.stageDuration || (world.enemies.length === 0 && world.stageTimer >= world.stageDuration - 3))
+      (world.stageTimer >= world.stageDuration ||
+        (world.enemies.length === 0 && world.stageTimer >= world.stageDuration - 3))
     ) {
       if (world.stage < 3) {
         world.stageTransitionTimer = 2.6;
@@ -1021,12 +1749,21 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   }
 
   // --- Update Enemies ---
+  const diff = STAGE_DIFFICULTY[world.stage];
   for (let i = world.enemies.length - 1; i >= 0; i--) {
     const e = world.enemies[i];
     e.age += dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt);
 
-    if (e.kind === 'scout') {
+    if (e.sweepVx !== undefined) {
+      // Diagonal side-entry stream with a slight weave
+      e.x += e.sweepVx * dt;
+      e.y += (e.vy + Math.sin(e.age * 3.4 + e.patternPhase) * 40) * dt;
+      if ((e.sweepVx > 0 && e.x > world.width + 90) || (e.sweepVx < 0 && e.x < -90)) {
+        world.enemies.splice(i, 1);
+        continue;
+      }
+    } else if (e.kind === 'scout') {
       e.vx = Math.sin(e.age * 4.2 + e.patternPhase) * 125;
       e.x = Math.max(38, Math.min(world.width - 38, e.x + e.vx * dt));
       e.y += e.vy * dt;
@@ -1038,7 +1775,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       const hoverY = e.kind === 'cruiser' ? 190 : 230;
       if (e.y < hoverY) {
         e.y += e.vy * dt;
-      } else if (e.age > 9.5) {
+      } else if (e.age > 10.5) {
         e.y += e.vy * 1.4 * dt;
       } else {
         e.vx = Math.sin(e.age * 1.8 + e.patternPhase) * 90;
@@ -1055,78 +1792,39 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     }
 
     // Enemy firing logic (only while visible above bottom safety zone)
-    if (e.kind !== 'carrier' && e.y > 24 && e.y < world.height - 170) {
+    const onScreen = e.x > 10 && e.x < world.width - 10 && e.y > 24 && e.y < world.height - 170;
+    if (e.kind !== 'carrier' && onScreen) {
       e.fireCooldown -= dt;
       if (e.fireCooldown <= 0) {
         const dx = pl.x - e.x;
         const dy = pl.y - e.y;
-        const dist = Math.hypot(dx, dy) || 1;
         const aimAngle = Math.atan2(dy, dx);
+        const spd = diff.speed;
 
         if (e.kind === 'scout' || e.kind === 'turret') {
-          const spd = e.kind === 'turret' ? 245 : 230;
-          world.bullets.push({
-            id: world.nextId++,
-            x: e.x,
-            y: e.y + 12,
-            vx: (dx / dist) * spd,
-            vy: (dy / dist) * spd,
-            radius: 6,
-            damage: 1,
-            fromPlayer: false,
-            kind: 'enemy_orb',
-            life: 4.5,
-          });
-          e.fireCooldown = e.kind === 'turret' ? 1.85 : 1.95;
+          const base = e.kind === 'turret' ? 250 : 235;
+          const spreads = world.stage === 3 ? [-0.12, 0.12] : [0];
+          for (const s of spreads) {
+            pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, base * spd, 'enemy_orb', 6, 4.5);
+          }
+          e.fireCooldown = (e.kind === 'turret' ? 1.85 : 1.95) * diff.fire;
         } else if (e.kind === 'interceptor') {
-          for (const spread of [-0.14, 0.14]) {
-            world.bullets.push({
-              id: world.nextId++,
-              x: e.x,
-              y: e.y + 12,
-              vx: Math.cos(aimAngle + spread) * 265,
-              vy: Math.sin(aimAngle + spread) * 265,
-              radius: 5.5,
-              damage: 1,
-              fromPlayer: false,
-              kind: 'enemy_needle',
-              life: 4.2,
-            });
+          for (const s of [-0.14, 0.14]) {
+            pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, 270 * spd, 'enemy_needle', 5.5, 4.2);
           }
-          e.fireCooldown = 1.65;
+          e.fireCooldown = 1.65 * diff.fire;
         } else if (e.kind === 'heavy') {
-          for (const spread of [-0.28, 0, 0.28]) {
-            world.bullets.push({
-              id: world.nextId++,
-              x: e.x,
-              y: e.y + 18,
-              vx: Math.cos(aimAngle + spread) * 235,
-              vy: Math.sin(aimAngle + spread) * 235,
-              radius: 6.5,
-              damage: 1,
-              fromPlayer: false,
-              kind: 'enemy_orb',
-              life: 4.5,
-            });
+          const spreads = world.stage === 3 ? [-0.4, -0.2, 0, 0.2, 0.4] : [-0.28, 0, 0.28];
+          for (const s of spreads) {
+            pushEnemyBullet(world, e.x, e.y + 18, aimAngle + s, 240 * spd, 'enemy_orb', 6.5, 4.5);
           }
-          e.fireCooldown = 1.8;
+          e.fireCooldown = 1.8 * diff.fire;
         } else if (e.kind === 'cruiser') {
-          for (let k = -2; k <= 2; k++) {
-            const a = aimAngle + k * 0.22;
-            world.bullets.push({
-              id: world.nextId++,
-              x: e.x,
-              y: e.y + 24,
-              vx: Math.cos(a) * 230,
-              vy: Math.sin(a) * 230,
-              radius: 7,
-              damage: 1,
-              fromPlayer: false,
-              kind: 'boss_plasma',
-              life: 4.8,
-            });
+          const half = world.stage === 3 ? 3 : 2;
+          for (let k = -half; k <= half; k++) {
+            pushEnemyBullet(world, e.x, e.y + 24, aimAngle + k * 0.2, 235 * spd, 'boss_plasma', 7, 4.8);
           }
-          e.fireCooldown = 2.05;
+          e.fireCooldown = 2.05 * diff.fire;
         }
       }
     }
@@ -1141,7 +1839,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     }
   }
 
-  // --- Update WITEK-OMEGA Cosmic Dreadnought Boss (3 Unique Phases & Unpredictable Movement) ---
+  // --- Update WITEK-OMEGA (phase 1 ship → transform → phase 2/3 mech) ---
   if (world.boss.active && !world.boss.destroyed) {
     const b = world.boss;
     if (b.entering) {
@@ -1152,484 +1850,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       }
     } else {
       b.phaseTime += dt;
-
-      // 1. PHASE-SPECIFIC UNPREDICTABLE MOVEMENT CHOREOGRAPHY
-      if (b.phase === 1) {
-        // Phase 1: Variable Pendulum with Sudden Braking Feints & Vertical Surge
-        b.feintTimer -= dt;
-        if (b.feintTimer <= 0) {
-          // Unpredictably snap direction toward or across the player's lane
-          const towardPlayer = pl.x >= b.x ? 1 : -1;
-          const feintFlip = (b.patternIndex % 2 === 0 ? 1 : -1) * towardPlayer;
-          b.vx = feintFlip * (105 + (b.patternIndex % 3) * 22);
-          b.feintTimer = 1.65 + (b.patternIndex % 3) * 0.45;
-        }
-        const surge = 1 + 0.48 * Math.sin(b.phaseTime * 3.1);
-        b.x += b.vx * surge * dt;
-        const desiredY = b.targetY + Math.sin(b.phaseTime * 2.3) * 24;
-        b.vy = (desiredY - b.y) * 4.5;
-        b.y += b.vy * dt;
-      } else if (b.phase === 2) {
-        // Phase 2: Lissajous Figure-8 Stalker + Rapid Lateral Micro-Dashes & Sweeping Laser
-        b.feintTimer -= dt;
-        if (b.feintTimer <= 0 && b.laserState === 'idle') {
-          const deltaX = pl.x - b.x;
-          b.dashVx = Math.max(-270, Math.min(270, deltaX * 2.2));
-          b.feintTimer = 1.85;
-        }
-        b.dashVx *= Math.pow(0.12, dt);
-
-        if (b.laserState === 'firing') {
-          // Slowly sweep the active Mega-Laser toward the player's side!
-          const sweepDir = pl.x >= b.x ? 1 : -1;
-          b.vx = sweepDir * 72;
-          b.x += b.vx * dt;
-          b.vy = (b.targetY - b.y) * 4;
-          b.y += b.vy * dt;
-        } else {
-          const fig8Vx =
-            Math.cos(b.phaseTime * 1.9) * 135 +
-            Math.sin(b.phaseTime * 3.5) * 65 +
-            b.dashVx;
-          b.vx = fig8Vx;
-          b.x += b.vx * dt;
-          const desiredY =
-            b.targetY +
-            Math.sin(b.phaseTime * 3.8) * 36 +
-            Math.cos(b.phaseTime * 1.9) * 14;
-          b.vy = (desiredY - b.y) * 5.2;
-          b.y += b.vy * dt;
-        }
+      if (b.form === 'ship') {
+        updateBossShipPhase(world, dt);
+      } else if (b.form === 'transforming') {
+        updateBossTransform(world, dt);
       } else {
-        // Phase 3: Erratic High-Speed Jukes + Deep Forward Ramming Lunge
-        if (b.lungeState === 'none') {
-          const erraticVx =
-            Math.sin(b.phaseTime * 3.4) * 175 +
-            Math.cos(b.phaseTime * 7.2) * 95;
-          b.vx = erraticVx;
-          b.x += b.vx * dt;
-          const desiredY = b.targetY + Math.sin(b.phaseTime * 5.0) * 32;
-          b.vy = (desiredY - b.y) * 6.0;
-          b.y += b.vy * dt;
-
-          b.lungeTimer -= dt;
-          if (b.lungeTimer <= 0 && b.laserState === 'idle') {
-            b.lungeState = 'telegraph';
-            b.lungeTimer = 0.65;
-            b.lungeTargetX = Math.max(175, Math.min(world.width - 175, pl.x));
-            b.attackName = 'SZARŻA TARANUJĄCA!';
-            world.statusBanner = 'UWAGA! WITEK-OMEGA NAMIERZA TOR SZARŻY TARANUJĄCEJ!';
-            world.bannerTimer = 1.6;
-            world.pendingSounds.push('warning');
-          }
-        } else if (b.lungeState === 'telegraph') {
-          // Align with locked lane & rear back slightly before ramming
-          b.vx = (b.lungeTargetX - b.x) * 7.5;
-          b.x += b.vx * dt;
-          const prepY = b.targetY - 26;
-          b.vy = (prepY - b.y) * 7.0;
-          b.y += b.vy * dt;
-          b.lungeTimer -= dt;
-          if (b.lungeTimer <= 0) {
-            b.lungeState = 'lunge';
-            b.lungeTimer = 0.72;
-            world.trauma = Math.min(1, world.trauma + 0.38);
-          }
-        } else if (b.lungeState === 'lunge') {
-          // Surge deep down the arena toward the player, forcing lateral + vertical evasion
-          const lungePeakY = 345;
-          b.vy = (lungePeakY - b.y) * 7.8;
-          b.y += b.vy * dt;
-          b.vx = Math.sin(b.phaseTime * 15) * 55;
-          b.x += b.vx * dt;
-          b.lungeTimer -= dt;
-          if (b.lungeTimer <= 0) {
-            // Detonate 14-way Omega Shrapnel Nova at apex of lunge
-            const shrapnelCount = 14;
-            for (let s = 0; s < shrapnelCount; s++) {
-              const a = (s / shrapnelCount) * Math.PI * 2;
-              const isNeedle = s % 2 === 1;
-              const spd = isNeedle ? 275 : 215;
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x,
-                y: b.y + 34,
-                vx: Math.cos(a) * spd,
-                vy: Math.sin(a) * spd,
-                radius: isNeedle ? 6 : 7.5,
-                damage: 1,
-                fromPlayer: false,
-                kind: isNeedle ? 'enemy_needle' : 'boss_plasma',
-                life: 4.8,
-              });
-            }
-            spawnParticles(world, b.x, b.y + 30, 24, '#f97316', 90, 280, 4.2);
-            b.lungeState = 'recover';
-            b.lungeTimer = 0.9;
-          }
-        } else if (b.lungeState === 'recover') {
-          b.vy = (b.targetY - b.y) * 5.2;
-          b.y += b.vy * dt;
-          b.vx = Math.cos(b.phaseTime * 4.2) * 115;
-          b.x += b.vx * dt;
-          b.lungeTimer -= dt;
-          if (b.lungeTimer <= 0) {
-            b.lungeState = 'none';
-            b.lungeTimer = 3.8;
-            b.attackName = 'SUPERNOWA OMEGA';
-          }
-        }
-      }
-
-      // Keep dreadnought cleanly within corridor bounds
-      if (b.x > world.width - 175) {
-        b.x = world.width - 175;
-        b.vx = -Math.abs(b.vx);
-      } else if (b.x < 175) {
-        b.x = 175;
-        b.vx = Math.abs(b.vx);
-      }
-
-      // 2. WING CANNON TURRETS (Predictive Lead Aiming & Phase-Escalating Crossfire)
-      for (const turret of [b.leftTurret, b.rightTurret]) {
-        if (turret.destroyed) continue;
-        turret.fireCooldown -= dt;
-        if (turret.fireCooldown <= 0) {
-          const tx = b.x + turret.offsetX;
-          const ty = b.y + turret.offsetY;
-          // Predictive lead aiming based on player's velocity vector
-          const leadFactor = b.phase === 1 ? 0.28 : b.phase === 2 ? 0.36 : 0.42;
-          const aimX = Math.max(40, Math.min(world.width - 40, pl.x + pl.vx * leadFactor));
-          const aimY = pl.y + pl.vy * 0.2;
-          const a = Math.atan2(aimY - ty, aimX - tx);
-
-          if (b.phase === 1) {
-            // Phase 1: 2-orb predictive pincer shells
-            for (const spread of [-0.14, 0.14]) {
-              world.bullets.push({
-                id: world.nextId++,
-                x: tx,
-                y: ty + 14,
-                vx: Math.cos(a + spread) * 235,
-                vy: Math.sin(a + spread) * 235,
-                radius: 6.5,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'enemy_orb',
-                life: 4.5,
-              });
-            }
-            turret.fireCooldown = 1.85;
-          } else if (b.phase === 2) {
-            // Phase 2: 3-dart high-velocity needle fan
-            for (const spread of [-0.22, 0, 0.22]) {
-              world.bullets.push({
-                id: world.nextId++,
-                x: tx,
-                y: ty + 14,
-                vx: Math.cos(a + spread) * 270,
-                vy: Math.sin(a + spread) * 270,
-                radius: 5.5,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'enemy_needle',
-                life: 4.2,
-              });
-            }
-            turret.fireCooldown = 1.65;
-          } else {
-            // Phase 3: 4-shot alternating needle + orb cross-barrage
-            for (let k = 0; k < 4; k++) {
-              const spread = (k - 1.5) * 0.19;
-              const isNeedle = k === 1 || k === 2;
-              const spd = isNeedle ? 285 : 240;
-              world.bullets.push({
-                id: world.nextId++,
-                x: tx,
-                y: ty + 14,
-                vx: Math.cos(a + spread) * spd,
-                vy: Math.sin(a + spread) * spd,
-                radius: isNeedle ? 5.5 : 6.5,
-                damage: 1,
-                fromPlayer: false,
-                kind: isNeedle ? 'enemy_needle' : 'enemy_orb',
-                life: 4.5,
-              });
-            }
-            turret.fireCooldown = 1.45;
-          }
-        }
-      }
-
-      // 3. MULTI-WAVE SUB-BURSTS (Double Helix / Rapid Vortex / Staggered Pincer Waves)
-      if (b.subBurstCount > 0 && b.laserState === 'idle') {
-        b.subBurstTimer -= dt;
-        if (b.subBurstTimer <= 0) {
-          b.subBurstCount -= 1;
-          if (b.phase === 1) {
-            // Staggered aimed plasma wave (alternating 5 / 6 spokes so player must weave)
-            b.subBurstTimer = 0.24;
-            const spokes = b.subBurstCount % 2 === 0 ? 6 : 5;
-            const baseAim = Math.atan2(pl.y - (b.y + 40), pl.x - b.x);
-            for (let s = 0; s < spokes; s++) {
-              const a = baseAim + (s - (spokes - 1) / 2) * 0.21;
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x,
-                y: b.y + 42,
-                vx: Math.cos(a) * 220,
-                vy: Math.sin(a) * 220,
-                radius: 7,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'boss_plasma',
-                life: 4.8,
-              });
-            }
-          } else if (b.phase === 2) {
-            // Counter-Rotating Double Helix pulse (clockwise plasma + counter-clockwise needles)
-            b.subBurstTimer = 0.19;
-            b.spiralAngle += 0.36;
-            const arms = 6;
-            for (let s = 0; s < arms; s++) {
-              const cwAngle = b.spiralAngle + (s / arms) * Math.PI * 2;
-              const ccwAngle = -b.spiralAngle * 1.15 + (s / arms) * Math.PI * 2 + 0.26;
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x - 18,
-                y: b.y + 42,
-                vx: Math.cos(cwAngle) * 215,
-                vy: Math.sin(cwAngle) * 215,
-                radius: 7,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'boss_plasma',
-                life: 4.8,
-              });
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x + 18,
-                y: b.y + 42,
-                vx: Math.cos(ccwAngle) * 255,
-                vy: Math.sin(ccwAngle) * 255,
-                radius: 5.5,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'enemy_needle',
-                life: 4.5,
-              });
-            }
-          } else {
-            // Phase 3: High-velocity accelerating Overload Vortex
-            b.subBurstTimer = 0.15;
-            b.spiralAngle += 0.48;
-            const spokes = 8;
-            const isNeedleWave = b.subBurstCount % 2 === 1;
-            const spd = isNeedleWave ? 275 : 225;
-            for (let s = 0; s < spokes; s++) {
-              const a = b.spiralAngle + (s / spokes) * Math.PI * 2;
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x,
-                y: b.y + 42,
-                vx: Math.cos(a) * spd,
-                vy: Math.sin(a) * spd,
-                radius: isNeedleWave ? 5.8 : 7.2,
-                damage: 1,
-                fromPlayer: false,
-                kind: isNeedleWave ? 'enemy_needle' : 'boss_plasma',
-                life: 4.8,
-              });
-            }
-          }
-        }
-      }
-
-      // 4. CENTRAL REACTOR PRIMARY ATTACK SCHEDULER (3 Unique Phase Arsenals)
-      b.attackTimer -= dt;
-      if (b.laserState === 'idle') {
-        if (b.attackTimer <= 0 && b.lungeState !== 'lunge') {
-          const pat = b.patternIndex;
-          b.patternIndex += 1;
-
-          if (b.phase === 1) {
-            if (pat % 2 === 0) {
-              // Phase 1 Pattern A: Multi-wave staggered pincer fan
-              b.attackName = 'ZAPORA KLESZCZOWA';
-              b.subBurstCount = 3;
-              b.subBurstTimer = 0.01;
-              b.attackTimer = 1.95;
-            } else {
-              // Phase 1 Pattern B: 10-orb Horizontal Plasma Curtain Wall with Safe Dodge Gap
-              b.attackName = 'FALA ZAPOROWA Z LUKĄ';
-              const totalCols = 10;
-              // Place safe 2-column gap shifted away from player's current column to force lateral dodge
-              const playerCol = Math.floor(((pl.x - 90) / (world.width - 180)) * totalCols);
-              const gapCol = (playerCol + 4) % (totalCols - 2) + 1;
-              for (let c = 0; c < totalCols; c++) {
-                if (c === gapCol || c === gapCol + 1) continue;
-                const bx = 95 + (c / (totalCols - 1)) * (world.width - 190);
-                world.bullets.push({
-                  id: world.nextId++,
-                  x: bx,
-                  y: b.y + 46,
-                  vx: (bx - b.x) * 0.18,
-                  vy: 215,
-                  radius: 7.2,
-                  damage: 1,
-                  fromPlayer: false,
-                  kind: 'boss_plasma',
-                  life: 4.8,
-                });
-              }
-              b.attackTimer = 1.65;
-            }
-          } else if (b.phase === 2) {
-            const p2 = pat % 3;
-            if (p2 === 0) {
-              // Phase 2 Pattern A: Counter-Rotating Double Helix
-              b.attackName = 'PODWÓJNA HELISA';
-              b.subBurstCount = 3;
-              b.subBurstTimer = 0.01;
-              b.attackTimer = 1.85;
-            } else if (p2 === 1) {
-              // Phase 2 Pattern B: Quantum Cross-Spear (Aimed V-Spearhead of needles + flanking plasma arcs)
-              b.attackName = 'WŁÓCZNIA KWANTU';
-              const aim = Math.atan2(pl.y - (b.y + 42), pl.x - b.x);
-              for (let k = -2; k <= 2; k++) {
-                const spd = 290 - Math.abs(k) * 18;
-                world.bullets.push({
-                  id: world.nextId++,
-                  x: b.x + k * 10,
-                  y: b.y + 44,
-                  vx: Math.cos(aim + k * 0.08) * spd,
-                  vy: Math.sin(aim + k * 0.08) * spd,
-                  radius: 5.8,
-                  damage: 1,
-                  fromPlayer: false,
-                  kind: 'enemy_needle',
-                  life: 4.5,
-                });
-              }
-              for (const side of [-1, 1]) {
-                for (let w = 1; w <= 3; w++) {
-                  const wingAngle = aim + side * (0.34 + w * 0.16);
-                  world.bullets.push({
-                    id: world.nextId++,
-                    x: b.x + side * 34,
-                    y: b.y + 38,
-                    vx: Math.cos(wingAngle) * 215,
-                    vy: Math.sin(wingAngle) * 215,
-                    radius: 7.2,
-                    damage: 1,
-                    fromPlayer: false,
-                    kind: 'boss_plasma',
-                    life: 4.8,
-                  });
-                }
-              }
-              b.attackTimer = 1.45;
-            } else {
-              // Phase 2 Pattern C: Sweeping Mega Laser + Containment Needles
-              b.attackName = 'ŚLEDZĄCY MEGA-LASER';
-              b.laserState = 'charging';
-              b.laserTimer = 0.85;
-              b.attackTimer = 2.4;
-            }
-          } else {
-            // Phase 3 Arsenal
-            const p3 = pat % 3;
-            if (p3 === 0) {
-              // Phase 3 Pattern A: Dual-Velocity Supernova Rings + Aimed Snipe
-              b.attackName = 'SUPERNOWA OMEGA';
-              const ringCount = 10;
-              b.spiralAngle += 0.31;
-              for (let s = 0; s < ringCount; s++) {
-                const fastA = b.spiralAngle + (s / ringCount) * Math.PI * 2;
-                const slowA = fastA + Math.PI / ringCount;
-                // Fast outer needle ring
-                world.bullets.push({
-                  id: world.nextId++,
-                  x: b.x,
-                  y: b.y + 42,
-                  vx: Math.cos(fastA) * 280,
-                  vy: Math.sin(fastA) * 280,
-                  radius: 5.8,
-                  damage: 1,
-                  fromPlayer: false,
-                  kind: 'enemy_needle',
-                  life: 4.5,
-                });
-                // Slower inner plasma ring
-                world.bullets.push({
-                  id: world.nextId++,
-                  x: b.x,
-                  y: b.y + 42,
-                  vx: Math.cos(slowA) * 185,
-                  vy: Math.sin(slowA) * 185,
-                  radius: 7.5,
-                  damage: 1,
-                  fromPlayer: false,
-                  kind: 'boss_plasma',
-                  life: 5.0,
-                });
-              }
-              b.attackTimer = 1.25;
-            } else if (p3 === 1) {
-              // Phase 3 Pattern B: 4-Pulse Accelerating Overload Vortex
-              b.attackName = 'WIR PRZECIĄŻENIA';
-              b.subBurstCount = 4;
-              b.subBurstTimer = 0.01;
-              b.attackTimer = 1.45;
-            } else {
-              // Phase 3 Pattern C: Rapid-Charge Overload Mega Laser
-              b.attackName = 'LASER PRZECIĄŻENIOWY';
-              b.laserState = 'charging';
-              b.laserTimer = 0.65;
-              b.attackTimer = 2.1;
-            }
-          }
-        }
-      } else if (b.laserState === 'charging') {
-        b.laserTimer -= dt;
-        if (b.laserTimer <= 0) {
-          b.laserState = 'firing';
-          b.laserTimer = b.phase === 3 ? 1.15 : 1.05;
-          world.trauma = Math.min(1, world.trauma + 0.32);
-          world.pendingSounds.push('laser');
-          // Emit flanking containment needles when laser ignites so player cannot camp far corners lazily
-          for (const side of [-1, 1]) {
-            for (const angOffset of [0.42, 0.64]) {
-              const a = Math.PI / 2 + side * angOffset;
-              world.bullets.push({
-                id: world.nextId++,
-                x: b.x + side * 42,
-                y: b.y + 48,
-                vx: Math.cos(a) * 255,
-                vy: Math.sin(a) * 255,
-                radius: 5.8,
-                damage: 1,
-                fromPlayer: false,
-                kind: 'enemy_needle',
-                life: 4.5,
-              });
-            }
-          }
-        }
-      } else if (b.laserState === 'firing') {
-        b.laserTimer -= dt;
-        // Beam hitbox down center of boss ship
-        if (Math.abs(pl.x - b.x) < 28 && pl.y > b.y + 30) {
-          damagePlayer(world);
-        }
-        if (b.laserTimer <= 0) {
-          b.laserState = 'idle';
-        }
-      }
-
-      // Direct ship body collision with boss hull
-      if (Math.abs(pl.x - b.x) < 130 && Math.abs(pl.y - b.y) < 58) {
-        damagePlayer(world);
+        updateBossMechPhase(world, dt);
       }
     }
   }
@@ -1671,25 +1897,37 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         }
       }
 
-      // Hit WITEK-OMEGA Boss turrets & core
+      // Hit WITEK-OMEGA turrets & core
       if (!consumed && world.boss.active && !world.boss.destroyed && !world.boss.entering) {
         const b = world.boss;
-        for (const turret of [b.leftTurret, b.rightTurret]) {
-          if (turret.destroyed) continue;
-          const tx = b.x + turret.offsetX;
-          const ty = b.y + turret.offsetY;
-          if (Math.hypot(bul.x - tx, bul.y - ty) < 38 + bul.radius) {
-            turret.hp -= bul.damage;
-            turret.hitFlash = 0.08;
-            spawnParticles(world, bul.x, bul.y, 5, '#fb923c', 50, 140, 2.2);
-            checkTurretDestroyed(world, turret);
-            consumed = true;
-            break;
+        if (b.form === 'ship') {
+          for (const turret of [b.leftTurret, b.rightTurret]) {
+            if (turret.destroyed) continue;
+            const tx = b.x + turret.offsetX;
+            const ty = b.y + turret.offsetY;
+            if (Math.hypot(bul.x - tx, bul.y - ty) < 38 + bul.radius) {
+              turret.hp -= bul.damage;
+              turret.hitFlash = 0.08;
+              spawnParticles(world, bul.x, bul.y, 5, '#fb923c', 50, 140, 2.2);
+              checkTurretDestroyed(world, turret);
+              consumed = true;
+              break;
+            }
           }
         }
-        if (!consumed && Math.hypot(bul.x - b.x, bul.y - b.y) < 62 + bul.radius) {
+        const coreRadius = b.form === 'ship' ? 62 : 54;
+        if (!consumed && Math.hypot(bul.x - b.x, bul.y - b.y) < coreRadius + bul.radius) {
           damageBossCore(world, bul.damage);
-          spawnParticles(world, bul.x, bul.y, 5, '#38bdf8', 50, 140, 2.2);
+          spawnParticles(
+            world,
+            bul.x,
+            bul.y,
+            5,
+            b.form === 'transforming' ? '#e2e8f0' : '#38bdf8',
+            50,
+            140,
+            2.2
+          );
           consumed = true;
         }
       }
@@ -1698,8 +1936,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         world.bullets.splice(i, 1);
       }
     } else {
-      // Enemy bullet vs Player (fair Raiden small core hitbox: radius 9)
-      if (Math.hypot(pl.x - bul.x, pl.y - bul.y) < bul.radius + 9) {
+      // Enemy bullet vs Player (fair Raiden small core hitbox)
+      if (Math.hypot(pl.x - bul.x, pl.y - bul.y) < bul.radius + PLAYER_HITBOX) {
         world.bullets.splice(i, 1);
         damagePlayer(world);
       }
@@ -1754,8 +1992,9 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     bossHp: Math.round(world.boss.hp),
     bossMaxHp: world.boss.maxHp,
     bossPhase: world.boss.phase,
+    bossForm: world.boss.form,
     bossAttackName: world.boss.attackName,
-    bossLungeState: world.boss.lungeState,
+    bossCannonState: world.boss.cannonState,
     bossLeftAlive: !world.boss.leftTurret.destroyed,
     bossRightAlive: !world.boss.rightTurret.destroyed,
     goldenSilicon: world.player.goldenSilicon,
