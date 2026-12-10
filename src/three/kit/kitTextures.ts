@@ -14,7 +14,7 @@ export interface PbrSet {
   meters: [number, number];
 }
 
-export type WallStyle = 'capsule' | 'corridor' | 'basement' | 'server' | 'shed';
+export type WallStyle = 'capsule' | 'corridor' | 'basement' | 'den' | 'server' | 'shed';
 export type FloorStyle = 'vinyl' | 'terrazzo' | 'basementConcrete' | 'serverTile' | 'shedPlanks';
 
 type Ctx = CanvasRenderingContext2D;
@@ -187,15 +187,17 @@ interface LamperiaPalette {
   dado: number;
 }
 
-const LAMPERIA: Record<'capsule' | 'corridor' | 'basement', LamperiaPalette> = {
+const LAMPERIA: Record<'capsule' | 'corridor' | 'basement' | 'den', LamperiaPalette> = {
   capsule: { upper: '#646e73', lower: '#1b4450', stripe: '#0c1f25', chip: '#6f7876', grime: '#231f1a', dado: 1.08 },
   corridor: { upper: '#8f866f', lower: '#2f5642', stripe: '#2e2117', chip: '#8f8a78', grime: '#2e271d', dado: 1.08 },
   basement: { upper: '#5f5c55', lower: '#4a2f23', stripe: '#1d120c', chip: '#77726a', grime: '#221b14', dado: 1.08 },
+  // the old drying room: bruised grey plaster over plum oil paint (Danek's violet light)
+  den: { upper: '#55535e', lower: '#3b2440', stripe: '#150b17', chip: '#6c6875', grime: '#1d171e', dado: 1.08 },
 };
 
 export const WALL_HEIGHT = 2.55;
 
-function paintLamperia(style: 'capsule' | 'corridor' | 'basement'): PbrSet {
+function paintLamperia(style: 'capsule' | 'corridor' | 'basement' | 'den'): PbrSet {
   const W = 1024;
   const H = 512;
   const p = LAMPERIA[style];

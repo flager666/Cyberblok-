@@ -9,9 +9,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'CyberBlok 4 · Poziom -2 · Sektor Mieszkalny',
     cols: 9,
     rows: 7,
-    ambientHex: '#0c1015',
-    floorHex: '#181e26',
-    wallHex: '#252d38',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 0, 0, 2, 0, 0, 0, 0, 1],
@@ -132,9 +129,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'CyberBlok 4 · Migoczące świetlówki CRT',
     cols: 14,
     rows: 7,
-    ambientHex: '#0b0e12',
-    floorHex: '#151a20',
-    wallHex: '#232a34',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1],
@@ -217,9 +211,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Węzeł Komunikacyjny · Plątanina Światłowodów',
     cols: 11,
     rows: 8,
-    ambientHex: '#090b0f',
-    floorHex: '#14181e',
-    wallHex: '#202630',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 1],
@@ -304,9 +295,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Centrum Danych Programu Pionizacja · Farma HyperQuantumCPU',
     cols: 14,
     rows: 10,
-    ambientHex: '#080b10',
-    floorHex: '#131922',
-    wallHex: '#1e2734',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1],
@@ -381,9 +369,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Nowa Warszawa 2031 · Poziom 0 · Kwaśna Mżawka',
     cols: 15,
     rows: 10,
-    ambientHex: '#070a14',
-    floorHex: '#101520',
-    wallHex: '#1b2230',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -509,9 +494,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Poziom 0 · Mokra Ślepa Uliczka · Kram „BGA” i Zaplecze Transformatora',
     cols: 12,
     rows: 6,
-    ambientHex: '#090714',
-    floorHex: '#10121c',
-    wallHex: '#1c202e',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -581,9 +563,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Krzywy blaszak przy stacji transformatorowej · Zapach mokrej sierści i ozonu',
     cols: 8,
     rows: 7,
-    ambientHex: '#0b0e12',
-    floorHex: '#15191f',
-    wallHex: '#252b34',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1],
       [1, 0, 0, 2, 2, 0, 0, 1],
@@ -644,9 +623,6 @@ export const MAPS: Record<MapId, TileMapDef> = {
     subtitle: 'Poziom -2 · Obok Piwnicy · Szum kineskopów i zapach przypalonej grzałki',
     cols: 8,
     rows: 7,
-    ambientHex: '#0d0a12',
-    floorHex: '#17141c',
-    wallHex: '#2a2430',
     grid: [
       [1, 1, 1, 1, 1, 1, 1, 1],
       [1, 0, 0, 0, 0, 0, 0, 1],

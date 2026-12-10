@@ -6,6 +6,18 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-10 — Spójna grafika aktów I i II (neon-noir + akcent lokacji)
+- **Wspólna paleta (`src/three/kit/palette.ts`):** jeden zestaw neonów (`NEON`), ciepła żarówka (`WARM_BULB`), parametry bloomu i `getLocationLook(mapId, act, flags)` z mgłą, tłem, siłą otoczenia, ambient/hemi/key, kolorem świetlówek, akcentem, kolorem kanałów kablowych i siłą kałuż dla każdej lokacji. Czytają ją widok gry (mgła, tło, bloom), `worldScene.ts` (oświetlenie, świetlówki, kanały), kit (LED-y, plamy światła, pustka za drzwiami), dekoracje i prolog. Akcenty: kapsuła cyjan + magenta, korytarz zielona świetlówka + zimna biel, piwnica bursztyn, dziupla fiolet, szopa zimny LED + czerwień, ulica cyjan + magenta, zaułek fiolet + bursztyn. Serwerownia (akty IV–V) zachowuje swoje alarmowe/kriogeniczne światła.
+- **Wnętrza bez ciepłego „słońca”:** podziemne lokacje mają chłodne, słabsze światło kluczowe (zamiast `0xffe4cc` 1.15) i mniej wypełnienia; kontrast dają świetlówki i neony. Ciepłe światło tylko z widocznych żarówek (kinkiety, żarówki w klatce).
+- **Plamy światła TPP zgodne z lampami:** kapsuła — turkusowy panel zamiast ciepłego; szopa — zimny LED, mała ciepła żarówka w rogu; dziupla — fiolet, ciepła żarówka nad materacem.
+- **Dziupla Danka:** własne ściany (sinoszary tynk nad śliwkową lamperią) zamiast brązowych z piwnicy, fioletowy kanał kablowy, neon „KONIEC JEST BLISKO”, dwie kałuże.
+- **Szopa:** panele reklamowe z grafiką bilbordów z ulicy (jeden półżywy, jeden zepsuty) zamiast czarnych płyt, czerwony neon „NAPRAWA 24h”, pasek LED; usunięte zdublowane krokwie.
+- **Korytarz i piwnica:** szyld „POZIOM -2” świeci (emisja powyżej progu bloomu), neon „KOTŁOWNIA” w piwnicy, kałuże błyszczą i odbijają neon jak na ulicy (PBR zamiast cel-shadingu).
+- **Kapsuła:** magentowa poświata pod łóżkiem, widoczna także w kamerze izometrycznej.
+- **Porządki:** ulica bez zdublowanego krawężnika i chodnika pod chodnikiem kitu; ściany pod skórą kitu bez podwójnych konturów; podłoże wokół wnętrz i pustka za drzwiami w kolorze mgły; usunięte nieużywane pola `ambientHex/floorHex/wallHex` z map.
+- **Prolog:** ten sam bloom i grading co w grze, mgła i kolory świateł korytarza i kapsuły jak w rozgrywce (ujęcie z zewnątrz zostaje mgliste).
+- **Testy:** `src/three/kit/palette.test.ts` (7).
+
 ### 2026-12-09 — Menu i HUD na smartfonie
 - **HUD dotykowy (`HudOverlay.tsx`):** w lewym górnym rogu stała karta z celem w jednej linii (dotknięcie rozwija pełny tekst; zwinięta pomija nazwę miejsca, którą pokazuje nagłówek), HEP, kredytami, poziomem i paskiem XP. Wcześniej na dotyku cel i HEP były tylko w menu „…”. Karta znika na czas dialogów i modali, w poziomie zajmuje najwyżej ~44% szerokości. Popup „+XP” widoczny także na telefonie.
 - **Przyciski HUD:** osobny przycisk Ekwipunku (z licznikiem punktów rozwoju) obok „…”; oba 44×44 px. Otwarte menu „…” leży nad przyciskami dotykowymi, ma tło zamykające po dotknięciu obok, w poziomie układa się w dwie kolumny; bez „Modeli 3D” i skrótów klawiszowych na dotyku.

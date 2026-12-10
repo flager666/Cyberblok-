@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeometryBatcher, decalQuad, quad } from './batcher';
 import { getDecalAtlas, getSignTexture, getSkylineScreen } from './kitTextures';
+import { NEON, WARM_BULB } from './palette';
 
 /**
  * Shared PBR material palette + geometry helpers for the location detail pass.
@@ -42,14 +43,16 @@ export function createKitMaterials() {
     concrete: std(0x6a6862, 0.95, 0.02),
     glassDark: std(0x0a1118, 0.08, 0.6, { transparent: true, opacity: 0.82 }),
     mirror: std(0x9aa6b0, 0.04, 1.0),
-    lampWarm: glow(0xffe2b0, 2.6),
-    lampCool: glow(0xd8f3ff, 2.8),
+    lampWarm: glow(WARM_BULB, 2.6),
+    lampCool: glow(NEON.coldWhite, 2.8),
+    lampTeal: glow(NEON.teal, 2.6),
     lampDead: std(0x8a9096, 0.35, 0.1),
-    ledRed: glow(0xff2d2d, 3.2),
+    ledRed: glow(NEON.red, 3.2),
     ledGreen: glow(0x22ff88, 2.8),
-    ledCyan: glow(0x22d3ee, 2.6),
-    ledAmber: glow(0xffa524, 2.6),
-    ledMagenta: glow(0xe24bff, 2.6),
+    ledCyan: glow(NEON.cyan, 2.6),
+    ledAmber: glow(NEON.amber, 2.6),
+    ledMagenta: glow(NEON.magenta, 2.6),
+    ledViolet: glow(NEON.violet, 2.6),
     exitGreen: glow(0x16c75a, 2.0),
     decal: new THREE.MeshStandardMaterial({
       map: getDecalAtlas(),

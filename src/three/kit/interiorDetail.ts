@@ -13,6 +13,7 @@ import {
   type WallEdge,
 } from './interiorShell';
 import { DECAL, type FloorStyle, type WallStyle } from './kitTextures';
+import { NEON, WARM_BULB, getLocationLook, type LocationLook } from './palette';
 import {
   Placer,
   cagedBulb,
@@ -61,7 +62,7 @@ export function getInteriorStyle(mapId: string): InteriorStyle | null {
     case 'shed':
       return { wall: 'shed', floor: 'shedPlanks', ceilingHeight: 2.7, trimHex: 0x2a1c12 };
     case 'danek_den':
-      return { wall: 'basement', floor: 'basementConcrete', ceilingHeight: 2.5, trimHex: 0x2a1a24 };
+      return { wall: 'den', floor: 'basementConcrete', ceilingHeight: 2.5, trimHex: 0x2a1530 };
     default:
       return null;
   }
@@ -75,6 +76,8 @@ interface Env {
   /** TPP-only fake light pools (ceiling fixtures without a real light) */
   tppPools: Array<{ x: number; z: number; r: number; color: number; k: number }>;
   tex: TextureBank;
+  /** shared location look (tube / accent colours) */
+  look: LocationLook;
   /** instances of the bundled asset models (public/models) placed by the dressing */
   assets: Array<{ obj: THREE.Object3D; tpp: boolean }>;
 }
@@ -210,15 +213,15 @@ function dressCapsule(env: Env): void {
 
   // Ceiling (TPP): warm LED panel, smoke detector, vent grille, cable bundle, fairy lights
   const c = ceil(env);
-  ledPanel(c, k, 4.5, 3.4, H, 0.6);
-  env.tppPools.push({ x: 4.5, z: 3.4, r: 2.1, color: 0xffd9a0, k: 0.110 });
+  ledPanel(c, k, 4.5, 3.4, H, 0.6, k.lampTeal);
+  env.tppPools.push({ x: 4.5, z: 3.4, r: 2.1, color: env.look.tubes[0], k: 0.095 });
   smokeDetector(c, k, 3.0, 4.4, H);
   c.box(0.5, 0.02, 0.3, k.galvanized, 6.4, H - 0.01, 4.6);
   for (let i = 0; i < 6; i++) c.box(0.46, 0.01, 0.015, k.darkSteel, 6.4, H - 0.022, 4.48 + i * 0.048);
   c.cable([[1.45, 2.42, 1.06], [1.6, H - 0.03, 1.4], [2.8, H - 0.12, 2.3], [3.9, H - 0.04, 3.1], [4.2, H - 0.03, 3.4]], 0.014, k.rubber);
   c.cable([[1.35, 2.4, 1.06], [1.5, H - 0.04, 1.5], [2.4, H - 0.18, 2.8], [3.4, H - 0.08, 4.0], [3.0, H - 0.02, 4.4]], 0.009, k.ledMagenta, 20);
   fairyLights(c, k, [[7.9, 2.42, 1.2], [7.9, 2.28, 2.4], [7.9, 2.4, 3.4], [7.9, 2.26, 4.6], [7.9, 2.42, 5.8]], 26);
-  env.tppPools.push({ x: 7.5, z: 3.5, r: 1.3, color: 0xd946ef, k: 0.033 });
+  env.tppPools.push({ x: 7.5, z: 3.5, r: 1.3, color: NEON.magenta, k: 0.033 });
 
   // Floor clutter (both views): cans, pizza box, floor cable, socks
   const f = floorBoth(env);
@@ -307,7 +310,7 @@ function dressCorridor(env: Env): void {
   for (const bx of battens) {
     const on = bx !== 8.5;
     fluorescentBatten(c, k, bx, 3.5, H, 1.25, true, on);
-    if (on) env.tppPools.push({ x: bx, z: 3.5, r: 1.7, color: 0xd8f3ff, k: 0.088 });
+    if (on) env.tppPools.push({ x: bx, z: 3.5, r: 1.7, color: NEON.coldWhite, k: 0.088 });
   }
   c.pipeX(1.0, 13.0, H - 0.12, 2.3, 0.03, k.redPaint);
   for (let x = 2; x < 13; x += 2.2) {
@@ -355,7 +358,7 @@ function dressBasement(env: Env): void {
     [8.6, 4.6, false],
   ] as Array<[number, number, boolean]>) {
     cagedBulb(c, k, bx, bz, H, 0.32, on);
-    if (on) env.tppPools.push({ x: bx, z: bz, r: 1.6, color: 0xffcf8a, k: 0.110 });
+    if (on) env.tppPools.push({ x: bx, z: bz, r: 1.6, color: WARM_BULB, k: 0.110 });
   }
   smokeDetector(c, k, 5.0, 2.8, H);
 
@@ -458,8 +461,9 @@ function dressShed(env: Env): void {
   // rafters + purlins
   for (let x = 1.2; x < 7; x += 0.9) c.box(0.08, 0.16, 5.2, k.darkWood, x, H - 0.08, 3.5);
   for (const z of [1.6, 3.5, 5.4]) c.box(6.0, 0.08, 0.08, k.darkWood, 4.0, H - 0.2, z);
-  cagedBulb(c, k, 3.6, 3.4, H, 0.45, true);
-  env.tppPools.push({ x: 3.6, z: 3.4, r: 2.0, color: 0xffcf8a, k: 0.121 });
+  cagedBulb(c, k, 5.8, 4.6, H, 0.45, true);
+  env.tppPools.push({ x: 4.0, z: 2.2, r: 2.0, color: NEON.coldWhite, k: 0.1 });
+  env.tppPools.push({ x: 5.8, z: 4.6, r: 1.1, color: WARM_BULB, k: 0.07 });
   // South wall (TPP): pegboard with tools, tyre stack
   const peg = onWall(env, 0, 1, 6, 3.6);
   if (peg) {
@@ -572,8 +576,9 @@ function dressDanekDen(env: Env): void {
     c.plane(0.2, len, paper, x, H - sag - len / 2 - 0.01, 1.27, 0, 0.18 * ((i % 2) * 2 - 1), 0.04 * ((i % 3) - 1));
     c.box(0.025, 0.04, 0.012, i % 2 ? k.redPaint : k.plasticBeige, x - 0.05, H - sag - 0.005, 1.27);
   }
-  cagedBulb(c, k, 3.6, 2.9, H, 0.4, true);
-  env.tppPools.push({ x: 3.6, z: 2.9, r: 1.7, color: 0xffb37a, k: 0.11 });
+  cagedBulb(c, k, 5.25, 2.6, H, 0.4, true);
+  env.tppPools.push({ x: 3.6, z: 3.4, r: 2.0, color: env.look.accent, k: 0.09 });
+  env.tppPools.push({ x: 5.25, z: 2.6, r: 1.1, color: WARM_BULB, k: 0.07 });
 
   // Mattress under Danek, a pillow, a crumpled blanket and empty energy cans
   const ticking = new THREE.MeshStandardMaterial({ color: 0x2c3038, roughness: 0.95 });
@@ -648,15 +653,17 @@ export function buildInteriorKit(
 ): { tppOnly: THREE.Object3D[] } | null {
   const style = getInteriorStyle(map.id);
   if (!style) return null;
+  const look = getLocationLook(map.id, act, flags);
   const shell = buildInteriorShell({
     map,
+    voidHex: look.fogHex,
     wallStyle: style.wall,
     isCutawayWall,
     skipWall,
     ceilingHeight: style.ceilingHeight,
     trimHex: style.trimHex,
   });
-  const env: Env = { ctx: shell.ctx, k: createKitMaterials(), act, flags, tppPools: [], tex, assets: [] };
+  const env: Env = { ctx: shell.ctx, k: createKitMaterials(), act, flags, tppPools: [], tex, look, assets: [] };
   switch (map.id) {
     case 'capsule':
       dressCapsule(env);

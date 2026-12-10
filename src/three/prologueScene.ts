@@ -17,6 +17,8 @@ import {
   type CustomGlbAnimator,
 } from './customGlbRegistry';
 import { buildFagatkaCharacter } from './models';
+import { createGradingPass } from './kit/gradingPass';
+import { BLOOM, NEON, getLocationLook } from './kit/palette';
 import { createTextureBank, type TextureBank } from './textures';
 
 export const PROLOGUE_TOTAL_SECONDS = 31.0;
@@ -137,6 +139,8 @@ export class PrologueSceneController {
   private renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private gradingPass: ReturnType<typeof createGradingPass> | null = null;
+  private fogSet: 'exterior' | 'corridor' | 'capsule' | null = null;
   private scene: THREE.Scene;
   private envTex: THREE.Texture;
   private texBank: TextureBank;
@@ -210,14 +214,18 @@ export class PrologueSceneController {
           Math.max(160, Math.floor(w * bloomScale)),
           Math.max(120, Math.floor(h * bloomScale))
         ),
-        0.52,
-        0.4,
-        0.92
+        BLOOM.strength,
+        BLOOM.radius,
+        BLOOM.threshold
       );
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
+      // same film grade as the game viewport, so the cut from the intro into play does not jump
+      const gradingPass = createGradingPass({ mobile: bloomScale < 1 });
+      composer.addPass(gradingPass);
       this.composer = composer;
       this.bloomPass = bloomPass;
+      this.gradingPass = gradingPass;
     }
 
     this.exteriorGroup = this.buildExteriorSet();
@@ -365,7 +373,8 @@ export class PrologueSceneController {
   private buildCorridorSet(): THREE.Group {
     const group = new THREE.Group();
 
-    const hemi = new THREE.HemisphereLight(0x334155, 0x090d14, 0.45);
+    const corridorLook = getLocationLook('corridor', 1, {});
+    const hemi = new THREE.HemisphereLight(corridorLook.hemi.sky, corridorLook.hemi.ground, 0.45);
     group.add(hemi);
 
     const wallMat = new THREE.MeshStandardMaterial({
@@ -413,14 +422,14 @@ export class PrologueSceneController {
     }
 
     // Ceiling fluorescent strips
-    const tubeMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, toneMapped: false });
+    const tubeMat = new THREE.MeshBasicMaterial({ color: NEON.coldWhite, toneMapped: false });
     for (let z = 1; z >= -9; z -= 3.3) {
       const tube = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.14), tubeMat);
       tube.position.set(0, 2.64, z);
       group.add(tube);
     }
 
-    this.corridorFlickerLight = new THREE.PointLight(0x7dd3fc, 1.8, 9, 1.7);
+    this.corridorFlickerLight = new THREE.PointLight(NEON.coldWhite, 1.8, 9, 1.7);
     this.corridorFlickerLight.position.set(0, 2.35, -3.2);
     group.add(this.corridorFlickerLight);
 
@@ -470,10 +479,11 @@ export class PrologueSceneController {
   private buildCapsuleSet(): THREE.Group {
     const group = new THREE.Group();
 
-    const hemi = new THREE.HemisphereLight(0x3b4d68, 0x090b10, 0.55);
+    const capsuleLook = getLocationLook('capsule', 1, {});
+    const hemi = new THREE.HemisphereLight(capsuleLook.hemi.sky, capsuleLook.hemi.ground, 0.55);
     group.add(hemi);
 
-    const coolDeskLight = new THREE.PointLight(0x38bdf8, 0.75, 5.5, 1.8);
+    const coolDeskLight = new THREE.PointLight(NEON.cyanSoft, 0.75, 5.5, 1.8);
     coolDeskLight.position.set(-1.3, 1.5, -0.8);
     group.add(coolDeskLight);
 
@@ -699,6 +709,27 @@ export class PrologueSceneController {
     }
   }
 
+  /**
+   * The exterior shot keeps its dense rain fog (direction); the corridor and capsule use the
+   * same fog as the playable locations they show.
+   */
+  private applySetFog(set: 'exterior' | 'corridor' | 'capsule'): void {
+    if (this.fogSet === set) return;
+    this.fogSet = set;
+    const fog = this.scene.fog as THREE.FogExp2;
+    const bg = this.scene.background as THREE.Color;
+    if (set === 'exterior') {
+      bg.setHex(0x05070c);
+      fog.color.setHex(0x060911);
+      fog.density = 0.055;
+      return;
+    }
+    const look = getLocationLook(set, 1, {});
+    bg.setHex(look.fogHex);
+    fog.color.setHex(look.fogHex);
+    fog.density = look.fogDensity + 0.012;
+  }
+
   private updateShotState(t: number, dt: number): void {
     // Animate rain in Shot 1
     if (t < 5.2 && this.rainPoints) {
@@ -738,6 +769,7 @@ export class PrologueSceneController {
     if (t < 5.0) {
       // SHOT 1: Exterior rainy CyberBlok 4
       shotIndex = 0;
+      this.applySetFog('exterior');
       this.exteriorGroup.visible = true;
       this.corridorGroup.visible = false;
       this.capsuleGroup.visible = false;
@@ -750,6 +782,7 @@ export class PrologueSceneController {
       // SHOT 2: Level -2 corridor approach to Capsule 4A
       shotIndex = 1;
       this.fireCue('phase_corridor');
+      this.applySetFog('corridor');
       this.exteriorGroup.visible = false;
       this.corridorGroup.visible = true;
       this.capsuleGroup.visible = false;
@@ -762,6 +795,7 @@ export class PrologueSceneController {
       // SHOT 3: Capsule 4A establishing shot (cables, CRT, alarm diode, bed)
       shotIndex = 2;
       this.fireCue('phase_capsule');
+      this.applySetFog('capsule');
       this.exteriorGroup.visible = false;
       this.corridorGroup.visible = false;
       this.capsuleGroup.visible = true;
@@ -897,6 +931,7 @@ export class PrologueSceneController {
       this.updateShotState(this.elapsed, dt);
 
       if (this.composer) {
+        if (this.gradingPass) this.gradingPass.uniforms.uTime.value = this.elapsed;
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);

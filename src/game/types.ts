@@ -484,9 +484,6 @@ export interface TileMapDef {
   subtitle: string;
   cols: number;
   rows: number;
-  ambientHex: string;
-  floorHex: string;
-  wallHex: string;
   grid: number[][]; // 0 = floor, 1 = wall, 2 = cable/pipe floor detail, 3 = vent/grate
   interactables: MapInteractable[];
 }

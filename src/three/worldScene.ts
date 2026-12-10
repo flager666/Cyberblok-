@@ -15,6 +15,7 @@ import { createKitFloorMaterial } from './kit/interiorShell';
 import { buildInteriorKit, getInteriorStyle } from './kit/interiorDetail';
 import { getRadialFalloff } from './kit/kitTextures';
 import { buildAlleyKit, buildStreetKit } from './kit/streetKit';
+import { getLocationLook } from './kit/palette';
 
 export interface BuiltWorldScene {
   root: THREE.Group;
@@ -64,6 +65,8 @@ export function buildPhysicalWorld3D(
   const isAlley = map.id === 'alley';
   const isOutdoor = isStreet || isAlley;
   const isShed = map.id === 'shed';
+  const look = getLocationLook(map.id, act, flags);
+  const hasKitShell = !isStreet && !isAlley && getInteriorStyle(map.id) !== null;
   const tileRx = Math.max(2, map.cols / 2);
   const tileRy = Math.max(2, map.rows / 2);
   tex.setFloorRepeat(isServerRoom, tileRx, tileRy);
@@ -99,20 +102,11 @@ export function buildPhysicalWorld3D(
       roughness: 0.52,
       metalness: 0.18,
     });
-    const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(map.cols + 18, 0.08, 3.0), sidewalkMat);
-    sidewalk.position.set(map.cols / 2, 0.02, 2.4);
+    // (only the strip by the facade: the street kit lays the paved sidewalk and granite curb)
+    const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(map.cols + 18, 0.08, 1.1), sidewalkMat);
+    sidewalk.position.set(map.cols / 2, 0.02, 1.45);
     sidewalk.receiveShadow = !isSoftwareGl;
     root.add(sidewalk);
-
-    // Curb edge strip along sidewalk border
-    const curbMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.52,
-      metalness: 0.22,
-    });
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(map.cols + 18, 0.11, 0.18), curbMat);
-    curb.position.set(map.cols / 2, 0.04, 3.92);
-    root.add(curb);
 
     // Wet neon-reflecting puddles on cracked asphalt (feathered organic alphaMap + polygonOffset)
     const puddleSpecs: Array<[number, number, number, number, number]> = [
@@ -128,7 +122,7 @@ export function buildPhysicalWorld3D(
         new THREE.MeshStandardMaterial({
           color: 0x050912,
           emissive: neonHex,
-          emissiveIntensity: 0.32,
+          emissiveIntensity: look.puddleEmissive,
           alphaMap: tex.puddleAlpha,
           roughness: 0.05,
           metalness: 0.86,
@@ -206,7 +200,7 @@ export function buildPhysicalWorld3D(
         new THREE.MeshStandardMaterial({
           color: 0x04050c,
           emissive: neonHex,
-          emissiveIntensity: 0.44,
+          emissiveIntensity: look.puddleEmissive,
           alphaMap: tex.puddleAlpha,
           roughness: 0.04,
           metalness: 0.9,
@@ -245,7 +239,7 @@ export function buildPhysicalWorld3D(
 
     const apron = new THREE.Mesh(
       new THREE.PlaneGeometry(map.cols + 24, map.rows + 24),
-      new THREE.MeshStandardMaterial({ color: 0x04060a, roughness: 0.95, metalness: 0.05 })
+      new THREE.MeshBasicMaterial({ color: look.fogHex })
     );
     apron.rotation.x = -Math.PI / 2;
     apron.position.set(map.cols / 2, -0.04, map.rows / 2);
@@ -273,14 +267,7 @@ export function buildPhysicalWorld3D(
   });
 
   const isAct5RadioSilence = isServerRoom && act === 5;
-  const fiberColor =
-    map.id === 'basement'
-      ? 0xf59e0b
-      : isAct5RadioSilence
-        ? 0xdc2626
-        : flags.thermalCrisisActive
-          ? 0xea580c
-          : 0x38bdf8;
+  const fiberColor = look.trench;
   const fiberMat = new THREE.MeshStandardMaterial({
     color: fiberColor,
     emissive: fiberColor,
@@ -492,6 +479,8 @@ export function buildPhysicalWorld3D(
         } else {
           const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 2.55, 1), wallMat);
           wall.position.set(wx, 1.275, wz);
+          // the location kit skins this wall (PBR); the cap below keeps the comic silhouette
+          if (hasKitShell) wall.userData.noOutline = true;
           root.add(wall);
 
           const cap = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 1.02), cutawayWallMat);
@@ -992,8 +981,10 @@ export function buildPhysicalWorld3D(
       oilSlick.userData.keepStandardPBR = true;
       root.add(oilSlick);
 
-      // Dead repurposed corporate ad panels nailed crookedly to shed walls
-      const adPanelColors = [0x1e3a5f, 0x5c2b1e, 0x26352e];
+      // Salvaged corporate ad panels nailed crookedly to shed walls: one still half-lit,
+      // one a dead broken screen (same billboard art as the street and the alley)
+      const adPanelTex = [tex.billboardNeonB, tex.brokenBillboardAlley];
+      const adPanelGlow = [0.75, 0.5];
       const adPlacements: Array<[number, number, number, number]> = [
         [2.4, 1.35, northFaceZ + 0.06, 0.04],
         [6.1, 1.4, northFaceZ + 0.06, -0.06],
@@ -1002,9 +993,12 @@ export function buildPhysicalWorld3D(
         const panel = new THREE.Mesh(
           new THREE.BoxGeometry(1.35, 0.88, 0.05),
           new THREE.MeshStandardMaterial({
-            color: adPanelColors[idx % adPanelColors.length],
-            roughness: 0.78,
-            metalness: 0.32,
+            map: adPanelTex[idx],
+            emissive: 0xffffff,
+            emissiveMap: adPanelTex[idx],
+            emissiveIntensity: adPanelGlow[idx],
+            roughness: 0.6,
+            metalness: 0.2,
           })
         );
         panel.position.set(ax, ay, az);
@@ -1085,22 +1079,7 @@ export function buildPhysicalWorld3D(
         const fx = ((i + 1) / (fixtureCount + 1)) * map.cols;
         const isSteadyRedAct5 = isServerRoom && act === 5;
         const isAlarm = isServerRoom && !isSteadyRedAct5 && !flags.serverCooled;
-        const isCryo = isServerRoom && !isSteadyRedAct5 && flags.serverCooled;
-        const tubeColor = isSteadyRedAct5
-          ? 0xdc2626
-          : isCryo
-            ? 0x38bdf8
-            : isServerRoom
-              ? 0xef4444
-              : map.id === 'corridor'
-                ? i === 0
-                  ? 0x4ade80
-                  : 0x38bdf8
-                : map.id === 'basement'
-                  ? 0xffb86c
-                  : map.id === 'danek_den'
-                    ? 0xc084fc
-                    : 0x5eead4;
+        const tubeColor = look.tubes[i % look.tubes.length];
         const dimFactor = isSteadyRedAct5 && flags.sharedLastCig ? 0.48 : 1.0;
 
         if (isServerRoom) {
@@ -1270,42 +1249,17 @@ export function buildPhysicalWorld3D(
   // 5. High-Contrast Neo-Noir Lighting Rig (deep navy AmbientLight + restrained fill + single shadow key)
   const act5MonitorOffDim = isServerRoom && act === 5 && flags.sharedLastCig ? 0.55 : 1.0;
 
-  const ambientLight = new THREE.AmbientLight(
-    0x1a2740,
-    (isAlley ? 0.6 : isStreet ? 0.65 : 0.8) * act5MonitorOffDim
-  );
+  const ambientLight = new THREE.AmbientLight(look.ambient.color, look.ambient.intensity * act5MonitorOffDim);
   root.add(ambientLight);
 
-  const hemiSky = isAlley
-    ? 0x2e1554
-    : isStreet
-      ? 0x2c2b59
-      : isServerRoom && act === 5
-        ? 0x6b1616
-        : isServerRoom && flags.thermalCrisisActive
-          ? 0x5c2e22
-          : 0x2c4b6e;
-
   const hemiLight = new THREE.HemisphereLight(
-    hemiSky,
-    isAlley ? 0x05030b : 0x080c14,
-    (isAlley ? 0.7 : isStreet ? 0.8 : 0.85) * act5MonitorOffDim
+    look.hemi.sky,
+    look.hemi.ground,
+    look.hemi.intensity * act5MonitorOffDim
   );
   root.add(hemiLight);
 
-  const keyColor = isAlley
-    ? 0xa78bfa
-    : isStreet
-      ? 0x8ec5fc
-      : isServerRoom && act === 5
-        ? 0xf87171
-        : isServerRoom && flags.thermalCrisisActive
-          ? 0xffa07a
-          : 0xffe4cc;
-  const keyLight = new THREE.DirectionalLight(
-    keyColor,
-    (isAlley ? 0.8 : isStreet ? 1.05 : 1.15) * act5MonitorOffDim
-  );
+  const keyLight = new THREE.DirectionalLight(look.key.color, look.key.intensity * act5MonitorOffDim);
   keyLight.position.set(map.cols * 0.25, 9.5, map.rows * 0.85 + 3.5);
   keyLight.target.position.set(map.cols / 2, 0, map.rows / 2);
   if (!isSoftwareGl) {

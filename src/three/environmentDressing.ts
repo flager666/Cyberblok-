@@ -3,6 +3,8 @@ import type { ActNumber, StoryFlags, TileMapDef } from '../game/types';
 import { createContactShadow } from './models';
 import type { TextureBank } from './textures';
 import { getRugTexture } from './kit/kitTextures';
+import { NEON, NEON_SIGN_EMISSIVE, WARM_BULB, getLocationLook } from './kit/palette';
+import { signMaterial } from './kit/props';
 
 export interface DressingResult {
   rotors: THREE.Object3D[];
@@ -68,27 +70,39 @@ function createSharedDressingMaterials(tex: TextureBank) {
       opacity: 0.76,
     }),
     cyanEmissive: new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
+      color: NEON.cyanSoft,
+      emissive: NEON.cyan,
       emissiveIntensity: 2.2,
       roughness: 0.2,
     }),
     amberEmissive: new THREE.MeshStandardMaterial({
-      color: 0xf59e0b,
-      emissive: 0xd97706,
+      color: NEON.amber,
+      emissive: NEON.amber,
       emissiveIntensity: 2.2,
       roughness: 0.2,
     }),
     redEmissive: new THREE.MeshStandardMaterial({
-      color: 0xff3b30,
-      emissive: 0xef4444,
+      color: NEON.red,
+      emissive: NEON.red,
       emissiveIntensity: 3.0,
       roughness: 0.2,
     }),
     magentaEmissive: new THREE.MeshStandardMaterial({
-      color: 0xe879f9,
-      emissive: 0xd946ef,
+      color: NEON.magenta,
+      emissive: NEON.magenta,
       emissiveIntensity: 2.4,
+      roughness: 0.2,
+    }),
+    violetEmissive: new THREE.MeshStandardMaterial({
+      color: NEON.violet,
+      emissive: NEON.violet,
+      emissiveIntensity: 2.4,
+      roughness: 0.2,
+    }),
+    warmBulb: new THREE.MeshStandardMaterial({
+      color: WARM_BULB,
+      emissive: WARM_BULB,
+      emissiveIntensity: 2.2,
       roughness: 0.2,
     }),
   };
@@ -754,6 +768,32 @@ export function addInteriorArchitectureDressing(
 ): DressingResult {
   const mats = createSharedDressingMaterials(tex);
   const rotors: THREE.Object3D[] = [];
+  const look = getLocationLook(map.id, act, flags);
+  const glowOf = (hex: number) =>
+    new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 2.2, roughness: 0.2 });
+  /** Neon-reflecting floor puddle, kept PBR (glossy) like the street ones. */
+  const addPuddle = (px: number, pz: number, pw: number, pd: number, glowHex: number) => {
+    const puddle = new THREE.Mesh(
+      new THREE.PlaneGeometry(pw, pd),
+      new THREE.MeshStandardMaterial({
+        color: 0x05080e,
+        emissive: glowHex,
+        emissiveIntensity: look.puddleEmissive,
+        alphaMap: tex.puddleAlpha,
+        roughness: 0.05,
+        metalness: 0.85,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      })
+    );
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(px, 0.014, pz);
+    puddle.userData.keepStandardPBR = true;
+    root.add(puddle);
+  };
 
   // Determine inner face Z of north wall and inner face X of east wall
   let northWallFaceZ = 1.0;
@@ -786,7 +826,7 @@ export function addInteriorArchitectureDressing(
 
     const sconce = buildCagedBulkheadLamp(
       mats,
-      map.id === 'server_room' ? mats.redEmissive : mats.amberEmissive
+      map.id === 'server_room' ? mats.redEmissive : mats.warmBulb
     );
     sconce.rotation.y = -Math.PI / 2;
     sconce.position.set(eastWallFaceX - 0.1, 2.04, pz);
@@ -801,7 +841,7 @@ export function addInteriorArchitectureDressing(
 
   const trayFiber = new THREE.Mesh(
     new THREE.BoxGeometry(traySpan - 0.2, 0.02, 0.04),
-    map.id === 'basement' ? mats.amberEmissive : mats.cyanEmissive
+    glowOf(look.trench)
   );
   trayFiber.position.set(map.cols / 2, 2.41, northWallFaceZ + 0.22);
   root.add(trayFiber);
@@ -960,9 +1000,9 @@ export function addInteriorArchitectureDressing(
       new THREE.MeshStandardMaterial({
         map: tex.corridorSign,
         color: 0xffffff,
-        emissive: 0x38bdf8,
+        emissive: NEON.cyanSoft,
         emissiveMap: tex.corridorSign,
-        emissiveIntensity: 0.65,
+        emissiveIntensity: NEON_SIGN_EMISSIVE,
         roughness: 0.32,
       })
     );
@@ -984,31 +1024,9 @@ export function addInteriorArchitectureDressing(
     fireCab.position.set(3.22, 1.24, northWallFaceZ + 0.1);
     root.add(fireCab);
 
-    // Damp condensation floor puddles in the dark subterranean hallway
-    for (const [px, pz, pw, pd, glowHex] of [
-      [3.5, 3.4, 1.7, 1.15, 0x38bdf8],
-      [8.4, 3.6, 2.1, 1.25, 0xef4444],
-    ] as const) {
-      const puddle = new THREE.Mesh(
-        new THREE.PlaneGeometry(pw, pd),
-        new THREE.MeshStandardMaterial({
-          color: 0x05080e,
-          emissive: glowHex,
-          emissiveIntensity: 0.18,
-          alphaMap: tex.puddleAlpha,
-          roughness: 0.06,
-          metalness: 0.82,
-          transparent: true,
-          opacity: 0.54,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-        })
-      );
-      puddle.rotation.x = -Math.PI / 2;
-      puddle.position.set(px, 0.014, pz);
-      root.add(puddle);
-    }
+    // Damp condensation floor puddles in the dark subterranean hallway (reflect the tubes / vending red)
+    addPuddle(3.5, 3.4, 1.7, 1.15, NEON.cyanSoft);
+    addPuddle(8.4, 3.6, 2.1, 1.25, NEON.red);
 
     // Industrial wall fuse box on open east wall below CCTV
     const fuseBox = buildWallFuseBox(mats, tex);
@@ -1072,31 +1090,17 @@ export function addInteriorArchitectureDressing(
     root.add(ceilingSteamPipe);
 
     // Damp condensation/oil puddles on basement concrete floor
-    for (const [px, pz, pw, pd] of [
-      [3.6, 4.3, 2.1, 1.45],
-      [6.9, 3.6, 1.85, 1.35],
-      [8.2, 5.2, 1.5, 1.1],
-    ]) {
-      const puddle = new THREE.Mesh(
-        new THREE.PlaneGeometry(pw, pd),
-        new THREE.MeshStandardMaterial({
-          color: 0x06090e,
-          emissive: 0xf59e0b,
-          emissiveIntensity: 0.14,
-          alphaMap: tex.puddleAlpha,
-          roughness: 0.06,
-          metalness: 0.82,
-          transparent: true,
-          opacity: 0.62,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-        })
-      );
-      puddle.rotation.x = -Math.PI / 2;
-      puddle.position.set(px, 0.014, pz);
-      root.add(puddle);
-    }
+    addPuddle(3.6, 4.3, 2.1, 1.45, NEON.amber);
+    addPuddle(6.9, 3.6, 1.85, 1.35, NEON.amber);
+    addPuddle(8.2, 5.2, 1.5, 1.1, NEON.cyanSoft);
+
+    // Hand-lettered amber neon over the boiler
+    const boilerSign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.22, 0.03),
+      signMaterial('KOTŁOWNIA', '#ffd9a0', '#140b04', NEON_SIGN_EMISSIVE, 512, 128)
+    );
+    boilerSign.position.set(1.95, 2.12, northWallFaceZ + 0.05);
+    root.add(boilerSign);
   } else if (map.id === 'server_room') {
     const isAct5 = act === 5;
     const isCooled = Boolean(flags.serverCooled);
@@ -1226,17 +1230,41 @@ export function addInteriorArchitectureDressing(
       root.add(drumGroup);
     }
 
-    // Hanging chain hoist & angled timber/steel roof rafters across top of shed
-    for (let rx = 2.0; rx < map.cols - 1.2; rx += 1.8) {
-      const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 1.4), mats.rustMetal);
-      rafter.position.set(rx, 2.42, northWallFaceZ + 0.68);
-      rafter.rotation.x = 0.12;
-      root.add(rafter);
-    }
+    // Hanging chain hoist (the roof rafters are drawn by the location kit)
 
     const hoistChain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.85, 6), mats.darkSteel);
     hoistChain.position.set(5.6, 1.98, 1.65);
     root.add(hoistChain);
+
+    // Red neon over the workbench and a cyan LED strip along the east wall
+    const repairSign = new THREE.Mesh(
+      new THREE.BoxGeometry(1.0, 0.26, 0.03),
+      signMaterial('NAPRAWA 24h', '#ff6b6b', '#1a0507', NEON_SIGN_EMISSIVE, 512, 128)
+    );
+    repairSign.position.set(2.45, 2.18, northWallFaceZ + 0.05);
+    root.add(repairSign);
+    const shedStrip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 1.6), glowOf(NEON.cyan));
+    shedStrip.position.set(eastWallFaceX - 0.06, 2.3, 3.2);
+    root.add(shedStrip);
+  } else if (map.id === 'danek_den') {
+    // Hand-lettered violet neon between the Tablica and the CRT wall
+    const doomSign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.36, 0.03),
+      signMaterial('KONIEC\nJEST BLISKO', '#e9d5ff', '#12061a', NEON_SIGN_EMISSIVE, 512, 200, 'bold 64px "Arial Black", sans-serif')
+    );
+    doomSign.position.set(4.95, 2.08, northWallFaceZ + 0.05);
+    doomSign.rotation.z = -0.03;
+    root.add(doomSign);
+    // Wet floor by the leaking drying-room drain, catching the violet and the CRT red
+    addPuddle(2.6, 4.2, 1.6, 1.1, NEON.violet);
+    addPuddle(6.0, 4.4, 1.2, 0.85, NEON.red);
+  }
+
+  if (map.id === 'capsule') {
+    // Magenta under-bed LED glow along the north wall (the capsule's second accent, visible in ISO)
+    const bedGlow = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.02, 0.03), mats.magentaEmissive);
+    bedGlow.position.set(6.9, 0.06, northWallFaceZ + 0.04);
+    root.add(bedGlow);
   }
 
   return { rotors };

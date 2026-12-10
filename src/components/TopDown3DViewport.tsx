@@ -8,6 +8,7 @@ import {
   type CameraProximityTarget,
 } from '../three/cameraProximity';
 import { createGradingPass } from '../three/kit/gradingPass';
+import { BLOOM, getLocationLook } from '../three/kit/palette';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -258,9 +259,9 @@ export function TopDown3DViewport({
         Math.max(160, Math.floor(initW * bloomScale)),
         Math.max(120, Math.floor(initH * bloomScale))
       ),
-      0.36,
-      0.35,
-      1.08
+      BLOOM.strength,
+      BLOOM.radius,
+      BLOOM.threshold
     );
     composer.addPass(bloomPass);
     const outputPass = new OutputPass();
@@ -336,44 +337,19 @@ export function TopDown3DViewport({
         Array.from(builtWorld.propsById.values(), (p) => p.group)
       );
 
-      // Update deep neo-noir exponential fog color & density per room
-      const bgHex =
-        curMapId === 'street'
-          ? 0x0a0f18
-          : curMapId === 'alley'
-            ? 0x080914
-            : curMapId === 'shed'
-              ? 0x080c14
-              : curMapId === 'danek_den'
-                ? 0x0c0812
-              : curMapId === 'server_room' && curAct === 5
-                ? curFlags.sharedLastCig
-                  ? 0x080408
-                  : 0x15060a
-                : curMapId === 'server_room' && curFlags.thermalCrisisActive
-                  ? 0x130808
-                  : curAct === 2 && curFlags.kondzioArrived && curMapId === 'capsule'
-                    ? 0x0b0816
-                    : 0x0a0f18;
+      // Fog, background and environment strength come from the shared location look
+      const look = getLocationLook(curMapId, curAct, curFlags);
       if (scene.background instanceof THREE.Color) {
-        scene.background.setHex(bgHex);
+        scene.background.setHex(look.fogHex);
       }
       if (scene.fog instanceof THREE.FogExp2) {
-        scene.fog.color.setHex(bgHex);
-        scene.fog.density =
-          curMapId === 'street'
-            ? 0.024
-            : curMapId === 'alley'
-              ? 0.032
-              : curMapId === 'shed'
-                ? 0.038
-                : 0.03;
+        scene.fog.color.setHex(look.fogHex);
+        scene.fog.density = look.fogDensity;
       }
       // With scene.environment set, three.js uses scene.environmentIntensity for every material
       // without its own envMap (material.envMapIntensity is ignored). At 1.0 the white
       // RoomEnvironment washes wet asphalt and painted walls out to a milky grey outdoors.
-      scene.environmentIntensity =
-        curMapId === 'street' ? 0.5 : curMapId === 'alley' ? 0.55 : 0.85;
+      scene.environmentIntensity = look.envIntensity;
 
       // Rebuild Fagatka rig when jacket, bleeding status, or custom Google Drive GLB changes
       const curBleeding = curAct === 5 || Boolean(curFlags.bossDefeated);

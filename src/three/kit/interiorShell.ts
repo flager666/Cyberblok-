@@ -144,6 +144,8 @@ export interface ShellOptions {
   /** extra wall tint (multiplies the albedo) */
   wallTint?: number;
   trimHex?: number;
+  /** colour of the dark void behind door openings (the location's fog colour) */
+  voidHex?: number;
 }
 
 export interface ShellResult {
@@ -191,7 +193,7 @@ export function buildInteriorShell(opts: ShellOptions): ShellResult {
   const ceilingMat = new THREE.MeshStandardMaterial({
     map: withRepeat(ceilingSet.map, 1, 1),
     normalMap: withRepeat(ceilingSet.normalMap, 1, 1),
-    color: opts.wallStyle === 'basement' ? 0x6d675e : opts.wallStyle === 'server' ? 0x3b4350 : opts.wallStyle === 'shed' ? 0x4a3a2c : 0x8d8f8b,
+    color: opts.wallStyle === 'basement' ? 0x6d675e : opts.wallStyle === 'den' ? 0x5c5862 : opts.wallStyle === 'server' ? 0x3b4350 : opts.wallStyle === 'shed' ? 0x4a3a2c : 0x8d8f8b,
     roughness: 0.92,
     metalness: 0.02,
     envMapIntensity: 0.15,
@@ -297,7 +299,7 @@ export function buildInteriorShell(opts: ShellOptions): ShellResult {
   }
 
   // ---- openings (TPP): dark void + header so the room does not end in nothing ------------
-  const voidMat = new THREE.MeshBasicMaterial({ color: 0x020305 });
+  const voidMat = new THREE.MeshBasicMaterial({ color: opts.voidHex ?? 0x020305 });
   for (const e of edges) {
     if (!e.opening) continue;
     tpp.addMatrix(quad(1.2, H + 0.2), voidMat, edgeMatrix(e, 0, (H + 0.2) / 2, -0.45));
