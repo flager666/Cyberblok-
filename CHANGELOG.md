@@ -6,6 +6,20 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-10 — Minimalny HUD walki w cyberprzestrzeni
+- **Cały poziom aktu IV (etapy 1–3 i WITEK-OMEGA)** pokazuje tylko:
+  - statki (życia) i segmenty tarczy w lewym górnym rogu;
+  - pasek rdzenia WITEK-OMEGA z fazą u góry, gdy boss jest aktywny.
+- **Usunięte z ekranu walki:** karta celu, pasek statystyk i ikony HUD gry, dolny panel (punkty, poziom, uzbrojenie, przyciski, podpowiedzi sterowania) oraz banery etapów.
+- **Klawisze bez zmian:** X/B (EMP), Q (Kartofel-Bank), F (auto-ogień), P/Esc (pauza), M (dźwięk).
+- **Nowy przycisk z okiem (lub klawisz H)** chowa HUD całkowicie i zostawia tylko półprzezroczysty przycisk powrotu.
+  - Wybór jest zapamiętywany (`cyberblok4_cyber_hud_hidden_v1`).
+  - Na dotyku joystick i przycisk EMP zostają, bo to sterowanie, nie HUD.
+- **Pauza** ma własny przycisk obok przycisku z okiem (44 px na dotyku).
+- **Kartofel-Bank** (gdy naładowany):
+  - na dotyku okrągły przycisk nad EMP, widoczny także przy schowanym HUD;
+  - na klawiaturze mały przycisk „[Q] Kartofel-Bank” w prawym dolnym rogu.
+
 ### 2026-12-10 — DEV: skrót do walki z WITEK-OMEGA
 - **Ekran startowy:** przycisk „DEV · Walka z WITEK-OMEGA” (także na dotyku) otwiera wybór wyposażenia, a „Do walki” przenosi od razu do cyberprzestrzeni aktu IV.
 - **Wybór przed walką (`BossTestModal.tsx`):**

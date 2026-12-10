@@ -2012,33 +2012,36 @@ export default function App() {
               }
               touchControlsEnabled={touchControlsEnabled}
               onUseKartofelPowerbank={handleUseKartofelPowerbank}
+              onPause={openPause}
               onClimaxReached={handleBossClimax}
               onDefeat={handleBossDefeat}
             />
           )}
 
-          {/* World-Matched Perimeter HUD */}
-          <HudOverlay
-            state={state}
-            touchControlsEnabled={touchControlsEnabled}
-            narratorEnabled={narratorEnabled}
-            onToggleTouchControls={toggleTouchControls}
-            onToggleNarrator={toggleNarrator}
-            onToggleInventory={() =>
-              setState((prev) => ({
-                ...prev,
-                activeModal: prev.activeModal === 'inventory' ? null : 'inventory',
-              }))
-            }
-            onOpenSaveSlots={() => openSaveSlotsModal('save')}
-            onOpenDriveModels={() => {
-              sound.playUiClick();
-              setDriveModalOpen(true);
-            }}
-            onToggleMute={toggleMute}
-            onPause={openPause}
-            onRestart={openCharacterCreation}
-          />
+          {/* World-Matched Perimeter HUD — the Act IV fight draws its own minimal HUD instead */}
+          {state.mode !== 'cyberspace' && (
+            <HudOverlay
+              state={state}
+              touchControlsEnabled={touchControlsEnabled}
+              narratorEnabled={narratorEnabled}
+              onToggleTouchControls={toggleTouchControls}
+              onToggleNarrator={toggleNarrator}
+              onToggleInventory={() =>
+                setState((prev) => ({
+                  ...prev,
+                  activeModal: prev.activeModal === 'inventory' ? null : 'inventory',
+                }))
+              }
+              onOpenSaveSlots={() => openSaveSlotsModal('save')}
+              onOpenDriveModels={() => {
+                sound.playUiClick();
+                setDriveModalOpen(true);
+              }}
+              onToggleMute={toggleMute}
+              onPause={openPause}
+              onRestart={openCharacterCreation}
+            />
+          )}
 
           {/* Capture-phase Touch Ghost-Click Guard for DialogueBox & all interactive modals */}
           <div
