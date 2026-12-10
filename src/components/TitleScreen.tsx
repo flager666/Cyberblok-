@@ -11,6 +11,8 @@ interface TitleScreenProps {
   onOpenLoadSlots: () => void;
   epilogueUnlocked?: boolean;
   onWatchEpilogue?: () => void;
+  /** developer shortcut: loadout picker, then straight into the WITEK-OMEGA fight */
+  onDevBossTest?: () => void;
 }
 
 export function TitleScreen({
@@ -22,6 +24,7 @@ export function TitleScreen({
   onOpenLoadSlots,
   epilogueUnlocked = false,
   onWatchEpilogue,
+  onDevBossTest,
 }: TitleScreenProps) {
   const [showControls, setShowControls] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
@@ -201,6 +204,19 @@ export function TitleScreen({
         {hasSavedRun && latestSaveSummary && (
           <div className="mt-2.5 text-xs font-mono text-slate-400">
             Ostatni zapis: <span className="text-slate-300">{latestSaveSummary}</span>
+          </div>
+        )}
+
+        {onDevBossTest && (
+          <div className="mt-3">
+            <button
+              type="button"
+              data-testid="title-dev-boss-btn"
+              onClick={onDevBossTest}
+              className="px-4 min-h-[44px] bg-[#16130d]/95 hover:bg-[#241e14] border border-dashed border-amber-500/70 text-amber-200 font-mono text-xs tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap"
+            >
+              DEV · Walka z WITEK-OMEGA
+            </button>
           </div>
         )}
 

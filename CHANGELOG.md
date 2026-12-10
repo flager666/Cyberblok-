@@ -6,6 +6,19 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-10 — DEV: skrót do walki z WITEK-OMEGA
+- **Ekran startowy:** przycisk „DEV · Walka z WITEK-OMEGA” (także na dotyku) otwiera wybór wyposażenia, a „Do walki” przenosi od razu do cyberprzestrzeni aktu IV.
+- **Wybór przed walką (`BossTestModal.tsx`):**
+  - Start: od etapu 1 albo przy bossie w fazie 1/2/3.
+  - Przedmioty: naładowany Kartofel-Bank, Firewall v4, karta GTX 1080 Ti (brak / zamontowana — Złoty Krzem / oddana Flagerowi).
+  - Decyzje fabularne: serwer schłodzony, reset biologiczny.
+  - Cechy postaci 1–10.
+  - Broń przy bossie: Vulcan/Laser, poziom 1–4, rakiety.
+  - Podgląd tarcz, bomb, broni, bonusu obrażeń i bonusów specjalnych liczony przez silnik walki. Ostatni wybór jest zapamiętywany.
+- **Logika (`src/game/bossTest.ts`):** stan aktu IV z wybranym wyposażeniem, `applyBossStart` (zastępuje kod czytający `?boss=1&phase=` w `Cyberspace3DViewport`; skrót w adresie działa dalej). Po porażce „Spróbuj ponownie” wraca z tym samym wyposażeniem.
+- **Autozapis:** przebieg testowy nie nadpisuje slotu autozapisu; powrót do tytułu albo wczytanie zapisu kończy tryb testowy.
+- **Testy:** `src/game/bossTest.test.ts` (6).
+
 ### 2026-12-10 — Spójna grafika aktów I i II (neon-noir + akcent lokacji)
 - **Wspólna paleta (`src/three/kit/palette.ts`):** jeden zestaw neonów (`NEON`), ciepła żarówka (`WARM_BULB`), parametry bloomu i `getLocationLook(mapId, act, flags)` z mgłą, tłem, siłą otoczenia, ambient/hemi/key, kolorem świetlówek, akcentem, kolorem kanałów kablowych i siłą kałuż dla każdej lokacji. Czytają ją widok gry (mgła, tło, bloom), `worldScene.ts` (oświetlenie, świetlówki, kanały), kit (LED-y, plamy światła, pustka za drzwiami), dekoracje i prolog. Akcenty: kapsuła cyjan + magenta, korytarz zielona świetlówka + zimna biel, piwnica bursztyn, dziupla fiolet, szopa zimny LED + czerwień, ulica cyjan + magenta, zaułek fiolet + bursztyn. Serwerownia (akty IV–V) zachowuje swoje alarmowe/kriogeniczne światła.
 - **Wnętrza bez ciepłego „słońca”:** podziemne lokacje mają chłodne, słabsze światło kluczowe (zamiast `0xffe4cc` 1.15) i mniej wypełnienia; kontrast dają świetlówki i neony. Ciepłe światło tylko z widocznych żarówek (kinkiety, żarówki w klatce).

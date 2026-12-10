@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyBossStart, type BossStartConfig } from '../game/bossTest';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MobileTouchControls } from './MobileTouchControls';
 import {
@@ -20,7 +21,6 @@ import { sound } from '../game/audio';
 import {
   createCyberWorld,
   getCyberSnapshot,
-  spawnWitekBoss,
   stepCyberWorld,
   triggerKartofelPowerbank,
   triggerSmartBomb,
@@ -42,7 +42,8 @@ interface Cyberspace3DViewportProps {
   kartofelCharged?: boolean;
   goldenSilicon?: boolean;
   flagerGpuAegis?: boolean;
-  startAtBoss?: boolean;
+  /** start in front of WITEK-OMEGA with this loadout (dev shortcut); null = from stage 1 */
+  bossStart?: BossStartConfig | null;
   paused: boolean;
   touchControlsEnabled?: boolean;
   onUseKartofelPowerbank?: () => void;
@@ -68,7 +69,7 @@ export function Cyberspace3DViewport({
   kartofelCharged = false,
   goldenSilicon = false,
   flagerGpuAegis = false,
-  startAtBoss = false,
+  bossStart = null,
   paused,
   touchControlsEnabled = false,
   onUseKartofelPowerbank,
@@ -135,25 +136,7 @@ export function Cyberspace3DViewport({
       goldenSilicon,
       flagerGpuAegis,
     });
-    if (startAtBoss) {
-      spawnWitekBoss(world);
-      world.boss.entering = false;
-      world.boss.y = world.boss.targetY;
-      world.player.weapon = 'vulcan';
-      world.player.weaponLevel = 3;
-      world.player.hasMissiles = true;
-      const params = new URLSearchParams(window.location.search);
-      const reqPhase = Number(params.get('phase'));
-      if (reqPhase === 2) {
-        world.boss.hp = Math.round(world.boss.maxHp * 0.55);
-        world.boss.phase = 2;
-        world.boss.attackName = 'PODWÓJNA HELISA';
-      } else if (reqPhase === 3) {
-        world.boss.hp = Math.round(world.boss.maxHp * 0.25);
-        world.boss.phase = 3;
-        world.boss.attackName = 'SUPERNOWA OMEGA';
-      }
-    }
+    if (bossStart) applyBossStart(world, bossStart);
     worldRef.current = world;
     setHud(getCyberSnapshot(world));
     setBanner(world.statusBanner);
@@ -1023,7 +1006,7 @@ export function Cyberspace3DViewport({
         container.removeChild(canvas);
       }
     };
-  }, [skrypty, boughtFirewall, serverCooled, biologicalReset, startAtBoss]);
+  }, [skrypty, boughtFirewall, serverCooled, biologicalReset, bossStart]);
 
   const handleBombClick = (): boolean => {
     const w = worldRef.current;

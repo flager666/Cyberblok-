@@ -114,6 +114,14 @@ import {
 } from './game/saveSlots';
 import { DIALOGUES } from './game/script';
 import {
+  buildBossTestState,
+  getBossStartConfig,
+  readUrlBossStart,
+  type BossStartConfig,
+  type BossTestConfig,
+} from './game/bossTest';
+import { BossTestModal } from './components/BossTestModal';
+import {
   isTouchGhostClickBlocked,
   persistTouchControlsPreference,
   resolveInitialTouchControls,
@@ -165,10 +173,6 @@ function readKartofelChargedParam(): boolean {
   return new URLSearchParams(window.location.search).get('kartofel') === '1';
 }
 
-function readStartAtBoss(): boolean {
-  if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).get('boss') === '1';
-}
 
 export default function App() {
   useEffect(() => {
@@ -398,6 +402,13 @@ export default function App() {
     ? `${getSlotDisplayTitle(latestSave.slotId)} · ${latestSave.label} (${formatSaveTimestamp(latestSave.savedAt)})`
     : null;
   const [bossRunKey, setBossRunKey] = useState(1);
+  // Dev shortcut into the WITEK-OMEGA fight: boss arrival loadout (null = from stage 1), the
+  // loadout picker, and a guard that keeps the test run out of the autosave slot.
+  const [bossStart, setBossStart] = useState<BossStartConfig | null>(() =>
+    typeof window === 'undefined' ? null : readUrlBossStart(window.location.search)
+  );
+  const [bossTestOpen, setBossTestOpen] = useState(false);
+  const devRunRef = useRef(false);
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(() =>
     resolveInitialTouchControls()
   );
@@ -488,10 +499,10 @@ export default function App() {
 
   // Persist playing state cleanly into 'autosave' slot (debounced, skipping 1Hz playtime-only ticks)
   useEffect(() => {
-    if (state.shell !== 'playing') return;
+    if (state.shell !== 'playing' || devRunRef.current) return;
     const timer = window.setTimeout(() => {
       const latest = stateRef.current;
-      if (latest.shell !== 'playing') return;
+      if (latest.shell !== 'playing' || devRunRef.current) return;
       const res = saveToSlot('autosave', latest, buildDefaultSlotLabel(latest));
       if (res.ok) {
         setSaveStore(res.store);
@@ -605,6 +616,7 @@ export default function App() {
 
   const openCharacterCreation = useCallback(() => {
     sound.playUiClick();
+    devRunRef.current = false;
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -638,6 +650,9 @@ export default function App() {
 
   const applyLoadedState = useCallback((loaded: GameState, toastText: string) => {
     narrator.stop();
+    // a real save never resumes inside a dev boss test
+    devRunRef.current = false;
+    setBossStart(null);
     setActiveVisualFx(null);
     setSaveModal((prev) => ({ ...prev, open: false }));
     if (loaded.mode === 'cyberspace') {
@@ -865,6 +880,7 @@ export default function App() {
 
   const returnToTitle = useCallback(() => {
     sound.playUiClick();
+    devRunRef.current = false;
     setState((prev) => ({ ...createInitialState(false), muted: prev.muted }));
   }, []);
 
@@ -1836,6 +1852,26 @@ export default function App() {
     }));
   }, []);
 
+  const openBossTest = useCallback(() => {
+    sound.playUiClick();
+    setBossTestOpen(true);
+  }, []);
+
+  const startBossTest = useCallback((cfg: BossTestConfig) => {
+    sound.playUiClick();
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    devRunRef.current = true;
+    setBossTestOpen(false);
+    setBossStart(getBossStartConfig(cfg));
+    setBossRunKey((k) => k + 1);
+    setState((prev) => ({
+      ...buildBossTestState(createInitialState(true), cfg),
+      muted: prev.muted,
+    }));
+  }, []);
+
   const handleWatchEpilogueFromTitle = useCallback(() => {
     sound.playUiClick();
     setEpilogueReturnTarget('title');
@@ -1892,16 +1928,32 @@ export default function App() {
     >
       <Suspense fallback={null}>
       {state.shell === 'title' ? (
-        <TitleScreen
-          onStart={openCharacterCreation}
-          hasSavedRun={hasSavedRun}
-          latestSaveSummary={latestSaveSummary}
-          modalOpen={saveModal.open}
-          onContinue={continueSavedGame}
-          onOpenLoadSlots={() => openSaveSlotsModal('load')}
-          epilogueUnlocked={epilogueUnlocked}
-          onWatchEpilogue={handleWatchEpilogueFromTitle}
-        />
+        <>
+          <TitleScreen
+            onStart={openCharacterCreation}
+            hasSavedRun={hasSavedRun}
+            latestSaveSummary={latestSaveSummary}
+            modalOpen={saveModal.open || bossTestOpen}
+            onContinue={continueSavedGame}
+            onOpenLoadSlots={() => openSaveSlotsModal('load')}
+            epilogueUnlocked={epilogueUnlocked}
+            onWatchEpilogue={handleWatchEpilogueFromTitle}
+            onDevBossTest={openBossTest}
+          />
+          {bossTestOpen && (
+            <BossTestModal
+              initialStats={{
+                lutownica: state.stats.lutownica,
+                skrypty: state.stats.skrypty,
+                antyJulek: state.stats.antyJulek,
+                gadane: state.stats.gadane,
+                cwaniactwo: state.stats.cwaniactwo,
+              }}
+              onConfirm={startBossTest}
+              onCancel={() => setBossTestOpen(false)}
+            />
+          )}
+        </>
       ) : state.shell === 'character_creation' ? (
         <CharacterCreationModal
           onConfirm={confirmCharacterBuild}
@@ -1951,7 +2003,7 @@ export default function App() {
               kartofelCharged={state.flags.kartofelCharged}
               goldenSilicon={state.flags.gpuOutcome === 'mounted'}
               flagerGpuAegis={state.flags.gpuOutcome === 'gifted_flager'}
-              startAtBoss={readStartAtBoss()}
+              bossStart={bossStart}
               paused={
                 state.shell !== 'playing' ||
                 Boolean(activeDialogue) ||
