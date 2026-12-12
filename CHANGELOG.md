@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-12 — Lista brakujących modeli 3D
+- **Nowy plik `docs/tripo/lista_modeli.md`:** 45 modeli GLB w 4 priorytetach — postacie (Flager, Rysiek), cyberprzestrzeń (statek gracza, 6 wrogów, WITEK-OMEGA jako statek i mech), przedmioty fabularne i wystrój tła.
+- **Dla każdego modelu:** nazwa pliku, wysokość, osobne węzły i klipy animacji.
+- **Prompty do Tripo** dla Flagera, Ryśka i obu form WITEK-OMEGA.
+- **Do podpięcia bez nowych modeli:** nieużywany `geforce_1080ti.glb` oraz epilog, który buduje z brył Fagatkę i Kondzia mimo istniejących plików GLB.
+
 ### 2026-12-10 — Cyberprzestrzeń: wolniejsza progresja, trudniejsze etapy, WITEK-OMEGA statek → mech
 - **Broń od zera:**
   - start zawsze z poziomem 1 (pojedynczy pocisk do przodu), bez rakiet; `skrypty` podbijają tylko obrażenia;

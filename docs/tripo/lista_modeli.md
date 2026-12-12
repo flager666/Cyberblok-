@@ -1,0 +1,168 @@
+# Lista brakujących modeli 3D (GLB)
+
+Stan na 2026-12-12.
+
+## Co już jest
+
+W `public/models/` jest 18 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+
+- **Postacie:** Fagatka, Kondzio (hologram), Sąsiad, Melci, Danek.
+- **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, schowek pod kratką, drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
+
+Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
+- `src/three/models.ts` (`buildPropModel`);
+- `src/three/environmentDressing.ts`;
+- `src/three/shmupModels.ts`;
+- `src/three/epilogueScene.ts`.
+
+Po dostarczeniu GLB podmiana idzie tą samą drogą co pozostałe modele:
+1. dodać wpis w `bundledGlbLoader.ts`;
+2. dodać slot w rejestrze, jeśli go brakuje.
+
+Zostawić wersję z brył jako zapasową, gdy plik GLB się nie wczyta.
+
+**Wspólne zasady:**
+- Styl jak w [`danek_jasnowidz.md`](./danek_jasnowidz.md): półrealistyczny, lekko komiksowy cyberpunk z Polski 2031, zużyte i tanie materiały, matowe, bez połysku „AAA”.
+- Postacie z humanoidalnym rigiem Tripo, tym samym szkieletem co `fagatka.glb` i `kondzio.glb`, żeby działał transfer klipów (`retargetClipTracks`).
+- Pivot na środku podstawy (y = 0), przód modelu w stronę +Z.
+- Wysokość podana w metrach. Gra i tak skaluje model do `defaultHeight` slotu.
+
+---
+
+## Priorytet 1 — postacie
+
+| # | Plik | Postać | Wysokość | Gdzie | Klipy |
+|---|------|--------|----------|-------|-------|
+| 1 | `flager.glb` | **Flager** | ok. 1,80 m | serwerownia (`flager_desk`, siedzi przy biurku); epilog (farma, chata) | `sit_typing`, `sit_idle`, `idle`, `walk`, `explain` (gest tłumaczenia) |
+| 2 | `rysiek.glb` | **Rysiek „BGA”** | ok. 1,70 m | zaułek, stoi za kramem (`rysiek_stall`) | `idle`, `screwdriver_twirl`, `solder` (pochylony nad stołem), `look_around` |
+| 3 | `kondzio_body.glb` (opcjonalnie) | **Kondzio fizyczny** | ok. 1,78 m | epilog (dzień, chata); w grze jest tylko jako hologram | `idle`, `walk`, `farm_work` |
+
+Budżet postaci: 20–30 tys. trójkątów, tekstury PBR 2K.
+
+### Prompt: Flager
+
+```
+Full-body 3D character, Polish cyberpunk 2031, tall broad-shouldered man around 40, short dark grey-brown hair,
+tired sharp eyes, stubble. Long dark charcoal coat over a tactical vest with small pouches, tactical hood that can
+sit down on the shoulders, thin cyan visor across the eyes, row of small metal studs on the neck implant, cigarette
+behind the ear. Dark cargo trousers, worn combat boots. Semi-realistic stylised, cheap worn materials, matte,
+muted colours with cyan accents. T-pose, symmetrical, clean topology for rigging, no base, no background.
+```
+
+### Prompt: Rysiek „BGA”
+
+```
+Full-body 3D character, Polish cyberpunk 2031, stocky short man around 55, balding with a thin comb-over, round face,
+cracked industrial magnifying monocle over the left eye. Flux-stained dark navy work jacket with rolled sleeves,
+heavy canvas utility apron with pockets full of screwdrivers and tweezers, tool belt, baggy work trousers, heavy
+scuffed work boots. Semi-realistic stylised, cheap worn materials, matte, muted colours with amber accents.
+T-pose, symmetrical, clean topology for rigging, no base, no background.
+```
+
+---
+
+## Priorytet 2 — akt IV, cyberprzestrzeń
+
+Widok z góry, obiekty są małe na ekranie. Zasady:
+- budżet 2–6 tys. trójkątów;
+- mocne świecące krawędzie, emisja na akcentach;
+- bez rigu, chyba że zaznaczono;
+- przód statku w stronę −Z sceny (do góry ekranu), wierzch w stronę +Y (do kamery).
+
+Średnice w tabeli są w pikselach świata gry, który ma 680 × 820 px. Pochodzą z `radius` w `cyberspaceEngine.ts`.
+
+| # | Plik | Obiekt | Średnica | Kolory (korpus / akcent) | Osobne węzły |
+|---|------|--------|----------|--------------------------|--------------|
+| 4 | `shmup_player.glb` | statek gracza | ok. 44 px | biały / błękit, czerwone paski | `engine_flame` (dysze) |
+| 5 | `shmup_scout.glb` | Scout, mały szybki myśliwiec | 36 px | szary / pomarańcz | — |
+| 6 | `shmup_interceptor.glb` | Interceptor, smukły i ostry | 38 px | indygo / róż | — |
+| 7 | `shmup_turret.glb` | Turret, stacjonarne działko | 44 px | grafit / czerwień | `barrel` (obraca się) |
+| 8 | `shmup_heavy.glb` | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
+| 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
+| 10 | `shmup_cruiser.glb` | Cruiser z kilkoma lufami | 72 px | granat / pomarańcz | — |
+| 11 | `witek_ship.glb` | **WITEK-OMEGA, statek** (faza 1) | ok. 260 × 116 px | czerwono-pomarańczowe fasety, rdzeń | `turret_left`, `turret_right` (odpadają przy transformacji), `core` |
+| 12 | `witek_mech.glb` | **WITEK-OMEGA, mech** (fazy 2–3) | ok. 124 × 144 px | jak statek | `cannon` (obrotowe działo na plecach, pivot u nasady), `arm_left`, `arm_right`, `core`, `jets`; najlepiej prosty rig |
+| 13 | `shmup_capsules.glb` (opcjonalnie) | kapsuły ulepszeń: broń, rakiety, bomba, tarcza | ok. 28 px | — | 4 osobne obiekty |
+
+### Prompt: WITEK-OMEGA, statek
+
+```
+Top-down shmup boss spaceship, wide aggressive manta-wing silhouette, faceted angular hull plates in dark crimson
+and burnt orange with glowing orange edge lines, a large glowing red-orange reactor core in the centre, two separate
+detachable gun turrets on the wing tips, small engine flares at the back. Low-poly stylised sci-fi, emissive accents,
+readable from directly above, no base, no background.
+```
+
+### Prompt: WITEK-OMEGA, mech
+
+```
+Bulky combat mech seen mainly from above, faceted angular armour in dark crimson and burnt orange with glowing edge
+lines, glowing red chest core with a halo ring, small head with two red eyes and short horns, long arms ending in
+three-finger claws, thick legs with jet thrusters at the feet. A very long heavy railgun cannon mounted on the back
+over the right shoulder as a separate part with its pivot at the base, glowing muzzle. Low-poly stylised sci-fi,
+emissive accents, readable from directly above, no base, no background.
+```
+
+---
+
+## Priorytet 3 — przedmioty fabularne (gracz podchodzi i ogląda)
+
+Budżet: 3–15 tys. trójkątów, PBR 1K–2K. Wysokość jak `defaultHeight` slotu, a gdy slotu nie ma, z obecnej wersji z brył.
+
+| # | Plik | Obiekt | `kind` | Wysokość | Lokacja | Uwagi |
+|---|------|--------|--------|----------|---------|-------|
+| 14 | `terminal.glb` | terminal z naklejkami | `terminal` | 1,38 m | kapsuła, serwerownia | ekran jako osobny materiał (świeci) |
+| 15 | `router_box.glb` | skrzynka rozdzielcza ze starym routerem | `router` | 1,35 m | piwnica | diody, kable |
+| 16 | `test_console.glb` | główna konsola testowa | `console` | ok. 1,3 m | serwerownia | kilka ekranów |
+| 17 | `flager_desk.glb` | biurko Flagera z dwoma fotelami | `flager_desk` | ok. 1,1 m | serwerownia | bez postaci, Flager osobno (nr 1) |
+| 18 | `coolant_valve.glb` | zawór awaryjnego chłodzenia azotem | `coolant_valve` | ok. 1,4 m | serwerownia | `wheel` jako osobny węzeł (kręci się) |
+| 19 | `transformer.glb` | rdzewiejąca stacja transformatorowa | `transformer_station` | ok. 2,2 m | ulica | |
+| 20 | `inpost_locker.glb` | paczkomat „InPost-2026” | `inpost_locker` | 2,1 m | zaułek | slot już jest; drzwiczki skrytki 404 jako osobny węzeł |
+| 21 | `rysiek_stall.glb` | kram Ryśka (stolik, plandeka, skrzynki, stacja BGA) | `rysiek_stall` | 2,05 m | zaułek | slot już jest; bez postaci i bez karty GPU |
+| 22 | `hydro_crate.glb` | skrzynka „Hydroponika – wersja beta” | `paulina_crate` | ok. 0,7 m | zaułek | `lid` jako osobny węzeł (zamknięte i otwarte), ziemniak w środku osobno |
+| 23 | `crt_wall.glb` | ściana kineskopów | `crt_stack` | ok. 1,6 m | dziupla Danka | ekrany jako osobny materiał |
+| 24 | `danek_jar.glb` | słoik z grzałką USB | `danek_jar` | ok. 0,35 m | dziupla Danka | |
+| 25 | `ddr4_box.glb` | karton ze starymi DDR4 | `ddr4` | ok. 0,35 m | kapsuła | |
+| 26 | `bigos_tin.glb` | wgnieciona menażka z bigosem | `bigos` | ok. 0,2 m | kapsuła | |
+| 27 | `jacket_iron.glb` | kurtka i lutownica | `jacket` | ok. 0,4 m | kapsuła | |
+| 28 | `synth_grass.glb` | doniczka z syntetyczną trawą | `synth_grass` | ok. 0,5 m | szopa | |
+| 29 | `copper_wires.glb` | wiązka miedzianych kabli | `copper_wires` | ok. 0,3 m | szopa | |
+| 30 | `holo_projector.glb` | projektor holograficzny (sama podstawa) | `hologram` | ok. 0,3 m | kapsuła, serwerownia | postać Kondzia już jest GLB |
+
+Tablica Apokalipsy (`apocalypse_board`) i przejście do zaułka (`alley_passage`) zostają z brył: to głównie tekstura i geometria ściany.
+
+---
+
+## Priorytet 4 — wystrój tła
+
+Budżet: 1–8 tys. trójkątów. Obiekty są w tle, więc mogą być uproszczone.
+
+| # | Plik | Obiekt | Gdzie | Uwagi |
+|---|------|--------|-------|-------|
+| 31 | `delivery_van.glb` | furgonetka dostawcza (cyberpunk) | ulica | |
+| 32 | `bus_shelter.glb` | wiata przystanku | ulica | |
+| 33 | `dumpster.glb` | kontener na śmieci | ulica, zaułek | |
+| 34 | `wall_ac.glb` | klimatyzator ścienny | ulica, wnętrza | `fan` jako osobny węzeł |
+| 35 | `fuse_box.glb` | skrzynka bezpieczników | wnętrza | |
+| 36 | `cctv.glb` | kamera CCTV | korytarz, ulica | |
+| 37 | `office_chair.glb` | fotel biurowy | serwerownia | wspólny z biurkiem Flagera |
+| 38 | `storage_rack.glb` | regał magazynowy | piwnica | |
+| 39 | `boiler.glb` | kocioł przemysłowy | piwnica | |
+| 40 | `workbench.glb` | stół warsztatowy | szopa | |
+| 41 | `hazmat_drums.glb` | beczki z odpadami (zestaw) | piwnica, zaułek | |
+| 42 | `trash_bin.glb` | kosz przemysłowy | korytarz | |
+
+Epilog:
+
+| # | Plik | Obiekt |
+|---|------|--------|
+| 43 | `rusty_bike.glb` | zardzewiały rower |
+| 44 | `plastic_crate.glb` | plastikowa skrzynka |
+| 45 | `polytunnel.glb` | tunel foliowy (ok. 7 × 2,6 × 2 m) |
+
+---
+
+## Do podpięcia bez nowych modeli
+
+- **`public/models/geforce_1080ti.glb`** jest w repo, ale nic go nie wczytuje. Karta GTX 1080 Ti na kramie Ryśka (`models.ts`, `case 'rysiek_stall'`) jest zbudowana z brył.
+- **Epilog** (`buildEpilogueHero` w `epilogueScene.ts`) buduje z brył Fagatkę i Kondzia, choć `fagatka.glb` i `kondzio.glb` już są w grze.
