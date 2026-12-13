@@ -2,6 +2,7 @@ import {
   addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
+  isPlayerSlot,
   registerCustomGlbFromBuffer,
   type CustomGlbOptions,
   type GlbTargetSlot,
@@ -39,6 +40,24 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       lockRootMotion: true,
       animationMode: 'auto',
     },
+  },
+  {
+    // Fagatka in underwear: the game opens with her (prologue and Capsule 4A until she takes
+    // the jacket). Same Tripo 2.0 rig as fagatka.glb, which ships only `clap`, so the
+    // locomotion and gesture clips come from the dressed model (and `run` from kondzio.glb).
+    slot: 'player_underwear',
+    url: './models/fagatka_rano.glb',
+    fileName: 'fagatka_rano.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'auto',
+    },
+    graftClips: [
+      { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },
+    ],
   },
   {
     slot: 'bed',
@@ -313,9 +332,10 @@ export function preloadBundledGlbModels(): Promise<void> {
           buffer,
           asset.options
         );
-        if (asset.slot === 'hologram' || asset.slot === 'player') {
-          // Share compatible Tripo 2.0 `run` clip from kondzio.glb onto fagatka.glb (79/80 matching bones)
+        if (asset.slot === 'hologram' || isPlayerSlot(asset.slot)) {
+          // Share compatible Tripo 2.0 `run` clip from kondzio.glb onto both Fagatka models (79/80 matching bones)
           graftAnimationClipBetweenSlots('hologram', 'player', /\brun\b/i);
+          graftAnimationClipBetweenSlots('hologram', 'player_underwear', /\brun\b/i);
         }
         for (const graft of asset.graftClips ?? []) {
           for (const clipName of graft.clips) {

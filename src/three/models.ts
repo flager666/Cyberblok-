@@ -58,7 +58,11 @@ export function buildFagatkaCharacter(
   hasJacket: boolean,
   isBleedingNeck = false
 ): CharacterRig {
-  const customPlayer = instantiateCustomGlb('player', tex);
+  // The game opens with Fagatka in underwear; the jacket pickup in Capsule 4A dresses her.
+  const customPlayer =
+    (!hasJacket && hasCustomGlbSlot('player_underwear')
+      ? instantiateCustomGlb('player_underwear', tex)
+      : null) ?? instantiateCustomGlb('player', tex);
   if (customPlayer) {
     const group = new THREE.Group();
     group.add(createContactShadow(Math.max(0.42, customPlayer.footprintRadius), tex.contactShadow));

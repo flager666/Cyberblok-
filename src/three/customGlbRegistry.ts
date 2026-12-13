@@ -7,6 +7,7 @@ import {
   bakePoseClip,
   buildProceduralGaitSet,
   composeUpperBodyClip,
+  refreshAuthoredWalk,
   resolveHumanoidRig,
   type ProceduralGaitSet,
   type SeatedPoseId,
@@ -16,6 +17,7 @@ import type { TextureBank } from './textures';
 export type GlbTargetSlot =
   | 'showcase'
   | 'player'
+  | 'player_underwear'
   | 'rysiek_stall'
   | 'inpost_locker'
   | 'npc_melci'
@@ -36,6 +38,11 @@ export type GlbTargetSlot =
   | 'shed_door'
   | 'kartofel_scrap'
   | 'jasnowidz';
+
+/** Slots that hold Fagatka herself: both get the player's locomotion state machine and gait. */
+export function isPlayerSlot(slot: GlbTargetSlot): boolean {
+  return slot === 'player' || slot === 'player_underwear';
+}
 
 export type GlbAnimationMode = 'auto' | 'loop' | 'paused';
 
@@ -59,6 +66,13 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     slot: 'player',
     label: 'Fagatka (Postać gracza)',
     locationHint: 'Główny bohater w całej grze',
+    defaultHeight: 1.54,
+    celMode: 'character',
+  },
+  {
+    slot: 'player_underwear',
+    label: 'Fagatka w bieliźnie (start gry)',
+    locationHint: 'Prolog i Kapsuła 4A, do podniesienia kurtki',
     defaultHeight: 1.54,
     celMode: 'character',
   },
@@ -641,7 +655,7 @@ function buildAnimator(
   const idleClip =
     clips.find((c) => /idle|stand|breath|wait|rest|stoi|fold_arms/i.test(c.name)) ?? null;
 
-  if (gait && slot === 'player' && animationMode === 'auto') {
+  if (gait && isPlayerSlot(slot) && animationMode === 'auto') {
     return buildGaitBlendAnimator(slot, mixer, clips, idleClip, gait, worldScale);
   }
   if (clips.length === 0) return undefined;
@@ -678,13 +692,13 @@ function buildAnimator(
   }
 
   // Non-player props/showcase or forced 'loop' mode: loop idle/primary clip cleanly in place
-  if (animationMode === 'loop' || slot !== 'player') {
+  if (animationMode === 'loop' || !isPlayerSlot(slot)) {
     // An explicit base clip beats the name heuristic: Tripo ships stiff `wait.001` clips whose
     // name matches /wait/ and which sit before a grafted, far richer `idle` in the clip list.
     const requestedBase = extras.baseClip
       ? clips.find((c) => c.name === extras.baseClip) ?? null
       : null;
-    const loopClip = requestedBase ?? (slot === 'player' ? primaryClip : idleClip ?? clips[0]);
+    const loopClip = requestedBase ?? (isPlayerSlot(slot) ? primaryClip : idleClip ?? clips[0]);
     const loopAction = mixer.clipAction(loopClip);
     loopAction.reset().play();
 
@@ -943,7 +957,7 @@ export async function registerCustomGlbFromBuffer(
     }
   }
 
-  const wantsGait = options.proceduralGait ?? slot === 'player';
+  const wantsGait = options.proceduralGait ?? isPlayerSlot(slot);
   let gait: ProceduralGaitSet | null = null;
   if (wantsGait) {
     try {
@@ -1121,6 +1135,8 @@ export function graftAnimationClipBetweenSlots(
   }
 
   target.animations = [...target.animations, graftedClip];
+  // A grafted mocap walk replaces the IK-baked one, exactly as if the model had shipped with it.
+  if (target.gait) refreshAuthoredWalk(target.gait, target.template, target.animations);
   target.hasAnimations = target.animations.length > 0;
   target.animationCount = target.animations.length;
   target.animationNames = target.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);

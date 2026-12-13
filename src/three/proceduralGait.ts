@@ -1200,21 +1200,44 @@ export function buildProceduralGaitSet(
   if (!rig) return null;
   const walk = bakeGaitClip(modelRoot, rig, UE5_WALK_PROFILE);
   const jog = bakeGaitClip(modelRoot, rig, UE5_JOG_PROFILE);
-  const authoredClip = findAuthoredWalkClip(clips);
-  let authoredWalk: LocomotionCycleInfo | null = null;
-  if (authoredClip) {
-    const m = measureLocomotionClip(modelRoot, rig, authoredClip);
-    // Only trust clips that really travel forward with a sensible stride (0.8–2.6 leg lengths).
-    const legLen = walk.strideLength / UE5_WALK_PROFILE.strideLegs;
-    if (m && m.fromRootMotion && m.strideLength > legLen * 0.8 && m.strideLength < legLen * 2.6) authoredWalk = m;
-  }
   return {
     walk,
     jog,
     walkCycle: measureLocomotionClip(modelRoot, rig, walk.clip, walk.strideLength),
     jogCycle: measureLocomotionClip(modelRoot, rig, jog.clip, jog.strideLength),
-    authoredWalk,
+    authoredWalk: measureAuthoredWalk(modelRoot, rig, clips, walk.strideLength),
   };
+}
+
+function measureAuthoredWalk(
+  modelRoot: THREE.Object3D,
+  rig: HumanoidRig,
+  clips: readonly THREE.AnimationClip[],
+  bakedWalkStride: number
+): LocomotionCycleInfo | null {
+  const authoredClip = findAuthoredWalkClip(clips);
+  if (!authoredClip) return null;
+  const m = measureLocomotionClip(modelRoot, rig, authoredClip);
+  // Only trust clips that really travel forward with a sensible stride (0.8–2.6 leg lengths).
+  const legLen = bakedWalkStride / UE5_WALK_PROFILE.strideLegs;
+  return m && m.fromRootMotion && m.strideLength > legLen * 0.8 && m.strideLength < legLen * 2.6 ? m : null;
+}
+
+/**
+ * Re-checks a gait set for a mocap walk once clips were grafted onto the model after its gait was
+ * baked (a model shipped without `walk` that borrows one from a model with the same rig).
+ * Returns true when the set now uses the authored walk.
+ */
+export function refreshAuthoredWalk(
+  gait: ProceduralGaitSet,
+  modelRoot: THREE.Object3D,
+  clips: readonly THREE.AnimationClip[]
+): boolean {
+  if (gait.authoredWalk) return false;
+  const rig = resolveHumanoidRig(modelRoot);
+  if (!rig) return false;
+  gait.authoredWalk = measureAuthoredWalk(modelRoot, rig, clips, gait.walk.strideLength);
+  return gait.authoredWalk !== null;
 }
 
 /**

@@ -12,9 +12,11 @@ import {
   scheduleAfterDraw,
 } from './glUtils';
 import {
+  hasCustomGlbSlot,
   instantiateCustomGlb,
   subscribeCustomGlbRegistry,
   type CustomGlbAnimator,
+  type GlbTargetSlot,
 } from './customGlbRegistry';
 import { buildFagatkaCharacter } from './models';
 import { createGradingPass } from './kit/gradingPass';
@@ -163,8 +165,9 @@ export class PrologueSceneController {
   private standingAnchor = new THREE.Group();
   private standingAnimator: CustomGlbAnimator | null = null;
   private hasGlbBed = false;
-  private hasGlbLying = false;
-  private hasGlbStanding = false;
+  /** Which Fagatka model the lying / standing anchors hold (null: none or the procedural rig). */
+  private lyingGlbSlot: GlbTargetSlot | null = null;
+  private standingGlbSlot: GlbTargetSlot | null = null;
   private unsubscribeGlb: (() => void) | null = null;
 
   private eyeFlashGroup = new THREE.Group();
@@ -672,9 +675,13 @@ export class PrologueSceneController {
       }
     }
 
-    // 2. Lying Fagatka (fagatka.glb or procedural fallback)
-    if (!this.hasGlbLying) {
-      const glbLying = instantiateCustomGlb('player', this.texBank);
+    // The prologue shows Fagatka waking up, so she is in underwear (fagatka_rano.glb). The dressed
+    // fagatka.glb stands in until that model has loaded, then gets swapped out.
+    const wantedSlot: GlbTargetSlot = hasCustomGlbSlot('player_underwear') ? 'player_underwear' : 'player';
+
+    // 2. Lying Fagatka (fagatka_rano.glb, fagatka.glb or procedural fallback)
+    if (this.lyingGlbSlot !== wantedSlot) {
+      const glbLying = instantiateCustomGlb(wantedSlot, this.texBank);
       if (glbLying) {
         this.clearAnchorModels(this.lyingAnchor, this.eyeFlashGroup);
         // Lay character flat on back: head toward -Z, feet toward +Z, face up (+Y)
@@ -684,7 +691,7 @@ export class PrologueSceneController {
         holder.add(glbLying.root);
         this.lyingAnchor.add(holder);
         this.eyeFlashGroup.position.set(0.055, 0.21, -0.68);
-        this.hasGlbLying = true;
+        this.lyingGlbSlot = wantedSlot;
       } else if (this.lyingAnchor.children.length <= 1) {
         const rig = buildFagatkaCharacter(this.texBank, false, false);
         rig.group.rotation.x = -Math.PI / 2;
@@ -694,14 +701,14 @@ export class PrologueSceneController {
       }
     }
 
-    // 3. Standing Fagatka (fagatka.glb or procedural fallback)
-    if (!this.hasGlbStanding) {
-      const glbStand = instantiateCustomGlb('player', this.texBank);
+    // 3. Standing Fagatka (fagatka_rano.glb, fagatka.glb or procedural fallback)
+    if (this.standingGlbSlot !== wantedSlot) {
+      const glbStand = instantiateCustomGlb(wantedSlot, this.texBank);
       if (glbStand) {
         this.clearAnchorModels(this.standingAnchor);
         this.standingAnchor.add(glbStand.root);
         this.standingAnimator = glbStand.animator ?? null;
-        this.hasGlbStanding = true;
+        this.standingGlbSlot = wantedSlot;
       } else if (this.standingAnchor.children.length === 0) {
         const rig = buildFagatkaCharacter(this.texBank, false, false);
         this.standingAnchor.add(rig.group);

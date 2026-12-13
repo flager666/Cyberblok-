@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-13 — Fagatka w bieliźnie na start gry
+- **Nowy model `public/models/fagatka_rano.glb`** (slot `player_underwear`): Fagatka w bieliźnie widoczna w prologu (w łóżku i po pobudce) oraz w Kapsule 4A, dopóki gracz nie podniesie kurtki (`tookJacket`); potem gra przełącza się na ubrany `fagatka.glb`.
+- **Animacje:** model ma tylko klip `clap`, więc `wait`, `walk`, `look_around`, `greet_03`, `angry_01` i `cry` są kopiowane z `fagatka.glb`, a `run` z `kondzio.glb` (ten sam rig Tripo).
+- **Chód:** skopiowany klip `walk` zastępuje chód z IK także wtedy, gdy trafi na model po jego wczytaniu (`refreshAuthoredWalk`); oba modele Fagatki dzielą maszynę stanów ruchu gracza (`isPlayerSlot`).
+- **Prolog:** do czasu wczytania modelu w bieliźnie pokazuje ubraną Fagatkę i podmienia ją, gdy plik dojdzie.
+
 ### 2026-12-12 — Lista brakujących modeli 3D
 - **Nowy plik `docs/tripo/lista_modeli.md`:** 45 modeli GLB w 4 priorytetach — postacie (Flager, Rysiek), cyberprzestrzeń (statek gracza, 6 wrogów, WITEK-OMEGA jako statek i mech), przedmioty fabularne i wystrój tła.
 - **Dla każdego modelu:** nazwa pliku, wysokość, osobne węzły i klipy animacji.

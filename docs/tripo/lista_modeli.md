@@ -4,9 +4,9 @@ Stan na 2026-12-12.
 
 ## Co już jest
 
-W `public/models/` jest 18 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+W `public/models/` jest 19 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
 
-- **Postacie:** Fagatka, Kondzio (hologram), Sąsiad, Melci, Danek.
+- **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek.
 - **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, schowek pod kratką, drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
 
 Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
