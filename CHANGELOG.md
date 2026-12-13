@@ -6,6 +6,19 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-13 — Prolog: animacje Fagatki i kamera na bohaterce
+- **Nowe animacje (proceduralne, `src/three/prologueChoreography.ts`)**, wypiekane przy ładowaniu dla riga Tripo (ok. 10 ms):
+  - `prolog_sen`: śpi na plecach z twarzą do pokoju, ręce na brzuchu, jedno kolano podciągnięte, spokojny oddech (pętla);
+  - `prolog_zryw`: błysk implantu → skurcz (głowa w tył, szarpnięcie rąk), potem unosi się na łokciu z dłonią na czole i szybko oddycha; zaczyna się dokładnie w pozie snu;
+  - `prolog_wstawanie`: siedzi na krawędzi koi z dłonią na oku, odpycha się od materaca, wstaje, chwieje się, opuszcza rękę, kręci głową i przechodzi w `wait`, a potem w mocap `look_around`.
+- **Sekwencer klipów sterowany czasem prologu** (`ClipSequencer`), wagi zawsze sumują się do 1, przewijanie działa na dowolną sekundę.
+- **Koja:** piętrowe łóżko było obrócone otwartym bokiem do ściany, więc Fagatki nie było widać z pokoju; teraz jest otwarte na pokój. Wysokość materaca liczona raycastem (Fagatka nie lewituje 20 cm nad materacem).
+- **Kamera:** ujęcia 3–7 przestawione na bohaterkę (ustawienia od strony pokoju, najazd do wnętrza koi); w ujęciach 4–7 kamera śledzi jej głowę lub klatkę piersiową. Prolog trwa 34 s zamiast 31 s.
+- **Światło:** chłodne wypełnienie na dolną koję, a gdy wstaje, przed nią; błysk implantu przyczepiony do kości prawego oka i zwrócony do kamery, z mniejszym rdzeniem i słabszym czerwonym zalaniem kadru.
+- **Bez plików GLB** zostaje dotychczasowa postać z brył, ustawiona przy koi.
+- **DEV:** `window.__prologue.debugSeek(t)` i `debugCamera(pos, look)` do podglądu kadrów.
+- **Testy:** `prologueChoreography.test.ts` (ciągłość snu i zrywu, wstawanie bez przesuwania stóp, wagi sekwencera); wspólny szkielet testowy w `src/three/testRigFixture.ts`.
+
 ### 2026-12-13 — Fagatka w bieliźnie na start gry
 - **Nowy model `public/models/fagatka_rano.glb`** (slot `player_underwear`): Fagatka w bieliźnie widoczna w prologu (w łóżku i po pobudce) oraz w Kapsule 4A, dopóki gracz nie podniesie kurtki (`tookJacket`); potem gra przełącza się na ubrany `fagatka.glb`.
 - **Animacje:** model ma tylko klip `clap`, więc `wait`, `walk`, `look_around`, `greet_03`, `angry_01` i `cry` są kopiowane z `fagatka.glb`, a `run` z `kondzio.glb` (ten sam rig Tripo).

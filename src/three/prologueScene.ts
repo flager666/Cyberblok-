@@ -12,18 +12,46 @@ import {
   scheduleAfterDraw,
 } from './glUtils';
 import {
+  getCustomGlbClip,
   hasCustomGlbSlot,
   instantiateCustomGlb,
   subscribeCustomGlbRegistry,
   type CustomGlbAnimator,
   type GlbTargetSlot,
+  type InstantiatedGlb,
 } from './customGlbRegistry';
+import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
+import { ClipSequencer, bakeLyingClips, bakeStandUpClip } from './prologueChoreography';
 import { buildFagatkaCharacter } from './models';
 import { createGradingPass } from './kit/gradingPass';
 import { BLOOM, NEON, getLocationLook } from './kit/palette';
 import { createTextureBank, type TextureBank } from './textures';
 
-export const PROLOGUE_TOTAL_SECONDS = 31.0;
+export const PROLOGUE_TOTAL_SECONDS = 34.0;
+
+/** Beats of the capsule part of the prologue (seconds from the start). */
+const PRO_T = {
+  /** Implant flash in Fagatka's eye; she jolts awake. */
+  flash: 19.45,
+  /** Cut to her sitting on the bunk edge; she stands up. */
+  wake: 23.0,
+  /** Mocap look-around once she is on her feet. */
+  lookAround: 30.0,
+  /** Last shot: she looks around, the camera pulls back and the picture fades. */
+  finale: 29.6,
+} as const;
+/** Seated hips this far inside the bunk's open edge, and along the bunk at this Z. */
+const PRO_SEAT_INSET = 0.3;
+const PRO_SEAT_Z = -0.45;
+
+/** The eye bone that carries the implant flash (her right eye, the room side). */
+function findEyeBone(model: THREE.Object3D): THREE.Object3D | null {
+  let eye: THREE.Object3D | null = null;
+  model.traverse((o) => {
+    if (!eye && /^r_?eye$|righteye/i.test(o.name)) eye = o;
+  });
+  return eye;
+}
 
 export type PrologueCue =
   | 'phase_exterior'
@@ -164,7 +192,23 @@ export class PrologueSceneController {
   private lyingAnchor = new THREE.Group();
   private standingAnchor = new THREE.Group();
   private standingAnimator: CustomGlbAnimator | null = null;
+  /** Cutscene clips by absolute time on the lying / standing model (null: fallback rigs). */
+  private lyingSeq: ClipSequencer | null = null;
+  private standingSeq: ClipSequencer | null = null;
+  private lyingEye: THREE.Object3D | null = null;
+  private standingEye: THREE.Object3D | null = null;
+  /** Bones the camera keeps in frame (her head lying, her upper chest standing). */
+  private lyingFocus: THREE.Object3D | null = null;
+  private standingFocus: THREE.Object3D | null = null;
+  /** X of the bunk's open side (the room side), from the bed's bounds. */
+  private bedFrontX = 0.6;
+  /** Soft key light on the bunk, so the sleeper reads in the dark capsule. */
+  private heroFill!: THREE.PointLight;
+  private readonly tmpV = new THREE.Vector3();
+  private readonly tmpV2 = new THREE.Vector3();
   private hasGlbBed = false;
+  /** Underside of the upper bunk above the lower mattress (world y), from `measureBunk`. */
+  private bunkCeilingY = 1.2;
   /** Which Fagatka model the lying / standing anchors hold (null: none or the procedural rig). */
   private lyingGlbSlot: GlbTargetSlot | null = null;
   private standingGlbSlot: GlbTargetSlot | null = null;
@@ -187,6 +231,10 @@ export class PrologueSceneController {
 
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
+
+  /** DEV only (`window.__prologue`): hold the timeline and/or override the camera for framing checks. */
+  private debugFrozen = false;
+  private debugCam: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
 
   constructor(container: HTMLElement, options: PrologueControllerOptions = {}) {
     this.container = container;
@@ -262,6 +310,10 @@ export class PrologueSceneController {
       }
     });
     this.resizeObserver.observe(container);
+
+    if (import.meta.env.DEV) {
+      (window as unknown as { __prologue?: PrologueSceneController }).__prologue = this;
+    }
 
     this.lastNow = performance.now();
     this.fireCue('phase_exterior');
@@ -599,7 +651,7 @@ export class PrologueSceneController {
         toneMapped: false,
       })
     );
-    this.eyeBeamMesh.rotation.x = -Math.PI / 2;
+    // Faces the camera every frame (anamorphic streak across the screen), see placeEyeFlash.
     this.eyeFlashGroup.add(this.eyeBeamMesh);
 
     const flareTex = makeRedFlareTexture();
@@ -619,21 +671,44 @@ export class PrologueSceneController {
     this.eyeFlashGroup.add(this.eyeHaloSprite);
 
     this.eyeLight = new THREE.PointLight(0xff1a2b, 0, 4.5, 1.7);
-    this.eyeLight.position.set(0, 0.18, 0.04);
     this.eyeFlashGroup.add(this.eyeLight);
 
-    // Right eye world-relative offset inside lyingAnchor
-    this.eyeFlashGroup.position.set(0.055, 0.21, -0.68);
+    // Follows the eye bone of whichever Fagatka is on screen (placeEyeFlash)
     this.eyeFlashGroup.visible = false;
-    this.lyingAnchor.add(this.eyeFlashGroup);
+    group.add(this.eyeFlashGroup);
 
-    // Standing Fagatka anchor (beside the bed for Shot 6 & 7)
+    // Standing Fagatka anchor (seated on the bunk edge, then up, for Shots 6 & 7)
     this.standingAnchor.position.set(0.05, 0, -0.25);
     this.standingAnchor.rotation.y = -0.35;
     this.standingAnchor.visible = false;
     group.add(this.standingAnchor);
 
+    // Cool spill from the room side into the lower bunk (the terminal's glow), so she reads
+    this.heroFill = new THREE.PointLight(0x9db8e8, 0, 2.8, 1.6);
+    this.heroFill.position.set(0.05, 1.0, -0.55);
+    group.add(this.heroFill);
+
     return group;
+  }
+
+  /**
+   * Lower-bunk mattress height (cast down through the middle of the pod, below the upper bunk) and
+   * the underside of the upper bunk above it (`bunkCeilingY`, for the sit-up headroom).
+   */
+  private measureBunk(bed: THREE.Object3D, height: number): number {
+    bed.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const center = new THREE.Vector3();
+    new THREE.Box3().setFromObject(bed).getCenter(center);
+    ray.set(new THREE.Vector3(center.x, height * 0.45, center.z), new THREE.Vector3(0, -1, 0));
+    const floorHit = ray.intersectObject(bed, true)[0];
+    const mattressTop = floorHit
+      ? THREE.MathUtils.clamp(floorHit.point.y, 0.3, 0.75)
+      : Math.min(0.68, Math.max(0.42, height * 0.56));
+    ray.set(new THREE.Vector3(center.x, mattressTop + 0.05, center.z), new THREE.Vector3(0, 1, 0));
+    const ceilHit = ray.intersectObject(bed, true)[0];
+    this.bunkCeilingY = ceilHit ? ceilHit.point.y : height;
+    return mattressTop;
   }
 
   private clearAnchorModels(anchor: THREE.Group, keepChild?: THREE.Object3D): void {
@@ -654,7 +729,9 @@ export class PrologueSceneController {
         const box = new THREE.Box3().setFromObject(glbBed.root);
         const sz = box.getSize(new THREE.Vector3());
         if (sz.x > sz.z * 1.15) {
-          glbBed.root.rotation.y = Math.PI / 2;
+          // bed.glb is a bunk pod open on its +Z side (the side the game camera sees); turn that
+          // side toward the room (-X), not toward the wall, or the sleeper is boxed in from view.
+          glbBed.root.rotation.y = -Math.PI / 2;
         }
         const box2 = new THREE.Box3().setFromObject(glbBed.root);
         const sz2 = box2.getSize(new THREE.Vector3());
@@ -665,14 +742,17 @@ export class PrologueSceneController {
         }
         const box3 = new THREE.Box3().setFromObject(glbBed.root);
         glbBed.root.position.y -= box3.min.y;
-        const mattressTop = Math.min(0.68, Math.max(0.42, box3.max.y * 0.56));
-        this.lyingAnchor.position.y = mattressTop;
         this.bedAnchor.add(glbBed.root);
+        this.lyingAnchor.position.y = this.measureBunk(glbBed.root, box3.max.y - box3.min.y);
         this.hasGlbBed = true;
+        // The stand-up is baked for the seat height and the bunk edge: redo it for the real bed.
+        this.standingGlbSlot = null;
       } else if (this.bedAnchor.children.length === 0) {
         this.bedAnchor.add(buildFallbackBed());
         this.lyingAnchor.position.y = 0.52;
       }
+      this.bedFrontX = new THREE.Box3().setFromObject(this.bedAnchor).min.x;
+      if (!this.standingSeq) this.placeStandingFallback();
     }
 
     // The prologue shows Fagatka waking up, so she is in underwear (fagatka_rano.glb). The dressed
@@ -683,21 +763,31 @@ export class PrologueSceneController {
     if (this.lyingGlbSlot !== wantedSlot) {
       const glbLying = instantiateCustomGlb(wantedSlot, this.texBank);
       if (glbLying) {
-        this.clearAnchorModels(this.lyingAnchor, this.eyeFlashGroup);
+        this.clearAnchorModels(this.lyingAnchor);
+        this.lyingSeq?.dispose();
+        this.lyingSeq = null;
         // Lay character flat on back: head toward -Z, feet toward +Z, face up (+Y)
         const holder = new THREE.Group();
         glbLying.root.rotation.x = -Math.PI / 2;
         glbLying.root.position.set(0, 0.08, 0.72);
         holder.add(glbLying.root);
         this.lyingAnchor.add(holder);
-        this.eyeFlashGroup.position.set(0.055, 0.21, -0.68);
+        const rigL = this.choreographyRig(glbLying);
+        const clips = rigL ? bakeLyingClips(glbLying.model, rigL) : null;
+        if (clips) {
+          // The sleep loop is phased to be on its first frame when the jolt (which starts there) cuts in.
+          this.lyingSeq = new ClipSequencer(glbLying.model)
+            .add(clips.sleep, PRO_T.flash - clips.sleep.duration * 4, { loop: true })
+            .add(clips.jolt, PRO_T.flash, { fadeIn: 0.05 });
+        }
+        this.lyingEye = findEyeBone(glbLying.model);
+        this.lyingFocus = rigL?.head ?? null;
         this.lyingGlbSlot = wantedSlot;
-      } else if (this.lyingAnchor.children.length <= 1) {
+      } else if (this.lyingAnchor.children.length === 0) {
         const rig = buildFagatkaCharacter(this.texBank, false, false);
         rig.group.rotation.x = -Math.PI / 2;
         rig.group.position.set(0, 0.1, 0.72);
         this.lyingAnchor.add(rig.group);
-        this.eyeFlashGroup.position.set(0.055, 0.22, -0.68);
       }
     }
 
@@ -706,14 +796,47 @@ export class PrologueSceneController {
       const glbStand = instantiateCustomGlb(wantedSlot, this.texBank);
       if (glbStand) {
         this.clearAnchorModels(this.standingAnchor);
+        this.standingSeq?.dispose();
+        this.standingSeq = null;
         this.standingAnchor.add(glbStand.root);
         this.standingAnimator = glbStand.animator ?? null;
+        const rigS = this.choreographyRig(glbStand);
+        const stand = rigS ? bakeStandUpClip(glbStand.model, rigS, this.lyingAnchor.position.y) : null;
+        if (stand) {
+          // Seated on the open edge of the lower bunk, facing the room (-X), feet on the floor.
+          this.standingAnchor.rotation.y = -Math.PI / 2;
+          this.standingAnchor.position.set(this.bedFrontX + PRO_SEAT_INSET - stand.seatBack, 0, PRO_SEAT_Z);
+          const seq = new ClipSequencer(glbStand.model).add(stand.clip, PRO_T.wake);
+          const wait = getCustomGlbClip(wantedSlot, 'wait', glbStand.model);
+          const look = getCustomGlbClip(wantedSlot, 'look_around', glbStand.model);
+          if (wait) seq.add(wait, PRO_T.wake + stand.clip.duration - 0.6, { loop: true, fadeIn: 0.6 });
+          if (look) seq.add(look, PRO_T.lookAround, { fadeIn: 0.45, fadeOut: 0.6 });
+          this.standingSeq = seq;
+        } else {
+          this.placeStandingFallback();
+        }
+        this.standingEye = findEyeBone(glbStand.model);
+        this.standingFocus = rigS?.neck[0] ?? rigS?.head ?? null;
         this.standingGlbSlot = wantedSlot;
       } else if (this.standingAnchor.children.length === 0) {
         const rig = buildFagatkaCharacter(this.texBank, false, false);
         this.standingAnchor.add(rig.group);
+        this.placeStandingFallback();
       }
     }
+  }
+
+  /** Without the stand-up clip she simply stands where it would end: by the bunk, facing the room. */
+  private placeStandingFallback(): void {
+    this.standingAnchor.rotation.y = -Math.PI / 2;
+    this.standingAnchor.position.set(this.bedFrontX, 0, PRO_SEAT_Z);
+  }
+
+  /** The instance's humanoid rig in its bind pose, ready to bake from; null for other rigs. */
+  private choreographyRig(glb: InstantiatedGlb): HumanoidRig | null {
+    const rig = resolveHumanoidRig(glb.model);
+    if (rig) glb.root.updateMatrixWorld(true);
+    return rig;
   }
 
   /**
@@ -771,6 +894,8 @@ export class PrologueSceneController {
 
     let shotIndex = 0;
     let fadeOpacity = 0;
+    let flashStrength = 0;
+    let flashEye: THREE.Object3D | null = null;
     const showTitleCard = t >= 0.4 && t <= 4.7;
 
     if (t < 5.0) {
@@ -798,123 +923,105 @@ export class PrologueSceneController {
       lerpV3(this.camLook, [0, 1.22, -11.5], [0.1, 1.25, -11.8], p);
       if (t < 5.4) fadeOpacity = 1 - (t - 5.0) / 0.4;
       else if (t > 9.1) fadeOpacity = (t - 9.1) / 0.4;
-    } else if (t < 14.0) {
-      // SHOT 3: Capsule 4A establishing shot (cables, CRT, alarm diode, bed)
-      shotIndex = 2;
+    } else {
+      // SHOTS 3-7: Capsule 4A. Fagatka lies on the lower bunk until the cut at PRO_T.wake, then
+      // sits on its edge and stands up; both bodies play baked cutscene clips by absolute time.
       this.fireCue('phase_capsule');
       this.applySetFog('capsule');
       this.exteriorGroup.visible = false;
       this.corridorGroup.visible = false;
       this.capsuleGroup.visible = true;
-      this.lyingAnchor.visible = true;
-      this.standingAnchor.visible = false;
-      this.eyeFlashGroup.visible = false;
-      const p = (t - 9.5) / 4.5;
-      lerpV3(this.camPos, [-1.8, 1.75, 1.7], [-0.75, 1.48, 1.15], p);
-      lerpV3(this.camLook, [0.2, 0.95, -1.0], [0.95, 0.75, -0.5], p);
-      if (t < 9.95) fadeOpacity = 1 - (t - 9.5) / 0.45;
-    } else if (t < 19.0) {
-      // SHOT 4: Slow push-in on Fagatka lying on the bunk bed (subtle breathing)
-      shotIndex = 3;
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = true;
-      this.lyingAnchor.visible = true;
-      this.standingAnchor.visible = false;
-      this.eyeFlashGroup.visible = false;
-      const p = (t - 14.0) / 5.0;
-      const breath = Math.sin(t * 2.1) * 0.008;
-      this.lyingAnchor.position.x = 1.15;
-      this.lyingAnchor.rotation.z = breath * 0.6;
-      lerpV3(this.camPos, [0.05, 1.42, 0.65], [0.72, 1.22, -0.58], p);
-      lerpV3(this.camLook, [1.15, 0.66, -0.55], [1.18, 0.74, -1.0], p);
-    } else if (t < 23.0) {
-      // SHOT 5: Close-up on face + sharp 3D RED RETINAL EYE FLASH & jolt
-      shotIndex = 4;
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = true;
-      this.lyingAnchor.visible = true;
-      this.standingAnchor.visible = false;
+      const lying = t < PRO_T.wake;
+      this.lyingAnchor.visible = lying;
+      this.standingAnchor.visible = !lying;
+      if (lying) this.lyingSeq?.update(t);
+      else this.standingSeq?.update(t);
+      // Into the bunk while she lies there; in front of her (room side) once she is up
+      if (lying) this.heroFill.position.set(0.05, 1.0, -0.55);
+      else this.heroFill.position.set(-0.45, 1.45, -0.15);
+      this.heroFill.intensity = lying ? 1.15 : 0.95;
+      this.capsuleGroup.updateMatrixWorld(true);
 
-      const localT = t - 19.0; // 0..4s
-      const p = localT / 4.0;
-      lerpV3(this.camPos, [0.76, 1.16, -0.78], [0.94, 1.06, -0.92], p);
-      lerpV3(this.camLook, [1.19, 0.74, -1.02], [1.2, 0.75, -1.03], p);
-
-      if (localT >= 0.45) {
-        this.fireCue('eye_flash');
-        this.eyeFlashGroup.visible = true;
-        const flashAge = localT - 0.45;
-        // Sharp initial spike -> pulsing red retinal glow
-        const spike = Math.exp(-flashAge * 2.8);
-        const pulse = 0.55 + 0.45 * Math.sin(flashAge * 18);
-        const strength = Math.min(1, spike * 1.4 + pulse * 0.55);
-
-        this.eyeLight.intensity = 1.6 + strength * 5.2;
-        this.capsuleAlarmLight.intensity = 1.4 + strength * 2.4;
-        const coreScale = 0.8 + strength * 1.5;
-        this.eyeCoreMesh.scale.setScalar(coreScale);
-        this.eyeBeamMesh.scale.set(0.6 + strength * 1.8, 0.6 + strength * 1.2, 1);
-        this.eyeHaloSprite.scale.set(0.28 + strength * 0.44, 0.28 + strength * 0.44, 1);
-
-        // Subtle jolt of the body right as the red implant pulse hits
-        if (flashAge < 0.45) {
-          const jolt = Math.sin(flashAge * 42) * Math.exp(-flashAge * 6) * 0.035;
-          this.lyingAnchor.position.x = 1.15 + jolt;
-          this.lyingAnchor.rotation.z = jolt * 1.4;
-        } else {
-          this.lyingAnchor.position.x = 1.15;
-          this.lyingAnchor.rotation.z = 0;
+      if (t < 14.0) {
+        // SHOT 3: establishing shot from the room corner, settling on the sleeper in the bunk
+        shotIndex = 2;
+        const p = (t - 9.5) / 4.5;
+        lerpV3(this.camPos, [-2.05, 1.78, 1.95], [-0.9, 1.18, 0.78], p);
+        lerpV3(this.camLook, [0.35, 0.9, -0.75], [0.95, 0.62, -0.55], p);
+        if (t < 9.95) fadeOpacity = 1 - (t - 9.5) / 0.45;
+      } else if (t < 19.0) {
+        // SHOT 4: slow push-in from the room side, past the bunk's edge, on her breathing in her sleep
+        shotIndex = 3;
+        const p = (t - 14.0) / 5.0;
+        lerpV3(this.camPos, [-0.55, 1.05, 0.35], [0.02, 0.92, -0.3], p);
+        lerpV3(this.camLook, [1.1, 0.56, -0.5], [1.12, 0.6, -0.85], p);
+        this.trackBone(this.lyingFocus, 0.35, -0.04);
+      } else if (t < PRO_T.wake) {
+        // SHOT 5: close-up on her face; the red implant flash; she jolts up onto her elbow
+        shotIndex = 4;
+        const p = (t - 19.0) / 4.0;
+        lerpV3(this.camPos, [0.12, 0.86, -0.36], [0.24, 0.98, -0.46], p);
+        lerpV3(this.camLook, [1.08, 0.62, -0.98], [1.06, 0.72, -0.92], p);
+        this.trackBone(this.lyingFocus, 0.85, -0.03);
+        if (t >= PRO_T.flash) {
+          this.fireCue('eye_flash');
+          const flashAge = t - PRO_T.flash;
+          // Sharp initial spike -> pulsing red retinal glow
+          const spike = Math.exp(-flashAge * 2.8);
+          const pulse = 0.55 + 0.45 * Math.sin(flashAge * 18);
+          flashStrength = Math.min(1, spike * 1.4 + pulse * 0.55);
+          flashEye = this.lyingEye;
+          this.capsuleAlarmLight.intensity = 1.2 + flashStrength * 1.6;
+          if (!this.lyingSeq) {
+            // Fallback rig: the old whole-body jolt
+            const jolt = flashAge < 0.45 ? Math.sin(flashAge * 42) * Math.exp(-flashAge * 6) * 0.035 : 0;
+            this.lyingAnchor.position.x = 1.15 + jolt;
+            this.lyingAnchor.rotation.z = jolt * 1.4;
+          }
         }
+        if (t > 22.65) fadeOpacity = (t - 22.65) / 0.35;
+      } else if (t < PRO_T.finale) {
+        // SHOT 6: cut - she sits on the bunk edge clutching the eye, pushes herself up and steadies
+        shotIndex = 5;
+        if (!this.firedCues.has('wake_up')) {
+          this.fireCue('wake_up');
+          if (!this.standingSeq) this.standingAnimator?.playOneShot?.(/angry_01/i);
+        }
+        if (!this.standingSeq) {
+          if (t > 25.6 && !this.wakeSecondaryAnimFired) {
+            this.wakeSecondaryAnimFired = true;
+            this.standingAnimator?.playOneShot?.(/look_around/i);
+          }
+          this.standingAnimator?.update(dt, false, 0);
+        }
+        const p = (t - PRO_T.wake) / (PRO_T.finale - PRO_T.wake);
+        lerpV3(this.camPos, [-0.95, 0.95, 0.62], [-0.62, 1.18, 0.42], p);
+        lerpV3(this.camLook, [0.62, 0.78, -0.45], [0.45, 1.1, -0.45], p);
+        this.trackBone(this.standingFocus, 0.6, -0.05);
+        // The implant still flickers for a moment after the cut
+        const glitchAge = t - PRO_T.wake;
+        if (glitchAge < 1.4) {
+          flashStrength = 0.55 * Math.exp(-glitchAge * 2.2) * (Math.sin(glitchAge * 47) > -0.2 ? 1 : 0.15);
+          flashEye = this.standingEye;
+        }
+        if (t < PRO_T.wake + 0.35) fadeOpacity = 1 - (t - PRO_T.wake) / 0.35;
       } else {
-        this.eyeFlashGroup.visible = false;
+        // SHOT 7: she looks around the capsule; radio chirp; the camera swings in front of her,
+        // pulls back, and the picture fades into gameplay
+        shotIndex = 6;
+        this.fireCue('radio_chirp');
+        if (!this.standingSeq) this.standingAnimator?.update(dt, false, 0);
+        const p = (t - PRO_T.finale) / (PROLOGUE_TOTAL_SECONDS - PRO_T.finale);
+        lerpV3(this.camPos, [-0.62, 1.18, 0.42], [-1.55, 1.55, -0.3], p);
+        lerpV3(this.camLook, [0.45, 1.1, -0.45], [0.4, 1.0, -0.45], p);
+        this.trackBone(this.standingFocus, 0.55, -0.05);
+        fadeOpacity = THREE.MathUtils.clamp((t - (PROLOGUE_TOTAL_SECONDS - 1.6)) / 1.6, 0, 1);
       }
-
-      if (t > 22.65) fadeOpacity = (t - 22.65) / 0.35;
-    } else if (t < 28.5) {
-      // SHOT 6: Cut — Fagatka already up beside the bed, angry/looking around in red alarm light
-      shotIndex = 5;
-      if (!this.firedCues.has('wake_up')) {
-        this.fireCue('wake_up');
-        this.standingAnimator?.playOneShot?.(/angry_01/i);
-      }
-      if (t > 25.6 && !this.wakeSecondaryAnimFired) {
-        this.wakeSecondaryAnimFired = true;
-        this.standingAnimator?.playOneShot?.(/look_around/i);
-      }
-
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = true;
-      this.lyingAnchor.visible = false;
-      this.standingAnchor.visible = true;
-      this.eyeFlashGroup.visible = false;
-      this.standingAnimator?.update(dt, false, 0);
-
-      const p = (t - 23.0) / 5.5;
-      lerpV3(this.camPos, [-1.15, 1.38, 1.35], [-0.85, 1.55, 1.85], p);
-      lerpV3(this.camLook, [0.05, 1.12, -0.25], [0.1, 1.05, -0.25], p);
-      if (t < 23.35) fadeOpacity = 1 - (t - 23.0) / 0.35;
-    } else {
-      // SHOT 7: Radio chirp + slow pull-back & fade to black into gameplay
-      shotIndex = 6;
-      this.fireCue('radio_chirp');
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = true;
-      this.lyingAnchor.visible = false;
-      this.standingAnchor.visible = true;
-      this.standingAnimator?.update(dt, false, 0);
-
-      const p = (t - 28.5) / 2.5;
-      lerpV3(this.camPos, [-0.85, 1.55, 1.85], [-0.45, 2.1, 2.4], p);
-      lerpV3(this.camLook, [0.1, 1.05, -0.25], [0.2, 0.9, -0.25], p);
-      fadeOpacity = THREE.MathUtils.clamp((t - 29.2) / 1.8, 0, 1);
     }
-
-    this.camera.position.copy(this.camPos);
-    this.camera.lookAt(this.camLook);
+    this.camera.position.copy(this.debugCam?.pos ?? this.camPos);
+    this.camera.lookAt(this.debugCam?.look ?? this.camLook);
+    this.camera.updateMatrixWorld();
+    this.placeEyeFlash(flashEye, flashStrength);
 
     this.options.onProgress?.({
       elapsed: t,
@@ -923,6 +1030,34 @@ export class PrologueSceneController {
       fadeOpacity,
       showTitleCard,
     });
+  }
+
+  /** Pulls the planned look-at point toward a bone (world position, `drop` metres lower). */
+  private trackBone(bone: THREE.Object3D | null, weight: number, drop: number): void {
+    if (!bone) return;
+    bone.getWorldPosition(this.tmpV);
+    this.tmpV.y += drop;
+    this.camLook.lerp(this.tmpV, weight);
+  }
+
+  /** Puts the implant flash on the eye bone (old fixed spot without one), facing the camera. */
+  private placeEyeFlash(eye: THREE.Object3D | null, strength: number): void {
+    if (strength <= 0.002) {
+      this.eyeFlashGroup.visible = false;
+      this.eyeLight.intensity = 0;
+      return;
+    }
+    if (eye) eye.getWorldPosition(this.tmpV);
+    else this.lyingAnchor.localToWorld(this.tmpV.set(0.055, 0.21, -0.68));
+    const toCam = this.tmpV2.subVectors(this.camera.position, this.tmpV).normalize();
+    this.eyeFlashGroup.visible = true;
+    this.eyeFlashGroup.position.copy(this.tmpV).addScaledVector(toCam, 0.025);
+    this.eyeBeamMesh.quaternion.copy(this.camera.quaternion);
+    this.eyeLight.position.copy(toCam).multiplyScalar(0.14);
+    this.eyeLight.intensity = 1.2 * Math.min(1, strength * 2) + strength * 3.4;
+    this.eyeCoreMesh.scale.setScalar(0.35 + strength * 0.5);
+    this.eyeBeamMesh.scale.set(0.5 + strength * 1.2, 0.6 + strength * 1.0, 1);
+    this.eyeHaloSprite.scale.set(0.28 + strength * 0.44, 0.28 + strength * 0.44, 1);
   }
 
   private tick = () => {
@@ -934,7 +1069,7 @@ export class PrologueSceneController {
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
     if (!document.hidden) {
-      this.elapsed += dt;
+      if (!this.debugFrozen) this.elapsed += dt;
       this.updateShotState(this.elapsed, dt);
 
       if (this.composer) {
@@ -958,10 +1093,25 @@ export class PrologueSceneController {
     }
   };
 
+  /** DEV: jump to second `t` and hold there (`freeze`), or resume playback. */
+  public debugSeek(t: number, freeze = true): void {
+    this.elapsed = t;
+    this.debugFrozen = freeze;
+  }
+
+  /** DEV: fixed camera (capsule-set coordinates) for checking the set; `null` restores the shots. */
+  public debugCamera(pos: [number, number, number] | null, look?: [number, number, number]): void {
+    this.debugCam = pos
+      ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...(look ?? [1.15, 0.6, -0.35])) }
+      : null;
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.unsubscribeGlb?.();
+    this.lyingSeq?.dispose();
+    this.standingSeq?.dispose();
     cancelAnimationFrame(this.rafId);
     this.timers.forEach((id) => window.clearTimeout(id));
     this.timers.clear();

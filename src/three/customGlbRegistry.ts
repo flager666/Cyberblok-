@@ -1222,6 +1222,8 @@ export function clearAllCustomGlbSlots(): void {
 
 export interface InstantiatedGlb {
   root: THREE.Group;
+  /** The cloned GLB scene inside `root`: the object its bones (and any extra mixer) bind to. */
+  model: THREE.Object3D;
   animator?: CustomGlbAnimator;
   footprintRadius: number;
   height: number;
@@ -1337,8 +1339,24 @@ export function instantiateCustomGlb(
 
   return {
     root: pivot,
+    model: cloned,
     animator,
     footprintRadius,
     height: targetHeight,
   };
+}
+
+/**
+ * A slot's clip by exact name, made in place for `model` (an instance's `model`) when the slot
+ * locks root motion, for callers that drive their own mixer (the prologue cutscene).
+ */
+export function getCustomGlbClip(
+  slot: GlbTargetSlot,
+  name: string,
+  model: THREE.Object3D
+): THREE.AnimationClip | null {
+  const entry = slotEntries.get(slot);
+  const clip = entry?.animations.find((c) => c.name === name);
+  if (!entry || !clip) return null;
+  return entry.lockRootMotion ? createInPlaceClip(clip, model) : clip;
 }
