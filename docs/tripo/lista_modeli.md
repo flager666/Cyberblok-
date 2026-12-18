@@ -4,10 +4,11 @@ Stan na 2026-12-12.
 
 ## Co już jest
 
-W `public/models/` jest 19 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+W `public/models/` są 23 pliki GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
 
 - **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek.
 - **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, schowek pod kratką, drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
+- **Cyberprzestrzeń (strzelanka):** statek gracza (`shmup_player.glb`), Interceptor (`shmup_interceptor.glb`), Heavy, czyli bombowiec (`shmup_heavy.glb`), oraz Turret, czyli czołg (`shmup_turret.glb`).
 
 Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
 - `src/three/models.ts` (`buildPropModel`);
@@ -71,13 +72,17 @@ Widok z góry, obiekty są małe na ekranie. Zasady:
 
 Średnice w tabeli są w pikselach świata gry, który ma 680 × 820 px. Pochodzą z `radius` w `cyberspaceEngine.ts`.
 
+**Gotowe (2026-12-18):** nr 4, 6, 7 i 8. Do zrobienia zostały Scout, Carrier, Cruiser, WITEK-OMEGA i kapsuły.
+Pliki z Tripo mogą zostać w pozie z eksportu, czyli dziobem w +Y i wierzchem w +Z: `instantiateShmupGlb` w `shmupModels.ts` sam kładzie statek płasko.
+Plik po gltfpack (meshopt) też się wczyta.
+
 | # | Plik | Obiekt | Średnica | Kolory (korpus / akcent) | Osobne węzły |
 |---|------|--------|----------|--------------------------|--------------|
-| 4 | `shmup_player.glb` | statek gracza | ok. 44 px | biały / błękit, czerwone paski | `engine_flame` (dysze) |
+| 4 | `shmup_player.glb` ✅ | statek gracza | ok. 44 px | biały / błękit, czerwone paski | `engine_flame` (dysze) |
 | 5 | `shmup_scout.glb` | Scout, mały szybki myśliwiec | 36 px | szary / pomarańcz | — |
-| 6 | `shmup_interceptor.glb` | Interceptor, smukły i ostry | 38 px | indygo / róż | — |
-| 7 | `shmup_turret.glb` | Turret, stacjonarne działko | 44 px | grafit / czerwień | `barrel` (obraca się) |
-| 8 | `shmup_heavy.glb` | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
+| 6 | `shmup_interceptor.glb` ✅ | Interceptor, smukły i ostry | 38 px | indygo / róż | — |
+| 7 | `shmup_turret.glb` ✅ | Turret, stacjonarne działko | 44 px | grafit / czerwień | `barrel` (obraca się) |
+| 8 | `shmup_heavy.glb` ✅ | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
 | 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
 | 10 | `shmup_cruiser.glb` | Cruiser z kilkoma lufami | 72 px | granat / pomarańcz | — |
 | 11 | `witek_ship.glb` | **WITEK-OMEGA, statek** (faza 1) | ok. 260 × 116 px | czerwono-pomarańczowe fasety, rdzeń | `turret_left`, `turret_right` (odpadają przy transformacji), `core` |

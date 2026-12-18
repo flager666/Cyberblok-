@@ -277,6 +277,57 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
+  // Cyberspace shooter craft (statek_gracza / purple_spaceship / bombowiec / czolg). Last in the
+  // list: the shooter comes late in the story, and its viewport swaps them in as they arrive.
+  // PBR (no cel shading) to match the shooter's neon lighting.
+  {
+    slot: 'shmup_player',
+    url: './models/shmup_player.glb',
+    fileName: 'shmup_player.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_interceptor',
+    url: './models/shmup_interceptor.glb',
+    fileName: 'shmup_interceptor.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_heavy',
+    url: './models/shmup_heavy.glb',
+    fileName: 'shmup_heavy.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_turret',
+    url: './models/shmup_turret.glb',
+    fileName: 'shmup_turret.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
 ];
 
 let preloadPromise: Promise<void> | null = null;

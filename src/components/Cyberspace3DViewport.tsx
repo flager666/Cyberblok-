@@ -18,6 +18,7 @@ import {
   createDeckPlateTexture,
   type EnemyVisualEntry,
 } from '../three/shmupModels';
+import { hasCustomGlbSlot, subscribeCustomGlbRegistry } from '../three/customGlbRegistry';
 import { sound } from '../game/audio';
 import {
   applyCheckpoint,
@@ -362,8 +363,16 @@ export function Cyberspace3DViewport({
     scene.add(starMesh);
 
     // 4. Player Raiden Fighter 3D (with glowing cyan hexagonal geodesic dome shield)
-    const playerVis = buildPlayerShip3D();
+    let playerVis = buildPlayerShip3D();
     scene.add(playerVis.group);
+    // The shooter's GLBs stream in last; swap the procedural fighter out once statek_gracza lands.
+    const unsubscribeGlb = subscribeCustomGlbRegistry(() => {
+      if (playerVis.fromGlb || !hasCustomGlbSlot('shmup_player')) return;
+      scene.remove(playerVis.group);
+      disposeObject3DGeometryAndMaterials(playerVis.group);
+      playerVis = buildPlayerShip3D();
+      scene.add(playerVis.group);
+    });
 
     // Expanding 3D Smart Bomb EMP Nova Shockwave Ring
     const bombRingMat = new THREE.MeshBasicMaterial({
@@ -770,14 +779,15 @@ export function Cyberspace3DViewport({
       playerVis.shieldMat.opacity = invulnPulse
         ? 0.45 + Math.sin(world.elapsed * 26) * 0.35
         : 0.34;
-      playerVis.hullMat.emissive.setHex(
+      playerVis.setTint(
         world.player.hitFlash > 0
           ? 0xffffff
           : invulnPulse
             ? 0x38bdf8
             : world.player.weapon === 'laser'
               ? 0x0ea5e9
-              : 0xf97316
+              : 0xf97316,
+        world.player.hitFlash > 0
       );
       playerLight.position.set(px, 1.8, pz);
 
@@ -1026,14 +1036,15 @@ export function Cyberspace3DViewport({
         if (entry.rotor) {
           entry.rotor.rotation.y = world.elapsed * 3.6 + en.id;
         }
-        entry.accentMat.emissive.setHex(
+        entry.setAccent(
           en.hitFlash > 0
             ? 0xffffff
             : en.kind === 'carrier'
               ? 0xfde047
               : en.kind === 'interceptor'
                 ? 0xe879f9
-                : 0xf97316
+                : 0xf97316,
+          en.hitFlash > 0
         );
       }
       for (const [id, entry] of enemyVisuals.entries()) {
@@ -1179,6 +1190,7 @@ export function Cyberspace3DViewport({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearKeys);
       document.removeEventListener('visibilitychange', clearKeys);
+      unsubscribeGlb();
 
       deckTex.dispose();
       deckNormalTex.dispose();

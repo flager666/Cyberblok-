@@ -6,6 +6,19 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-18 — Cyberprzestrzeń: modele statków z plików GLB
+- **Nowe modele w `public/models/`:**
+  - `shmup_player.glb`: myśliwiec gracza (statek_gracza);
+  - `shmup_interceptor.glb`: Interceptor (fioletowy statek);
+  - `shmup_heavy.glb`: Heavy (bombowiec);
+  - `shmup_turret.glb`: Turret (czołg, który obraca się w stronę gracza).
+  Scout, Carrier, Cruiser i WITEK-OMEGA zostają z brył.
+- **Ułożenie:** `instantiateShmupGlb` (`src/three/shmupModels.ts`) kładzie model z pozy eksportu Tripo (dziób +Y) płasko pod kamerą z góry. Wrogowie są zwróceni dziobem do gracza. Rozmiary odpowiadają hitboxom silnika.
+- **Efekty:** przy modelu gracza zostają proceduralne płomienie dysz i kopuła tarczy. Błysk trafienia i kolor broni działają przez emisję materiałów GLB.
+- **Ładowanie:** modele wczytują się na końcu kolejki. Myśliwiec gracza podmienia się w trakcie walki, gdy plik dojdzie, a wrogowie dostają model przy następnym pojawieniu się. Bez plików zostają statki z brył.
+- **Dekoder meshopt w GLTFLoaderze:** wczytują się pliki po gltfpack (fioletowy statek). Przy okazji naprawia to `industrial_shed.glb` (szopa), który dotąd się nie ładował.
+- **Wydajność:** usuwanie zestrzelonych wrogów nie zwalnia już współdzielonej geometrii GLB (`userData.sharedGlbGeometry`), więc kolejne pojawienie się nie wymaga ponownego wgrania jej na GPU.
+
 ### 2026-12-13 — Prolog: animacje Fagatki i kamera na bohaterce
 - **Nowe animacje (proceduralne, `src/three/prologueChoreography.ts`)**, wypiekane przy ładowaniu dla riga Tripo (ok. 10 ms):
   - `prolog_sen`: śpi na plecach z twarzą do pokoju, ręce na brzuchu, jedno kolano podciągnięte, spokojny oddech (pętla);

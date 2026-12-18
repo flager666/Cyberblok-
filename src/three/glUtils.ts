@@ -115,7 +115,9 @@ export function scheduleAfterDraw(
 export function disposeObject3DGeometryAndMaterials(root: THREE.Object3D): void {
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
-      obj.geometry.dispose();
+      // GLB instances share geometry with the registry's cached template: freeing it would force
+      // a re-upload on the next spawn. Their materials are per-instance clones, so those go.
+      if (!obj.userData.sharedGlbGeometry) obj.geometry.dispose();
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         m.dispose();

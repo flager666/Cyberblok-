@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
@@ -37,7 +38,11 @@ export type GlbTargetSlot =
   | 'street_junction'
   | 'shed_door'
   | 'kartofel_scrap'
-  | 'jasnowidz';
+  | 'jasnowidz'
+  | 'shmup_player'
+  | 'shmup_interceptor'
+  | 'shmup_heavy'
+  | 'shmup_turret';
 
 /** Slots that hold Fagatka herself: both get the player's locomotion state machine and gait. */
 export function isPlayerSlot(slot: GlbTargetSlot): boolean {
@@ -215,6 +220,35 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     locationHint: 'Ulica przed CyberBlokiem 4',
     defaultHeight: 1.62,
     celMode: 'character',
+  },
+  // Cyberspace shooter craft: modelled nose along +Y, so `defaultHeight` is the craft's length.
+  {
+    slot: 'shmup_player',
+    label: 'Myśliwiec gracza (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 2.3,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_interceptor',
+    label: 'Wróg: Interceptor (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.55,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_heavy',
+    label: 'Wróg: Bombowiec Heavy (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 2.0,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_turret',
+    label: 'Wróg: Czołg-wieżyczka (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.6,
+    celMode: 'prop',
   },
 ];
 
@@ -923,6 +957,8 @@ export async function registerCustomGlbFromBuffer(
   options: CustomGlbOptions
 ): Promise<CustomGlbSlotSummary> {
   const loader = new GLTFLoader();
+  // gltfpack output (EXT_meshopt_compression); the decoder's WASM is inlined, so it works offline.
+  loader.setMeshoptDecoder(MeshoptDecoder);
 
   const gltf = await new Promise<GLTF>((resolve, reject) => {
     loader.parse(
@@ -1244,7 +1280,8 @@ export interface CustomGlbInstanceOverrides {
 
 export function instantiateCustomGlb(
   slot: GlbTargetSlot,
-  tex: TextureBank,
+  /** Needed only for cel-shaded slots; scenes without a texture bank (the shooter) pass null. */
+  tex: TextureBank | null,
   overrideTargetHeight?: number,
   overrides: CustomGlbInstanceOverrides = {}
 ): InstantiatedGlb | null {
@@ -1311,7 +1348,7 @@ export function instantiateCustomGlb(
   rotWrapper.add(inner);
   pivot.add(rotWrapper);
 
-  if (entry.applyCelShading) {
+  if (entry.applyCelShading && tex) {
     applyToonAndOutlines(rotWrapper, tex.toonGradient, descriptor.celMode);
   }
 

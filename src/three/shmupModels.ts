@@ -1,5 +1,58 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../game/cyberspaceEngine';
+import { hasCustomGlbSlot, instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
+
+/** A shooter craft from a bundled GLB, laid flat for the top-down camera and centred on its origin. */
+interface ShmupGlbCraft {
+  root: THREE.Group;
+  materials: THREE.MeshStandardMaterial[];
+  /** world-axis extent after orientation (x = span, z = length) */
+  size: THREE.Vector3;
+}
+
+/**
+ * Instances a shooter craft modelled nose along +Y (the Tripo export pose, top facing +Z) as a
+ * craft lying on the XZ plane with its nose at -Z, i.e. flying up the screen like the player.
+ * `rollY` first turns the model about its long axis, for files whose top faces another way.
+ */
+function instantiateShmupGlb(slot: GlbTargetSlot, length: number, rollY = 0): ShmupGlbCraft | null {
+  if (!hasCustomGlbSlot(slot)) return null;
+  const inst = instantiateCustomGlb(slot, null, length);
+  if (!inst) return null;
+  inst.root.rotation.y = rollY;
+  const orient = new THREE.Group();
+  orient.rotation.x = -Math.PI / 2; // +Y (nose) -> -Z, +Z (top) -> +Y
+  orient.add(inst.root);
+  const root = new THREE.Group();
+  root.name = `ShmupGlb_${slot}`;
+  root.add(orient);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const center = box.getCenter(new THREE.Vector3());
+  orient.position.set(-center.x, -center.y, -center.z);
+
+  const materials: THREE.MeshStandardMaterial[] = [];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.userData.sharedGlbGeometry = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+        materials.push(m as THREE.MeshStandardMaterial);
+      }
+    }
+  });
+  return { root, materials, size: box.getSize(new THREE.Vector3()) };
+}
+
+function setCraftEmissive(materials: THREE.MeshStandardMaterial[], hex: number, intensity: number) {
+  for (const m of materials) {
+    m.emissive.setHex(hex);
+    m.emissiveIntensity = intensity;
+  }
+}
 
 export function createDeckPlateTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -128,7 +181,10 @@ export function createDeckNormalTexture(): THREE.CanvasTexture {
 
 export interface PlayerShipVisual {
   group: THREE.Group;
-  hullMat: THREE.MeshStandardMaterial;
+  /** True when the hull is the bundled GLB fighter (its flaps are hidden stand-ins). */
+  fromGlb: boolean;
+  /** Hull glow: weapon colour, invulnerability blink and the white hit flash (`flash`). */
+  setTint: (hex: number, flash: boolean) => void;
   leftFlame: THREE.Mesh;
   rightFlame: THREE.Mesh;
   leftFlap: THREE.Mesh;
@@ -160,12 +216,63 @@ export interface BossShipVisual {
 export interface EnemyVisualEntry {
   group: THREE.Group;
   kind: EnemyKind;
-  bodyMat: THREE.MeshStandardMaterial;
-  accentMat: THREE.MeshStandardMaterial;
+  fromGlb: boolean;
+  /** Accent glow per frame: `flash` while hit, else the kind's idle accent colour. */
+  setAccent: (hex: number, flash: boolean) => void;
   rotor?: THREE.Object3D;
 }
 
+/** Engine plume: a cyan cone with a white core, pointing back along +Z. */
+function buildEngineFlame(x: number, y: number, z: number, radius = 0.115, len = 0.66): THREE.Mesh {
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(radius, len, 8),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 })
+  );
+  flame.rotation.x = Math.PI / 2;
+  flame.position.set(x, y, z);
+  const inner = new THREE.Mesh(
+    new THREE.ConeGeometry(radius * 0.52, len * 0.64, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  inner.position.y = -0.08;
+  flame.add(inner);
+  return flame;
+}
+
+/** The player's fighter: the bundled GLB (statek_gracza) when loaded, else the procedural one. */
 export function buildPlayerShip3D(): PlayerShipVisual {
+  const craft = instantiateShmupGlb('shmup_player', 1.9);
+  if (craft) {
+    const group = new THREE.Group();
+    group.add(craft.root);
+    const tailZ = craft.size.z / 2;
+    const leftFlame = buildEngineFlame(-0.13, 0.02, tailZ + 0.22, 0.1, 0.56);
+    const rightFlame = buildEngineFlame(0.13, 0.02, tailZ + 0.22, 0.1, 0.56);
+    group.add(leftFlame, rightFlame);
+    // The GLB has no movable ailerons; the bank roll on the whole group carries the motion.
+    const leftFlap = new THREE.Mesh();
+    const rightFlap = new THREE.Mesh();
+    leftFlap.visible = rightFlap.visible = false;
+    group.add(leftFlap, rightFlap);
+    const { shieldRing, shieldMat } = buildShieldDome();
+    group.add(shieldRing);
+    group.scale.setScalar(1.22);
+    return {
+      group,
+      fromGlb: true,
+      setTint: (hex, flash) => setCraftEmissive(craft.materials, hex, flash ? 0.6 : 0.08),
+      leftFlame,
+      rightFlame,
+      leftFlap,
+      rightFlap,
+      shieldRing,
+      shieldMat,
+    };
+  }
+  return buildProceduralPlayerShip3D();
+}
+
+function buildProceduralPlayerShip3D(): PlayerShipVisual {
   const group = new THREE.Group();
 
   const hullMat = new THREE.MeshStandardMaterial({
@@ -287,6 +394,25 @@ export function buildPlayerShip3D(): PlayerShipVisual {
   rightFlame.add(rightInner);
   group.add(rightFlame);
 
+  const { shieldRing, shieldMat } = buildShieldDome();
+  group.add(shieldRing);
+  group.scale.setScalar(1.22);
+
+  return {
+    group,
+    fromGlb: false,
+    setTint: (hex) => hullMat.emissive.setHex(hex),
+    leftFlame,
+    rightFlame,
+    leftFlap,
+    rightFlap,
+    shieldRing,
+    shieldMat,
+  };
+}
+
+/** Glowing cyan hexagonal geodesic dome shield around the player's fighter. */
+function buildShieldDome(): { shieldRing: THREE.Group; shieldMat: THREE.MeshBasicMaterial } {
   // Concept-Art Glowing Cyan Hexagonal Geodesic Dome Shield
   const shieldMat = new THREE.MeshBasicMaterial({
     color: 0x00f0ff,
@@ -347,22 +473,39 @@ export function buildPlayerShip3D(): PlayerShipVisual {
     );
     shieldRing.add(codeBar);
   }
-  group.add(shieldRing);
-  group.scale.setScalar(1.22);
-
-  return {
-    group,
-    hullMat,
-    leftFlame,
-    rightFlame,
-    leftFlap,
-    rightFlap,
-    shieldRing,
-    shieldMat,
-  };
+  return { shieldRing, shieldMat };
 }
 
+/**
+ * Enemies with a bundled GLB: purple_spaceship (interceptor), bombowiec (heavy) and czolg
+ * (turret). Lengths keep the procedural craft's proportions to the engine's hit radii.
+ */
+const ENEMY_GLB: Partial<Record<EnemyKind, { slot: GlbTargetSlot; length: number; rollY: number }>> = {
+  // modelled with its top facing +X: roll it a quarter turn so the canopy faces the camera
+  interceptor: { slot: 'shmup_interceptor', length: 1.55, rollY: -Math.PI / 2 },
+  heavy: { slot: 'shmup_heavy', length: 2.0, rollY: 0 },
+  turret: { slot: 'shmup_turret', length: 1.6, rollY: 0 },
+};
+
 export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
+  const spec = ENEMY_GLB[kind];
+  const craft = spec ? instantiateShmupGlb(spec.slot, spec.length, spec.rollY) : null;
+  if (craft) {
+    const group = new THREE.Group();
+    // Enemies fly down the screen (+Z) and turrets aim their +Z at the player.
+    craft.root.rotation.y = Math.PI;
+    group.add(craft.root);
+    return {
+      group,
+      kind,
+      fromGlb: true,
+      setAccent: (hex, flash) => setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0),
+    };
+  }
+  return buildProceduralEnemyMesh3D(kind);
+}
+
+function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
   const group = new THREE.Group();
 
   const colorMap: Record<EnemyKind, { body: number; accent: number }> = {
@@ -474,7 +617,13 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     group.add(hull, wings, reactorGroup, prow);
   }
 
-  return { group, kind, bodyMat, accentMat, rotor };
+  return {
+    group,
+    kind,
+    fromGlb: false,
+    setAccent: (hex) => accentMat.emissive.setHex(hex),
+    rotor,
+  };
 }
 
 /**
