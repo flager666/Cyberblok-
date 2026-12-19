@@ -6,6 +6,34 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-19 — Cyberprzestrzeń: świecące pociski ze smugami, wraki, dysze wrogów
+- **Pociski** (`src/three/shmupBullets.ts`, funkcja `bulletLook`): każdy ma biało-gorący rdzeń i addytywną poświatę leżącą na płaszczyźnie gry.
+  - Strzały gracza ciągną smugę w kształcie komety, przeciwnie do kierunku lotu. Jej długość rośnie z prędkością i ma limit.
+    - vulcan: biało-pomarańczowa kapsuła z pomarańczową smugą;
+    - laser: cienki, biało-błękitny pocisk z długą błękitną smugą;
+    - rakiety: zielona, migocząca smuga spalin.
+  - Pociski wroga mają barwne, pulsujące halo z krótkim ogonkiem, więc widać, skąd lecą:
+    - kule: pomarańczowe;
+    - igły: różowe, wydłużone wzdłuż lotu;
+    - plazma bossa: żółta, większa, „wrząca”.
+  - Cztery pule `InstancedMesh` (rdzenie i poświaty) zastąpiły dwie. Limity pocisków są bez zmian.
+- **Wraki:** zestrzelony wróg nie znika od razu.
+  - Przez około 0,5 s widać biały błysk, potem gasnący żar. Kadłub czernieje, wiruje, spada, maleje i zostaje w tyle razem z przewijaniem.
+  - Czołg zamiast wirować przechyla się i zapada w pokład.
+  - Naraz jest najwyżej 12 wraków.
+  - Silnik zgłasza zestrzelenia w `world.pendingKills`. Wrogowie, którzy wylecieli za ekran albo zniknęli przy zmianie poziomu, znikają jak dotąd.
+- **Dysze wrogów:**
+  - interceptor ma dwa fioletowe płomienie, bombowiec dwa pomarańczowe (pozycje zmierzone na ogonach modeli GLB);
+  - zastępcze modele proceduralne też mają płomienie;
+  - płomienie migoczą i wydłużają się z prędkością, a bombowiec w zawisie ma krótkie;
+  - płomienie gasną, gdy statek staje się wrakiem.
+- **Płomienie gracza:**
+  - wydłużają się przy locie do przodu, skracają przy cofaniu i odchylają przy skręcie;
+  - są osadzone na dyszach, więc przy skracaniu nie odrywają się od kadłuba.
+- **Testy:**
+  - `shmupBullets.test.ts`: smuga zawsze za pociskiem, długość z limitem, pulsowanie w granicach, rdzenie z kontrastem co najmniej 7:1 względem linii pokładu;
+  - test silnika: zestrzelenie (też bombą EMP) trafia do `pendingKills`, a wylot za ekran nie.
+
 ### 2026-12-19 — Cyberprzestrzeń: neutralne tło, czytelna akcja
 - **Paleta tła** (`src/three/shmupBackdrop.ts`): ciemny, matowy grafit o niskim kontraście z lekkim odcieniem poziomu:
   - poziom 1: chłodny;

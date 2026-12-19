@@ -184,8 +184,9 @@ export interface PlayerShipVisual {
   fromGlb: boolean;
   /** Hull glow: weapon colour, invulnerability blink and the white hit flash (`flash`). */
   setTint: (hex: number, flash: boolean) => void;
-  leftFlame: THREE.Mesh;
-  rightFlame: THREE.Mesh;
+  /** Engine plumes pivoting on their nozzles: scale.z stretches them. */
+  leftFlame: THREE.Object3D;
+  rightFlame: THREE.Object3D;
   leftFlap: THREE.Mesh;
   rightFlap: THREE.Mesh;
   shieldRing: THREE.Group;
@@ -219,6 +220,10 @@ export interface EnemyVisualEntry {
   /** Accent glow per frame: `flash` while hit, else the kind's idle accent colour. */
   setAccent: (hex: number, flash: boolean) => void;
   rotor?: THREE.Object3D;
+  /** Engine plumes pivoting on their nozzles (scale.z stretches them); the viewport flickers them. */
+  flames: THREE.Object3D[];
+  /** Wreck look: `heat` 0..1 is an orange ember glow, `char` 0..1 blackens the hull. */
+  setBurn: (heat: number, char: number) => void;
   /** Per-craft smoothing state for heading and bank, owned by the viewport. */
   motion: EnemyMotionState;
 }
@@ -238,21 +243,35 @@ function newEnemyMotion(): EnemyMotionState {
   return { primed: false, prevX: 0, prevY: 0, vx: 0, vy: 0, yaw: 0, roll: 0 };
 }
 
-/** Engine plume: a cyan cone with a white core, pointing back along +Z. */
-function buildEngineFlame(x: number, y: number, z: number, radius = 0.115, len = 0.66): THREE.Mesh {
+/**
+ * Engine plume rooted on its nozzle at (x, y, z): a coloured cone with a white core trailing back
+ * along +Z. Scaling the returned pivot's z stretches or shortens the plume without it leaving the
+ * nozzle.
+ */
+function buildEnginePlume(
+  x: number,
+  y: number,
+  z: number,
+  radius = 0.115,
+  len = 0.66,
+  color = 0x38bdf8
+): THREE.Group {
+  const pivot = new THREE.Group();
+  pivot.position.set(x, y, z);
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(radius, len, 8),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 })
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 })
   );
-  flame.rotation.x = Math.PI / 2;
-  flame.position.set(x, y, z);
+  flame.rotation.x = Math.PI / 2; // tip (+Y) → +Z, the wide base sits on the nozzle
+  flame.position.z = len / 2;
   const inner = new THREE.Mesh(
     new THREE.ConeGeometry(radius * 0.52, len * 0.64, 6),
     new THREE.MeshBasicMaterial({ color: 0xffffff })
   );
-  inner.position.y = -0.08;
+  inner.position.y = -len * 0.12;
   flame.add(inner);
-  return flame;
+  pivot.add(flame);
+  return pivot;
 }
 
 /** The player's fighter: the bundled GLB (statek_gracza) when loaded, else the procedural one. */
@@ -261,9 +280,9 @@ export function buildPlayerShip3D(): PlayerShipVisual {
   if (craft) {
     const group = new THREE.Group();
     group.add(craft.root);
-    const tailZ = craft.size.z / 2;
-    const leftFlame = buildEngineFlame(-0.13, 0.02, tailZ + 0.22, 0.1, 0.56);
-    const rightFlame = buildEngineFlame(0.13, 0.02, tailZ + 0.22, 0.1, 0.56);
+    const nozzleZ = craft.size.z / 2 - 0.06;
+    const leftFlame = buildEnginePlume(-0.13, 0.02, nozzleZ, 0.1, 0.56);
+    const rightFlame = buildEnginePlume(0.13, 0.02, nozzleZ, 0.1, 0.56);
     group.add(leftFlame, rightFlame);
     // The GLB has no movable ailerons; the bank roll on the whole group carries the motion.
     const leftFlap = new THREE.Mesh();
@@ -387,28 +406,9 @@ function buildProceduralPlayerShip3D(): PlayerShipVisual {
     group.add(engineNacelle);
   }
 
-  const flameMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.92,
-  });
-  const innerCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  const leftFlame = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.66, 8), flameMat);
-  leftFlame.rotation.x = Math.PI / 2;
-  leftFlame.position.set(-0.25, 0.14, 1.16);
-  const leftInner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 6), innerCoreMat);
-  leftInner.position.y = -0.08;
-  leftFlame.add(leftInner);
-  group.add(leftFlame);
-
-  const rightFlame = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.66, 8), flameMat);
-  rightFlame.rotation.x = Math.PI / 2;
-  rightFlame.position.set(0.25, 0.14, 1.16);
-  const rightInner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 6), innerCoreMat);
-  rightInner.position.y = -0.08;
-  rightFlame.add(rightInner);
-  group.add(rightFlame);
+  const leftFlame = buildEnginePlume(-0.25, 0.14, 0.83, 0.115, 0.66);
+  const rightFlame = buildEnginePlume(0.25, 0.14, 0.83, 0.115, 0.66);
+  group.add(leftFlame, rightFlame);
 
   const { shieldRing, shieldMat } = buildShieldDome();
   group.add(shieldRing);
@@ -503,6 +503,33 @@ const ENEMY_GLB: Partial<Record<EnemyKind, { slot: GlbTargetSlot; length: number
   turret: { slot: 'shmup_turret', length: 1.6, rollY: 0 },
 };
 
+const WRECK_EMBER = 0xff5a1f;
+
+/**
+ * Nozzles of the GLB craft, measured off the models' tails: x and y as fractions of the
+ * recentred craft's width and height. The interceptor has twin engines either side of its keel,
+ * the bomber a pair on its upper rear deck. Colours follow each kind's accent.
+ */
+const ENEMY_NOZZLES: Partial<
+  Record<EnemyKind, { color: number; radius: number; len: number; at: ReadonlyArray<[number, number]> }>
+> = {
+  interceptor: { color: 0xe879f9, radius: 0.085, len: 0.6, at: [[-0.087, 0], [0.087, 0]] },
+  heavy: { color: 0xf97316, radius: 0.1, len: 0.66, at: [[-0.085, 0.3], [0.085, 0.3]] },
+};
+
+/** Darkens hull colours toward char and lights an ember glow; remembers the originals. */
+function makeBurner(materials: THREE.MeshStandardMaterial[], emberScale = 0.9) {
+  const base = materials.map((m) => m.color.clone());
+  return (heat: number, char: number) => {
+    const k = 1 - 0.6 * Math.max(0, Math.min(1, char));
+    materials.forEach((m, i) => {
+      m.color.copy(base[i]).multiplyScalar(k);
+      m.emissive.setHex(WRECK_EMBER);
+      m.emissiveIntensity = Math.max(0, heat) * emberScale;
+    });
+  };
+}
+
 export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
   const spec = ENEMY_GLB[kind];
   const craft = spec ? instantiateShmupGlb(spec.slot, spec.length, spec.rollY) : null;
@@ -511,11 +538,31 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     // Enemies fly down the screen (+Z) and turrets aim their +Z at the player.
     craft.root.rotation.y = Math.PI;
     group.add(craft.root);
+    // Plumes live in the craft's own frame (tail at +Z), so they turn with it.
+    const flames: THREE.Object3D[] = [];
+    const nozzles = ENEMY_NOZZLES[kind];
+    if (nozzles) {
+      const z = craft.size.z * 0.47;
+      for (const [fx, fy] of nozzles.at) {
+        const plume = buildEnginePlume(
+          fx * craft.size.x,
+          fy * craft.size.y,
+          z,
+          nozzles.radius,
+          nozzles.len,
+          nozzles.color
+        );
+        craft.root.add(plume);
+        flames.push(plume);
+      }
+    }
     return {
       group,
       kind,
       fromGlb: true,
       setAccent: (hex, flash) => setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0),
+      flames,
+      setBurn: makeBurner(craft.materials),
       motion: newEnemyMotion(),
     };
   }
@@ -634,11 +681,44 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     group.add(hull, wings, reactorGroup, prow);
   }
 
+  // Plumes where the stand-in hulls have engines (they fly nose +Z, so tails point -Z): the rig is
+  // turned half a circle so each plume trails out of the back.
+  const flames: THREE.Object3D[] = [];
+  const nozzleSpots: Partial<Record<EnemyKind, { at: Array<[number, number, number]>; r: number; len: number }>> = {
+    scout: { at: [[0, 0, 0.3]], r: 0.09, len: 0.42 },
+    interceptor: { at: [[0, 0, 0.66]], r: 0.09, len: 0.44 },
+    heavy: { at: [[-0.84, 0, 0.53], [0.84, 0, 0.53]], r: 0.13, len: 0.5 },
+  };
+  const spots = nozzleSpots[kind];
+  if (spots) {
+    const rig = new THREE.Group();
+    rig.rotation.y = Math.PI;
+    for (const [x, y, z] of spots.at) {
+      const plume = buildEnginePlume(x, y, z, spots.r, spots.len, colorMap[kind].accent);
+      rig.add(plume);
+      flames.push(plume);
+    }
+    group.add(rig);
+  }
+  const burnBody = makeBurner([bodyMat]);
+  const accentBase = accentMat.color.clone();
+  let burning = false;
+
   return {
     group,
     kind,
     fromGlb: false,
-    setAccent: (hex) => accentMat.emissive.setHex(hex),
+    setAccent: (hex) => {
+      if (!burning) accentMat.emissive.setHex(hex);
+    },
+    flames,
+    setBurn: (heat, char) => {
+      burning = true;
+      burnBody(heat, char);
+      accentMat.color.copy(accentBase).multiplyScalar(1 - 0.6 * char);
+      accentMat.emissive.setHex(WRECK_EMBER);
+      accentMat.emissiveIntensity = 1.55 * heat;
+    },
     rotor,
     motion: newEnemyMotion(),
   };

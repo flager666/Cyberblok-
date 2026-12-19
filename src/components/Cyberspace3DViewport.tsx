@@ -32,11 +32,19 @@ import {
   SHADOW_PLANE_Y,
   shadowOffset,
 } from '../three/shmupGround';
+import {
+  bulletLook,
+  createCometTexture,
+  createGlowMaterial,
+  createGlowQuadGeometry,
+  createGlowTexture,
+} from '../three/shmupBullets';
 import { sound } from '../game/audio';
 import {
   applyCheckpoint,
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
+  cyberScrollSpeed,
   getBossCannonLine,
   GROUND_UNIT_SCROLL_FACTOR,
   getCyberSnapshot,
@@ -418,7 +426,7 @@ export function Cyberspace3DViewport({
       craftShadows.add(sp.x, sp.z, sx * sp.scale, sz * sp.scale, yaw);
     };
     // Visual-only banking spring for the player (the engine's bankAngle stays the gameplay value)
-    const playerTilt = { roll: 0, rollVel: 0, yaw: 0, pitch: 0 };
+    const playerTilt = { roll: 0, rollVel: 0, yaw: 0, pitch: 0, thrust: 0 };
 
     // Expanding 3D Smart Bomb EMP Nova Shockwave Ring
     const bombRingMat = new THREE.MeshBasicMaterial({
@@ -496,6 +504,28 @@ export function Cyberspace3DViewport({
 
     // 6. Enemy 3D Visual Map (cached by enemy ID for crisp silhouettes)
     const enemyVisuals = new Map<number, EnemyVisualEntry>();
+    // Shot-down craft linger briefly as tumbling, charring wrecks.
+    const killedIds = new Set<number>();
+    const drainKills = () => {
+      for (const id of world.pendingKills) killedIds.add(id);
+      world.pendingKills.length = 0;
+    };
+    interface Wreck {
+      entry: EnemyVisualEntry;
+      age: number;
+      rollSpin: number;
+      yawSpin: number;
+      baseScale: number;
+      baseY: number;
+      shadowD: number;
+    }
+    const wrecks: Wreck[] = [];
+    const WRECK_TIME = 0.5;
+    const MAX_WRECKS = 12;
+    const disposeEnemyVisual = (entry: EnemyVisualEntry) => {
+      scene.remove(entry.group);
+      disposeObject3DGeometryAndMaterials(entry.group);
+    };
 
     // 7. Power-Up Capsule Pool (up to 12 glowing spinning 3D Raiden power-up capsules)
     const MAX_PU = 12;
@@ -523,33 +553,37 @@ export function Cyberspace3DViewport({
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
 
+    // Bullets: an opaque white-hot core plus an additive glow quad lying on the play plane (a comet
+    // stretched behind player shots as their trail, a soft halo around enemy shots).
+    const makeBulletPool = (geo: THREE.BufferGeometry, mat: THREE.Material, max: number) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, max);
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < max; i++) mesh.setColorAt(i, tmpColor.setHex(0xffffff));
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    };
+    const bulletCoreGeo = new THREE.SphereGeometry(0.5, 12, 8);
+    const glowQuadGeo = createGlowQuadGeometry();
+    const cometTex = createCometTexture();
+    const haloTex = createGlowTexture();
+
     const MAX_BULLETS = 220;
-    const bulletMesh = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.24, 0.2, 0.72),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    const playerCoreMesh = makeBulletPool(
+      bulletCoreGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
       MAX_BULLETS
     );
-    bulletMesh.frustumCulled = false;
-    bulletMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < MAX_BULLETS; i++) {
-      bulletMesh.setColorAt(i, tmpColor.setHex(0xffffff));
-    }
-    bulletMesh.count = 0;
-    scene.add(bulletMesh);
+    const playerGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(cometTex), MAX_BULLETS);
 
     const MAX_ENEMY_BULLETS = 360;
-    const enemyBulletMesh = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.22, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    const enemyCoreMesh = makeBulletPool(
+      bulletCoreGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
       MAX_ENEMY_BULLETS
     );
-    enemyBulletMesh.frustumCulled = false;
-    enemyBulletMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < MAX_ENEMY_BULLETS; i++) {
-      enemyBulletMesh.setColorAt(i, tmpColor.setHex(0xffffff));
-    }
-    enemyBulletMesh.count = 0;
-    scene.add(enemyBulletMesh);
+    const enemyGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
 
     const MAX_PARTICLES = 180;
     const partMesh = new THREE.InstancedMesh(
@@ -685,6 +719,7 @@ export function Cyberspace3DViewport({
         const moveX = Math.abs(tx) > Math.abs(gp.moveX) ? tx : gp.moveX;
         const moveY = Math.abs(ty) > Math.abs(gp.moveY) ? ty : gp.moveY;
 
+        drainKills(); // kills made between frames (the bomb button) before the step clears them
         stepCyberWorld(world, rawDt, {
           up: keys.has('w') || keys.has('arrowup') || gp.dpadUp,
           down: keys.has('s') || keys.has('arrowdown') || gp.dpadDown,
@@ -703,6 +738,7 @@ export function Cyberspace3DViewport({
           bombPressed: bombEdge || gpBombEdge,
         });
         bombEdge = false;
+        drainKills();
 
         for (const snd of world.pendingSounds) {
           if (snd === 'vulcan') sound.playVulcanShot();
@@ -820,9 +856,16 @@ export function Cyberspace3DViewport({
       playerVis.leftFlap.rotation.x = playerTilt.roll * 1.15;
       playerVis.rightFlap.rotation.x = -playerTilt.roll * 1.15;
 
-      const flamePulse = 0.85 + Math.sin(world.elapsed * 42) * 0.25;
-      playerVis.leftFlame.scale.set(1, flamePulse, 1);
-      playerVis.rightFlame.scale.set(1, flamePulse, 1);
+      // Plumes roar when flying forward (up the screen), throttle back when retreating, and trail
+      // slightly away from a sideways move.
+      playerTilt.thrust += (THREE.MathUtils.clamp(-pvy, -1, 1) - playerTilt.thrust) * tiltBlend;
+      const thrustK =
+        playerTilt.thrust >= 0 ? 1 + playerTilt.thrust * 0.45 : 1 + playerTilt.thrust * 0.4;
+      const flamePulse = (0.85 + Math.sin(world.elapsed * 42) * 0.25) * thrustK;
+      for (const fl of [playerVis.leftFlame, playerVis.rightFlame]) {
+        fl.scale.set(1, 1, flamePulse);
+        fl.rotation.y = THREE.MathUtils.clamp(-pvx * 0.3, -0.3, 0.3);
+      }
       const invulnPulse = world.player.invulnTimer > 0;
       playerVis.shieldRing.visible = world.player.shield > 1 || invulnPulse;
       playerVis.shieldMat.opacity = invulnPulse
@@ -1139,7 +1182,15 @@ export function Cyberspace3DViewport({
           entry.group.position.set(ex, PLAY_Y, ez);
           entry.group.rotation.set(0, mo.yaw, mo.roll, 'YXZ');
           const d = 2 * en.radius * SCALE * 1.25;
+          entry.group.userData.shadowD = d;
           addFlyerShadow(ex, ez, d * 0.95, d * 1.15, mo.yaw);
+          // Engine plumes flicker and stretch with speed (short while a bomber hovers).
+          if (entry.flames.length) {
+            const thrust = 0.75 + Math.min(speed / 260, 1) * 0.55;
+            entry.flames.forEach((fl, k) => {
+              fl.scale.z = thrust * (0.85 + 0.25 * Math.sin(world.elapsed * 38 + en.id * 1.3 + k * 2.1));
+            });
+          }
         }
         if (entry.rotor) {
           entry.rotor.rotation.y = world.elapsed * 3.6 + en.id;
@@ -1155,15 +1206,65 @@ export function Cyberspace3DViewport({
           en.hitFlash > 0
         );
       }
-      craftShadows.end();
-      contactShadows.end();
       for (const [id, entry] of enemyVisuals.entries()) {
-        if (!activeIds.has(id)) {
-          scene.remove(entry.group);
-          disposeObject3DGeometryAndMaterials(entry.group);
-          enemyVisuals.delete(id);
+        if (activeIds.has(id)) continue;
+        enemyVisuals.delete(id);
+        if (!killedIds.has(id)) {
+          disposeEnemyVisual(entry); // flew off-screen or was cleared with the stage
+          continue;
+        }
+        if (wrecks.length >= MAX_WRECKS) disposeEnemyVisual(wrecks.shift()!.entry);
+        wrecks.push({
+          entry,
+          age: 0,
+          rollSpin: (id % 2 ? 1 : -1) * (6 + (id % 5)),
+          yawSpin: ((id * 7) % 3 - 1) * 2.4,
+          baseScale: entry.group.scale.x,
+          baseY: entry.group.position.y,
+          shadowD: (entry.group.userData.shadowD as number | undefined) ?? 1,
+        });
+      }
+      killedIds.clear();
+
+      // Wrecks: a white flash, then a tumbling, sinking hull whose ember glow fades as it chars,
+      // left behind by the scrolling deck. Tanks keel over into the deck instead of spinning.
+      const deckDrift = cyberScrollSpeed(world) * SCALE;
+      for (let i = wrecks.length - 1; i >= 0; i--) {
+        const wr = wrecks[i];
+        wr.age += vdt;
+        const t = wr.age / WRECK_TIME;
+        const g = wr.entry.group;
+        if (t >= 1) {
+          disposeEnemyVisual(wr.entry);
+          wrecks.splice(i, 1);
+          continue;
+        }
+        if (wr.age < 0.07) {
+          wr.entry.setAccent(0xffffff, true);
+        } else {
+          wr.entry.setBurn(Math.pow(1 - t, 1.5), Math.min(1, t * 1.8));
+        }
+        for (const fl of wr.entry.flames) {
+          fl.scale.z = Math.max(0, 1 - t * 2.2);
+          fl.visible = fl.scale.z > 0.02;
+        }
+        const s = wr.baseScale * (1 - 0.45 * t);
+        g.scale.setScalar(s);
+        if (wr.entry.kind === 'turret') {
+          g.rotation.x = Math.min(0.4, t * 0.9);
+          g.position.y = wr.baseY - 0.3 * t * s;
+          g.position.z += deckDrift * vdt;
+        } else {
+          g.rotation.z += wr.rollSpin * vdt;
+          g.rotation.y += wr.yawSpin * vdt;
+          g.position.y = wr.baseY - 1.6 * t * t;
+          g.position.z += deckDrift * 0.6 * vdt;
+          const k = s / wr.baseScale;
+          addFlyerShadow(g.position.x, g.position.z, wr.shadowD * 0.95 * k, wr.shadowD * 1.15 * k, g.rotation.y);
         }
       }
+      craftShadows.end();
+      contactShadows.end();
 
       // --- Sync Power-Up Capsules (Raiden Red Vulcan <-> Blue Laser cycling!) ---
       for (let i = 0; i < MAX_PU; i++) {
@@ -1190,54 +1291,44 @@ export function Cyberspace3DViewport({
         slot.mat.emissive.setHex(hex);
       }
 
-      // --- Sync Player & Enemy Pooled Instanced Bullets ---
+      // --- Sync Player & Enemy Pooled Instanced Bullets (core + glow/trail) ---
       let pCount = 0;
       let eCount = 0;
       for (const bul of world.bullets) {
+        const fromPlayer = bul.fromPlayer;
+        if (fromPlayer ? pCount >= MAX_BULLETS : eCount >= MAX_ENEMY_BULLETS) continue;
+        const look = bulletLook(bul.kind, bul.vx, bul.vy, world.elapsed, bul.id);
         const bx = toX(bul.x, world.width);
         const bz = toZ(bul.y, world.height);
-        if (bul.fromPlayer && pCount < MAX_BULLETS) {
-          dummy.position.set(bx, 0.48, bz);
-          dummy.rotation.set(0, Math.atan2(bul.vx, bul.vy), 0);
-          if (bul.kind === 'laser') {
-            dummy.scale.set(0.85, 1, 2.35);
-            tmpColor.setHex(0x38bdf8);
-          } else if (bul.kind === 'missile') {
-            dummy.scale.set(1.15, 1.15, 1.45);
-            tmpColor.setHex(0x4ade80);
-          } else {
-            dummy.scale.set(0.95, 1, 1.15);
-            tmpColor.setHex(0xfb923c);
-          }
-          dummy.updateMatrix();
-          bulletMesh.setMatrixAt(pCount, dummy.matrix);
-          bulletMesh.setColorAt(pCount, tmpColor);
-          pCount++;
-        } else if (!bul.fromPlayer && eCount < MAX_ENEMY_BULLETS) {
-          dummy.position.set(bx, 0.52, bz);
-          dummy.rotation.set(0, 0, 0);
-          const s = bul.kind === 'boss_plasma' ? 1.35 : 1.0;
-          dummy.scale.set(s, s, s);
-          tmpColor.setHex(
-            bul.kind === 'enemy_needle'
-              ? 0xf472b6
-              : bul.kind === 'boss_plasma'
-                ? 0xfef08a
-                : 0xfb923c
-          );
-          dummy.updateMatrix();
-          enemyBulletMesh.setMatrixAt(eCount, dummy.matrix);
-          enemyBulletMesh.setColorAt(eCount, tmpColor);
-          eCount++;
-        }
-      }
-      bulletMesh.count = pCount;
-      bulletMesh.instanceMatrix.needsUpdate = true;
-      if (bulletMesh.instanceColor) bulletMesh.instanceColor.needsUpdate = true;
+        const core = fromPlayer ? playerCoreMesh : enemyCoreMesh;
+        const glow = fromPlayer ? playerGlowMesh : enemyGlowMesh;
+        const slot = fromPlayer ? pCount++ : eCount++;
 
-      enemyBulletMesh.count = eCount;
-      enemyBulletMesh.instanceMatrix.needsUpdate = true;
-      if (enemyBulletMesh.instanceColor) enemyBulletMesh.instanceColor.needsUpdate = true;
+        dummy.position.set(bx, look.y, bz);
+        dummy.rotation.set(0, look.yaw, 0);
+        dummy.scale.set(look.core.w, look.core.h, look.core.len);
+        dummy.updateMatrix();
+        core.setMatrixAt(slot, dummy.matrix);
+        core.setColorAt(slot, tmpColor.setHex(look.core.color));
+
+        const fx = Math.sin(look.yaw);
+        const fz = Math.cos(look.yaw);
+        dummy.position.set(bx - fx * look.glow.back, look.y - 0.06, bz - fz * look.glow.back);
+        dummy.scale.set(look.glow.w, 1, look.glow.len);
+        dummy.updateMatrix();
+        glow.setMatrixAt(slot, dummy.matrix);
+        glow.setColorAt(slot, tmpColor.setHex(look.glow.color));
+      }
+      for (const [mesh, count] of [
+        [playerCoreMesh, pCount],
+        [playerGlowMesh, pCount],
+        [enemyCoreMesh, eCount],
+        [enemyGlowMesh, eCount],
+      ] as const) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
 
       // --- Sync Explosion Sparks ---
       let activeParts = 0;
@@ -1308,6 +1399,8 @@ export function Cyberspace3DViewport({
       craftShadows.dispose();
       contactShadows.dispose();
       puRingGeo.dispose();
+      cometTex.dispose();
+      haloTex.dispose();
       disposeObject3DGeometryAndMaterials(scene);
       envTex.dispose();
       renderer.dispose();

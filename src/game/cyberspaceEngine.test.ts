@@ -110,6 +110,44 @@ test('Smart Bomb EMP clears all enemy bullets and damages active enemies', () =>
   assert.equal(world.player.bombs, bombsBefore - 1);
   assert.equal(world.bullets.filter((b) => !b.fromPlayer).length, 0);
   assert.equal(world.enemies.length, 0);
+  assert.deepEqual(world.pendingKills, [902], 'the EMP kill is reported for the wreck');
+});
+
+test('Shot-down enemies are reported in pendingKills; ones that fly off-screen are not', () => {
+  const world = createCyberWorld(4, true);
+  const base = {
+    vx: 0,
+    radius: 18,
+    maxHp: 30,
+    age: 1,
+    fireCooldown: 99,
+    patternPhase: 0,
+    scoreValue: 150,
+    hitFlash: 0,
+  };
+  world.enemies.push(
+    { ...base, id: 7001, kind: 'scout', x: 200, y: 300, vy: 0, hp: 1 },
+    { ...base, id: 7002, kind: 'scout', x: 480, y: world.height + 64, vy: 120, hp: 30 }
+  );
+  world.bullets.push({
+    id: 7003,
+    x: 200,
+    y: 300,
+    vx: 0,
+    vy: 0,
+    radius: 6,
+    damage: 50,
+    fromPlayer: true,
+    kind: 'vulcan',
+    life: 1,
+  });
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.ok(!world.enemies.some((e) => e.id === 7001 || e.id === 7002), 'both are gone');
+  assert.deepEqual(world.pendingKills, [7001]);
+
+  // The next step starts a fresh list.
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.ok(!world.pendingKills.includes(7001));
 });
 
 test('3-stage progression advances Stage 1 -> Stage 2 -> Stage 3 -> Cosmic Boss WITEK-OMEGA', () => {

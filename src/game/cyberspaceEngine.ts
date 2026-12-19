@@ -253,6 +253,8 @@ export interface CyberWorld {
   bannerTimer: number;
   warningTimer: number;
   pendingSounds: ShmupSoundEvent[];
+  /** Ids of enemies shot down during the last step (not ones that flew off-screen): drawn as wrecks. */
+  pendingKills: number[];
   checkpoint: CyberCheckpoint;
 }
 
@@ -625,6 +627,7 @@ export function createCyberWorld(
     bannerTimer: 4.2,
     warningTimer: 0,
     pendingSounds: [],
+    pendingKills: [],
     checkpoint: {
       stage: 1,
       weapon: 'vulcan',
@@ -1013,6 +1016,7 @@ function destroyEnemy(world: CyberWorld, index: number) {
   spawnParticles(world, e.x, e.y, isBig ? 28 : 14, '#f97316', 70, isBig ? 280 : 190, isBig ? 4.5 : 3.0);
   spawnParticles(world, e.x, e.y, isBig ? 14 : 6, '#fde047', 40, 150, 2.6);
   world.pendingSounds.push(isBig ? 'big_explosion' : 'explosion');
+  world.pendingKills.push(e.id);
   if (isBig) {
     world.trauma = Math.min(1, world.trauma + 0.28);
   }
@@ -1650,6 +1654,7 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
 export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInput): void {
   const dt = Math.min(rawDt, 0.05);
   world.pendingSounds.length = 0;
+  world.pendingKills.length = 0;
 
   if (world.defeated) return;
 
