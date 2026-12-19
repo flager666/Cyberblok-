@@ -20,6 +20,12 @@ import {
 } from '../three/shmupModels';
 import { hasCustomGlbSlot, subscribeCustomGlbRegistry } from '../three/customGlbRegistry';
 import {
+  backdropTheme,
+  DECK_LINE_OPACITY,
+  scaleHex,
+  TOWER_LED_SCALE,
+} from '../three/shmupBackdrop';
+import {
   createCraftShadowPool,
   groundUnitTransform,
   projectAlongCameraRay,
@@ -186,8 +192,10 @@ export function Cyberspace3DViewport({
     canvas.className = 'block w-full h-full cursor-crosshair outline-none';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x030711);
-    scene.fog = new THREE.FogExp2(0x030711, 0.014);
+    // Denser fog in the backdrop colour quiets the far deck (see shmupBackdrop.ts)
+    const theme0 = backdropTheme(world.stage, world.boss.active);
+    scene.background = new THREE.Color(theme0.background);
+    scene.fog = new THREE.FogExp2(theme0.background, 0.02);
     const envTex = attachRoomEnvironment(renderer, scene);
 
     const rectInit = container.getBoundingClientRect();
@@ -202,7 +210,8 @@ export function Cyberspace3DViewport({
     camera.lookAt(camTargetPos);
 
     // 1. Dynamic Lighting Rig (changes color tone across Stages 1, 2, 3 & Boss!)
-    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x1a0b05, 0.85);
+    // Neutral fill: tinted light would paint the deck (colour is kept for the craft and bullets)
+    const hemi = new THREE.HemisphereLight(0xdbe4ee, 0x16161a, 0.85);
     scene.add(hemi);
 
     const dirKey = new THREE.DirectionalLight(0xe0f2fe, 1.35);
@@ -213,7 +222,7 @@ export function Cyberspace3DViewport({
     rimLight.position.set(-14, 14, -14);
     scene.add(rimLight);
 
-    const playerLight = new THREE.PointLight(0x38bdf8, 3.5, 14, 1.8);
+    const playerLight = new THREE.PointLight(0xcfe3f5, 2.2, 14, 1.8);
     playerLight.position.set(0, 1.8, 8);
     scene.add(playerLight);
 
@@ -225,9 +234,9 @@ export function Cyberspace3DViewport({
     const arenaW = world.width * SCALE;
     const arenaD = world.height * SCALE;
     const railMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 1.5,
+      color: theme0.rail,
+      emissive: theme0.railEmissive,
+      emissiveIntensity: 0.8,
       roughness: 0.25,
       metalness: 0.85,
     });
@@ -246,41 +255,39 @@ export function Cyberspace3DViewport({
     const CHUNK_COUNT = 5;
     const deckTex = createDeckPlateTexture();
     const deckNormalTex = createDeckNormalTexture();
+    // Matte, low-contrast graphite: no environment glints, no neon in the bullets' colours
     const deckMat = new THREE.MeshStandardMaterial({
-      color: 0x0b1a2e,
+      color: theme0.deck,
       map: deckTex,
       normalMap: deckNormalTex,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.32,
-      metalness: 0.76,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughness: 0.75,
+      metalness: 0.3,
     });
     const ridgeMat = new THREE.MeshStandardMaterial({
-      color: 0x162c44,
+      color: theme0.ridge,
       map: deckTex,
       normalMap: deckNormalTex,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      emissive: 0x0369a1,
-      emissiveIntensity: 0.38,
-      roughness: 0.3,
-      metalness: 0.84,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      emissive: theme0.ridgeEmissive,
+      emissiveIntensity: 1,
+      roughness: 0.7,
+      metalness: 0.35,
     });
-    const stripMat = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff,
+    // Lanes and cross-bus lines only show the scroll now
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: theme0.line,
       transparent: true,
-      opacity: 0.78,
-    });
-    const orangeHighwayMat = new THREE.MeshBasicMaterial({
-      color: 0xff5522,
-      transparent: true,
-      opacity: 0.82,
+      opacity: DECK_LINE_OPACITY,
     });
     const towerMat = new THREE.MeshStandardMaterial({
       color: 0x090e17,
       roughness: 0.35,
       metalness: 0.85,
     });
-    const towerCyanLedMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const towerOrangeLedMat = new THREE.MeshBasicMaterial({ color: 0xff5522 });
+    // The towers keep their neon at the screen edges, muted
+    const towerCyanLedMat = new THREE.MeshBasicMaterial({ color: scaleHex(0x00f0ff, TOWER_LED_SCALE) });
+    const towerOrangeLedMat = new THREE.MeshBasicMaterial({ color: scaleHex(0xff5522, TOWER_LED_SCALE) });
 
     const slabGeo = new THREE.PlaneGeometry(arenaW + 22, CHUNK_LEN);
     const laneGeo = new THREE.BoxGeometry(0.18, 0.06, CHUNK_LEN);
@@ -297,16 +304,16 @@ export function Cyberspace3DViewport({
       slab.position.y = -4.4;
       chunk.add(slab);
 
-      // Intersecting Glowing Cyan & Fiery Red-Orange Data Highways over the Void (Concept Art!)
+      // Data lanes along the deck
       for (const laneX of [-5.8, -2.6, 2.6, 5.8]) {
-        const lane = new THREE.Mesh(laneGeo, laneX > 0 ? orangeHighwayMat : stripMat);
+        const lane = new THREE.Mesh(laneGeo, lineMat);
         lane.position.set(laneX, -4.22, 0);
         chunk.add(lane);
       }
 
       // Lateral intersecting data highway cross-bus lines
       for (const crossZ of [-3.6, 0.4, 4.2]) {
-        const busLine = new THREE.Mesh(busGeo, crossZ > 0 ? orangeHighwayMat : stripMat);
+        const busLine = new THREE.Mesh(busGeo, lineMat);
         busLine.position.set(0, -4.2, crossZ);
         chunk.add(busLine);
       }
@@ -353,8 +360,9 @@ export function Cyberspace3DViewport({
       terrainChunks.push(chunk);
     }
 
-    // Parallax 3D Deep-Space Starfield (InstancedMesh in 1 draw call)
-    const STAR_COUNT = 240;
+    // Parallax 3D Deep-Space Starfield (InstancedMesh in 1 draw call), only beside the arena:
+    // streaks over the play field read as bullets
+    const STAR_COUNT = 120;
     const starMesh = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.09, 0.09, 0.85),
       new THREE.MeshBasicMaterial({ color: 0xffffff }),
@@ -363,7 +371,7 @@ export function Cyberspace3DViewport({
     starMesh.frustumCulled = false;
     starMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const starSeeds = Array.from({ length: STAR_COUNT }, (_, i) => ({
-      x: (((i * 9301 + 49297) % 1000) / 1000 - 0.5) * 44,
+      x: (i % 2 ? 1 : -1) * (arenaW / 2 + 1.5 + (((i * 9301 + 49297) % 1000) / 1000) * 10),
       y: -3.2 - ((i * 37) % 10) * 0.45,
       z: (((i * 4219 + 113) % 1000) / 1000 - 0.5) * 56,
       speed: 0.7 + ((i * 19) % 10) * 0.14,
@@ -385,9 +393,9 @@ export function Cyberspace3DViewport({
     // Depth cues: soft drop shadows on the deck under everything that flies, and a tight, darker
     // contact shadow under the tanks, which are drawn down by the deck (groundUnitTransform).
     const PLAY_Y = 0.35;
-    // The deck is near-black, so the shadows are dark and dense to read at all.
-    const craftShadows = createCraftShadowPool(48, 0.9);
-    const contactShadows = createCraftShadowPool(24, 0.95);
+    // Soft enough not to read as holes in the graphite deck
+    const craftShadows = createCraftShadowPool(48, 0.6);
+    const contactShadows = createCraftShadowPool(24, 0.75);
     scene.add(craftShadows.mesh, contactShadows.mesh);
     if (import.meta.env.DEV) {
       // dev-only handle for Playwright checks of the shadow placement
@@ -564,7 +572,7 @@ export function Cyberspace3DViewport({
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       starMesh.setMatrixAt(i, dummy.matrix);
-      starMesh.setColorAt(i, tmpColor.setHex(i % 5 === 0 ? 0x38bdf8 : 0xe2e8f0));
+      starMesh.setColorAt(i, tmpColor.setHex(i % 5 === 0 ? 0x475569 : 0x6b7280));
     }
     starMesh.instanceMatrix.needsUpdate = true;
     if (starMesh.instanceColor) starMesh.instanceColor.needsUpdate = true;
@@ -752,32 +760,17 @@ export function Cyberspace3DViewport({
         }
       }
 
-      // --- Stage-Adaptive Lighting & Environment Theme ---
-      if (world.stage === 1) {
-        if (scene.background instanceof THREE.Color) scene.background.setHex(0x040914);
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.setHex(0x040914);
-        deckMat.color.setHex(0x071324);
-        ridgeMat.emissive.setHex(0x0284c7);
-        stripMat.color.setHex(0x38bdf8);
-        railMat.emissive.setHex(0x0284c7);
-        envDeckGroup.visible = true;
-      } else if (world.stage === 2) {
-        if (scene.background instanceof THREE.Color) scene.background.setHex(0x0d0710);
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.setHex(0x0d0710);
-        deckMat.color.setHex(0x160d18);
-        ridgeMat.emissive.setHex(0xd97706);
-        stripMat.color.setHex(0xf59e0b);
-        railMat.emissive.setHex(0xf59e0b);
-        envDeckGroup.visible = true;
-      } else {
-        if (scene.background instanceof THREE.Color) scene.background.setHex(0x05030a);
-        if (scene.fog instanceof THREE.FogExp2) scene.fog.color.setHex(0x05030a);
-        deckMat.color.setHex(world.boss.active ? 0x120914 : 0x0b0714);
-        ridgeMat.emissive.setHex(world.boss.active ? 0xea580c : 0x9333ea);
-        stripMat.color.setHex(world.boss.active ? 0xf97316 : 0xa855f7);
-        railMat.emissive.setHex(world.boss.active ? 0xea580c : 0x7c3aed);
-        envDeckGroup.visible = true;
-      }
+      // --- Stage backdrop: graphite with a hint of the stage's hue (shmupBackdrop.ts) ---
+      const theme = backdropTheme(world.stage, world.boss.active);
+      if (scene.background instanceof THREE.Color) scene.background.setHex(theme.background);
+      if (scene.fog instanceof THREE.FogExp2) scene.fog.color.setHex(theme.background);
+      deckMat.color.setHex(theme.deck);
+      ridgeMat.color.setHex(theme.ridge);
+      ridgeMat.emissive.setHex(theme.ridgeEmissive);
+      lineMat.color.setHex(theme.line);
+      railMat.color.setHex(theme.rail);
+      railMat.emissive.setHex(theme.railEmissive);
+      envDeckGroup.visible = true;
 
       // Scroll terrain deck smoothly downward (+Z)
       const scrollZ = (world.scrollDistance * SCALE) % CHUNK_LEN;

@@ -54,16 +54,21 @@ function setCraftEmissive(materials: THREE.MeshStandardMaterial[], hex: number, 
   }
 }
 
+/**
+ * Neutral deck plates in a narrow band of greys: the material colour (the stage's backdrop
+ * theme) gives the tint, and the low contrast keeps the floor from competing with the action.
+ */
 export function createDeckPlateTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#070f1d';
+  ctx.fillStyle = '#b4b4b4';
   ctx.fillRect(0, 0, 512, 256);
 
-  ctx.strokeStyle = '#15314f';
+  // plate seams
+  ctx.strokeStyle = '#989898';
   ctx.lineWidth = 2;
   for (let x = 0; x <= 512; x += 64) {
     ctx.beginPath();
@@ -78,23 +83,17 @@ export function createDeckPlateTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
+  // shallow vent panels
   for (let y = 16; y < 256; y += 64) {
-    ctx.fillStyle = '#02060d';
+    ctx.fillStyle = '#a2a2a2';
     ctx.fillRect(80, y, 96, 30);
     ctx.fillRect(336, y, 96, 30);
-    ctx.fillStyle = '#1e3a5f';
+    ctx.fillStyle = '#aaaaaa';
     for (let vx = 0; vx < 88; vx += 11) {
       ctx.fillRect(84 + vx, y + 4, 6, 22);
       ctx.fillRect(340 + vx, y + 4, 6, 22);
     }
   }
-
-  ctx.fillStyle = '#00f0ff';
-  ctx.globalAlpha = 0.28;
-  for (let x = 32; x < 512; x += 128) {
-    ctx.fillRect(x, 0, 3, 256);
-  }
-  ctx.globalAlpha = 1;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

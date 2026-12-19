@@ -6,6 +6,25 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-19 — Cyberprzestrzeń: neutralne tło, czytelna akcja
+- **Paleta tła** (`src/three/shmupBackdrop.ts`): ciemny, matowy grafit o niskim kontraście z lekkim odcieniem poziomu:
+  - poziom 1: chłodny;
+  - poziom 2: ciepły;
+  - poziom 3: fioletowy;
+  - boss: czerwonawy.
+  Kolory na ekranie mają tylko statki, pociski, kapsuły i wybuchy.
+- **Linie i pasy pokładu:** jaskrawe błękitne i pomarańczowe linie oraz świecące grzbiety, w tych samych barwach co pociski, zastąpiły przygaszone szare. Nadal pokazują przewijanie.
+- **Pokład:** tekstura płyt w samych szarościach, bez błękitnych pasków. Materiał matowy, bez odblasków, z łagodniejszą normal mapą.
+- **Gwiazdy:** smugi lecą już tylko poza areną (nad polem walki wyglądały jak pociski), są ciemniejsze i jest ich o połowę mniej.
+- **Wieżowce po bokach:** neony przyciemnione do 35%.
+- **Barierki areny:** neutralne, nadal wyznaczają granice pola.
+- **Światło:** neutralne wypełnienie i światło gracza (bez cyjanowej plamy na podłodze), gęstsza mgła w kolorze tła.
+- **Cienie:** łagodniejsze, dopasowane do jaśniejszego pokładu.
+- **Testy:** `shmupBackdrop.test.ts`:
+  - tło, linie i grzbiety mają niskie nasycenie i są ciemne;
+  - każdy kolor pocisku ma kontrast co najmniej 3:1 względem linii pokładu;
+  - poziomy różnią się odcieniem.
+
 ### 2026-12-19 — Cyberprzestrzeń: cienie, czołgi przy ziemi, przechyły statków
 - **Cienie** (`src/three/shmupGround.ts`, jedna pula `InstancedMesh`):
   - miękki cień na pokładzie pod graczem, latającymi wrogami i WITKIEM-OMEGA (statek i mech), odsunięty od światła kluczowego;
