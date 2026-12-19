@@ -38,6 +38,9 @@ import {
   createGlowMaterial,
   createGlowQuadGeometry,
   createGlowTexture,
+  createLaneTexture,
+  createRingTexture,
+  COMET_HEAD_OFFSET,
 } from '../three/shmupBullets';
 import { sound } from '../game/audio';
 import {
@@ -45,6 +48,7 @@ import {
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
   cyberScrollSpeed,
+  getAttackTelegraphs,
   getBossCannonLine,
   GROUND_UNIT_SCROLL_FACTOR,
   getCyberSnapshot,
@@ -52,6 +56,7 @@ import {
   triggerKartofelPowerbank,
   triggerSmartBomb,
   type CyberCheckpoint,
+  type CyberFx,
   type CyberWorld,
   type EnemyKind,
   type ShmupSnapshot,
@@ -506,9 +511,12 @@ export function Cyberspace3DViewport({
     const enemyVisuals = new Map<number, EnemyVisualEntry>();
     // Shot-down craft linger briefly as tumbling, charring wrecks.
     const killedIds = new Set<number>();
+    const fxQueue: CyberFx[] = [];
     const drainKills = () => {
       for (const id of world.pendingKills) killedIds.add(id);
       world.pendingKills.length = 0;
+      for (const fx of world.pendingFx) fxQueue.push(fx);
+      world.pendingFx.length = 0;
     };
     interface Wreck {
       entry: EnemyVisualEntry;
@@ -592,19 +600,85 @@ export function Cyberspace3DViewport({
     );
     const enemyGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
 
+    // Sparks: glowing streaks stretched along their flight (the engine's particle pool).
     const MAX_PARTICLES = 180;
-    const partMesh = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.22, 0.22, 0.22),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      MAX_PARTICLES
-    );
-    partMesh.frustumCulled = false;
-    partMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < MAX_PARTICLES; i++) {
-      partMesh.setColorAt(i, tmpColor.setHex(0xffffff));
+    const sparkMat = createGlowMaterial(cometTex);
+    sparkMat.depthTest = false;
+    const partMesh = makeBulletPool(glowQuadGeo, sparkMat, MAX_PARTICLES);
+    partMesh.renderOrder = 3;
+
+    // Explosions, impact flashes and attack warnings: additive glows and rings drawn over the craft.
+    const ringTex = createRingTexture();
+    const laneTex = createLaneTexture();
+    const MAX_FX_GLOWS = 160;
+    const MAX_FX_RINGS = 64;
+    const fxGlowMat = createGlowMaterial(haloTex);
+    fxGlowMat.depthTest = false;
+    const fxRingMat = createGlowMaterial(ringTex);
+    fxRingMat.depthTest = false;
+    const fxGlowMesh = makeBulletPool(glowQuadGeo, fxGlowMat, MAX_FX_GLOWS);
+    const fxRingMesh = makeBulletPool(glowQuadGeo, fxRingMat, MAX_FX_RINGS);
+    fxGlowMesh.renderOrder = 4;
+    fxRingMesh.renderOrder = 4;
+    const laneMat = new THREE.MeshBasicMaterial({
+      map: laneTex,
+      color: 0xff2d2d,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    });
+    const laneMesh = new THREE.Mesh(glowQuadGeo, laneMat);
+    laneMesh.renderOrder = 2;
+    laneMesh.visible = false;
+    scene.add(laneMesh);
+
+    interface FxSprite {
+      kind: 'hit' | 'fire' | 'ring';
+      x: number;
+      z: number;
+      /** Negative while waiting to start (staggered secondary blasts). */
+      age: number;
+      life: number;
+      size: number;
+      color: number;
     }
-    partMesh.count = 0;
-    scene.add(partMesh);
+    const fxSprites: FxSprite[] = [];
+    const FX_FIRE_HOT = new THREE.Color(0xfff4d6);
+    const FX_FIRE_MID = new THREE.Color(0xffa63d);
+    const FX_FIRE_END = new THREE.Color(0xd4321a);
+    const TELEGRAPH_TONES = { orb: 0xfb923c, needle: 0xf472b6, plasma: 0xfef08a } as const;
+    const spawnFx = (fx: CyberFx) => {
+      const x = toX(fx.x, world.width);
+      const z = toZ(fx.y, world.height);
+      const push = (f: FxSprite) => {
+        if (fxSprites.length >= 140) fxSprites.shift();
+        fxSprites.push(f);
+      };
+      if (fx.kind === 'hit') {
+        push({ kind: 'hit', x, z, age: 0, life: 0.11, size: 0.75, color: fx.color ?? 0xfde68a });
+      } else if (fx.kind === 'explosion') {
+        push({ kind: 'fire', x, z, age: 0, life: 0.42, size: 1.7, color: 0 });
+        push({ kind: 'ring', x, z, age: 0, life: 0.34, size: 1.9, color: 0xffd7a8 });
+      } else {
+        push({ kind: 'fire', x, z, age: 0, life: 0.58, size: 2.9, color: 0 });
+        for (let k = 0; k < 3; k++) {
+          const a = Math.random() * Math.PI * 2;
+          push({
+            kind: 'fire',
+            x: x + Math.cos(a) * 0.55,
+            z: z + Math.sin(a) * 0.55,
+            age: -0.05 - k * 0.06,
+            life: 0.4,
+            size: 1.5,
+            color: 0,
+          });
+        }
+        push({ kind: 'ring', x, z, age: 0, life: 0.5, size: 4.2, color: 0xffe2bf });
+      }
+    };
 
     for (let i = 0; i < STAR_COUNT; i++) {
       const st = starSeeds[i];
@@ -1347,28 +1421,113 @@ export function Cyberspace3DViewport({
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
 
-      // --- Sync Explosion Sparks ---
+      // --- Sync Sparks: glowing streaks along their flight, fading as they burn out ---
       let activeParts = 0;
       for (let i = 0; i < world.particles.length && activeParts < MAX_PARTICLES; i++) {
         const p = world.particles[i];
         if (!p.active) continue;
-        const frac = Math.max(0.06, p.life / p.maxLife);
+        const frac = Math.max(0, p.life / p.maxLife);
+        const speed = Math.hypot(p.vx, p.vy);
+        const yaw = speed > 1e-3 ? Math.atan2(p.vx, p.vy) : 0;
+        const k = p.size / 3.2;
+        const len = (0.16 + speed * SCALE * 0.045) * k * (0.5 + 0.5 * frac);
+        const back = len * COMET_HEAD_OFFSET;
         dummy.position.set(
-          toX(p.x, world.width),
-          0.45 + (1 - frac) * 1.1,
-          toZ(p.y, world.height)
+          toX(p.x, world.width) - Math.sin(yaw) * back,
+          0.7 + (1 - frac) * 0.6,
+          toZ(p.y, world.height) - Math.cos(yaw) * back
         );
-        dummy.rotation.set(world.elapsed * 5 + i, world.elapsed * 3, 0);
-        const sc = frac * (p.size / 3.2);
-        dummy.scale.set(sc, sc, sc);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.set(0.22 * k, 1, len);
         dummy.updateMatrix();
         partMesh.setMatrixAt(activeParts, dummy.matrix);
-        partMesh.setColorAt(activeParts, tmpColor.set(p.color));
+        partMesh.setColorAt(activeParts, tmpColor.set(p.color).multiplyScalar(0.35 + 0.65 * frac));
         activeParts++;
       }
       partMesh.count = activeParts;
       partMesh.instanceMatrix.needsUpdate = true;
       if (partMesh.instanceColor) partMesh.instanceColor.needsUpdate = true;
+
+      // --- Explosions, impact flashes and attack warnings ---
+      for (const fx of fxQueue) spawnFx(fx);
+      fxQueue.length = 0;
+      let glowCount = 0;
+      let ringCount = 0;
+      const putGlow = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
+        if (glowCount >= MAX_FX_GLOWS) return;
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(size, 1, size);
+        dummy.updateMatrix();
+        fxGlowMesh.setMatrixAt(glowCount, dummy.matrix);
+        fxGlowMesh.setColorAt(glowCount, color);
+        glowCount++;
+      };
+      const putRing = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
+        if (ringCount >= MAX_FX_RINGS) return;
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(size, 1, size);
+        dummy.updateMatrix();
+        fxRingMesh.setMatrixAt(ringCount, dummy.matrix);
+        fxRingMesh.setColorAt(ringCount, color);
+        ringCount++;
+      };
+      const drift = cyberScrollSpeed(world) * SCALE * 0.35 * vdt;
+      for (let i = fxSprites.length - 1; i >= 0; i--) {
+        const f = fxSprites[i];
+        f.age += vdt;
+        if (f.age >= f.life) {
+          fxSprites.splice(i, 1);
+          continue;
+        }
+        if (f.age < 0) continue;
+        f.z += drift;
+        const t = f.age / f.life;
+        const ease = 1 - (1 - t) * (1 - t);
+        if (f.kind === 'hit') {
+          putGlow(f.x, 0.8, f.z, f.size * (1 - 0.45 * t), tmpColor.setHex(f.color).multiplyScalar(1 - t));
+        } else if (f.kind === 'fire') {
+          // White-hot flash → orange → deep red, swelling and fading out.
+          if (t < 0.35) tmpColor.lerpColors(FX_FIRE_HOT, FX_FIRE_MID, t / 0.35);
+          else tmpColor.lerpColors(FX_FIRE_MID, FX_FIRE_END, (t - 0.35) / 0.65);
+          tmpColor.multiplyScalar(Math.pow(1 - t, 1.8));
+          putGlow(f.x, 0.85, f.z, f.size * (0.45 + 0.75 * ease), tmpColor);
+        } else {
+          putRing(f.x, 0.75, f.z, f.size * (0.15 + 0.85 * ease), tmpColor.setHex(f.color).multiplyScalar(0.9 * Math.pow(1 - t, 1.5)));
+        }
+      }
+
+      // Warnings: a muzzle glow swelling while a contracting ring closes in on it, and a red lane
+      // across the arena before a mech dash.
+      laneMesh.visible = false;
+      for (const tg of getAttackTelegraphs(world)) {
+        if (tg.kind === 'muzzle') {
+          const x = toX(tg.x, world.width);
+          const z = toZ(tg.y, world.height);
+          const flicker = tg.progress > 0.75 ? 0.75 + 0.25 * Math.sin(world.elapsed * 60) : 1;
+          tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar((0.35 + 0.65 * tg.progress) * flicker);
+          putGlow(x, 0.7, z, tg.size * (0.3 + 0.6 * tg.progress), tmpColor);
+          tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar(0.7 * tg.progress);
+          putRing(x, 0.7, z, tg.size * (2.2 - 1.5 * tg.progress), tmpColor);
+        } else {
+          const x1 = toX(Math.min(tg.x, tg.x2) - tg.halfWidth, world.width);
+          const x2 = toX(Math.max(tg.x, tg.x2) + tg.halfWidth, world.width);
+          laneMesh.visible = true;
+          laneMesh.position.set((x1 + x2) / 2, 0.6, toZ(tg.y, world.height));
+          // chevrons point the way the mech will dash
+          laneMesh.scale.set((x2 - x1) * (tg.x2 >= tg.x ? 1 : -1), 1, tg.halfHeight * 2 * SCALE);
+          laneMat.opacity = (0.25 + 0.6 * tg.progress) * (0.8 + 0.2 * Math.sin(world.elapsed * 40));
+        }
+      }
+      for (const [mesh, count] of [
+        [fxGlowMesh, glowCount],
+        [fxRingMesh, ringCount],
+      ] as const) {
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
 
       // Camera Trauma Shake
       const shake = world.trauma * world.trauma * 0.75;
@@ -1420,6 +1579,8 @@ export function Cyberspace3DViewport({
       puHexGeo.dispose();
       cometTex.dispose();
       haloTex.dispose();
+      ringTex.dispose();
+      laneTex.dispose();
       disposeObject3DGeometryAndMaterials(scene);
       envTex.dispose();
       renderer.dispose();
@@ -1497,6 +1658,37 @@ export function Cyberspace3DViewport({
                 <div className="flex items-center gap-1" data-testid="speed-boost">
                   <span className="w-[48px] text-slate-400 tracking-wider">NAPĘD</span>
                   <span className="text-slate-100 font-bold tracking-wider">»» +15%</span>
+                </div>
+              )}
+              {!hud.bossActive && (
+                <div className="flex items-center gap-1" data-testid="score">
+                  <span className="w-[48px] text-slate-400 tracking-wider">WYNIK</span>
+                  <span className="text-slate-100 tabular-nums">{hud.score.toLocaleString('pl-PL')}</span>
+                </div>
+              )}
+              {!hud.bossActive && hud.combo >= 2 && (
+                <div data-testid="combo" aria-label={`Combo ${hud.combo}, mnożnik ${hud.comboMultiplier}`}>
+                  <div className="flex items-center gap-1">
+                    <span className="w-[48px] text-amber-300 tracking-wider font-bold">COMBO</span>
+                    <span className="text-amber-100 tabular-nums">{hud.combo}</span>
+                    <span
+                      className={`ml-1 font-bold tabular-nums ${
+                        hud.comboMultiplier >= 4
+                          ? 'text-rose-300'
+                          : hud.comboMultiplier >= 2
+                            ? 'text-amber-300'
+                            : 'text-slate-200'
+                      }`}
+                    >
+                      ×{hud.comboMultiplier.toLocaleString('pl-PL')}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 h-[3px] w-full bg-slate-800">
+                    <div
+                      className="h-full bg-amber-300"
+                      style={{ width: `${Math.round(hud.comboTimeLeft * 100)}%` }}
+                    />
+                  </div>
                 </div>
               )}
             </div>

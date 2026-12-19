@@ -6,6 +6,24 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-19 — Cyberprzestrzeń: combo, magnes, ostrzeżenia przed atakami, nowe wybuchy
+- **Mnożnik combo:**
+  - zestrzelenia w odstępach do 2,5 s (`COMBO_WINDOW`) budują łańcuch, a co 4 zestrzelenia mnożnik punktów rośnie o 0,5, do ×4;
+  - trafienie gracza (także w tarczę) albo przerwa zerują combo;
+  - HUD pokazuje wynik oraz „COMBO n ×m” z paskiem pozostałego czasu, a w walce z bossem pozostaje minimalny.
+- **Magnes:** kapsuły bliżej niż 130 px (`MAGNET_RADIUS`) same lecą do statku, coraz szybciej.
+- **Ostrzeżenia przed atakami** (`getAttackTelegraphs`):
+  - przez 0,4 s przed strzałem lufa wroga rozświetla się w kolorze jego pocisków, a wokół niej zaciska się pierścień;
+  - tak samo działają działa skrzydłowe WITKA-OMEGA i jego rdzeń;
+  - przed kurtyną pocisków rozświetla się cały rząd emiterów;
+  - przed szarżą mecha czerwony pas z jodełką pokazuje, którędy przejdzie i w którą stronę.
+- **Efekty trafień i wybuchów:**
+  - błysk w miejscu trafienia w kolorze broni;
+  - kula ognia (biel → pomarańcz → czerwień) z falą uderzeniową, a przy dużych celach większa, z wtórnymi wybuchami;
+  - iskry to świecące smugi wzdłuż lotu zamiast kostek;
+  - silnik zgłasza zdarzenia w `world.pendingFx`.
+- **Testy:** progi mnożnika i punktacja łańcucha, wygasanie i zerwanie combo, magnes (bliska kapsuła zebrana, daleka nie), ostrzeżenia dla wrogów, dział, kurtyny i szarży.
+
 ### 2026-12-19 — Cyberprzestrzeń: kapsuła prędkości i kapsuła +1 segment tarczy
 - **Kapsuła prędkości** (biała strzałka, `speed`):
   - statek jest szybszy o 15% (`SPEED_BOOST`) do utraty statku;

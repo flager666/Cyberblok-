@@ -15,6 +15,11 @@ import {
   isPointInCannonBeam,
   MECH_DASH_MARGIN,
   MECH_TUNING,
+  COMBO_WINDOW,
+  comboMultiplier,
+  getAttackTelegraphs,
+  MAGNET_RADIUS,
+  TELEGRAPH_TIME,
   PLAYER_SPEED,
   SHIELD_BONUS_MAX,
   SPEED_BOOST,
@@ -733,4 +738,132 @@ test('Speed and shield capsules are scheduled in every stage, waves stay sorted'
     const waves = STAGE_WAVES[s];
     assert.ok(waves.every((wv, i) => i === 0 || wv.time >= waves[i - 1].time));
   }
+});
+
+function addEnemy(world: CyberWorld, over: Partial<CyberWorld['enemies'][number]> = {}) {
+  const e = {
+    id: world.nextId++,
+    kind: 'scout' as const,
+    x: 300,
+    y: 300,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    hp: 1,
+    maxHp: 1,
+    age: 1,
+    fireCooldown: 99,
+    patternPhase: 0,
+    scoreValue: 100,
+    hitFlash: 0,
+    ...over,
+  };
+  world.enemies.push(e as CyberWorld['enemies'][number]);
+  return e;
+}
+
+function shoot(world: CyberWorld, x: number, y: number) {
+  world.bullets.push({
+    id: world.nextId++, x, y, vx: 0, vy: 0, radius: 6, damage: 99, fromPlayer: true, kind: 'vulcan', life: 1,
+  });
+}
+
+test('Combo: chained kills raise the score multiplier up to x4', () => {
+  assert.deepEqual([0, 3, 4, 8, 12, 24, 100].map(comboMultiplier), [1, 1, 1.5, 2, 2.5, 4, 4]);
+  const world = createCyberWorld(3, false);
+  world.waveCursor = 9999;
+  world.player.invulnTimer = 999;
+  let expected = world.score;
+  for (let k = 1; k <= 9; k++) {
+    const e = addEnemy(world, { x: 100 + k * 40, y: 200 });
+    shoot(world, e.x, e.y);
+    stepCyberWorld(world, 0.016, IDLE_INPUT);
+    expected += Math.round(100 * comboMultiplier(k));
+  }
+  assert.equal(world.combo, 9);
+  assert.equal(world.score, expected, 'each kill scored with the multiplier reached');
+  assert.equal(getCyberSnapshot(world).comboMultiplier, 2);
+});
+
+test('Combo runs out after the window and breaks when the player is hit', () => {
+  const world = createCyberWorld(3, false);
+  world.waveCursor = 9999;
+  world.player.invulnTimer = 999;
+  const e = addEnemy(world);
+  shoot(world, e.x, e.y);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.combo, 1);
+  for (let t = 0; t < COMBO_WINDOW + 0.2; t += 0.05) stepCyberWorld(world, 0.05, IDLE_INPUT);
+  assert.equal(world.combo, 0, 'timed out');
+
+  const e2 = addEnemy(world);
+  shoot(world, e2.x, e2.y);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.combo, 1);
+  world.player.invulnTimer = 0;
+  world.bullets.push({
+    id: world.nextId++, x: world.player.x, y: world.player.y, vx: 0, vy: 0, radius: 6, damage: 1,
+    fromPlayer: false, kind: 'enemy_orb', life: 2,
+  });
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.combo, 0, 'a hit breaks the combo');
+});
+
+test('Magnet pulls nearby capsules to the ship; distant ones keep drifting', () => {
+  const world = createCyberWorld(3, false);
+  world.waveCursor = 9999;
+  world.enemies.length = 0;
+  const pl = world.player;
+  const mk = (dx: number) => ({
+    id: world.nextId++, x: pl.x + dx, y: pl.y - 20, vy: 82, kind: 'bomb' as const,
+    weaponColor: 'vulcan' as const, cycleTimer: 2.2, age: 0,
+  });
+  world.powerUps.push(mk(MAGNET_RADIUS - 15));
+  const far = mk(-(MAGNET_RADIUS + 140));
+  world.powerUps.push(far);
+  const bombs = pl.bombs;
+  for (let i = 0; i < 12; i++) stepCyberWorld(world, 0.05, IDLE_INPUT);
+  assert.equal(pl.bombs, bombs + 1, 'the near capsule was pulled in and collected');
+  const left = world.powerUps.find((p) => p.id === far.id);
+  assert.ok(left, 'the far capsule is still out there');
+  assert.ok(Math.abs(left!.x - far.x) < 30 || left!.x < pl.x - MAGNET_RADIUS, 'not pulled');
+});
+
+test('Telegraphs warn before enemies and WITEK-OMEGA fire, and before a mech dash', () => {
+  const world = createCyberWorld(4, true);
+  world.waveCursor = 9999;
+  addEnemy(world, { kind: 'heavy', x: 300, y: 200, fireCooldown: TELEGRAPH_TIME / 2 });
+  addEnemy(world, { kind: 'scout', x: 400, y: 200, fireCooldown: 1.5 });
+  addEnemy(world, { kind: 'carrier', x: 200, y: 200, fireCooldown: 0.1 });
+  let tg = getAttackTelegraphs(world);
+  assert.equal(tg.length, 1, 'only the heavy about to fire');
+  const m = tg[0];
+  assert.equal(m.kind, 'muzzle');
+  if (m.kind === 'muzzle') {
+    assert.ok(Math.abs(m.progress - 0.5) < 1e-9);
+    assert.equal(m.y, 218, 'at the muzzle the shots leave from');
+  }
+
+  world.enemies.length = 0;
+  spawnWitekBoss(world);
+  const b = world.boss;
+  b.entering = false;
+  b.leftTurret.fireCooldown = 0.2;
+  b.rightTurret.fireCooldown = 5;
+  b.attackTimer = 0.1;
+  b.subBurstCount = 0;
+  b.patternIndex = 1;
+  tg = getAttackTelegraphs(world);
+  assert.equal(tg.filter((t) => t.kind === 'muzzle' && t.tone === 'orb').length, 1, 'left wing cannon');
+  assert.equal(tg.filter((t) => t.kind === 'muzzle' && t.tone === 'plasma').length, 10, 'curtain row');
+
+  setBossMechPhase(world, 2, 0.6);
+  b.dashState = 'windup';
+  b.dashTimer = MECH_TUNING[2].dashWindup / 4;
+  b.dashToX = world.width - MECH_DASH_MARGIN;
+  tg = getAttackTelegraphs(world);
+  const lane = tg.find((t) => t.kind === 'lane');
+  assert.ok(lane && lane.kind === 'lane');
+  assert.ok(Math.abs(lane.progress - 0.75) < 1e-9);
+  assert.equal(lane.x2, world.width - MECH_DASH_MARGIN);
 });

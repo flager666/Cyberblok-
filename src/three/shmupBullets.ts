@@ -195,6 +195,30 @@ export function createGlowTexture(): THREE.CanvasTexture {
   });
 }
 
+/** A thin bright ring with soft edges, for shockwaves and charging telegraphs. */
+export function createRingTexture(): THREE.CanvasTexture {
+  return alphaTexture(128, 128, (u, t) => {
+    const v = t * 2 - 1;
+    const r = Math.hypot(u, v);
+    const d = (r - 0.82) / 0.1;
+    return Math.exp(-d * d) + (r < 0.82 ? 0.12 * (r / 0.82) ** 3 : 0);
+  });
+}
+
+/**
+ * Danger lane for a mech dash: bright long edges and a faint fill, with chevrons along the length
+ * (the texture's u axis) so the strip reads as "something will sweep through here".
+ */
+export function createLaneTexture(): THREE.CanvasTexture {
+  return alphaTexture(256, 64, (u, t) => {
+    const v = t * 2 - 1;
+    const edge = Math.exp(-(((Math.abs(v) - 0.9) / 0.07) ** 2));
+    const x = (u + 1) * 4; // four chevrons along the lane
+    const chevron = Math.abs(((x + Math.abs(v) * 0.5) % 1) - 0.5) < 0.12 ? 0.35 : 0;
+    return Math.min(1, edge + 0.14 + chevron * (1 - Math.abs(v)));
+  });
+}
+
 /** A unit quad lying flat on the XZ plane (normal +Y); texture top → -Z, bottom → +Z. */
 export function createGlowQuadGeometry(): THREE.PlaneGeometry {
   const geo = new THREE.PlaneGeometry(1, 1);

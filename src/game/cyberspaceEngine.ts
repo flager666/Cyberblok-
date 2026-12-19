@@ -12,6 +12,56 @@ export const SPEED_BOOST = 1.15;
 export const PLAYER_SPEED = 340;
 /** Most extra shield segments the shield capsules can add over the starting maximum. */
 export const SHIELD_BONUS_MAX = 2;
+
+/** Seconds after a kill within which the next kill keeps the combo going. */
+export const COMBO_WINDOW = 2.5;
+/** Kills per +0.5 step of the score multiplier, which tops out at COMBO_MAX_MULT. */
+export const COMBO_STEP = 4;
+export const COMBO_MAX_MULT = 4;
+
+/** Score multiplier for a combo of `combo` chained kills: x1, x1.5, x2 ... x4. */
+export function comboMultiplier(combo: number): number {
+  return Math.min(COMBO_MAX_MULT, 1 + Math.floor(Math.max(0, combo) / COMBO_STEP) * 0.5);
+}
+
+/** Capsules within this distance (px) of the ship fly to it on their own. */
+export const MAGNET_RADIUS = 130;
+
+/** Seconds of warning glow before an enemy or WITEK-OMEGA fires. */
+export const TELEGRAPH_TIME = 0.4;
+
+/** One-shot visual events for the renderer: bullet impacts and explosions (drained each frame). */
+export interface CyberFx {
+  kind: 'hit' | 'explosion' | 'big_explosion';
+  x: number;
+  y: number;
+  /** Impact colour (hex) for hits. */
+  color?: number;
+}
+
+/**
+ * An attack about to happen, for the renderer to warn about: a charging muzzle glow, or the lane a
+ * mech dash is about to cross. `progress` runs 0 → 1 as the attack nears.
+ */
+export type AttackTelegraph =
+  | {
+      kind: 'muzzle';
+      x: number;
+      y: number;
+      progress: number;
+      size: number;
+      tone: 'orb' | 'needle' | 'plasma';
+    }
+  | {
+      kind: 'lane';
+      /** From the mech's centre to where the dash ends, padded by its body's half-size. */
+      x: number;
+      y: number;
+      x2: number;
+      halfWidth: number;
+      halfHeight: number;
+      progress: number;
+    };
 export type ShmupSoundEvent =
   | 'vulcan'
   | 'laser'
@@ -195,6 +245,10 @@ export interface ShmupSnapshot {
   hasMissiles: boolean;
   bombs: number;
   speedBoost: boolean;
+  combo: number;
+  comboMultiplier: number;
+  /** 1 right after a kill, falling to 0 as the combo window runs out. */
+  comboTimeLeft: number;
   bombActive: boolean;
   bossActive: boolean;
   bossHp: number;
@@ -270,6 +324,11 @@ export interface CyberWorld {
   pendingSounds: ShmupSoundEvent[];
   /** Ids of enemies shot down during the last step (not ones that flew off-screen): drawn as wrecks. */
   pendingKills: number[];
+  /** Impacts and explosions since the renderer last drained the list. */
+  pendingFx: CyberFx[];
+  /** Kills chained within COMBO_WINDOW of each other; a hit on the player breaks it. */
+  combo: number;
+  comboTimer: number;
   checkpoint: CyberCheckpoint;
 }
 
@@ -653,6 +712,9 @@ export function createCyberWorld(
     warningTimer: 0,
     pendingSounds: [],
     pendingKills: [],
+    pendingFx: [],
+    combo: 0,
+    comboTimer: 0,
     checkpoint: {
       stage: 1,
       weapon: 'vulcan',
@@ -1043,8 +1105,11 @@ export function triggerKartofelPowerbank(world: CyberWorld): boolean {
 
 function destroyEnemy(world: CyberWorld, index: number) {
   const e = world.enemies[index];
-  world.score += e.scoreValue;
+  world.combo += 1;
+  world.comboTimer = COMBO_WINDOW;
+  world.score += Math.round(e.scoreValue * comboMultiplier(world.combo));
   const isBig = e.kind === 'heavy' || e.kind === 'cruiser';
+  world.pendingFx.push({ kind: isBig ? 'big_explosion' : 'explosion', x: e.x, y: e.y });
   spawnParticles(world, e.x, e.y, isBig ? 28 : 14, '#f97316', 70, isBig ? 280 : 190, isBig ? 4.5 : 3.0);
   spawnParticles(world, e.x, e.y, isBig ? 14 : 6, '#fde047', 40, 150, 2.6);
   world.pendingSounds.push(isBig ? 'big_explosion' : 'explosion');
@@ -1068,6 +1133,10 @@ function destroyEnemy(world: CyberWorld, index: number) {
   world.enemies.splice(index, 1);
 }
 
+function impactColor(kind: ShmupBullet['kind']): number {
+  return kind === 'laser' ? 0x7dd3fc : kind === 'missile' ? 0x86efac : 0xfde68a;
+}
+
 function checkTurretDestroyed(world: CyberWorld, turret: BossTurret) {
   if (turret.destroyed || turret.hp > 0) return;
   turret.destroyed = true;
@@ -1078,6 +1147,7 @@ function checkTurretDestroyed(world: CyberWorld, turret: BossTurret) {
   world.pendingSounds.push('big_explosion');
   const tx = world.boss.x + turret.offsetX;
   const ty = world.boss.y + turret.offsetY;
+  world.pendingFx.push({ kind: 'big_explosion', x: tx, y: ty });
   spawnParticles(world, tx, ty, 32, '#f97316', 80, 300, 4.6);
   spawnParticles(world, tx, ty, 16, '#38bdf8', 50, 190, 3.2);
   world.statusBanner =
@@ -1181,6 +1251,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
     world.statusBanner = 'WITEK-OMEGA ZNISZCZONY — PRZEJĘCIE RDZENIA!';
     world.bannerTimer = 4.0;
     world.pendingSounds.push('big_explosion');
+    world.pendingFx.push({ kind: 'big_explosion', x: b.x, y: b.y });
     spawnParticles(world, b.x, b.y, 60, '#f97316', 100, 380, 5.5);
     spawnParticles(world, b.x, b.y, 35, '#38bdf8', 80, 300, 4.2);
   }
@@ -1190,6 +1261,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
 function loseShip(world: CyberWorld) {
   const pl = world.player;
   pl.lives -= 1;
+  world.pendingFx.push({ kind: 'big_explosion', x: pl.x, y: pl.y });
   spawnParticles(world, pl.x, pl.y, 36, '#f97316', 90, 300, 4.4);
   world.pendingSounds.push('big_explosion');
 
@@ -1237,10 +1309,16 @@ function absorbWithAegis(world: CyberWorld): boolean {
  * A regular hit. While the shield holds it only costs one shield segment (the weapon is safe);
  * a hit with no shield left costs a ship and one weapon upgrade.
  */
+function breakCombo(world: CyberWorld) {
+  world.combo = 0;
+  world.comboTimer = 0;
+}
+
 function damagePlayer(world: CyberWorld) {
   const pl = world.player;
   if (pl.invulnTimer > 0) return;
   if (absorbWithAegis(world)) return;
+  breakCombo(world);
 
   world.hitstop = 0.055;
   world.trauma = Math.min(1, world.trauma + 0.5);
@@ -1261,6 +1339,7 @@ export function destroyPlayerShip(world: CyberWorld): boolean {
   const pl = world.player;
   if (pl.invulnTimer > 0 || world.defeated) return false;
   if (absorbWithAegis(world)) return true;
+  breakCombo(world);
   world.hitstop = 0.08;
   world.trauma = Math.min(1, world.trauma + 0.8);
   pl.hitFlash = 0.25;
@@ -1351,6 +1430,80 @@ function pushEnemyBullet(
     kind,
     life,
   });
+}
+
+const ENEMY_MUZZLE: Partial<Record<EnemyKind, { dy: number; size: number; tone: 'orb' | 'needle' | 'plasma' }>> = {
+  scout: { dy: 12, size: 0.8, tone: 'orb' },
+  turret: { dy: 12, size: 0.9, tone: 'orb' },
+  interceptor: { dy: 12, size: 0.8, tone: 'needle' },
+  heavy: { dy: 18, size: 1.15, tone: 'orb' },
+  cruiser: { dy: 24, size: 1.3, tone: 'plasma' },
+};
+
+/** True where an enemy is allowed to fire (same rule as the firing logic in stepCyberWorld). */
+function enemyCanFire(world: CyberWorld, e: ShmupEnemy): boolean {
+  return (
+    e.kind !== 'carrier' && e.x > 10 && e.x < world.width - 10 && e.y > 24 && e.y < world.height - 170
+  );
+}
+
+/**
+ * Attacks that are about to land, for the renderer to telegraph: enemy and WITEK-OMEGA muzzles in
+ * their last TELEGRAPH_TIME before firing, and the lane a mech dash is winding up to cross.
+ */
+export function getAttackTelegraphs(world: CyberWorld): AttackTelegraph[] {
+  const out: AttackTelegraph[] = [];
+  if (world.defeated || world.frozenClimax) return out;
+  const charge = (cooldown: number) => 1 - Math.max(0, cooldown) / TELEGRAPH_TIME;
+
+  for (const e of world.enemies) {
+    const m = ENEMY_MUZZLE[e.kind];
+    if (!m || !enemyCanFire(world, e) || e.fireCooldown > TELEGRAPH_TIME) continue;
+    out.push({ kind: 'muzzle', x: e.x, y: e.y + m.dy, progress: charge(e.fireCooldown), size: m.size, tone: m.tone });
+  }
+
+  const b = world.boss;
+  if (!b.active || b.destroyed || b.entering) return out;
+  if (b.form === 'ship') {
+    for (const turret of [b.leftTurret, b.rightTurret]) {
+      if (turret.destroyed || turret.fireCooldown > TELEGRAPH_TIME) continue;
+      out.push({
+        kind: 'muzzle',
+        x: b.x + turret.offsetX,
+        y: b.y + turret.offsetY + 14,
+        progress: charge(turret.fireCooldown),
+        size: 1.0,
+        tone: 'orb',
+      });
+    }
+    if (b.subBurstCount === 0 && b.attackTimer <= TELEGRAPH_TIME) {
+      const progress = charge(b.attackTimer);
+      if (b.patternIndex % 2 === 0) {
+        // Aimed plasma bursts from the core
+        out.push({ kind: 'muzzle', x: b.x, y: b.y + 42, progress, size: 1.7, tone: 'plasma' });
+      } else {
+        // Curtain wall: the whole row of emitters lights up (the gap is chosen when it fires)
+        const cols = 10;
+        for (let c = 0; c < cols; c++) {
+          const x = 95 + (c / (cols - 1)) * (world.width - 190);
+          out.push({ kind: 'muzzle', x, y: b.y + 46, progress, size: 0.75, tone: 'plasma' });
+        }
+      }
+    }
+  } else if (b.form === 'mech' && b.dashState === 'windup') {
+    const windup = MECH_TUNING[b.phase === 3 ? 3 : 2].dashWindup;
+    out.push({
+      kind: 'lane',
+      x: b.x,
+      y: b.y,
+      x2: b.dashToX,
+      // the mech's contact box (see the dash collision check)
+      halfWidth: 62,
+      halfHeight: 72,
+      progress: 1 - Math.max(0, b.dashTimer) / windup,
+    });
+  }
+  return out;
 }
 
 /** Muzzle of the back-mounted heavy cannon (world units). */
@@ -1715,6 +1868,10 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   world.trauma = Math.max(0, world.trauma - dt * 1.85);
   world.bannerTimer = Math.max(0, world.bannerTimer - dt);
   world.warningTimer = Math.max(0, world.warningTimer - dt);
+  if (world.combo > 0 && !world.frozenClimax) {
+    world.comboTimer -= dt;
+    if (world.comboTimer <= 0) breakCombo(world);
+  }
   world.player.hitFlash = Math.max(0, world.player.hitFlash - dt);
   world.boss.hitFlash = Math.max(0, world.boss.hitFlash - dt);
   world.boss.leftTurret.hitFlash = Math.max(0, world.boss.leftTurret.hitFlash - dt);
@@ -1741,6 +1898,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       const ox = (Math.random() - 0.5) * 260;
       const oy = (Math.random() - 0.5) * 110;
       spawnParticles(world, world.boss.x + ox, world.boss.y + oy, 22, '#f97316', 70, 280, 4.8);
+      world.pendingFx.push({ kind: 'explosion', x: world.boss.x + ox, y: world.boss.y + oy });
       world.pendingSounds.push('explosion');
       world.trauma = Math.min(1, world.trauma + 0.25);
     }
@@ -1973,6 +2131,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         if (Math.hypot(bul.x - e.x, bul.y - e.y) < e.radius + bul.radius) {
           e.hp -= bul.damage;
           e.hitFlash = 0.08;
+          world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: impactColor(bul.kind) });
           spawnParticles(world, bul.x, bul.y, 4, bul.kind === 'laser' ? '#38bdf8' : '#fbbf24', 40, 120, 2.0);
           if (e.hp <= 0) {
             destroyEnemy(world, ei);
@@ -1993,6 +2152,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
             if (Math.hypot(bul.x - tx, bul.y - ty) < 38 + bul.radius) {
               turret.hp -= bul.damage;
               turret.hitFlash = 0.08;
+              world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: impactColor(bul.kind) });
               spawnParticles(world, bul.x, bul.y, 5, '#fb923c', 50, 140, 2.2);
               checkTurretDestroyed(world, turret);
               consumed = true;
@@ -2003,6 +2163,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         const coreRadius = b.form === 'ship' ? 62 : 54;
         if (!consumed && Math.hypot(bul.x - b.x, bul.y - b.y) < coreRadius + bul.radius) {
           damageBossCore(world, bul.damage);
+          world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: impactColor(bul.kind) });
           spawnParticles(
             world,
             bul.x,
@@ -2033,8 +2194,18 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   for (let i = world.powerUps.length - 1; i >= 0; i--) {
     const pu = world.powerUps[i];
     pu.age += dt;
-    pu.y += pu.vy * dt;
-    pu.x += Math.sin(pu.age * 3.0) * 28 * dt;
+    const toX = pl.x - pu.x;
+    const toY = pl.y - pu.y;
+    const dist = Math.hypot(toX, toY);
+    if (dist < MAGNET_RADIUS && !world.defeated && dist > 1e-3) {
+      // Magnet: the closer it gets, the faster it homes in on the ship.
+      const pull = Math.min(dist, (260 + (1 - dist / MAGNET_RADIUS) * 420) * dt);
+      pu.x += (toX / dist) * pull;
+      pu.y += (toY / dist) * pull;
+    } else {
+      pu.y += pu.vy * dt;
+      pu.x += Math.sin(pu.age * 3.0) * 28 * dt;
+    }
     if (pu.kind === 'weapon') {
       pu.cycleTimer -= dt;
       if (pu.cycleTimer <= 0) {
@@ -2072,6 +2243,9 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     weaponLevel: world.player.weaponLevel,
     hasMissiles: world.player.hasMissiles,
     speedBoost: world.player.speedBoost,
+    combo: world.combo,
+    comboMultiplier: comboMultiplier(world.combo),
+    comboTimeLeft: world.combo > 0 ? Math.max(0, world.comboTimer / COMBO_WINDOW) : 0,
     bombs: world.player.bombs,
     bombActive: world.player.bombWaveTimer > 0,
     bossActive: world.boss.active,
