@@ -6,6 +6,25 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-19 — Cyberprzestrzeń: kapsuła prędkości i kapsuła +1 segment tarczy
+- **Kapsuła prędkości** (biała strzałka, `speed`):
+  - statek jest szybszy o 15% (`SPEED_BOOST`) do utraty statku;
+  - efekt się nie kumuluje, druga kapsuła daje +500 pkt;
+  - przy przyspieszeniu płomienie są dłuższe, a w HUD widać znacznik „NAPĘD »» +15%”.
+- **Kapsuła tarczy** (morski sześciokąt, `shield_max`):
+  - dodaje jeden segment do maksymalnej tarczy i uzupełnia ją do pełna;
+  - najwyżej +2 segmenty na bieg (`SHIELD_BONUS_MAX`), potem tylko uzupełnia;
+  - dodatkowe segmenty zostają po utracie statku.
+  - Dotychczasowa fioletowa kapsuła odnawiająca tarczę jest bez zmian.
+- **Zrzuty z nosicieli:**
+  - poziom 1: prędkość (62 s);
+  - poziom 2: tarcza (55 s);
+  - poziom 3: prędkość (45 s) i tarcza (75 s).
+
+  Kapsuły broni bez zmian.
+- **Checkpoint** zapamiętuje oba ulepszenia. Nowe pola są opcjonalne, więc starsze zapisy dalej działają.
+- **Testy:** dokładnie +15% przesunięcia, brak kumulacji, utrata przyspieszenia razem ze statkiem, limit segmentów, checkpoint (też stary format), harmonogram zrzutów.
+
 ### 2026-12-19 — Cyberprzestrzeń: świecące pociski ze smugami, wraki, dysze wrogów
 - **Pociski** (`src/three/shmupBullets.ts`, funkcja `bulletLook`): każdy ma biało-gorący rdzeń i addytywną poświatę leżącą na płaszczyźnie gry.
   - Strzały gracza ciągną smugę w kształcie komety, przeciwnie do kierunku lotu. Jej długość rośnie z prędkością i ma limit.

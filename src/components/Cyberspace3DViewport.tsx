@@ -530,6 +530,10 @@ export function Cyberspace3DViewport({
     // 7. Power-Up Capsule Pool (up to 12 glowing spinning 3D Raiden power-up capsules)
     const MAX_PU = 12;
     const puGeo = new THREE.OctahedronGeometry(0.42, 0);
+    // Speed capsule: an arrowhead pointing up the screen (-Z); extra-shield capsule: a hex cell.
+    const puArrowGeo = new THREE.ConeGeometry(0.34, 0.78, 3);
+    puArrowGeo.rotateX(-Math.PI / 2);
+    const puHexGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 6);
     const puRingGeo = new THREE.TorusGeometry(0.56, 0.06, 8, 20);
     const puPool = Array.from({ length: MAX_PU }, () => {
       const g = new THREE.Group();
@@ -540,13 +544,16 @@ export function Cyberspace3DViewport({
         roughness: 0.2,
         metalness: 0.8,
       });
-      g.add(new THREE.Mesh(puGeo, mat));
+      const gem = new THREE.Mesh(puGeo, mat);
+      const arrow = new THREE.Mesh(puArrowGeo, mat);
+      const hex = new THREE.Mesh(puHexGeo, mat);
+      g.add(gem, arrow, hex);
       const ring = new THREE.Mesh(puRingGeo, mat);
       ring.rotation.x = Math.PI / 2;
       g.add(ring);
       g.visible = false;
       scene.add(g);
-      return { group: g, mat };
+      return { group: g, mat, gem, arrow, hex };
     });
 
     // 8. Pre-allocated Zero-GC InstancedMesh Pools for Player Bullets, Enemy Bullets & Explosion Sparks
@@ -861,7 +868,8 @@ export function Cyberspace3DViewport({
       playerTilt.thrust += (THREE.MathUtils.clamp(-pvy, -1, 1) - playerTilt.thrust) * tiltBlend;
       const thrustK =
         playerTilt.thrust >= 0 ? 1 + playerTilt.thrust * 0.45 : 1 + playerTilt.thrust * 0.4;
-      const flamePulse = (0.85 + Math.sin(world.elapsed * 42) * 0.25) * thrustK;
+      const boostK = world.player.speedBoost ? 1.15 : 1; // the drive boost burns visibly hotter
+      const flamePulse = (0.85 + Math.sin(world.elapsed * 42) * 0.25) * thrustK * boostK;
       for (const fl of [playerVis.leftFlame, playerVis.rightFlame]) {
         fl.scale.set(1, 1, flamePulse);
         fl.rotation.y = THREE.MathUtils.clamp(-pvx * 0.3, -0.3, 0.3);
@@ -1276,7 +1284,12 @@ export function Cyberspace3DViewport({
         }
         slot.group.visible = true;
         slot.group.position.set(toX(pu.x, world.width), 0.55, toZ(pu.y, world.height));
-        slot.group.rotation.y = world.elapsed * 3.8;
+        // The arrow keeps pointing forward (it bobs instead of spinning); the others spin.
+        slot.gem.visible = pu.kind !== 'speed' && pu.kind !== 'shield_max';
+        slot.arrow.visible = pu.kind === 'speed';
+        slot.hex.visible = pu.kind === 'shield_max';
+        slot.group.rotation.y = pu.kind === 'speed' ? 0 : world.elapsed * 3.8;
+        slot.arrow.position.z = pu.kind === 'speed' ? Math.sin(world.elapsed * 7) * 0.08 : 0;
         const hex =
           pu.kind === 'weapon'
             ? pu.weaponColor === 'vulcan'
@@ -1286,7 +1299,11 @@ export function Cyberspace3DViewport({
               ? 0x22c55e
               : pu.kind === 'bomb'
                 ? 0xfacc15
-                : 0xa78bfa;
+                : pu.kind === 'speed'
+                  ? 0xf8fafc
+                  : pu.kind === 'shield_max'
+                    ? 0x2dd4bf
+                    : 0xa78bfa;
         slot.mat.color.setHex(hex);
         slot.mat.emissive.setHex(hex);
       }
@@ -1399,6 +1416,8 @@ export function Cyberspace3DViewport({
       craftShadows.dispose();
       contactShadows.dispose();
       puRingGeo.dispose();
+      puArrowGeo.dispose();
+      puHexGeo.dispose();
       cometTex.dispose();
       haloTex.dispose();
       disposeObject3DGeometryAndMaterials(scene);
@@ -1474,6 +1493,12 @@ export function Cyberspace3DViewport({
                   />
                 ))}
               </div>
+              {hud.speedBoost && (
+                <div className="flex items-center gap-1" data-testid="speed-boost">
+                  <span className="w-[48px] text-slate-400 tracking-wider">NAPĘD</span>
+                  <span className="text-slate-100 font-bold tracking-wider">»» +15%</span>
+                </div>
+              )}
             </div>
           ) : (
             <div className="shrink-0" />

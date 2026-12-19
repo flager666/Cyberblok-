@@ -15,6 +15,9 @@ import {
   isPointInCannonBeam,
   MECH_DASH_MARGIN,
   MECH_TUNING,
+  PLAYER_SPEED,
+  SHIELD_BONUS_MAX,
+  SPEED_BOOST,
   setBossMechPhase,
   spawnWitekBoss,
   STAGE_DIFFICULTY,
@@ -512,6 +515,8 @@ test('Checkpoint restarts at the stage reached with the loadout held on entry', 
     weaponLevel: 3,
     hasMissiles: true,
     bombs: world.player.bombs,
+    speedBoost: false,
+    bonusShield: 0,
   });
   const retry = createCyberWorld(4, false);
   applyCheckpoint(retry, world.checkpoint);
@@ -626,5 +631,106 @@ test('Tank turrets ride the scrolling deck and fire faster to keep their shots p
     const expected = 1.85 * (95 / groundSpeed) * STAGE_DIFFICULTY[world.stage].fire;
     assert.ok(Math.abs(tank.fireCooldown - expected) < 1e-9, `stage ${stage}: cooldown ${tank.fireCooldown}`);
     assert.ok(tank.fireCooldown < 1.85 * STAGE_DIFFICULTY[world.stage].fire);
+  }
+});
+
+function grabCapsule(world: CyberWorld, kind: 'speed' | 'shield_max') {
+  world.powerUps.push({
+    id: world.nextId++,
+    x: world.player.x,
+    y: world.player.y,
+    vy: 0,
+    kind,
+    weaponColor: 'vulcan',
+    cycleTimer: 2.2,
+    age: 0,
+  });
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.ok(!world.powerUps.some((p) => p.kind === kind), `${kind} capsule collected`);
+}
+
+function travelRight(world: CyberWorld): number {
+  world.player.x = 200;
+  const x0 = world.player.x;
+  stepCyberWorld(world, 0.05, { ...IDLE_INPUT, right: true });
+  return world.player.x - x0;
+}
+
+test('Speed capsule: +15% until the ship is lost, and it does not stack', () => {
+  const world = createCyberWorld(3, false);
+  world.enemies.length = 0;
+  const base = travelRight(world);
+  assert.ok(Math.abs(base - PLAYER_SPEED * 0.05) < 1e-6);
+
+  grabCapsule(world, 'speed');
+  assert.equal(world.player.speedBoost, true);
+  assert.equal(getCyberSnapshot(world).speedBoost, true);
+  const boosted = travelRight(world);
+  assert.ok(Math.abs(boosted / base - SPEED_BOOST) < 1e-6, `${boosted} vs ${base}`);
+
+  grabCapsule(world, 'speed');
+  assert.ok(Math.abs(travelRight(world) / base - SPEED_BOOST) < 1e-6, 'a second capsule adds nothing');
+
+  world.player.invulnTimer = 0;
+  world.player.shield = 0;
+  assert.equal(destroyPlayerShip(world), true);
+  assert.equal(world.player.speedBoost, false);
+  for (let i = 0; i < 10 && world.hitstop > 0; i++) stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.ok(Math.abs(travelRight(world) - base) < 1e-6, 'back to normal speed after losing a ship');
+});
+
+test('Shield capsule adds a segment and refills, up to the cap; segments survive a lost ship', () => {
+  const world = createCyberWorld(3, false);
+  world.enemies.length = 0;
+  const start = world.player.maxShield;
+  world.player.shield = 0;
+  grabCapsule(world, 'shield_max');
+  assert.equal(world.player.maxShield, start + 1);
+  assert.equal(world.player.shield, start + 1);
+
+  for (let i = 0; i < 3; i++) {
+    world.player.shield = 1;
+    grabCapsule(world, 'shield_max');
+  }
+  assert.equal(world.player.maxShield, start + SHIELD_BONUS_MAX, 'capped');
+  assert.equal(world.player.shield, start + SHIELD_BONUS_MAX, 'still refills at the cap');
+
+  world.player.invulnTimer = 0;
+  world.player.shield = 0;
+  destroyPlayerShip(world);
+  assert.equal(world.player.maxShield, start + SHIELD_BONUS_MAX);
+  assert.equal(world.player.shield, world.player.maxShield);
+});
+
+test('Checkpoints keep the drive boost and extra shield; old checkpoints still load', () => {
+  const world = createCyberWorld(3, false);
+  const base = world.player.maxShield;
+  world.player.speedBoost = true;
+  advanceToStage(world, 2);
+  world.player.bonusShield = 1;
+  world.player.maxShield = base + 1;
+  advanceToStage(world, 3);
+  assert.equal(world.checkpoint.speedBoost, true);
+  assert.equal(world.checkpoint.bonusShield, 1);
+
+  const retry = createCyberWorld(3, false);
+  applyCheckpoint(retry, world.checkpoint);
+  assert.equal(retry.player.speedBoost, true);
+  assert.equal(retry.player.maxShield, base + 1);
+  assert.equal(retry.player.shield, base + 1);
+
+  const legacy = createCyberWorld(3, false);
+  applyCheckpoint(legacy, { stage: 2, weapon: 'laser', weaponLevel: 2, hasMissiles: false, bombs: 3 });
+  assert.equal(legacy.player.speedBoost, false);
+  assert.equal(legacy.player.maxShield, base);
+});
+
+test('Speed and shield capsules are scheduled in every stage, waves stay sorted', () => {
+  const count = (s: 1 | 2 | 3, k: string) => STAGE_WAVES[s].filter((wv) => wv.dropKind === k).length;
+  assert.deepEqual([1, 2, 3].map((s) => count(s as 1 | 2 | 3, 'speed')), [1, 0, 1]);
+  assert.deepEqual([1, 2, 3].map((s) => count(s as 1 | 2 | 3, 'shield_max')), [0, 1, 1]);
+  for (const s of [1, 2, 3] as const) {
+    const waves = STAGE_WAVES[s];
+    assert.ok(waves.every((wv, i) => i === 0 || wv.time >= waves[i - 1].time));
   }
 });

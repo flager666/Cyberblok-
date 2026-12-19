@@ -4,7 +4,14 @@
 export type StageNumber = 1 | 2 | 3;
 export type WeaponKind = 'vulcan' | 'laser';
 export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'heavy' | 'carrier' | 'cruiser';
-export type PowerUpKind = 'weapon' | 'missile' | 'bomb' | 'shield';
+export type PowerUpKind = 'weapon' | 'missile' | 'bomb' | 'shield' | 'speed' | 'shield_max';
+
+/** Ship speed multiplier while the speed capsule's drive boost is on (lost with the ship). */
+export const SPEED_BOOST = 1.15;
+/** Base player speed (px/s). */
+export const PLAYER_SPEED = 340;
+/** Most extra shield segments the shield capsules can add over the starting maximum. */
+export const SHIELD_BONUS_MAX = 2;
 export type ShmupSoundEvent =
   | 'vulcan'
   | 'laser'
@@ -169,6 +176,9 @@ export interface CyberCheckpoint {
   weaponLevel: number;
   hasMissiles: boolean;
   bombs: number;
+  /** Optional so checkpoints saved before these capsules existed still load. */
+  speedBoost?: boolean;
+  bonusShield?: number;
 }
 
 export interface ShmupSnapshot {
@@ -184,6 +194,7 @@ export interface ShmupSnapshot {
   weaponLevel: number;
   hasMissiles: boolean;
   bombs: number;
+  speedBoost: boolean;
   bombActive: boolean;
   bossActive: boolean;
   bossHp: number;
@@ -221,6 +232,10 @@ export interface CyberWorld {
     maxLives: number;
     shield: number;
     maxShield: number;
+    /** Extra segments from shield capsules (already counted in maxShield), kept for the run. */
+    bonusShield: number;
+    /** +15% speed from the speed capsule, until the ship is lost. */
+    speedBoost: boolean;
     invulnTimer: number;
     hitFlash: number;
     weapon: WeaponKind;
@@ -324,7 +339,10 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('turret', 2, 'spread'),
       w('scout', 5, 'left'),
     ]),
-    [{ time: 82, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'shield' }],
+    [
+      { time: 62, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'speed' },
+      { time: 82, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'shield' },
+    ],
     waveSeq(86, 3.4, [
       w('scout', 5, 'sweep_left'),
       w('scout', 5, 'sweep_right'),
@@ -362,7 +380,10 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('interceptor', 5, 'right'),
       w('heavy', 3, 'spread'),
     ]),
-    [{ time: 70, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'missile' }],
+    [
+      { time: 55, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'shield_max' },
+      { time: 70, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'missile' },
+    ],
     waveSeq(73, 3.2, [
       w('interceptor', 5, 'sweep_left'),
       w('interceptor', 5, 'sweep_right'),
@@ -395,7 +416,9 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
     ]),
     [
       { time: 30, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
+      { time: 45, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'speed' },
       { time: 60, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'shield' },
+      { time: 75, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'shield_max' },
       { time: 88, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'weapon' },
       { time: 104, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'bomb' },
     ],
@@ -594,6 +617,8 @@ export function createCyberWorld(
       maxLives: 3,
       shield: maxShield,
       maxShield,
+      bonusShield: 0,
+      speedBoost: false,
       invulnTimer: 2.0,
       hitFlash: 0,
       weapon: 'vulcan',
@@ -647,6 +672,8 @@ export function recordCheckpoint(world: CyberWorld, stage: StageNumber | 'boss')
     weaponLevel: pl.weaponLevel,
     hasMissiles: pl.hasMissiles,
     bombs: pl.bombs,
+    speedBoost: pl.speedBoost,
+    bonusShield: pl.bonusShield,
   };
 }
 
@@ -657,6 +684,11 @@ export function applyCheckpoint(world: CyberWorld, cp: CyberCheckpoint) {
   pl.weaponLevel = Math.max(1, Math.min(4, Math.round(cp.weaponLevel)));
   pl.hasMissiles = cp.hasMissiles;
   pl.bombs = Math.max(0, Math.min(6, Math.round(cp.bombs)));
+  pl.speedBoost = Boolean(cp.speedBoost);
+  const bonus = Math.max(0, Math.min(SHIELD_BONUS_MAX, Math.round(cp.bonusShield ?? 0)));
+  pl.maxShield += bonus - pl.bonusShield;
+  pl.bonusShield = bonus;
+  pl.shield = pl.maxShield;
   if (cp.stage === 'boss') {
     advanceToStage(world, 3);
     spawnWitekBoss(world);
@@ -1173,6 +1205,7 @@ function loseShip(world: CyberWorld) {
   } else {
     pl.weaponLevel = Math.max(1, pl.weaponLevel - 1);
   }
+  pl.speedBoost = false; // the drive boost goes down with the ship; extra shield segments stay
   // Respawn with full shield, invulnerability and cleared nearby enemy bullets
   pl.shield = pl.maxShield;
   pl.invulnTimer = 2.4;
@@ -1269,6 +1302,26 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
     pl.shield = pl.maxShield;
     world.statusBanner = 'TARCZE STATKU FAGATKA-01 ZREGENEROWANE!';
     world.bannerTimer = 2.2;
+  } else if (pu.kind === 'speed') {
+    if (pl.speedBoost) {
+      world.score += 500;
+      world.statusBanner = 'NAPĘD JUŻ NA MAKSIMUM — +500 PKT';
+    } else {
+      pl.speedBoost = true;
+      world.statusBanner = 'NAPĘD PODKRĘCONY: +15% PRĘDKOŚCI (DO UTRATY STATKU)';
+    }
+    world.bannerTimer = 2.4;
+  } else if (pu.kind === 'shield_max') {
+    if (pl.bonusShield < SHIELD_BONUS_MAX) {
+      pl.bonusShield += 1;
+      pl.maxShield += 1;
+      pl.shield = pl.maxShield;
+      world.statusBanner = `TARCZA +1 SEGMENT — RAZEM ${pl.maxShield}`;
+    } else {
+      pl.shield = pl.maxShield;
+      world.statusBanner = 'TARCZA NA LIMICIE — ZREGENEROWANA!';
+    }
+    world.bannerTimer = 2.4;
   }
 }
 
@@ -1724,7 +1777,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     mx /= mag;
     my /= mag;
   }
-  const speed = 340;
+  const speed = PLAYER_SPEED * (pl.speedBoost ? SPEED_BOOST : 1);
   pl.vx = mx * speed;
   pl.vy = my * speed;
   pl.x = Math.max(36, Math.min(world.width - 36, pl.x + pl.vx * dt));
@@ -2018,6 +2071,7 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     weapon: world.player.weapon,
     weaponLevel: world.player.weaponLevel,
     hasMissiles: world.player.hasMissiles,
+    speedBoost: world.player.speedBoost,
     bombs: world.player.bombs,
     bombActive: world.player.bombWaveTimer > 0,
     bossActive: world.boss.active,
