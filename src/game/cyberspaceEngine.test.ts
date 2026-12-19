@@ -6,7 +6,10 @@ import {
   BOSS_PHASE2_FRACTION,
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
+  cyberScrollSpeed,
   destroyPlayerShip,
+  GROUND_UNIT_SCROLL_FACTOR,
+  groundUnitSpeed,
   getBossCannonLine,
   getCyberSnapshot,
   isPointInCannonBeam,
@@ -553,3 +556,37 @@ test('Kartofel-Bank emergency powerbank restores 100% shields, resets cooldowns,
 
 
 
+
+test('Tank turrets ride the scrolling deck and fire faster to keep their shots per pass', () => {
+  for (const stage of [1, 3] as const) {
+    const world = createCyberWorld(3, false);
+    if (stage === 3) advanceToStage(world, 3);
+    world.player.invulnTimer = 99;
+    const id = world.nextId++;
+    world.enemies.push({
+      id,
+      kind: 'turret',
+      x: 200,
+      y: 200,
+      vx: 0,
+      vy: 95,
+      radius: 22,
+      hp: 999,
+      maxHp: 999,
+      age: 0,
+      fireCooldown: 0.001,
+      patternPhase: 0,
+      scoreValue: 0,
+      hitFlash: 0,
+    });
+    stepCyberWorld(world, 0.02, IDLE_INPUT);
+    const tank = world.enemies.find((e) => e.id === id);
+    assert.ok(tank, `stage ${stage}: the tank is still there`);
+    const groundSpeed = groundUnitSpeed(cyberScrollSpeed(world));
+    assert.equal(groundSpeed, cyberScrollSpeed(world) * GROUND_UNIT_SCROLL_FACTOR);
+    assert.ok(Math.abs(tank.y - (200 + groundSpeed * 0.02)) < 1e-9, `stage ${stage}: moves with the deck`);
+    const expected = 1.85 * (95 / groundSpeed) * STAGE_DIFFICULTY[world.stage].fire;
+    assert.ok(Math.abs(tank.fireCooldown - expected) < 1e-9, `stage ${stage}: cooldown ${tank.fireCooldown}`);
+    assert.ok(tank.fireCooldown < 1.85 * STAGE_DIFFICULTY[world.stage].fire);
+  }
+});

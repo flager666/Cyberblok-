@@ -6,6 +6,20 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-19 — Cyberprzestrzeń: cienie, czołgi przy ziemi, przechyły statków
+- **Cienie** (`src/three/shmupGround.ts`, jedna pula `InstancedMesh`):
+  - miękki cień na pokładzie pod graczem, latającymi wrogami i WITKIEM-OMEGA (statek i mech), odsunięty od światła kluczowego;
+  - cień jest rzutowany wzdłuż promienia kamery, więc ma to samo przesunięcie na całym ekranie;
+  - leży tuż nad grzbietami pokładu, bo na prawie czarnych płytach sam by nie był widoczny.
+- **Czołgi (turret) przy ziemi:**
+  - rysowane przy pokładzie, na promieniu kamery przez hitbox: to samo miejsce i ta sama wielkość na ekranie, z ciemnym cieniem kontaktowym;
+  - w silniku jadą razem z przewijaną podłogą (`GROUND_UNIT_SCROLL_FACTOR`), więc się po niej nie ślizgają;
+  - przejeżdżają ekran szybciej (129 zamiast 95 px/s w poziomach 1–2), a strzelają odpowiednio częściej, więc liczba strzałów na czołg się nie zmienia.
+- **Przechył gracza:** sprężyna z lekkim odbiciem przy zmianie kierunku (do ok. 35°). Dziób skręca w stronę ruchu i pochyla się przy locie w przód. Tylko wygląd: `bankAngle` w silniku bez zmian.
+- **Wrogowie:** dziób podąża za torem lotu (ukośne fale lecą dziobem naprzód, interceptor i scout wiją się nosem po łuku), a przechył wynika z przyspieszenia bocznego.
+- **DEV:** `window.__cyberShadows` do sprawdzania cieni w Playwright.
+- **Testy:** `shmupGround.test.ts` (promień kamery, brak ślizgania czołgu, prześwit nad grzbietami, kierunek cienia) i test jazdy oraz kadencji czołgu w `cyberspaceEngine.test.ts`.
+
 ### 2026-12-18 — Cyberprzestrzeń: modele statków z plików GLB
 - **Nowe modele w `public/models/`:**
   - `shmup_player.glb`: myśliwiec gracza (statek_gracza);

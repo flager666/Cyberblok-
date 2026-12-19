@@ -220,6 +220,23 @@ export interface EnemyVisualEntry {
   /** Accent glow per frame: `flash` while hit, else the kind's idle accent colour. */
   setAccent: (hex: number, flash: boolean) => void;
   rotor?: THREE.Object3D;
+  /** Per-craft smoothing state for heading and bank, owned by the viewport. */
+  motion: EnemyMotionState;
+}
+
+/** Velocity measured from frame-to-frame motion (px/s), plus the smoothed heading and bank. */
+export interface EnemyMotionState {
+  primed: boolean;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  yaw: number;
+  roll: number;
+}
+
+function newEnemyMotion(): EnemyMotionState {
+  return { primed: false, prevX: 0, prevY: 0, vx: 0, vy: 0, yaw: 0, roll: 0 };
 }
 
 /** Engine plume: a cyan cone with a white core, pointing back along +Z. */
@@ -500,6 +517,7 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
       kind,
       fromGlb: true,
       setAccent: (hex, flash) => setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0),
+      motion: newEnemyMotion(),
     };
   }
   return buildProceduralEnemyMesh3D(kind);
@@ -623,6 +641,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     fromGlb: false,
     setAccent: (hex) => accentMat.emissive.setHex(hex),
     rotor,
+    motion: newEnemyMotion(),
   };
 }
 

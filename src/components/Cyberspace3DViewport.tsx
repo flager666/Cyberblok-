@@ -19,12 +19,20 @@ import {
   type EnemyVisualEntry,
 } from '../three/shmupModels';
 import { hasCustomGlbSlot, subscribeCustomGlbRegistry } from '../three/customGlbRegistry';
+import {
+  createCraftShadowPool,
+  groundUnitTransform,
+  projectAlongCameraRay,
+  SHADOW_PLANE_Y,
+  shadowOffset,
+} from '../three/shmupGround';
 import { sound } from '../game/audio';
 import {
   applyCheckpoint,
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
   getBossCannonLine,
+  GROUND_UNIT_SCROLL_FACTOR,
   getCyberSnapshot,
   stepCyberWorld,
   triggerKartofelPowerbank,
@@ -373,6 +381,36 @@ export function Cyberspace3DViewport({
       playerVis = buildPlayerShip3D();
       scene.add(playerVis.group);
     });
+
+    // Depth cues: soft drop shadows on the deck under everything that flies, and a tight, darker
+    // contact shadow under the tanks, which are drawn down by the deck (groundUnitTransform).
+    const PLAY_Y = 0.35;
+    // The deck is near-black, so the shadows are dark and dense to read at all.
+    const craftShadows = createCraftShadowPool(48, 0.9);
+    const contactShadows = createCraftShadowPool(24, 0.95);
+    scene.add(craftShadows.mesh, contactShadows.mesh);
+    if (import.meta.env.DEV) {
+      // dev-only handle for Playwright checks of the shadow placement
+      (window as unknown as { __cyberShadows?: THREE.InstancedMesh[] }).__cyberShadows = [
+        craftShadows.mesh,
+        contactShadows.mesh,
+      ];
+    }
+    // Shadow offset away from the key light, measured in the play plane; every shadow is then
+    // pushed down the camera ray to the deck, so the offset looks the same all over the screen.
+    const flyerShadowOff = shadowOffset(dirKey.position, PLAY_Y - SHADOW_PLANE_Y, 0.3);
+    const addFlyerShadow = (x: number, z: number, sx: number, sz: number, yaw: number) => {
+      const sp = projectAlongCameraRay(
+        x + flyerShadowOff.x,
+        PLAY_Y,
+        z + flyerShadowOff.z,
+        baseCamPos,
+        SHADOW_PLANE_Y
+      );
+      craftShadows.add(sp.x, sp.z, sx * sp.scale, sz * sp.scale, yaw);
+    };
+    // Visual-only banking spring for the player (the engine's bankAngle stays the gameplay value)
+    const playerTilt = { roll: 0, rollVel: 0, yaw: 0, pitch: 0 };
 
     // Expanding 3D Smart Bomb EMP Nova Shockwave Ring
     const bombRingMat = new THREE.MeshBasicMaterial({
@@ -760,16 +798,34 @@ export function Cyberspace3DViewport({
       }
       starMesh.instanceMatrix.needsUpdate = true;
 
+      // Frame time for visual smoothing; frozen while paused, capped after a stall
+      const vdt = callbacksRef.current.paused ? 0 : Math.min(rawDt, 0.05);
+      craftShadows.begin();
+      contactShadows.begin();
+
       // --- Sync Player Raiden Fighter (always visible; pulses cyan hexagonal dome shield!) ---
       const px = toX(world.player.x, world.width);
       const pz = toZ(world.player.y, world.height);
-      playerVis.group.position.set(px, 0.35, pz);
-      playerVis.group.rotation.z = world.player.bankAngle;
+      playerVis.group.position.set(px, PLAY_Y, pz);
+      // Bank on an under-damped spring (a small overshoot when reversing), nose turns into the move
+      // and dips when flying forward.
+      const pvx = world.player.vx / 340;
+      const pvy = world.player.vy / 340;
+      const rollAccel = 90 * (-pvx * 0.62 - playerTilt.roll) - 12 * playerTilt.rollVel;
+      playerTilt.rollVel += rollAccel * vdt;
+      playerTilt.roll += playerTilt.rollVel * vdt;
+      const tiltBlend = 1 - Math.exp(-vdt * 10);
+      playerTilt.yaw += (-pvx * 0.14 - playerTilt.yaw) * tiltBlend;
+      playerTilt.pitch += (pvy * 0.08 - playerTilt.pitch) * tiltBlend;
+      playerVis.group.rotation.set(playerTilt.pitch, playerTilt.yaw, playerTilt.roll, 'YXZ');
       playerVis.group.visible = !world.defeated;
+      if (!world.defeated) {
+        addFlyerShadow(px, pz, 1.9, 2.3, playerTilt.yaw);
+      }
 
       // Articulate aileron flaps oppositely during banking roll
-      playerVis.leftFlap.rotation.x = world.player.bankAngle * 1.15;
-      playerVis.rightFlap.rotation.x = -world.player.bankAngle * 1.15;
+      playerVis.leftFlap.rotation.x = playerTilt.roll * 1.15;
+      playerVis.rightFlap.rotation.x = -playerTilt.roll * 1.15;
 
       const flamePulse = 0.85 + Math.sin(world.elapsed * 42) * 0.25;
       playerVis.leftFlame.scale.set(1, flamePulse, 1);
@@ -829,6 +885,13 @@ export function Cyberspace3DViewport({
         if (bossVis.group.visible) {
           bossVis.group.position.set(bx, 0.35, bz + 3.45);
           bossVis.group.scale.setScalar(Math.max(0.01, shipScale));
+          addFlyerShadow(
+            bx,
+            bz + 3.45,
+            8.0 * shipScale,
+            4.6 * shipScale,
+            bossVis.group.rotation.y
+          );
           bossVis.group.rotation.y = boss.form === 'transforming' ? tf * Math.PI * 1.4 : 0;
           const targetRoll = THREE.MathUtils.clamp(-boss.vx * 0.0014, -0.32, 0.32);
           const targetPitch = 0.34 + THREE.MathUtils.clamp(boss.vy * 0.0016, -0.22, 0.34);
@@ -879,6 +942,13 @@ export function Cyberspace3DViewport({
         if (mechVis.group.visible) {
           mechVis.group.position.set(bx, 0.35, bz);
           mechVis.group.scale.setScalar(Math.max(0.01, mechScale));
+          addFlyerShadow(
+            bx,
+            bz,
+            4.2 * mechScale,
+            4.6 * mechScale,
+            mechVis.group.rotation.y
+          );
           mechVis.group.rotation.y = boss.form === 'transforming' ? (1 - tf) * -Math.PI * 1.2 : 0;
           const dashing = boss.dashState === 'dash';
           const windup = boss.dashState === 'windup';
@@ -1027,11 +1097,56 @@ export function Cyberspace3DViewport({
           scene.add(entry.group);
           enemyVisuals.set(en.id, entry);
         }
-        entry.group.position.set(toX(en.x, world.width), 0.35, toZ(en.y, world.height));
+        const ex = toX(en.x, world.width);
+        const ez = toZ(en.y, world.height);
         if (en.kind === 'turret') {
-          entry.group.rotation.y = Math.atan2(world.player.x - en.x, world.player.y - en.y);
+          // A tank on the deck: drawn down the camera ray through its hitbox (same spot and size on
+          // screen) and riding the scrolling floor, still turning to face the player.
+          const g = groundUnitTransform(ex, ez, baseCamPos, PLAY_Y, GROUND_UNIT_SCROLL_FACTOR);
+          const aim = Math.atan2(world.player.x - en.x, world.player.y - en.y);
+          entry.group.position.set(g.x, g.y, g.z);
+          entry.group.scale.setScalar(g.scale);
+          entry.group.rotation.set(0, aim, 0);
+          const sp = projectAlongCameraRay(
+            g.x + flyerShadowOff.x * 0.18 * g.scale,
+            g.y,
+            g.z + flyerShadowOff.z * 0.18 * g.scale,
+            baseCamPos,
+            SHADOW_PLANE_Y
+          );
+          const ts = g.scale * sp.scale;
+          contactShadows.add(sp.x, sp.z, 1.3 * ts, 1.8 * ts, aim);
         } else {
-          entry.group.rotation.z = THREE.MathUtils.clamp(-en.vx * 0.0022, -0.45, 0.45);
+          // Heading follows the measured flight path, bank follows its sideways acceleration
+          // (turning toward screen-right banks to -Z roll, as the craft face +Z).
+          const mo = entry.motion;
+          let ax = 0;
+          if (!mo.primed) {
+            mo.primed = true;
+            mo.prevX = en.x;
+            mo.prevY = en.y;
+            mo.vx = en.vx;
+            mo.vy = en.vy;
+          } else if (vdt > 0) {
+            const blend = 1 - Math.exp(-vdt * 8);
+            const prevVx = mo.vx;
+            mo.vx += ((en.x - mo.prevX) / vdt - mo.vx) * blend;
+            mo.vy += ((en.y - mo.prevY) / vdt - mo.vy) * blend;
+            mo.prevX = en.x;
+            mo.prevY = en.y;
+            ax = (mo.vx - prevVx) / vdt;
+          }
+          const speed = Math.hypot(mo.vx, mo.vy);
+          const targetYaw =
+            speed > 30 ? THREE.MathUtils.clamp(Math.atan2(mo.vx, mo.vy), -1.25, 1.25) : 0;
+          const targetRoll = THREE.MathUtils.clamp(-ax * 0.0009, -0.6, 0.6);
+          const steer = 1 - Math.exp(-vdt * 6);
+          mo.yaw += (targetYaw - mo.yaw) * steer;
+          mo.roll += (targetRoll - mo.roll) * steer;
+          entry.group.position.set(ex, PLAY_Y, ez);
+          entry.group.rotation.set(0, mo.yaw, mo.roll, 'YXZ');
+          const d = 2 * en.radius * SCALE * 1.25;
+          addFlyerShadow(ex, ez, d * 0.95, d * 1.15, mo.yaw);
         }
         if (entry.rotor) {
           entry.rotor.rotation.y = world.elapsed * 3.6 + en.id;
@@ -1047,6 +1162,8 @@ export function Cyberspace3DViewport({
           en.hitFlash > 0
         );
       }
+      craftShadows.end();
+      contactShadows.end();
       for (const [id, entry] of enemyVisuals.entries()) {
         if (!activeIds.has(id)) {
           scene.remove(entry.group);
@@ -1195,6 +1312,8 @@ export function Cyberspace3DViewport({
       deckTex.dispose();
       deckNormalTex.dispose();
       puGeo.dispose();
+      craftShadows.dispose();
+      contactShadows.dispose();
       puRingGeo.dispose();
       disposeObject3DGeometryAndMaterials(scene);
       envTex.dispose();

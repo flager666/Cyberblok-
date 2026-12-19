@@ -718,11 +718,31 @@ export function spawnWitekBoss(world: CyberWorld) {
   recordCheckpoint(world, 'boss');
 }
 
+/**
+ * Ground units (the tank turret) sit on the scrolling deck, which lies far below the play plane.
+ * Seen through the play plane, the deck's parallax makes it move at this fraction of the scroll
+ * speed, so a ground unit moving at `scrollSpeed * GROUND_UNIT_SCROLL_FACTOR` stays put on it.
+ * The 3D viewport draws ground units at the matching depth (`groundUnitTransform`).
+ */
+export const GROUND_UNIT_SCROLL_FACTOR = 0.89;
+/** The turret's designed crossing speed; its fire rate scales with the real one to keep its shots per pass. */
+const TURRET_DESIGN_VY = 95;
+
+/** Speed of a ground unit (px/s) for the current scroll speed. */
+export function groundUnitSpeed(scrollSpeed: number): number {
+  return scrollSpeed * GROUND_UNIT_SCROLL_FACTOR;
+}
+
+/** Deck scroll speed in px/s: faster in stage 3, fastest during the boss. */
+export function cyberScrollSpeed(world: Pick<CyberWorld, 'stage' | 'boss'>): number {
+  return world.stage === 3 ? (world.boss.active ? 220 : 185) : 145;
+}
+
 function enemyStatsFor(kind: EnemyKind) {
   const statsByKind: Record<EnemyKind, { hp: number; radius: number; vy: number; score: number }> = {
     scout: { hp: 22, radius: 18, vy: 170, score: 150 },
     interceptor: { hp: 34, radius: 19, vy: 220, score: 250 },
-    turret: { hp: 60, radius: 22, vy: 95, score: 350 },
+    turret: { hp: 60, radius: 22, vy: TURRET_DESIGN_VY, score: 350 },
     heavy: { hp: 130, radius: 30, vy: 82, score: 750 },
     carrier: { hp: 44, radius: 24, vy: 112, score: 500 },
     cruiser: { hp: 230, radius: 36, vy: 64, score: 1200 },
@@ -1678,7 +1698,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   }
 
   world.elapsed += dt;
-  const scrollSpeed = world.stage === 3 ? (world.boss.active ? 220 : 185) : 145;
+  const scrollSpeed = cyberScrollSpeed(world);
   world.scrollDistance += scrollSpeed * dt;
 
   // --- Player movement & firing ---
@@ -1781,8 +1801,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         e.vx = Math.sin(e.age * 1.8 + e.patternPhase) * 90;
         e.x = Math.max(65, Math.min(world.width - 65, e.x + e.vx * dt));
       }
+    } else if (e.kind === 'turret') {
+      // A tank on the deck: rides the scrolling floor instead of flying its own speed
+      e.vy = groundUnitSpeed(scrollSpeed);
+      e.y += e.vy * dt;
     } else {
-      // turret & carrier scroll vertically
+      // carrier scrolls vertically
       e.y += e.vy * dt;
     }
 
@@ -1807,7 +1831,10 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
           for (const s of spreads) {
             pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, base * spd, 'enemy_orb', 6, 4.5);
           }
-          e.fireCooldown = (e.kind === 'turret' ? 1.85 : 1.95) * diff.fire;
+          e.fireCooldown =
+            e.kind === 'turret'
+              ? 1.85 * (TURRET_DESIGN_VY / groundUnitSpeed(scrollSpeed)) * diff.fire
+              : 1.95 * diff.fire;
         } else if (e.kind === 'interceptor') {
           for (const s of [-0.14, 0.14]) {
             pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, 270 * spd, 'enemy_needle', 5.5, 4.2);
