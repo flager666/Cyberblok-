@@ -6,6 +6,18 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Pasek stanu interakcji zamiast etykiet nad obiektami (`TopDown3DViewport.tsx`, `MobileTouchControls.tsx`)
+- Nad podświetlonym obiektem nie wyświetla się już pływająca etykieta 3D.
+- Zniknęła też duża karta „[E / Pad A] INTERAKCJA” w lewym dolnym rogu oraz dymek z podpowiedzią przy przycisku AKCJA na telefonie.
+- Obiekt podświetlony kółkiem na ziemi pokazuje się teraz w jednym wąskim pasku na dole, na środku ekranu. Pasek zawiera:
+  - kolorowy znacznik;
+  - nazwę;
+  - krótki opis, ucinany (na telefonie pionowo ukryty);
+  - klawisz E / A / AKCJA.
+- Pasek można kliknąć lub dotknąć, żeby wejść w interakcję.
+- Na telefonie mieści się między joystickiem a przyciskami.
+- Lista TERMINAL (desktop) i kółko na podłodze zostają bez zmian.
+
 ### 2026-12-20 — Czytelny ekran audytu „Program Pionizacja” (Akt III, `src/components/StreamDuelModal.tsx`)
 - **Telefon:** zapis rozmowy nie zapada się już do pustego paska.
   - Pytanie dzwoniącego jest zawsze widoczne razem z odpowiedziami.

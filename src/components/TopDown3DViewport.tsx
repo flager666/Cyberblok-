@@ -137,7 +137,6 @@ export function TopDown3DViewport({
   onInteract,
 }: TopDown3DViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const floatLabelRef = useRef<HTMLDivElement | null>(null);
   const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const touchSprintRef = useRef(false);
   const [nearest, setNearest] = useState<MapInteractable | null>(null);
@@ -391,7 +390,6 @@ export function TopDown3DViewport({
     let justInteract = false;
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
-    const projWorldPos = new THREE.Vector3();
 
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
@@ -1129,40 +1127,6 @@ export function TopDown3DViewport({
         }
       }
 
-      // 6. Project floating 3D [E] tag over nearest interactable
-      const labelEl = floatLabelRef.current;
-      if (labelEl) {
-        if (closest && !locked) {
-          const cx = closest.tileX + (closest.width ?? 1) / 2;
-          const cz = closest.tileY + (closest.height ?? 1) / 2;
-          projWorldPos.set(cx, 1.82, cz).project(camera);
-          const rect = canvas.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0 && projWorldPos.z < 1) {
-            // Keep the whole tag on screen: near the edges it slides inward instead of being cut off.
-            const margin = 8;
-            const halfW = labelEl.offsetWidth / 2;
-            const tagH = labelEl.offsetHeight;
-            const rawX = rect.left + (projWorldPos.x * 0.5 + 0.5) * rect.width;
-            const rawY = rect.top + (-projWorldPos.y * 0.5 + 0.5) * rect.height;
-            const sx = Math.min(Math.max(rawX, margin + halfW), window.innerWidth - margin - halfW);
-            let sy = Math.min(Math.max(rawY, margin + tagH), window.innerHeight - margin);
-            // Do not slide under the HUD's objective card: drop below it instead.
-            const card = document.querySelector<HTMLElement>('[data-testid="hud-objective-card"]');
-            if (card && card.offsetParent) {
-              const c = card.getBoundingClientRect();
-              const overlapsX = sx - halfW < c.right && sx + halfW > c.left;
-              if (overlapsX && sy - tagH < c.bottom + margin) sy = c.bottom + margin + tagH;
-            }
-            labelEl.style.opacity = '1';
-            labelEl.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0) translate(-50%, -100%)`;
-          } else {
-            labelEl.style.opacity = '0';
-          }
-        } else {
-          labelEl.style.opacity = '0';
-        }
-      }
-
       if (isSoftwareGl) {
         scheduleAfterDraw(renderer, tick, registerTimer);
       } else {
@@ -1236,39 +1200,30 @@ export function TopDown3DViewport({
       {/* Isolated WebGL mount container */}
       <div ref={mountRef} className="w-full h-full" />
 
-      {/* 3D Projected Diegetic Floating Prompt above nearest object */}
-      <div
-        ref={floatLabelRef}
-        style={{ opacity: 0, willChange: 'transform' }}
-        className="fixed left-0 top-0 z-10 pointer-events-none transition-opacity duration-100"
-      >
-        {nearest && !inputLocked && (
-          <div className="max-w-[80vw] truncate px-2.5 py-1 bg-[#080d14]/95 border border-[#38bdf8] text-[11px] font-mono text-slate-100 whitespace-nowrap shadow-lg">
-            {!touchControlsEnabled && (
-              <span className="text-[#38bdf8] font-bold mr-1.5">[E / Pad A]</span>
-            )}
-            {nearest.label}
-          </div>
-        )}
-      </div>
-
-      {/* Bottom-left contextual interactable trigger button (hidden when touch controls show bottom-right Action Button) */}
-      {!inputLocked && nearest && !touchControlsEnabled && (
-        <div className="fixed left-4 bottom-40 z-20 pointer-events-auto">
+      {/* Interaction status bar: the one object currently marked by the ring on the floor.
+          A single slim line at the bottom instead of tags and cards over the scene. */}
+      {!inputLocked && nearest && (
+        <div
+          data-testid="interact-status-bar"
+          className="pointer-events-none fixed inset-x-0 bottom-16 z-20 flex justify-center px-3 touch:bottom-3 touch:px-[10.5rem] touch-port:bottom-[10.5rem] touch-port:px-3"
+        >
           <button
             type="button"
             onClick={() => {
               triggerTouchHaptic(HAPTIC_PATTERNS.interact);
               onInteract(nearest);
             }}
-            className="px-4 py-2 bg-[#0d141d]/95 hover:bg-[#162333] border border-[#38bdf8] text-left shadow-xl transition-colors cursor-pointer"
+            title={nearest.hint ? `${nearest.label} — ${nearest.hint}` : nearest.label}
+            className="pointer-events-auto flex h-9 max-w-[34rem] min-w-0 items-center gap-2.5 border border-slate-600/80 bg-[#070d14]/88 pr-2 pl-0 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-[#38bdf8] touch:h-8"
           >
-            <div className="flex items-center gap-2 text-xs font-mono text-[#38bdf8]">
-              <span>[E / Pad A] INTERAKCJA</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-slate-300">{nearest.hint}</span>
-            </div>
-            <div className="text-sm font-semibold text-white mt-0.5">{nearest.label}</div>
+            <span className="h-full w-1 shrink-0" style={{ background: nearest.accent ?? '#38bdf8' }} aria-hidden="true" />
+            <span className="shrink-0 truncate text-[13px] font-semibold text-white touch:text-xs">{nearest.label}</span>
+            {nearest.hint && (
+              <span className="min-w-0 truncate text-xs text-slate-400 touch:hidden sm:touch:inline">· {nearest.hint}</span>
+            )}
+            <span className="ml-auto shrink-0 border border-[#38bdf8]/60 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#38bdf8]">
+              {touchControlsEnabled ? 'AKCJA' : gamepadStatus.connected ? 'A' : 'E'}
+            </span>
           </button>
         </div>
       )}
@@ -1359,6 +1314,7 @@ export function TopDown3DViewport({
             return true;
           }}
           actionHint={nearest ? nearest.hint || nearest.label : null}
+          showActionHint={false}
           actionReady={Boolean(nearest)}
           accentHex={nearest?.accent ?? '#38bdf8'}
           cameraMode={cameraMode}

@@ -16,6 +16,8 @@ interface MobileTouchControlsProps {
   onPrimaryAction: () => boolean | void;
   /** Label shown above/on the primary action button when a nearby target or bomb is available */
   actionHint?: string | null;
+  /** Show the hint as a bubble over the action button (off where a status bar shows the target). */
+  showActionHint?: boolean;
   /** Whether the primary action button currently has an active target or charge */
   actionReady?: boolean;
   /** Optional sprint hold callback (physical exploration only) */
@@ -35,6 +37,7 @@ export function MobileTouchControls({
   onMoveVector,
   onPrimaryAction,
   actionHint = null,
+  showActionHint = true,
   actionReady = true,
   onSprintChange,
   onToggleCamera,
@@ -339,7 +342,7 @@ export function MobileTouchControls({
 
       {/* Bottom-Right: Translucent Action Button (+ Sprint + Camera Toggle in Physical 3D) */}
       <div className="pointer-events-auto flex flex-col items-end gap-1.5 sm:gap-2">
-        {actionHint && (
+        {actionHint && showActionHint && (
           <div
             data-testid="touch-action-hint"
             className="pointer-events-none max-w-[200px] sm:max-w-[240px] line-clamp-2 phone-land:line-clamp-1 break-words px-2 py-1 sm:px-2.5 bg-[#070d14]/88 border border-[#38bdf8]/60 text-[11px] sm:text-xs leading-snug font-mono text-slate-100 text-right"
