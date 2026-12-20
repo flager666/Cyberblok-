@@ -328,6 +328,31 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
+  // WITEK-OMEGA, the final boss: its viewport drives the mech's bones and walk clip itself.
+  {
+    slot: 'witek_ship',
+    url: './models/witek_ship.glb',
+    fileName: 'witek_ship.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'witek_mech',
+    url: './models/witek_mech.glb',
+    fileName: 'witek_mech.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
 ];
 
 let preloadPromise: Promise<void> | null = null;

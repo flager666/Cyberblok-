@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceToStage,
+  ARMOR_SPARK_COLOR,
   applyCheckpoint,
   BOSS_PHASE2_FRACTION,
   BOSS_TRANSFORM_TIME,
@@ -11,7 +12,16 @@ import {
   GROUND_UNIT_SCROLL_FACTOR,
   groundUnitSpeed,
   getBossCannonLine,
+  getBossCannonOrigin,
+  getBossCannonPivot,
+  getBossLeapHeight,
   getCyberSnapshot,
+  isBossArmorHit,
+  MECH_ADVANCE_DEPTH,
+  MECH_CANNON_BARREL,
+  MECH_LEAP_DROP,
+  MECH_LEAP_SPLASH,
+  MECH_MOVE_ORDER,
   isPointInCannonBeam,
   MECH_DASH_MARGIN,
   MECH_TUNING,
@@ -358,13 +368,16 @@ test('At 2/3 HP the ship transforms into a mech: invulnerable meanwhile, wing ca
   const hpAtTransform = world.boss.hp;
 
   let steps = 0;
+  let hpWhileTransforming = hpAtTransform;
   while (world.boss.form === 'transforming' && steps < 200) {
     world.player.invulnTimer = 1;
     world.player.x = world.boss.x;
     stepCyberWorld(world, 0.05, { ...IDLE_INPUT, fireHeld: true });
+    // the step that completes the mech may already land shots on it
+    if (world.boss.form === 'transforming') hpWhileTransforming = world.boss.hp;
     steps++;
   }
-  assert.equal(world.boss.hp, hpAtTransform, 'no damage while transforming');
+  assert.equal(hpWhileTransforming, hpAtTransform, 'no damage while transforming');
   assert.ok(Math.abs(steps * 0.05 - BOSS_TRANSFORM_TIME) < 0.4);
   assert.equal(world.boss.form, 'mech');
   assert.equal(getCyberSnapshot(world).bossForm, 'mech');
@@ -439,17 +452,18 @@ test('Cannon beam geometry: on the line is hit, off the line is safe', () => {
   setBossMechPhase(world, 2, 0.6);
   world.boss.cannonState = 'firing';
   world.boss.cannonTimer = 0.2;
-  world.boss.cannonAimX = world.boss.x + 30;
+  const pivot = getBossCannonPivot(world);
+  world.boss.cannonAimX = pivot.x;
   world.boss.cannonAimY = world.height;
   const line = getBossCannonLine(world)!;
   assert.ok(line);
-  assert.ok(isPointInCannonBeam(line, world.boss.x + 30, 600));
-  assert.ok(!isPointInCannonBeam(line, world.boss.x + 30 + 80, 600));
-  assert.ok(!isPointInCannonBeam(line, world.boss.x + 30, world.boss.y - 100), 'nothing behind the muzzle');
+  assert.ok(isPointInCannonBeam(line, pivot.x, 600));
+  assert.ok(!isPointInCannonBeam(line, pivot.x + 80, 600));
+  assert.ok(!isPointInCannonBeam(line, pivot.x, pivot.y - 20), 'nothing behind the muzzle');
 
   // stepping aside avoids the beam
   world.player.invulnTimer = 0;
-  world.player.x = world.boss.x + 200;
+  world.player.x = pivot.x + 200;
   world.player.y = 600;
   world.bullets = [];
   stepCyberWorld(world, 0.05, IDLE_INPUT);
@@ -866,4 +880,164 @@ test('Telegraphs warn before enemies and WITEK-OMEGA fire, and before a mech das
   assert.ok(lane && lane.kind === 'lane');
   assert.ok(Math.abs(lane.progress - 0.75) < 1e-9);
   assert.equal(lane.x2, world.width - MECH_DASH_MARGIN);
+});
+
+/** Steps the mech until its next move starts; returns 'dash' | 'advance' | 'leap'. */
+function nextMechMove(world: CyberWorld, maxSteps = 400): string {
+  const start = world.boss.moveCycle;
+  for (let i = 0; i < maxSteps; i++) {
+    world.bullets = world.bullets.filter((b) => b.fromPlayer);
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    if (world.boss.moveCycle !== start) {
+      if (world.boss.dashState === 'windup') return 'dash';
+      if (world.boss.maneuver === 'advance') return 'advance';
+      if (world.boss.maneuver === 'leap_crouch') return 'leap';
+      return `?${world.boss.maneuver}`;
+    }
+  }
+  return 'none';
+}
+
+function mechForMoves(phase: 2 | 3): CyberWorld {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, phase, phase === 3 ? 0.25 : 0.6);
+  world.boss.cannonCooldown = 999; // moves only
+  world.player.invulnTimer = 999;
+  world.player.y = world.height - 60;
+  return world;
+}
+
+test('Mech move rotation: dash, march, dash, leap (phase 2) and chain, leap, chain, march (phase 3)', () => {
+  for (const phase of [2, 3] as const) {
+    const world = mechForMoves(phase);
+    const seen = [0, 1, 2, 3].map(() => nextMechMove(world));
+    assert.deepEqual(seen, [...MECH_MOVE_ORDER[phase]], `phase ${phase}`);
+  }
+});
+
+test('March: the mech stomps down the screen at the player, fanning orbs, then jets back up', () => {
+  const world = mechForMoves(2);
+  world.boss.moveCycle = 1; // next move: the march
+  world.player.x = world.boss.x;
+  assert.equal(nextMechMove(world), 'advance');
+  const startY = world.boss.y;
+  const hoverY = world.boss.targetY + 40;
+  let maxY = startY;
+  let stomps = 0;
+  let stompSounds = 0;
+  let orbs = 0;
+  for (let i = 0; i < 120 && world.boss.maneuver !== 'none'; i++) {
+    const before = world.bullets.filter((b) => !b.fromPlayer).length;
+    world.pendingFx.length = 0; // the renderer drains these each frame
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    const fx = world.pendingFx.filter((f) => f.kind === 'stomp').length;
+    stomps += fx;
+    stompSounds += world.pendingSounds.filter((s) => s === 'stomp').length;
+    if (fx > 0) orbs += world.bullets.filter((b) => !b.fromPlayer).length - before;
+    maxY = Math.max(maxY, world.boss.y);
+  }
+  assert.equal(world.boss.maneuver, 'none');
+  assert.equal(stomps, MECH_TUNING[2].steps, 'one stomp per step');
+  assert.equal(stompSounds, stomps);
+  assert.ok(orbs >= stomps * MECH_TUNING[2].stompBullets, `orbs fanned per stomp (${orbs})`);
+  assert.ok(maxY - hoverY >= MECH_ADVANCE_DEPTH - 1, `marched down (${maxY - hoverY})`);
+  assert.ok(Math.abs(world.boss.y - hoverY) < 2, 'back at the hover line');
+});
+
+test('Leap: the landing spot is marked first, the mech comes down on the player with a ring', () => {
+  const world = mechForMoves(2);
+  world.boss.moveCycle = 3; // next move: the leap
+  world.player.invulnTimer = 0;
+  world.player.x = 200;
+  world.player.y = world.boss.targetY + 40 + MECH_LEAP_DROP;
+  const shield = world.player.shield;
+  assert.equal(nextMechMove(world), 'leap');
+  const marks = getAttackTelegraphs(world).filter((tg) => tg.kind === 'landing');
+  assert.equal(marks.length, 1, 'landing spot marked during the crouch');
+  const mark = marks[0];
+  assert.ok(mark.kind === 'landing' && mark.x === 200 && mark.radius === MECH_LEAP_SPLASH);
+
+  let peak = 0;
+  let ring = 0;
+  let prevProgress = -1;
+  for (let i = 0; i < 60 && world.boss.maneuver !== 'leap_land'; i++) {
+    const tg = getAttackTelegraphs(world).find((t) => t.kind === 'landing');
+    if (tg) {
+      assert.ok(tg.progress >= prevProgress, 'the mark closes in steadily');
+      prevProgress = tg.progress;
+    }
+    const before = world.bullets.filter((b) => !b.fromPlayer).length;
+    stepCyberWorld(world, 0.05, IDLE_INPUT);
+    ring = world.bullets.filter((b) => !b.fromPlayer).length - before;
+    peak = Math.max(peak, getBossLeapHeight(world));
+  }
+  assert.equal(world.boss.maneuver, 'leap_land');
+  assert.ok(peak > 0.9, 'the mech arcs up');
+  assert.equal(world.boss.x, 200);
+  assert.ok(ring >= MECH_TUNING[2].ringCount, 'a ring of shots on landing');
+  assert.ok(world.player.shield < shield, 'landing on the ship costs shield');
+});
+
+test('The transformation clears enemy shots and keeps the ship safe while the camera is away', () => {
+  const world = createCyberWorld(6, true);
+  bossInPlace(world);
+  world.boss.hp = Math.round(world.boss.maxHp * BOSS_PHASE2_FRACTION) + 5;
+  world.player.invulnTimer = 0;
+  for (let i = 0; i < 5; i++) {
+    world.bullets.push({
+      id: world.nextId++, x: 100 + i * 60, y: 500, vx: 0, vy: 40, radius: 6, damage: 1,
+      fromPlayer: false, kind: 'enemy_orb', life: 4,
+    });
+  }
+  shoot(world, world.boss.x, world.boss.y);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(world.boss.form, 'transforming');
+  assert.equal(world.bullets.filter((b) => !b.fromPlayer).length, 0);
+  assert.ok(world.player.invulnTimer >= BOSS_TRANSFORM_TIME, 'invulnerable for the whole show');
+});
+
+test('The cannon beam leaves the end of the barrel, a barrel length from the breech', () => {
+  const world = createCyberWorld(5, true);
+  bossInPlace(world);
+  setBossMechPhase(world, 2, 0.6);
+  world.boss.cannonState = 'tracking';
+  world.boss.cannonTimer = 1;
+  world.boss.cannonAimX = world.boss.x + 150;
+  world.boss.cannonAimY = world.height - 80;
+  const pivot = getBossCannonPivot(world);
+  const origin = getBossCannonOrigin(world);
+  assert.ok(Math.abs(Math.hypot(origin.x - pivot.x, origin.y - pivot.y) - MECH_CANNON_BARREL) < 1e-6);
+  const line = getBossCannonLine(world)!;
+  assert.equal(line.x0, origin.x);
+  assert.equal(line.y0, origin.y);
+  // the beam points at the aim point
+  const ax = world.boss.cannonAimX - pivot.x;
+  const ay = world.boss.cannonAimY - pivot.y;
+  assert.ok(Math.abs(line.dx * ay - line.dy * ax) < 1e-6 && line.dx * ax + line.dy * ay > 0);
+});
+
+test('Plating: off-core hull shots spark off without damage, shots in front of the core count', () => {
+  const world = createCyberWorld(6, true);
+  bossInPlace(world);
+  world.player.invulnTimer = 999;
+  const b = world.boss;
+  const hp = b.hp;
+  // wing root: inside the hull outline, away from the core and the wing cannon
+  assert.ok(isBossArmorHit(b, b.x + 90, b.y + 60, 6));
+  shoot(world, b.x + 90, b.y + 60);
+  world.pendingFx.length = 0;
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.equal(b.hp, hp, 'no damage from the plating');
+  assert.equal(world.bullets.filter((x) => x.fromPlayer).length, 0, 'the shot is stopped');
+  assert.ok(world.pendingFx.some((f) => f.kind === 'hit' && f.color === ARMOR_SPARK_COLOR));
+  // the nose, right below the core
+  shoot(world, b.x + 10, b.y + 110);
+  stepCyberWorld(world, 0.016, IDLE_INPUT);
+  assert.ok(b.hp < hp, 'the nose leads to the core');
+  // the mech's outline is a box around its body
+  setBossMechPhase(world, 2, 0.6);
+  assert.ok(isBossArmorHit(b, b.x + 45, b.y - 50, 2));
+  assert.ok(isBossArmorHit(b, b.x - 20, b.y + 108, 2), 'the feet');
+  assert.ok(!isBossArmorHit(b, b.x + 110, b.y, 2));
 });

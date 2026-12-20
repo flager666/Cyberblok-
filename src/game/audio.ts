@@ -497,6 +497,20 @@ class SoundEngine {
     }, 70);
   }
 
+  /** WITEK-OMEGA's mech planting a foot or landing: a low thud with a rumble of grit. */
+  public playMechStomp() {
+    this.tone(78, 0.32, 'sine', 0.16, 34);
+    this.tone(150, 0.09, 'triangle', 0.08, 60);
+    this.noiseBurst(0.22, 0.12, 520);
+  }
+
+  /** A piece of armour locking into place on the mech: short metallic clank. */
+  public playMechClank() {
+    this.tone(1460, 0.07, 'square', 0.035, 980);
+    this.tone(410, 0.12, 'triangle', 0.06, 260);
+    this.noiseBurst(0.05, 0.06, 4200);
+  }
+
   public playRadioChirp() {
     this.noiseBurst(0.06, 0.07, 1900);
     this.tone(1120, 0.05, 'sine', 0.045, 840);

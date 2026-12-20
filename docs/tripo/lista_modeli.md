@@ -85,9 +85,11 @@ Plik po gltfpack (meshopt) też się wczyta.
 | 8 | `shmup_heavy.glb` ✅ | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
 | 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
 | 10 | `shmup_cruiser.glb` | Cruiser z kilkoma lufami | 72 px | granat / pomarańcz | — |
-| 11 | `witek_ship.glb` | **WITEK-OMEGA, statek** (faza 1) | ok. 260 × 116 px | czerwono-pomarańczowe fasety, rdzeń | `turret_left`, `turret_right` (odpadają przy transformacji), `core` |
-| 12 | `witek_mech.glb` | **WITEK-OMEGA, mech** (fazy 2–3) | ok. 124 × 144 px | jak statek | `cannon` (obrotowe działo na plecach, pivot u nasady), `arm_left`, `arm_right`, `core`, `jets`; najlepiej prosty rig |
+| 11 | `witek_ship.glb` ✅ | **WITEK-OMEGA, statek** (faza 1) | ok. 256 px długości | czerwono-pomarańczowe fasety, rdzeń | 13 segmentów `tripo_part_0…12`: kadłub 0, nos 5, działo 1, silniki 2/3, skrzydła 4/9, szczypce 6/10, działka 12/7 (lewe/prawe na ekranie, odpadają), kapsuła 8, ogon 11 |
+| 12 | `witek_mech.glb` ✅ | **WITEK-OMEGA, mech** (fazy 2–3) | ok. 210 px wysokości | jak statek | 11 części na szkielecie z klipem `walk`: tors 0, głowa 10, działo 1 (prawy bark), ręce 2/3, naramienniki 8/9, uda 7/6, podudzia 4/5 |
 | 13 | `shmup_capsules.glb` (opcjonalnie) | kapsuły ulepszeń: broń, rakiety, bomba, tarcza | ok. 28 px | — | 4 osobne obiekty |
+
+**Transformacja statek → mech** (`src/three/witekChoreography.ts`): kadłub 0 → tors 0, nos 5 → głowa 10, działo 1 → działo 1, szczypce 6/10 → ręce 2/3, skrzydła 4/9 → naramienniki 8/9, silniki 2/3 → podudzia 4/5, kapsuła 8 → udo 6, ogon 11 → udo 7. Działka 12/7 odpadają jako wraki.
 
 ### Prompt: WITEK-OMEGA, statek
 

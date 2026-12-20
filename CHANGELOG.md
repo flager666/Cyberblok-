@@ -6,6 +6,34 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — WITEK-OMEGA z modeli GLB: statek, transformacja „jak Transformers”, mech w ruchu
+- **Modele:** `witek_ship.glb` (13 segmentów) i `witek_mech.glb` (11 części na szkielecie) w `public/models/`, sloty `witek_ship`/`witek_mech`. Proceduralny boss zostaje jako zapas, dopóki pliki się nie wczytają (`src/three/witekBoss.ts`).
+- **Statek (faza 1):**
+  - stoi nosem do gracza, dopasowany do rozstawu działek z silnika i przesunięty o 30 px w dół (`SHIP_MODEL_SHIFT`), żeby ogon mieścił się w kadrze;
+  - działo na grzbiecie tylko śledzi gracza;
+  - działka skrzydłowe celują, a zestrzelone odpadają jako płonące wraki;
+  - szczypce się rozwierają, dysze migoczą.
+- **Transformacja (5 s, `BOSS_TRANSFORM_TIME`):**
+  - kamera najeżdża na bossa, a tło i efekty zwalniają do ok. 35%;
+  - segmenty statku odrywają się, krążą wokół rdzenia i w białym błysku zamieniają się w części mecha;
+  - części składają się kolejno (nogi, tors, ręce, naramienniki, głowa, działo) ze szczękiem, iskrami i wstrząsem, potem mech budzi się do życia;
+  - na starcie znikają wrogie pociski, a gracz jest nietykalny do 0,5 s po transformacji.
+- **Mech (fazy 2–3):** ok. 210 px wysokości, czyli tyle co statek.
+  - Animacje szkieletu (`src/three/mechRig.ts`):
+    - unoszenie z oddechem, głowa śledzi gracza;
+    - przechył i praca nóg przy ruchu na boki;
+    - przysiad przed szarżą, sama szarża i amortyzacja lądowania;
+    - wzdrygnięcie przy trafieniu i niższa, czerwono pulsująca postawa w furii.
+  - **Nowe manewry:**
+    - **natarcie:** chód z klipu `walk` w rytm kroków silnika, tupnięcia z wstrząsem, kurzem i wachlarzem kul, potem odwrót na dyszach;
+    - **skok miażdżący:** przysiad z czerwonym znacznikiem miejsca lądowania, lot ku kamerze, lądowanie z pierścieniem pocisków i falą, która zabiera tarczę.
+  - Kolejność ruchów: faza 2 przeskok → natarcie → przeskok → skok; faza 3 łańcuch → skok → łańcuch → natarcie.
+  - **Działo na barku** obraca się wokół zamka. Linia celowania i wiązka wychodzą z wylotu lufy i są rysowane ponad modelem.
+- **Pancerz:** kule trafiające kadłub poza rdzeniem i działkami odbijają się iskrą bez obrażeń. Strzały w kolumnie przed rdzeniem liczą się jak trafienia w rdzeń, więc balans się nie zmienia.
+- **Śmierć:** mech klęka, a potem rozpada się na płonące części.
+- **Dźwięki:** `playMechStomp` (tupnięcia, lądowanie) i `playMechClank` (zaskakujące części).
+- **Testy:** mapowanie i płynność choreografii, obrót kości, kolejność manewrów, natarcie, skok, czyszczenie pocisków przy transformacji, lufa i pancerz.
+
 ### 2026-12-19 — Cyberprzestrzeń: combo, magnes, ostrzeżenia przed atakami, nowe wybuchy
 - **Mnożnik combo:**
   - zestrzelenia w odstępach do 2,5 s (`COMBO_WINDOW`) budują łańcuch, a co 4 zestrzelenia mnożnik punktów rośnie o 0,5, do ×4;

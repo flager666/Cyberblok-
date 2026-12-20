@@ -50,7 +50,10 @@ import {
   cyberScrollSpeed,
   getAttackTelegraphs,
   getBossCannonLine,
+  getBossLeapHeight,
   GROUND_UNIT_SCROLL_FACTOR,
+  MECH_TUNING,
+  SHIP_MODEL_SHIFT,
   getCyberSnapshot,
   stepCyberWorld,
   triggerKartofelPowerbank,
@@ -65,6 +68,8 @@ import {
   pollGamepadState,
   triggerGamepadRumble,
 } from '../game/gamepad';
+import { WitekBossGlb, type WitekFrame } from '../three/witekBoss';
+import { transformCameraBlend, transformTimeScale } from '../three/witekChoreography';
 
 interface Cyberspace3DViewportProps {
   skrypty: number;
@@ -456,6 +461,41 @@ export function Cyberspace3DViewport({
     const mechVis = buildWitekMech3D();
     mechVis.group.visible = false;
     scene.add(mechVis.group);
+    // The real thing, from the two Tripo models (statek → transformacja → mech), once both files
+    // have streamed in; the procedural pair above stays as the fallback until then.
+    const witekOptions = {
+      unit: SCALE,
+      turretOffsetX: Math.abs(world.boss.rightTurret.offsetX),
+      shipShift: SHIP_MODEL_SHIFT,
+    };
+    let witekGlb = WitekBossGlb.build(witekOptions);
+    if (witekGlb) scene.add(witekGlb.root);
+    const unsubscribeWitek = subscribeCustomGlbRegistry(() => {
+      if (witekGlb) return;
+      witekGlb = WitekBossGlb.build(witekOptions);
+      if (witekGlb) scene.add(witekGlb.root);
+    });
+    if (import.meta.env.DEV) {
+      // dev-only handle for Playwright checks of the boss model
+      (window as unknown as { __cyberWitek?: () => WitekBossGlb | null }).__cyberWitek = () => witekGlb;
+      (window as unknown as { __cyberCamera?: THREE.Camera }).__cyberCamera = camera;
+    }
+    const witekFrame: WitekFrame = {
+      dt: 0,
+      elapsed: 0,
+      boss: world.boss,
+      x: 0,
+      z: 0,
+      playerX: 0,
+      playerZ: 0,
+      transform: 0,
+      cannonLine: null,
+      cannonTarget: { x: 0, z: 0 },
+      leapHeight: 0,
+      marchSteps: -1,
+      climax: null,
+      coreHex: 0,
+    };
     const stripGeo = new THREE.PlaneGeometry(1, 1);
     stripGeo.rotateX(-Math.PI / 2);
     stripGeo.translate(0, 0, 0.5); // starts at its origin and runs along +Z
@@ -465,6 +505,8 @@ export function Cyberspace3DViewport({
       opacity: 0.6,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      // drawn over the mech, so the line visibly leaves the raised muzzle rather than its legs
+      depthTest: false,
       side: THREE.DoubleSide,
     });
     const aimLine = new THREE.Mesh(stripGeo, aimMat);
@@ -477,6 +519,7 @@ export function Cyberspace3DViewport({
       opacity: 0.8,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
       side: THREE.DoubleSide,
     });
     const beamGlow = new THREE.Mesh(stripGeo, beamGlowMat);
@@ -489,6 +532,7 @@ export function Cyberspace3DViewport({
       opacity: 1,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
       side: THREE.DoubleSide,
     });
     const beamCore = new THREE.Mesh(stripGeo, beamCoreMat);
@@ -650,14 +694,20 @@ export function Cyberspace3DViewport({
     const FX_FIRE_MID = new THREE.Color(0xffa63d);
     const FX_FIRE_END = new THREE.Color(0xd4321a);
     const TELEGRAPH_TONES = { orb: 0xfb923c, needle: 0xf472b6, plasma: 0xfef08a } as const;
+    const pushFxSprite = (f: FxSprite) => {
+      if (fxSprites.length >= 140) fxSprites.shift();
+      fxSprites.push(f);
+    };
     const spawnFx = (fx: CyberFx) => {
       const x = toX(fx.x, world.width);
       const z = toZ(fx.y, world.height);
-      const push = (f: FxSprite) => {
-        if (fxSprites.length >= 140) fxSprites.shift();
-        fxSprites.push(f);
-      };
-      if (fx.kind === 'hit') {
+      const push = pushFxSprite;
+      if (fx.kind === 'stomp') {
+        // a mech foot (or the whole mech) hitting the deck: dust ring and a few sparks
+        push({ kind: 'ring', x, z, age: 0, life: 0.45, size: 3.4, color: 0x9ca3af });
+        push({ kind: 'ring', x, z, age: -0.06, life: 0.38, size: 2.0, color: 0xfcd34d });
+        push({ kind: 'hit', x, z, age: 0, life: 0.14, size: 1.3, color: 0xfde68a });
+      } else if (fx.kind === 'hit') {
         push({ kind: 'hit', x, z, age: 0, life: 0.11, size: 0.75, color: fx.color ?? 0xfde68a });
       } else if (fx.kind === 'explosion') {
         push({ kind: 'fire', x, z, age: 0, life: 0.42, size: 1.7, color: 0 });
@@ -678,6 +728,56 @@ export function Cyberspace3DViewport({
         }
         push({ kind: 'ring', x, z, age: 0, life: 0.5, size: 4.2, color: 0xffe2bf });
       }
+    };
+
+    /** Poses the GLB WITEK-OMEGA for this frame and plays what it reports (sparks, clanks). */
+    const syncWitekGlb = (glb: WitekBossGlb, vdt: number, climax: number | null, coreHex: number) => {
+      const b = world.boss;
+      const f = witekFrame;
+      f.dt = vdt;
+      f.elapsed = world.elapsed;
+      f.boss = b;
+      f.x = toX(b.x, world.width);
+      f.z = toZ(b.y, world.height);
+      f.playerX = toX(world.player.x, world.width);
+      f.playerZ = toZ(world.player.y, world.height);
+      f.transform =
+        b.form === 'transforming' ? 1 - b.transformTimer / BOSS_TRANSFORM_TIME : b.form === 'mech' ? 1 : 0;
+      const line = climax === null ? getBossCannonLine(world) : null;
+      f.cannonLine = line;
+      if (line) {
+        // far along the engine's barrel direction, so the model's barrel lies parallel to the line
+        f.cannonTarget.x = toX(line.x0 + line.dx * 900, world.width);
+        f.cannonTarget.z = toZ(line.y0 + line.dy * 900, world.height);
+      } else {
+        f.cannonTarget.x = f.playerX;
+        f.cannonTarget.z = f.playerZ;
+      }
+      f.leapHeight = getBossLeapHeight(world);
+      if (b.maneuver === 'advance') {
+        const t = MECH_TUNING[b.phase === 3 ? 3 : 2];
+        f.marchSteps = (t.steps * t.stepInterval - b.maneuverTimer) / t.stepInterval;
+      } else {
+        f.marchSteps = -1;
+      }
+      f.climax = climax;
+      f.coreHex = coreHex;
+      const out = glb.update(f);
+      if (out.visible && out.shadow.w > 0.05) {
+        addFlyerShadow(out.shadow.x, out.shadow.z, out.shadow.w, out.shadow.h, 0);
+      }
+      for (const p of out.bursts) {
+        pushFxSprite({ kind: 'hit', x: p.x, z: p.z, age: 0, life: 0.16, size: 1.1, color: 0xbae6fd });
+      }
+      for (const p of out.clanks) {
+        pushFxSprite({ kind: 'hit', x: p.x, z: p.z, age: 0, life: 0.2, size: 1.5, color: 0xfde68a });
+        pushFxSprite({ kind: 'ring', x: p.x, z: p.z, age: 0, life: 0.28, size: 1.6, color: 0xfff1c1 });
+      }
+      if (out.clanks.length > 0) {
+        sound.playMechClank();
+        world.trauma = Math.min(1, world.trauma + 0.08);
+      }
+      return out;
     };
 
     for (let i = 0; i < STAR_COUNT; i++) {
@@ -701,6 +801,12 @@ export function Cyberspace3DViewport({
     let mouseFire = false;
     let bombEdge = false;
     let climaxFired = false;
+    let lastScroll = world.scrollDistance;
+    let visScroll = world.scrollDistance;
+    let camCine = 0;
+    const camPos = new THREE.Vector3();
+    const camLook = new THREE.Vector3();
+    const tmpCamV = new THREE.Vector3();
     let defeatFired = false;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -848,6 +954,9 @@ export function Cyberspace3DViewport({
           } else if (snd === 'dash') {
             sound.playFirewall();
             triggerGamepadRumble(0.3, 0.5, 120);
+          } else if (snd === 'stomp') {
+            sound.playMechStomp();
+            triggerGamepadRumble(0.5, 0.75, 140);
           } else if (snd === 'cannon_charge') sound.playGlitch();
           else if (snd === 'cannon_fire') {
             sound.playExplosion(true);
@@ -877,6 +986,17 @@ export function Cyberspace3DViewport({
         }
       }
 
+      // Visual slow motion while WITEK-OMEGA transforms: the deck, stars and blasts run slower
+      // (the simulation itself does not change speed).
+      const tfVis =
+        world.boss.active && !world.boss.destroyed && world.boss.form === 'transforming'
+          ? 1 - world.boss.transformTimer / BOSS_TRANSFORM_TIME
+          : -1;
+      const timeScale = tfVis >= 0 ? transformTimeScale(tfVis) : 1;
+      const scrollStep = world.scrollDistance - lastScroll;
+      lastScroll = world.scrollDistance;
+      visScroll = scrollStep < 0 || scrollStep > 400 ? world.scrollDistance : visScroll + scrollStep * timeScale;
+
       // --- Stage backdrop: graphite with a hint of the stage's hue (shmupBackdrop.ts) ---
       const theme = backdropTheme(world.stage, world.boss.active);
       if (scene.background instanceof THREE.Color) scene.background.setHex(theme.background);
@@ -890,7 +1010,7 @@ export function Cyberspace3DViewport({
       envDeckGroup.visible = true;
 
       // Scroll terrain deck smoothly downward (+Z)
-      const scrollZ = (world.scrollDistance * SCALE) % CHUNK_LEN;
+      const scrollZ = (visScroll * SCALE) % CHUNK_LEN;
       for (let c = 0; c < CHUNK_COUNT; c++) {
         terrainChunks[c].position.z = (c - 2) * CHUNK_LEN + scrollZ;
       }
@@ -899,7 +1019,7 @@ export function Cyberspace3DViewport({
       const streak = world.stage === 3 ? 2.4 : 1.1;
       for (let i = 0; i < STAR_COUNT; i++) {
         const st = starSeeds[i];
-        const z = ((st.z + world.scrollDistance * SCALE * st.speed * 1.4 + 28) % 56) - 28;
+        const z = ((st.z + visScroll * SCALE * st.speed * 1.4 + 28) % 56) - 28;
         dummy.position.set(st.x, st.y, z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, streak);
@@ -995,10 +1115,11 @@ export function Cyberspace3DViewport({
             : boss.form === 'mech'
               ? 1
               : 0;
-        const shipScale = 1 - THREE.MathUtils.smoothstep(tf, 0, 0.6);
-        const mechScale = THREE.MathUtils.smoothstep(tf, 0.35, 1);
+        const shipScale = witekGlb ? 0 : 1 - THREE.MathUtils.smoothstep(tf, 0, 0.6);
+        const mechScale = witekGlb ? 0 : THREE.MathUtils.smoothstep(tf, 0.35, 1);
+        if (witekGlb) syncWitekGlb(witekGlb, vdt, null, phaseCoreHex);
 
-        // Battleship (phase 1, folding away while transforming)
+        // Procedural fallback: battleship (phase 1, folding away while transforming)
         bossVis.group.visible = shipScale > 0.01;
         if (bossVis.group.visible) {
           bossVis.group.position.set(bx, 0.35, bz + 3.45);
@@ -1055,7 +1176,7 @@ export function Cyberspace3DViewport({
           bossVis.laserBeam.visible = false;
         }
 
-        // Mech (phases 2–3)
+        // Procedural fallback: mech (phases 2–3)
         mechVis.group.visible = mechScale > 0.01;
         if (mechVis.group.visible) {
           mechVis.group.position.set(bx, 0.35, bz);
@@ -1114,7 +1235,8 @@ export function Cyberspace3DViewport({
         }
 
         // Red aim line (tracking → locked) and the one-shot beam
-        const line = mechVis.group.visible ? getBossCannonLine(world) : null;
+        const mechOut = witekGlb ? boss.form === 'mech' : mechVis.group.visible;
+        const line = mechOut ? getBossCannonLine(world) : null;
         if (line) {
           const ox = toX(line.x0, world.width);
           const oz = toZ(line.y0, world.height);
@@ -1159,7 +1281,7 @@ export function Cyberspace3DViewport({
         }
 
         // Dash streak between the start of the dash and the mech
-        if (mechVis.group.visible && boss.dashState === 'dash') {
+        if (mechOut && boss.dashState === 'dash') {
           const fromX = toX(boss.dashFromX, world.width);
           const span = Math.abs(bx - fromX);
           dashStreak.visible = span > 0.2;
@@ -1172,7 +1294,7 @@ export function Cyberspace3DViewport({
         }
 
         bossLight.color.setHex(line?.state === 'locked' || line?.state === 'firing' ? 0xef4444 : phaseCoreHex);
-        bossLight.position.set(bx, 2.8, bz + (boss.form === 'ship' ? 4.65 : 1.2));
+        bossLight.position.set(bx, 2.8, bz + (boss.form === 'ship' ? (witekGlb ? 1.4 : 4.65) : 1.2));
         bossLight.intensity =
           line?.state === 'firing'
             ? 9.5
@@ -1183,12 +1305,17 @@ export function Cyberspace3DViewport({
                 : 5.5;
       } else if (world.boss.destroyed && world.frozenClimax) {
         // Boss sinking & breaking apart during climax
-        const dying = world.boss.form === 'ship' ? bossVis.group : mechVis.group;
         bossVis.group.visible = false;
         mechVis.group.visible = false;
-        dying.visible = world.climaxTimer < 1.9;
-        dying.position.y = 0.35 - world.climaxTimer * 1.4;
-        dying.rotation.z += 0.012;
+        if (witekGlb && world.boss.form !== 'ship') {
+          syncWitekGlb(witekGlb, vdt, world.climaxTimer, 0xef4444);
+        } else {
+          witekGlb?.hide();
+          const dying = world.boss.form === 'ship' ? bossVis.group : mechVis.group;
+          dying.visible = world.climaxTimer < 1.9;
+          dying.position.y = 0.35 - world.climaxTimer * 1.4;
+          dying.rotation.z += 0.012;
+        }
         bossVis.laserBeam.visible = false;
         aimLine.visible = false;
         beamGlow.visible = false;
@@ -1198,6 +1325,7 @@ export function Cyberspace3DViewport({
       } else {
         bossVis.group.visible = false;
         mechVis.group.visible = false;
+        witekGlb?.hide();
         aimLine.visible = false;
         beamGlow.visible = false;
         beamCore.visible = false;
@@ -1473,10 +1601,10 @@ export function Cyberspace3DViewport({
         fxRingMesh.setColorAt(ringCount, color);
         ringCount++;
       };
-      const drift = cyberScrollSpeed(world) * SCALE * 0.35 * vdt;
+      const drift = cyberScrollSpeed(world) * SCALE * 0.35 * vdt * timeScale;
       for (let i = fxSprites.length - 1; i >= 0; i--) {
         const f = fxSprites[i];
-        f.age += vdt;
+        f.age += vdt * timeScale;
         if (f.age >= f.life) {
           fxSprites.splice(i, 1);
           continue;
@@ -1510,6 +1638,19 @@ export function Cyberspace3DViewport({
           putGlow(x, 0.7, z, tg.size * (0.3 + 0.6 * tg.progress), tmpColor);
           tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar(0.7 * tg.progress);
           putRing(x, 0.7, z, tg.size * (2.2 - 1.5 * tg.progress), tmpColor);
+        } else if (tg.kind === 'landing') {
+          // The spot the leaping mech comes down on: a steady red circle the size of the blast,
+          // a second ring closing in on it and a glow swelling in the middle.
+          const x = toX(tg.x, world.width);
+          const z = toZ(tg.y, world.height);
+          const d = tg.radius * 2 * SCALE;
+          const flicker = tg.progress > 0.7 ? 0.7 + 0.3 * Math.sin(world.elapsed * 55) : 1;
+          tmpColor.setHex(0xff2d2d).multiplyScalar((0.5 + 0.5 * tg.progress) * flicker);
+          putRing(x, 0.62, z, d, tmpColor);
+          tmpColor.setHex(0xff5a3d).multiplyScalar(0.4 + 0.5 * tg.progress);
+          putRing(x, 0.62, z, d * (2.1 - 1.1 * tg.progress), tmpColor);
+          tmpColor.setHex(0xff2d2d).multiplyScalar(0.25 + 0.45 * tg.progress);
+          putGlow(x, 0.6, z, d * (0.25 + 0.5 * tg.progress), tmpColor);
         } else {
           const x1 = toX(Math.min(tg.x, tg.x2) - tg.halfWidth, world.width);
           const x2 = toX(Math.max(tg.x, tg.x2) + tg.halfWidth, world.width);
@@ -1529,14 +1670,27 @@ export function Cyberspace3DViewport({
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
 
+      // Cinematic push-in on WITEK-OMEGA while it transforms, then back to the play camera
+      const cineGoal = tfVis >= 0 ? transformCameraBlend(tfVis) : 0;
+      camCine += (cineGoal - camCine) * (1 - Math.exp(-6 * vdt));
+      if (camCine < 1e-3) camCine = 0;
+      camPos.copy(baseCamPos);
+      camLook.copy(camTargetPos);
+      if (camCine > 0) {
+        const fx = toX(world.boss.x, world.width);
+        const fz = toZ(world.boss.y, world.height);
+        camPos.lerp(tmpCamV.set(fx, 13.5, fz + 5.2), camCine);
+        camLook.lerp(tmpCamV.set(fx, PLAY_Y, fz + 0.4), camCine);
+      }
+
       // Camera Trauma Shake
       const shake = world.trauma * world.trauma * 0.75;
       camera.position.set(
-        baseCamPos.x + (Math.random() - 0.5) * shake,
-        baseCamPos.y + (Math.random() - 0.5) * shake * 0.4,
-        baseCamPos.z + (Math.random() - 0.5) * shake
+        camPos.x + (Math.random() - 0.5) * shake,
+        camPos.y + (Math.random() - 0.5) * shake * 0.4,
+        camPos.z + (Math.random() - 0.5) * shake
       );
-      camera.lookAt(camTargetPos);
+      camera.lookAt(camLook);
 
       renderer.render(scene, camera);
 
@@ -1568,6 +1722,11 @@ export function Cyberspace3DViewport({
       window.removeEventListener('blur', clearKeys);
       document.removeEventListener('visibilitychange', clearKeys);
       unsubscribeGlb();
+      unsubscribeWitek();
+      if (witekGlb) {
+        scene.remove(witekGlb.root);
+        witekGlb.dispose();
+      }
 
       deckTex.dispose();
       deckNormalTex.dispose();

@@ -32,7 +32,8 @@ export const TELEGRAPH_TIME = 0.4;
 
 /** One-shot visual events for the renderer: bullet impacts and explosions (drained each frame). */
 export interface CyberFx {
-  kind: 'hit' | 'explosion' | 'big_explosion';
+  /** `stomp`: dust and sparks where the mech's foot (or its whole body, after a leap) hits the deck. */
+  kind: 'hit' | 'explosion' | 'big_explosion' | 'stomp';
   x: number;
   y: number;
   /** Impact colour (hex) for hits. */
@@ -61,6 +62,14 @@ export type AttackTelegraph =
       halfWidth: number;
       halfHeight: number;
       progress: number;
+    }
+  | {
+      /** Where the leaping mech will come down, and the radius its landing hurts. */
+      kind: 'landing';
+      x: number;
+      y: number;
+      radius: number;
+      progress: number;
     };
 export type ShmupSoundEvent =
   | 'vulcan'
@@ -75,7 +84,8 @@ export type ShmupSoundEvent =
   | 'transform'
   | 'dash'
   | 'cannon_charge'
-  | 'cannon_fire';
+  | 'cannon_fire'
+  | 'stomp';
 
 export interface ShmupEnemy {
   id: number;
@@ -137,6 +147,11 @@ export type BossForm = 'ship' | 'transforming' | 'mech';
 export type BossDashState = 'none' | 'windup' | 'dash';
 /** Back-mounted heavy cannon: the red aim line tracks, then locks, then the one-shot beam fires. */
 export type BossCannonState = 'idle' | 'tracking' | 'locked' | 'firing';
+/**
+ * The mech's moves between dashes: it marches at the player stomping the deck (`advance`), jets back
+ * (`retreat`), or crouches, leaps and comes down on a marked spot (`leap_*`).
+ */
+export type BossManeuver = 'none' | 'advance' | 'retreat' | 'leap_crouch' | 'leap_air' | 'leap_land';
 
 export interface WitekBossShip {
   active: boolean;
@@ -174,6 +189,16 @@ export interface WitekBossShip {
   cannonCooldown: number;
   cannonAimX: number;
   cannonAimY: number;
+  maneuver: BossManeuver;
+  maneuverTimer: number;
+  maneuverFromX: number;
+  maneuverFromY: number;
+  maneuverToX: number;
+  maneuverToY: number;
+  /** footfalls so far in the current march */
+  stepIndex: number;
+  /** position in the phase's move rotation (dash, march, dash, leap …) */
+  moveCycle: number;
   leftTurret: BossTurret;
   rightTurret: BossTurret;
   explosionTimer: number;
@@ -257,6 +282,7 @@ export interface ShmupSnapshot {
   bossForm: BossForm;
   bossAttackName: string;
   bossCannonState: BossCannonState;
+  bossManeuver: BossManeuver;
   bossLeftAlive: boolean;
   bossRightAlive: boolean;
   goldenSilicon: boolean;
@@ -520,13 +546,32 @@ const BOSS_TURRET_HP = 2600;
 /** Phase 2 (mech) starts at 2/3 HP, phase 3 (mech fury) at 1/3. */
 export const BOSS_PHASE2_FRACTION = 2 / 3;
 export const BOSS_PHASE3_FRACTION = 1 / 3;
-export const BOSS_TRANSFORM_TIME = 2.2;
+/** The ship takes itself apart and reassembles as the mech while the camera closes in on it. */
+export const BOSS_TRANSFORM_TIME = 5.0;
 /** Mech dash lanes: the two sides of the arena it crosses between. */
 export const MECH_DASH_MARGIN = 110;
 /** The mech hovers a little lower than the battleship so it clears the boss bar on screen. */
 const MECH_HOVER_OFFSET = 40;
-const MECH_CANNON_OFFSET_X = 30;
-const MECH_CANNON_OFFSET_Y = 26;
+/**
+ * The heavy cannon swings about its breech on the mech's right shoulder (left on screen, the mech
+ * faces the player); the muzzle sits a barrel's length along the aim from there. Measured where the
+ * model's raised mount and barrel show on the deck from the play camera.
+ */
+export const MECH_CANNON_PIVOT_X = -21;
+export const MECH_CANNON_PIVOT_Y = -82;
+export const MECH_CANNON_BARREL = 85;
+/** How far down the screen a march takes the mech. */
+export const MECH_ADVANCE_DEPTH = 150;
+/** The leap comes down this far below the hover line, hurting a ship within this radius. */
+export const MECH_LEAP_DROP = 60;
+export const MECH_LEAP_SPLASH = 100;
+const MECH_RETREAT_TIME = 0.6;
+const MECH_LAND_TIME = 0.35;
+/** Where the mech's feet are, for footfall dust (px from its centre). */
+/** body box that hurts the player on contact (dashes, marches) */
+const MECH_CONTACT = { halfWidth: 84, halfHeight: 100 };
+const MECH_FOOT_X = 31;
+const MECH_FOOT_Y = 93;
 /** Half-width of the heavy cannon beam (player hitbox is added on top). */
 export const CANNON_BEAM_HALF_WIDTH = 22;
 const CANNON_BEAM_LENGTH = 1400;
@@ -540,6 +585,13 @@ interface MechTuning {
   cannonTrack: number;
   cannonLock: number;
   cannonFire: number;
+  /** seconds per footfall while marching, and footfalls per march */
+  stepInterval: number;
+  steps: number;
+  /** slow orbs fanned at the player by each footfall */
+  stompBullets: number;
+  leapCrouch: number;
+  leapAir: number;
 }
 
 export const MECH_TUNING: Record<2 | 3, MechTuning> = {
@@ -552,6 +604,11 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonTrack: 1.6,
     cannonLock: 0.5,
     cannonFire: 0.25,
+    stepInterval: 0.55,
+    steps: 4,
+    stompBullets: 5,
+    leapCrouch: 0.45,
+    leapAir: 0.7,
   },
   3: {
     dashCooldown: 2.6,
@@ -562,7 +619,18 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonTrack: 1.1,
     cannonLock: 0.35,
     cannonFire: 0.25,
+    stepInterval: 0.4,
+    steps: 4,
+    stompBullets: 7,
+    leapCrouch: 0.32,
+    leapAir: 0.55,
   },
+};
+
+/** The mech's move rotation per phase; the first move is always a dash (a chain in phase 3). */
+export const MECH_MOVE_ORDER: Record<2 | 3, readonly ('dash' | 'advance' | 'leap')[]> = {
+  2: ['dash', 'advance', 'dash', 'leap'],
+  3: ['dash', 'leap', 'dash', 'advance'],
 };
 
 function createBossShip(width: number): WitekBossShip {
@@ -601,10 +669,19 @@ function createBossShip(width: number): WitekBossShip {
     cannonCooldown: 3.0,
     cannonAimX: width / 2,
     cannonAimY: 600,
+    maneuver: 'none',
+    maneuverTimer: 0,
+    maneuverFromX: width / 2,
+    maneuverFromY: 0,
+    maneuverToX: width / 2,
+    maneuverToY: 0,
+    stepIndex: 0,
+    moveCycle: 0,
     leftTurret: {
       side: 'left',
       offsetX: -128,
-      offsetY: 28,
+      // the wing cannons sit just behind the emblem on the model (see SHIP_MODEL_SHIFT)
+      offsetY: 10,
       hp: BOSS_TURRET_HP,
       maxHp: BOSS_TURRET_HP,
       destroyed: false,
@@ -614,7 +691,7 @@ function createBossShip(width: number): WitekBossShip {
     rightTurret: {
       side: 'right',
       offsetX: 128,
-      offsetY: 28,
+      offsetY: 10,
       hp: BOSS_TURRET_HP,
       maxHp: BOSS_TURRET_HP,
       destroyed: false,
@@ -1180,6 +1257,25 @@ function startMechTransform(world: CyberWorld) {
   world.bannerTimer = 3.2;
   world.pendingSounds.push('transform');
   spawnParticles(world, b.x, b.y, 30, '#e879f9', 80, 280, 4.2);
+  // The camera closes in on the boss for the show: nothing may hit the ship off screen meanwhile.
+  for (let i = world.bullets.length - 1; i >= 0; i--) {
+    const bul = world.bullets[i];
+    if (bul.fromPlayer) continue;
+    spawnParticles(world, bul.x, bul.y, 2, '#e879f9', 30, 90, 1.6);
+    world.bullets.splice(i, 1);
+  }
+  world.player.invulnTimer = Math.max(world.player.invulnTimer, BOSS_TRANSFORM_TIME + 0.5);
+  resetMechMoves(b);
+}
+
+/** Clears the mech's movement state (dash, march, leap) for a fresh start in mech form. */
+function resetMechMoves(b: WitekBossShip) {
+  b.dashState = 'none';
+  b.dashChainLeft = 0;
+  b.maneuver = 'none';
+  b.maneuverTimer = 0;
+  b.stepIndex = 0;
+  b.moveCycle = 0;
 }
 
 /** Puts the boss straight into its mech form (used by the dev shortcut and checkpoints). */
@@ -1196,8 +1292,7 @@ export function setBossMechPhase(world: CyberWorld, phase: 2 | 3, hpFraction: nu
   b.phaseTime = 0;
   b.patternIndex = 0;
   b.subBurstCount = 0;
-  b.dashState = 'none';
-  b.dashChainLeft = 0;
+  resetMechMoves(b);
   b.dashCooldown = 1.2;
   b.cannonState = 'idle';
   b.cannonCooldown = phase === 3 ? 2.2 : 2.8;
@@ -1227,6 +1322,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
     b.subBurstCount = 0;
     b.attackTimer = 0.6;
     b.dashCooldown = Math.min(b.dashCooldown, 0.8);
+    b.moveCycle = 0;
     b.attackName = 'FURIA MECHA';
     world.trauma = Math.min(1, world.trauma + 0.5);
     world.statusBanner = 'WITEK-OMEGA · FAZA 3: FURIA MECHA — ŁAŃCUCHY PRZESKOKÓW!';
@@ -1498,18 +1594,50 @@ export function getAttackTelegraphs(world: CyberWorld): AttackTelegraph[] {
       y: b.y,
       x2: b.dashToX,
       // the mech's contact box (see the dash collision check)
-      halfWidth: 62,
-      halfHeight: 72,
+      halfWidth: MECH_CONTACT.halfWidth,
+      halfHeight: MECH_CONTACT.halfHeight,
       progress: 1 - Math.max(0, b.dashTimer) / windup,
+    });
+  } else if (b.form === 'mech' && (b.maneuver === 'leap_crouch' || b.maneuver === 'leap_air')) {
+    // the marker shrinks onto the landing spot over the whole crouch + flight
+    const t = MECH_TUNING[b.phase === 3 ? 3 : 2];
+    const total = t.leapCrouch + t.leapAir;
+    const left = b.maneuver === 'leap_crouch' ? b.maneuverTimer + t.leapAir : b.maneuverTimer;
+    out.push({
+      kind: 'landing',
+      x: b.maneuverToX,
+      y: b.maneuverToY,
+      radius: MECH_LEAP_SPLASH,
+      progress: Math.max(0, Math.min(1, 1 - left / total)),
     });
   }
   return out;
 }
 
-/** Muzzle of the back-mounted heavy cannon (world units). */
+/** Breech of the shoulder cannon, the point it swings about (world units). */
+export function getBossCannonPivot(world: CyberWorld): { x: number; y: number } {
+  const b = world.boss;
+  return { x: b.x + MECH_CANNON_PIVOT_X, y: b.y + MECH_CANNON_PIVOT_Y };
+}
+
+/**
+ * Muzzle of the shoulder cannon (world units): a barrel's length from the breech towards the aim
+ * point, so the beam always leaves the end of the barrel the renderer swings the same way.
+ */
 export function getBossCannonOrigin(world: CyberWorld): { x: number; y: number } {
   const b = world.boss;
-  return { x: b.x + MECH_CANNON_OFFSET_X, y: b.y + MECH_CANNON_OFFSET_Y };
+  const p = getBossCannonPivot(world);
+  let dx = b.cannonAimX - p.x;
+  let dy = b.cannonAimY - p.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-3) {
+    dx = 0;
+    dy = 1;
+  } else {
+    dx /= d;
+    dy /= d;
+  }
+  return { x: p.x + dx * MECH_CANNON_BARREL, y: p.y + dy * MECH_CANNON_BARREL };
 }
 
 export interface BossCannonLine {
@@ -1530,8 +1658,10 @@ export function getBossCannonLine(world: CyberWorld): BossCannonLine | null {
   const b = world.boss;
   if (!b.active || b.destroyed || b.form !== 'mech' || b.cannonState === 'idle') return null;
   const o = getBossCannonOrigin(world);
-  let dx = b.cannonAimX - o.x;
-  let dy = b.cannonAimY - o.y;
+  const p = getBossCannonPivot(world);
+  // the direction runs breech → muzzle, i.e. along the barrel
+  let dx = o.x - p.x;
+  let dy = o.y - p.y;
   const d = Math.hypot(dx, dy) || 1;
   dx /= d;
   dy /= d;
@@ -1691,8 +1821,7 @@ function updateBossTransform(world: CyberWorld, dt: number) {
     b.transformTimer = 0;
     b.form = 'mech';
     b.phaseTime = 0;
-    b.dashState = 'none';
-    b.dashChainLeft = 0;
+    resetMechMoves(b);
     b.dashCooldown = 1.2;
     b.cannonState = 'idle';
     b.cannonCooldown = 2.8;
@@ -1711,27 +1840,50 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
   const leftX = MECH_DASH_MARGIN;
   const rightX = world.width - MECH_DASH_MARGIN;
 
-  // --- Movement: hover / dash windup / dash ---
-  if (b.dashState === 'none') {
+  const hoverY = b.targetY + MECH_HOVER_OFFSET;
+
+  // --- Movement: hover / march / leap / dash windup / dash ---
+  if (b.dashState === 'none' && b.maneuver !== 'none') {
+    updateMechManeuver(world, dt, t, fury, hoverY, leftX, rightX);
+  } else if (b.dashState === 'none') {
     const hoverVx = Math.sin(b.phaseTime * (fury ? 1.6 : 0.9)) * (fury ? 85 : 55);
     b.vx = hoverVx;
     b.x = Math.max(leftX, Math.min(rightX, b.x + b.vx * dt));
-    const desiredY = b.targetY + MECH_HOVER_OFFSET + Math.sin(b.phaseTime * 2.1) * 18;
+    const desiredY = hoverY + Math.sin(b.phaseTime * 2.1) * 18;
     b.vy = (desiredY - b.y) * 4.2;
     b.y += b.vy * dt;
 
     b.dashCooldown -= dt;
     const chaining = b.dashChainLeft > 0;
     if (b.cannonState === 'idle' && (b.dashCooldown <= 0 || chaining)) {
-      if (!chaining) {
-        // Phase 3 chains 2–3 dashes in a row
-        b.dashChainLeft = fury ? 2 + (b.dashCount % 2) : 1;
+      const order = MECH_MOVE_ORDER[fury ? 3 : 2];
+      const move = chaining ? 'dash' : order[b.moveCycle % order.length];
+      if (!chaining) b.moveCycle += 1;
+      if (move === 'advance') {
+        b.maneuver = 'advance';
+        b.maneuverTimer = t.steps * t.stepInterval;
+        b.maneuverFromX = b.x;
+        b.maneuverFromY = b.y;
+        b.maneuverToY = hoverY + MECH_ADVANCE_DEPTH;
+        b.stepIndex = 0;
+        b.attackName = fury ? 'FURIA: NATARCIE' : 'NATARCIE';
+      } else if (move === 'leap') {
+        b.maneuver = 'leap_crouch';
+        b.maneuverTimer = t.leapCrouch;
+        b.maneuverToX = Math.max(leftX, Math.min(rightX, pl.x));
+        b.maneuverToY = hoverY + MECH_LEAP_DROP;
+        b.attackName = fury ? 'FURIA: SKOK' : 'SKOK MIAŻDŻĄCY';
+      } else {
+        if (!chaining) {
+          // Phase 3 chains 2–3 dashes in a row
+          b.dashChainLeft = fury ? 2 + (b.dashCount % 2) : 1;
+        }
+        b.dashState = 'windup';
+        b.dashTimer = t.dashWindup;
+        b.dashFromX = b.x;
+        b.dashToX = b.x < world.width / 2 ? rightX : leftX;
+        b.attackName = fury ? 'FURIA: ŁAŃCUCH PRZESKOKÓW' : 'PRZESKOK + PIERŚCIEŃ';
       }
-      b.dashState = 'windup';
-      b.dashTimer = t.dashWindup;
-      b.dashFromX = b.x;
-      b.dashToX = b.x < world.width / 2 ? rightX : leftX;
-      b.attackName = fury ? 'FURIA: ŁAŃCUCH PRZESKOKÓW' : 'PRZESKOK + PIERŚCIEŃ';
     }
   } else if (b.dashState === 'windup') {
     b.dashTimer -= dt;
@@ -1773,7 +1925,7 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
   // --- Heavy back cannon: track → lock → one-shot beam ---
   if (b.cannonState === 'idle') {
     b.cannonCooldown -= dt;
-    if (b.cannonCooldown <= 0 && b.dashState === 'none' && b.dashChainLeft === 0) {
+    if (b.cannonCooldown <= 0 && b.dashState === 'none' && b.dashChainLeft === 0 && b.maneuver === 'none') {
       b.cannonState = 'tracking';
       b.cannonTimer = t.cannonTrack;
       b.cannonAimX = pl.x;
@@ -1837,7 +1989,8 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
     }
   }
   b.attackTimer -= dt;
-  if (b.attackTimer <= 0 && b.dashState === 'none' && b.cannonState !== 'firing') {
+  // the march and the leap are attacks of their own: no needles on top of them
+  if (b.attackTimer <= 0 && b.dashState === 'none' && b.maneuver === 'none' && b.cannonState !== 'firing') {
     if (fury) {
       b.subBurstCount = 4;
       b.subBurstTimer = 0.01;
@@ -1851,10 +2004,161 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
     }
   }
 
-  // Mech body is narrower and taller than the battleship
-  if (Math.abs(pl.x - b.x) < 62 && Math.abs(pl.y - b.y) < 72) {
+  // Mech body is narrower and taller than the battleship (and out of reach mid-leap)
+  if (
+    b.maneuver !== 'leap_air' &&
+    Math.abs(pl.x - b.x) < MECH_CONTACT.halfWidth &&
+    Math.abs(pl.y - b.y) < MECH_CONTACT.halfHeight
+  ) {
     damagePlayer(world);
   }
+}
+
+/** One footfall of the march: the deck shakes and slow orbs fan out at the player. */
+function mechStomp(world: CyberWorld, t: MechTuning) {
+  const b = world.boss;
+  const pl = world.player;
+  const side = b.stepIndex % 2 === 0 ? -1 : 1;
+  const fx = b.x + side * MECH_FOOT_X;
+  const fy = b.y + MECH_FOOT_Y;
+  b.stepIndex += 1;
+  world.trauma = Math.min(1, world.trauma + 0.14);
+  world.pendingSounds.push('stomp');
+  world.pendingFx.push({ kind: 'stomp', x: fx, y: fy });
+  spawnParticles(world, fx, fy, 8, '#fb923c', 40, 150, 2.6);
+  const aim = Math.atan2(pl.y - fy, pl.x - fx);
+  const n = t.stompBullets;
+  for (let s = 0; s < n; s++) {
+    const spread = n > 1 ? (s / (n - 1) - 0.5) * 1.1 : 0;
+    pushEnemyBullet(world, fx, fy, aim + spread, 165, 'enemy_orb', 6.5, 5.5);
+  }
+}
+
+/** The march (with its jet back up), and the crouch → leap → landing. */
+function updateMechManeuver(
+  world: CyberWorld,
+  dt: number,
+  t: MechTuning,
+  fury: boolean,
+  hoverY: number,
+  leftX: number,
+  rightX: number
+) {
+  const b = world.boss;
+  const pl = world.player;
+  b.maneuverTimer -= dt;
+  const done = b.maneuverTimer <= 0;
+
+  if (b.maneuver === 'advance') {
+    const total = t.steps * t.stepInterval;
+    const k = Math.min(1, 1 - Math.max(0, b.maneuverTimer) / total);
+    // closes in on the player's column while marching down the screen
+    b.vx = Math.max(-70, Math.min(70, (pl.x - b.x) * 0.9));
+    b.x = Math.max(leftX, Math.min(rightX, b.x + b.vx * dt));
+    const nextY = b.maneuverFromY + (b.maneuverToY - b.maneuverFromY) * k;
+    b.vy = (nextY - b.y) / Math.max(dt, 1e-4);
+    b.y = nextY;
+    // a footfall at the end of every step
+    while (b.stepIndex < t.steps && k >= (b.stepIndex + 1) / t.steps - 1e-6) {
+      mechStomp(world, t);
+    }
+    if (done) {
+      b.maneuver = 'retreat';
+      b.maneuverTimer = MECH_RETREAT_TIME;
+      b.maneuverFromY = b.y;
+      b.maneuverToY = hoverY;
+    }
+  } else if (b.maneuver === 'retreat') {
+    const k = Math.min(1, 1 - Math.max(0, b.maneuverTimer) / MECH_RETREAT_TIME);
+    const eased = 1 - (1 - k) * (1 - k);
+    const nextY = b.maneuverFromY + (b.maneuverToY - b.maneuverFromY) * eased;
+    b.vx = 0;
+    b.vy = (nextY - b.y) / Math.max(dt, 1e-4);
+    b.y = nextY;
+    if (done) {
+      b.maneuver = 'none';
+      b.dashCooldown = t.dashCooldown;
+    }
+  } else if (b.maneuver === 'leap_crouch') {
+    b.vx = 0;
+    b.vy = (hoverY - 10 - b.y) * 8;
+    b.y += b.vy * dt;
+    if (done) {
+      b.maneuver = 'leap_air';
+      b.maneuverTimer = t.leapAir;
+      b.maneuverFromX = b.x;
+      b.maneuverFromY = b.y;
+      world.pendingSounds.push('dash');
+    }
+  } else if (b.maneuver === 'leap_air') {
+    const k = Math.min(1, 1 - Math.max(0, b.maneuverTimer) / t.leapAir);
+    const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const nextX = b.maneuverFromX + (b.maneuverToX - b.maneuverFromX) * eased;
+    const nextY = b.maneuverFromY + (b.maneuverToY - b.maneuverFromY) * eased;
+    b.vx = (nextX - b.x) / Math.max(dt, 1e-4);
+    b.vy = (nextY - b.y) / Math.max(dt, 1e-4);
+    b.x = nextX;
+    b.y = nextY;
+    if (done) {
+      b.x = b.maneuverToX;
+      b.y = b.maneuverToY;
+      b.vx = 0;
+      b.vy = 0;
+      b.maneuver = 'leap_land';
+      b.maneuverTimer = MECH_LAND_TIME;
+      world.trauma = Math.min(1, world.trauma + 0.4);
+      world.pendingSounds.push('stomp');
+      world.pendingFx.push({ kind: 'stomp', x: b.x, y: b.y + MECH_FOOT_Y * 0.6 });
+      emitBossRing(world, t.ringCount, fury);
+      if (Math.hypot(pl.x - b.x, pl.y - b.y) < MECH_LEAP_SPLASH + PLAYER_HITBOX) {
+        damagePlayer(world);
+      }
+    }
+  } else if (b.maneuver === 'leap_land') {
+    b.vx = 0;
+    b.vy = 0;
+    if (done) {
+      b.maneuver = 'none';
+      b.dashCooldown = t.dashCooldown;
+    }
+  }
+}
+
+/** Spark colour of shots glancing off WITEK-OMEGA's plating. */
+export const ARMOR_SPARK_COLOR = 0xcbd5e1;
+/**
+ * The battleship's model is drawn this far (px) down the screen from the boss centre, so its tail
+ * stays on screen; the core (its chest emblem) still covers the centre.
+ */
+export const SHIP_MODEL_SHIFT = 30;
+/** Hull outline of the battleship (an ellipse) and of the mech (a box), px about the boss centre. */
+export const SHIP_ARMOR = { rx: 112, ry: 124, dy: SHIP_MODEL_SHIFT + 2 };
+export const MECH_ARMOR = { halfWidth: 88, halfHeight: 102, dy: 14 };
+
+/**
+ * True when a shot touches the boss's plating: the part of the model outside the core and the wing
+ * cannons. Such shots do no damage; this only stops them flying through the model.
+ */
+export function isBossArmorHit(b: WitekBossShip, x: number, y: number, r: number): boolean {
+  if (b.form === 'transforming') return false;
+  if (b.form === 'ship') {
+    const nx = (x - b.x) / (SHIP_ARMOR.rx + r);
+    const ny = (y - (b.y + SHIP_ARMOR.dy)) / (SHIP_ARMOR.ry + r);
+    return nx * nx + ny * ny <= 1;
+  }
+  return (
+    Math.abs(x - b.x) < MECH_ARMOR.halfWidth + r &&
+    Math.abs(y - (b.y + MECH_ARMOR.dy)) < MECH_ARMOR.halfHeight + r
+  );
+}
+
+/** 0 on the deck, rising to 1 at the top of a leap (for the renderer's arc and shadow). */
+export function getBossLeapHeight(world: CyberWorld): number {
+  const b = world.boss;
+  if (b.maneuver !== 'leap_air') return 0;
+  const air = MECH_TUNING[b.phase === 3 ? 3 : 2].leapAir;
+  const k = Math.min(1, Math.max(0, 1 - b.maneuverTimer / air));
+  return Math.sin(k * Math.PI);
 }
 
 export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInput): void {
@@ -2160,8 +2464,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
             }
           }
         }
-        const coreRadius = b.form === 'ship' ? 62 : 54;
-        if (!consumed && Math.hypot(bul.x - b.x, bul.y - b.y) < coreRadius + bul.radius) {
+        const coreRadius = b.form === 'ship' ? 62 : 70;
+        const armorHit = !consumed && isBossArmorHit(b, bul.x, bul.y, bul.radius);
+        // A shot striking the plating straight below the core would reach the core next frame
+        // anyway (the nose and legs face the player): it counts as a core hit right away.
+        const frontOfCore = armorHit && bul.y > b.y && Math.abs(bul.x - b.x) < coreRadius + bul.radius;
+        if (!consumed && (frontOfCore || Math.hypot(bul.x - b.x, bul.y - b.y) < coreRadius + bul.radius)) {
           damageBossCore(world, bul.damage);
           world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: impactColor(bul.kind) });
           spawnParticles(
@@ -2174,6 +2482,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
             140,
             2.2
           );
+          consumed = true;
+        }
+        if (!consumed && armorHit) {
+          // Plating outside the core: the shot sparks off without damage instead of passing through
+          world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: ARMOR_SPARK_COLOR });
+          spawnParticles(world, bul.x, bul.y, 3, '#cbd5e1', 40, 120, 1.8);
           consumed = true;
         }
       }
@@ -2255,6 +2569,7 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     bossForm: world.boss.form,
     bossAttackName: world.boss.attackName,
     bossCannonState: world.boss.cannonState,
+    bossManeuver: world.boss.maneuver,
     bossLeftAlive: !world.boss.leftTurret.destroyed,
     bossRightAlive: !world.boss.rightTurret.destroyed,
     goldenSilicon: world.player.goldenSilicon,

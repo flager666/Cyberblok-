@@ -42,7 +42,9 @@ export type GlbTargetSlot =
   | 'shmup_player'
   | 'shmup_interceptor'
   | 'shmup_heavy'
-  | 'shmup_turret';
+  | 'shmup_turret'
+  | 'witek_ship'
+  | 'witek_mech';
 
 /** Slots that hold Fagatka herself: both get the player's locomotion state machine and gait. */
 export function isPlayerSlot(slot: GlbTargetSlot): boolean {
@@ -248,6 +250,22 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Wróg: Czołg-wieżyczka (strzelanka)',
     locationHint: 'Cyberprzestrzeń',
     defaultHeight: 1.6,
+    celMode: 'prop',
+  },
+  // WITEK-OMEGA: the battleship (13 loose segments, nose along +Y, so this is its length) and the
+  // rigged mech it reassembles into (standing, so this is its height).
+  {
+    slot: 'witek_ship',
+    label: 'Boss: WITEK-OMEGA, statek (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 7.5,
+    celMode: 'prop',
+  },
+  {
+    slot: 'witek_mech',
+    label: 'Boss: WITEK-OMEGA, mech (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 4.4,
     celMode: 'prop',
   },
 ];

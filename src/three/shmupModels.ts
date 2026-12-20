@@ -3,7 +3,7 @@ import type { EnemyKind } from '../game/cyberspaceEngine';
 import { hasCustomGlbSlot, instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
 
 /** A shooter craft from a bundled GLB, laid flat for the top-down camera and centred on its origin. */
-interface ShmupGlbCraft {
+export interface ShmupGlbCraft {
   root: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
   /** world-axis extent after orientation (x = span, z = length) */
@@ -15,7 +15,7 @@ interface ShmupGlbCraft {
  * craft lying on the XZ plane with its nose at -Z, i.e. flying up the screen like the player.
  * `rollY` first turns the model about its long axis, for files whose top faces another way.
  */
-function instantiateShmupGlb(slot: GlbTargetSlot, length: number, rollY = 0): ShmupGlbCraft | null {
+export function instantiateShmupGlb(slot: GlbTargetSlot, length: number, rollY = 0): ShmupGlbCraft | null {
   if (!hasCustomGlbSlot(slot)) return null;
   const inst = instantiateCustomGlb(slot, null, length);
   if (!inst) return null;
@@ -47,7 +47,7 @@ function instantiateShmupGlb(slot: GlbTargetSlot, length: number, rollY = 0): Sh
   return { root, materials, size: box.getSize(new THREE.Vector3()) };
 }
 
-function setCraftEmissive(materials: THREE.MeshStandardMaterial[], hex: number, intensity: number) {
+export function setCraftEmissive(materials: THREE.MeshStandardMaterial[], hex: number, intensity: number) {
   for (const m of materials) {
     m.emissive.setHex(hex);
     m.emissiveIntensity = intensity;
@@ -248,7 +248,7 @@ function newEnemyMotion(): EnemyMotionState {
  * along +Z. Scaling the returned pivot's z stretches or shortens the plume without it leaving the
  * nozzle.
  */
-function buildEnginePlume(
+export function buildEnginePlume(
   x: number,
   y: number,
   z: number,
