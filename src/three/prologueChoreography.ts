@@ -72,6 +72,8 @@ export interface PoseContext {
   pos(bone: THREE.Object3D): THREE.Vector3;
   /** Point given relative to the head (head-frame offset in L units), in model space. */
   headPoint(up: number, fwd: number, left: number): THREE.Vector3;
+  /** The head's model-space rotation from its rest pose (turns head-frame directions). */
+  headRotation(): THREE.Quaternion;
   arm(side: 1 | -1, wrist: THREE.Vector3, pole: THREE.Vector3, handExtra?: THREE.Quaternion): void;
   leg(side: 1 | -1, ankle: THREE.Vector3, pole: THREE.Vector3, foot?: THREE.Quaternion): void;
   /** Wrist target for an arm hanging relaxed at the side. */
@@ -85,6 +87,53 @@ export interface PoseContext {
    * on it so far (1). Without one, from the rest pose.
    */
   mix(bone: THREE.Object3D, weight: number): void;
+  /**
+   * Turns the hand (call after `arm`) so its fingers point along `fingerDir` and its palm faces
+   * `palmDir`, in model space. The fingers start straight, as in the rest pose; with
+   * `straighten` < 1 they keep that much of the curl they had from the base clip, measured
+   * relative to the hand. Returns the hand's axes for `curl`, or null without finger bones.
+   */
+  handTo(side: 1 | -1, fingerDir: THREE.Vector3, palmDir: THREE.Vector3, straighten?: number): HandFrame | null;
+  /** The model-space hand rotation `handTo` would set (null without finger bones). */
+  handRotationFor(side: 1 | -1, fingerDir: THREE.Vector3, palmDir: THREE.Vector3): THREE.Quaternion | null;
+  /** Like `handTo`, from a hand rotation (e.g. one blended between two poses). */
+  setHand(side: 1 | -1, rotation: THREE.Quaternion, straighten?: number): HandFrame | null;
+  /** Current model-space rotation of a bone from its rest pose. */
+  rotation(bone: THREE.Object3D): THREE.Quaternion;
+  /** Bends the bones of a finger chain about `axis` (model space), knuckle first, by `degs`. */
+  curl(chain: readonly THREE.Object3D[] | null | undefined, degs: readonly number[], axis: THREE.Vector3): void;
+  /** Animated position of a finger's tip: past its last joint by most of its last segment. */
+  fingertip(chain: readonly THREE.Object3D[]): THREE.Vector3;
+}
+
+/** Axes of a posed hand (model space). */
+export interface HandFrame {
+  /** Along the fingers. */
+  finger: THREE.Vector3;
+  /** Across the knuckles, from the little finger to the index. */
+  across: THREE.Vector3;
+  /** Out of the palm. */
+  palm: THREE.Vector3;
+  /** Rotation axis that curls the fingers into the palm (positive angles). */
+  curlAxis: THREE.Vector3;
+  /** Rotation axis that swings the thumb across the palm (positive angles). */
+  thumbAxis: THREE.Vector3;
+}
+
+/** Index, middle, ring and little finger chains of a hand, by bone name (any may be missing). */
+export function namedFingers(fingers: readonly THREE.Bone[][]): {
+  index?: THREE.Bone[];
+  middle?: THREE.Bone[];
+  ring?: THREE.Bone[];
+  little?: THREE.Bone[];
+} {
+  const find = (re: RegExp) => fingers.find((c) => re.test(c[0].name));
+  return {
+    index: find(/index/i),
+    middle: find(/mid/i),
+    ring: find(/ring/i),
+    little: find(/pinky|little/i),
+  };
 }
 
 export interface BakeKeyedOptions {
@@ -215,6 +264,20 @@ export function bakeKeyedClip(
   const v = (u: number, f: number, l: number) =>
     new THREE.Vector3().addScaledVector(up, u * L).addScaledVector(fwd, f * L).addScaledVector(left, l * L);
 
+  // Rest axes of a hand: fingers from the wrist to the index knuckle, across from the little finger
+  // to the index; the palm is side · (finger × across) (palms down in the T-pose, for both hands).
+  const restHandAxes = (side: 1 | -1) => {
+    const s = rig[sideKey(side)];
+    const named = namedFingers(s.fingers);
+    const first = named.index ?? s.fingers[0];
+    const last = named.little ?? s.fingers[s.fingers.length - 1];
+    if (!first || !last || first === last) return null;
+    const finger = new THREE.Vector3().subVectors(R(first[0]), R(s.hand)).normalize();
+    const a0 = new THREE.Vector3().subVectors(R(first[0]), R(last[0]));
+    const across = a0.addScaledVector(finger, -a0.dot(finger)).normalize();
+    return { finger, across, cross: new THREE.Vector3().crossVectors(finger, across) };
+  };
+
   const ctx: PoseContext = {
     rig,
     up,
@@ -238,8 +301,13 @@ export function bakeKeyedClip(
     },
     pos: (b) => fk(b).clone(),
     headPoint: (u, f, l) => fk(rig.head).clone().add(v(u, f, l).applyQuaternion(getC(rig.head))),
+    headRotation: () => getC(rig.head).clone(),
     arm: (side, wrist, pole, handExtra) => {
       const s = rig[sideKey(side)];
+      // Fingers posed by an earlier call (handTo/curl) start over, so arm() can run in a loop.
+      s.hand.traverse((o) => {
+        if (o !== s.hand) C.delete(o);
+      });
       solveTwoBone(s.upperarm, s.forearm, s.hand, wrist, pole);
       const handC = getC(s.forearm).clone();
       if (handExtra) handC.multiply(handExtra);
@@ -289,6 +357,60 @@ export function bakeKeyedClip(
         C.set(o, from.clone().slerp(own, w));
       });
       animPos.clear();
+    },
+    handTo: (side, fingerDir, palmDir, straighten = 1) => {
+      const q = ctx.handRotationFor(side, fingerDir, palmDir);
+      return q ? ctx.setHand(side, q, straighten) : null;
+    },
+    handRotationFor: (side, fingerDir, palmDir) => {
+      const rest = restHandAxes(side);
+      if (!rest) return null;
+      const f = fingerDir.clone().normalize();
+      const p = palmDir.clone().addScaledVector(f, -palmDir.dot(f)).normalize();
+      const a = new THREE.Vector3().crossVectors(p, f).multiplyScalar(side);
+      const c = new THREE.Vector3().crossVectors(f, a);
+      const restM = new THREE.Matrix4().makeBasis(rest.finger, rest.across, rest.cross);
+      const wantM = new THREE.Matrix4().makeBasis(f, a, c);
+      return new THREE.Quaternion().setFromRotationMatrix(wantM.multiply(restM.invert()));
+    },
+    setHand: (side, q, straighten = 1) => {
+      const s = rig[sideKey(side)];
+      const rest = restHandAxes(side);
+      if (!rest) return null;
+      const seedHand = seeded.get(s.hand);
+      setC(s.hand, q.clone());
+      const w = THREE.MathUtils.clamp(straighten, 0, 1);
+      s.hand.traverse((o) => {
+        if (o === s.hand) return;
+        const seed = seeded.get(o);
+        // The base clip's curl, relative to its hand, faded out by `straighten`.
+        const rel = seed && seedHand ? seedHand.clone().invert().multiply(seed) : IDENTITY.clone();
+        C.set(o, q.clone().multiply(rel.slerp(IDENTITY, w)));
+      });
+      animPos.clear();
+      const f = rest.finger.clone().applyQuaternion(q);
+      const a = rest.across.clone().applyQuaternion(q);
+      const c = rest.cross.clone().applyQuaternion(q);
+      return {
+        finger: f,
+        across: a,
+        palm: c.clone().multiplyScalar(side),
+        curlAxis: a.clone().multiplyScalar(-side),
+        thumbAxis: f.clone().multiplyScalar(side),
+      };
+    },
+    rotation: (bone) => getC(bone).clone(),
+    curl: (chain, degs, axis) => {
+      if (!chain) return;
+      chain.forEach((bone, i) => {
+        const d = degs[Math.min(i, degs.length - 1)] ?? 0;
+        if (d !== 0) ctx.turn(bone, new THREE.Quaternion().setFromAxisAngle(axis, d * DEG));
+      });
+    },
+    fingertip: (chain) => {
+      const lastJoint = fk(chain[chain.length - 1]);
+      const prev = chain.length > 1 ? fk(chain[chain.length - 2]) : fk(chain[0].parent!);
+      return lastJoint.clone().addScaledVector(new THREE.Vector3().subVectors(lastJoint, prev), 0.75);
     },
   };
 

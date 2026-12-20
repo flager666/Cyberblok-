@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BAKED_GESTURE_CLIPS, bakeDialogueGestureClips, gestureClipPatterns } from './dialogueGestureClips';
+import {
+  BAKED_GESTURE_CLIPS,
+  EARCUP_FACE,
+  TEMPLE_POINT,
+  bakeDialogueGestureClips,
+  gestureClipPatterns,
+} from './dialogueGestureClips';
 import { resolveHumanoidRig } from './proceduralGait';
 import { buildRig } from './testRigFixture';
 
@@ -64,30 +70,89 @@ test('dialogueGestureClips: każdy gest zaczyna i kończy się w pozie spoczynku
   }
 });
 
-test('dialogueGestureClips: przy łączu palce lądują przy uchu, a ciało zostaje w spoczynku', () => {
+/** Leg length, the unit of the head-frame offsets (thigh + calf, as in bakeKeyedClip). */
+function legLength() {
+  const { bones } = buildRig();
+  return pos(bones, 'L_Thigh').distanceTo(pos(bones, 'L_Calf')) + pos(bones, 'L_Calf').distanceTo(pos(bones, 'L_Foot'));
+}
+
+/** A point in head-frame L units [up, fwd, out to `side`] → model space, as the clips place it. */
+function headFrame(g: Map<string, THREE.Bone>) {
+  const bind = buildRig().bones.get('Head')!.getWorldQuaternion(new THREE.Quaternion());
+  const turn = g.get('Head')!.getWorldQuaternion(new THREE.Quaternion()).multiply(bind.invert());
+  const back = turn.clone().invert();
+  const L = legLength();
+  const head = pos(g, 'Head');
+  return {
+    /** Head-frame [up, fwd, out] of a model-space point, in L units. */
+    of(p: THREE.Vector3, side: 1 | -1) {
+      const d = p.clone().sub(head).applyQuaternion(back).multiplyScalar(1 / L);
+      return { up: d.y, fwd: d.z, out: d.x * side };
+    },
+    point([up, fwd, out]: readonly number[], side: 1 | -1) {
+      return head.clone().add(new THREE.Vector3(side * out, up, fwd).multiplyScalar(L).applyQuaternion(turn));
+    },
+  };
+}
+
+/** Fingertip as the clips measure it: the last joint plus 0.75 of the last segment. */
+const tip = (g: Map<string, THREE.Bone>, finger: string) => {
+  const a = pos(g, `${finger}1`);
+  const b = pos(g, `${finger}2`);
+  return b.clone().add(b.clone().sub(a).multiplyScalar(0.75));
+};
+
+/** How far a finger is bent against its hand, degrees (bind pose = 0). */
+function bend(g: Map<string, THREE.Bone>, hand: string, finger: string) {
+  const rest = buildRig().bones;
+  const delta = (m: Map<string, THREE.Bone>, n: string) => m.get(n)!.getWorldQuaternion(new THREE.Quaternion());
+  const c = (n: string) => delta(g, n).multiply(delta(rest, n).invert());
+  return (c(finger).angleTo(c(hand)) * 180) / Math.PI;
+}
+
+test('dialogueGestureClips: przy łączu opuszki leżą na nauszniku, a ciało zostaje w spoczynku', () => {
   const { base, clips } = bake();
+  const L = legLength();
   const restRig = pose(base, 0.8);
-  const restHead = restRig.get('Head')!;
-  for (const name of ['radio_listen', 'radio_talk'] as const) {
-    const clip = clips.find((c) => c.name === name)!;
-    const g = pose(clip, 0.8);
-    const head = g.get('Head')!;
-    // The ear rides with the head: rest offset (up 0.04, left 0.045) turned by the head's rotation.
-    const turn = head
-      .getWorldQuaternion(new THREE.Quaternion())
-      .multiply(restHead.getWorldQuaternion(new THREE.Quaternion()).invert());
-    const ear = pos(g, 'Head').add(new THREE.Vector3(0.045, 0.04, 0).applyQuaternion(turn));
-    const finger = pos(g, 'L_Index2');
-    assert.ok(finger.distanceTo(ear) < 0.035, `${name}: palec ${finger.distanceTo(ear).toFixed(3)} od ucha`);
+  const outAt: Record<string, number> = {};
+  for (const [name, t, contact, depth] of [
+    ['radio_listen', 0.8, [0.03, 0.004, 0.012], 0],
+    ['radio_talk', 0.7, [0.018, 0.02, 0.01], 0.012],
+  ] as const) {
+    const g = pose(clips.find((c) => c.name === name)!, t);
+    const frame = headFrame(g);
+    // The fixture hand has only index and little fingers, so the index tip alone hits the target.
+    const target = frame.point(
+      [EARCUP_FACE[0] + contact[0], EARCUP_FACE[1] + contact[1], EARCUP_FACE[2] + contact[2] - depth],
+      1
+    );
+    const index = tip(g, 'L_Index');
+    assert.ok(index.distanceTo(target) < 0.005 * L, `${name}: opuszka ${(index.distanceTo(target) / L).toFixed(4)} L od nausznika`);
+    const at = frame.of(index, 1);
+    outAt[name] = at.out;
+    assert.ok(at.out > 0.16, `${name}: opuszka w głowie (${at.out.toFixed(3)} L w bok)`);
+    // Index straight, little finger tucked in.
+    assert.ok(bend(g, 'L_Hand', 'L_Index1') < 30, `${name}: wskazujący zgięty ${bend(g, 'L_Hand', 'L_Index1').toFixed(0)}°`);
+    assert.ok(bend(g, 'L_Hand', 'L_Pinky1') > 50, `${name}: mały prosty ${bend(g, 'L_Hand', 'L_Pinky1').toFixed(0)}°`);
+    // Elbow out past the shoulder, wrist beside the head rather than in front of the face.
+    const elbow = frame.of(pos(g, 'L_Forearm'), 1);
+    const shoulder = frame.of(pos(g, 'L_Upperarm'), 1);
+    const wrist = frame.of(pos(g, 'L_Hand'), 1);
+    assert.ok(elbow.out > shoulder.out + 0.05, `${name}: łokieć nie wychodzi za bark`);
+    assert.ok(elbow.up < shoulder.up, `${name}: łokieć nad barkiem`);
+    assert.ok(wrist.out > 0.12 && wrist.fwd < 0.15, `${name}: nadgarstek przed twarzą`);
     // Only the left arm and the head move.
     for (const n of ['R_Hand', 'L_Foot', 'R_Foot', 'Hip', 'Spine02']) {
       assert.ok(pos(g, n).distanceTo(pos(restRig, n)) < 2e-3, `${name}: ${n} nie powinno się ruszać`);
     }
   }
+  // Talking presses the cup: the fingertip sits deeper than while listening.
+  assert.ok(outAt.radio_talk < outAt.radio_listen - 0.008, 'radio_talk: brak docisku');
+
   const touch = clips.find((c) => c.name === 'implant_touch')!;
   const g = pose(touch, 0.8);
-  const temple = pos(g, 'Head').add(new THREE.Vector3(-0.038, 0.053, 0.036));
-  assert.ok(pos(g, 'R_Index2').distanceTo(temple) < 0.04, 'implant_touch: palce przy skroni');
+  const temple = headFrame(g).point([TEMPLE_POINT[0], TEMPLE_POINT[1], TEMPLE_POINT[2] + 0.008], -1);
+  assert.ok(tip(g, 'R_Index').distanceTo(temple) < 0.005 * L, 'implant_touch: palce przy skroni');
   assert.ok(pos(g, 'L_Hand').distanceTo(pos(restRig, 'L_Hand')) < 2e-3, 'implant_touch: lewa ręka w spoczynku');
 });
 

@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { resolveHumanoidRig } from './proceduralGait';
-import { ClipSequencer, bakeLyingClips, bakeStandUpClip, keyed } from './prologueChoreography';
+import {
+  ClipSequencer,
+  bakeKeyedClip,
+  bakeLyingClips,
+  bakeStandUpClip,
+  keyed,
+  namedFingers,
+} from './prologueChoreography';
 import { buildRig } from './testRigFixture';
 
 /** World positions of the named bones after playing `clip` at time `t` on a fresh copy of the rig. */
@@ -70,6 +77,38 @@ test('prologueChoreography: stand-up starts seated behind the feet and ends in p
   const standing = sample(clip, clip.duration - 1e-3, TRACKED);
   assert.ok(standing.Hip.distanceTo(restHip) < 0.03, 'ends standing over its own feet');
   assert.ok(standing.L_Foot.distanceTo(restFoot) < 0.02, 'feet never slide');
+});
+
+test('prologueChoreography: handTo points the fingers and the palm, curl bends towards the palm', () => {
+  const names = ['L_Hand', 'L_Index1', 'L_Index2', 'L_Pinky1', 'R_Hand', 'R_Index1', 'R_Index2', 'R_Pinky1'];
+  const up = new THREE.Vector3(0, 1, 0);
+  const back = new THREE.Vector3(0, 0, -1);
+  const pose = (curlDeg: number) => {
+    const { root, rig } = setup();
+    const clip = bakeKeyedClip(root, rig, 'hand', 0.1, 10, false, (ctx) => {
+      for (const side of [1, -1] as const) {
+        const s = side === 1 ? rig.left : rig.right;
+        const frame = ctx.handTo(side, up, back);
+        assert.ok(frame);
+        ctx.curl(namedFingers(s.fingers).index, [curlDeg], frame.curlAxis);
+      }
+    });
+    return sample(clip, 0, names);
+  };
+  const straight = pose(0);
+  const curled = pose(60);
+  for (const p of ['L', 'R'] as const) {
+    const side = p === 'L' ? 1 : -1;
+    const finger = straight[`${p}_Index1`].clone().sub(straight[`${p}_Hand`]).normalize();
+    assert.ok(finger.dot(up) > 0.999, `${p}: fingers point up`);
+    const across = straight[`${p}_Index1`].clone().sub(straight[`${p}_Pinky1`]);
+    const palm = finger.clone().cross(across).multiplyScalar(side).normalize();
+    assert.ok(palm.dot(back) > 0.99, `${p}: palm faces back`);
+    // Bending the knuckle swings the next segment towards the palm side.
+    const seg = (q: Record<string, THREE.Vector3>) => q[`${p}_Index2`].clone().sub(q[`${p}_Index1`]).normalize();
+    assert.ok(seg(curled).dot(back) - seg(straight).dot(back) > 0.5, `${p}: curl bends into the palm`);
+    assert.ok(curled[`${p}_Index1`].distanceTo(straight[`${p}_Index1`]) < 1e-4, `${p}: curl leaves the hand alone`);
+  }
 });
 
 test('prologueChoreography: the sequencer hands weight from one clip to the next', () => {

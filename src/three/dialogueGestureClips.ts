@@ -3,16 +3,18 @@ import type { SpeakerId } from '../assets/portraits';
 import type { DialogueGestureId } from '../game/types';
 import type { CustomGlbAnimator, GlbTargetSlot } from './customGlbRegistry';
 import type { HumanoidRig } from './proceduralGait';
-import { bakeKeyedClip, keyed, type PoseContext } from './prologueChoreography';
+import { bakeKeyedClip, keyed, namedFingers, type HandFrame } from './prologueChoreography';
 
 /**
  * Conversation gestures that no mocap clip covers, baked for the Tripo rig on top of the idle
  * (`wait`), so only one arm and the head move while the rest of the body keeps breathing:
- * - `radio_listen`: Flager talks over the implant link: two fingers go to the left earpiece, the
- *   head tilts towards it as she listens, the hand comes back down;
- * - `radio_talk`: she answers him: hand to the earpiece, a short press, chin down to talk;
+ * - `radio_listen`: Flager talks over the implant link: the index and middle fingertips settle on
+ *   the outside of the left headphone cup, the head leans into the hand, the hand comes back down;
+ * - `radio_talk`: she answers him: the index finger alone presses the cup (the knuckle gives, the
+ *   wrist pushes in), chin down to talk, then lets go;
  * - `implant_touch`: an implant notification: two fingers to the right temple, a small wince.
- * Each clip starts and ends exactly in the idle pose, so it fades in and out without a pop.
+ * The forearm comes up from below with the elbow out and forward, so it never crosses the face. Each clip
+ * starts and ends exactly in the idle pose, so it fades in and out without a pop.
  */
 
 export type BakedGestureClip = 'radio_listen' | 'radio_talk' | 'implant_touch';
@@ -21,50 +23,61 @@ export const BAKED_GESTURE_CLIPS: readonly BakedGestureClip[] = ['radio_listen',
 const FPS = 30;
 
 /**
- * Earpiece and temple, in head-frame L units (up, fwd, left) from the head joint, measured on
- * fagatka.glb: eyes 0.047 units above the joint, 0.05 in front of it; leg length 0.445.
+ * Outer face of the left headphone cup and the temple, in head-frame L units (up, fwd, out to the
+ * gesture's side) from the head joint. Measured by raycasting fagatka.glb and fagatka_bielizna.glb
+ * in the bind pose: the cup face sits 0.17–0.175 L out, centre 0.07–0.09 L up, 0.01 L forward.
  */
-export const EAR_POINT = [0.09, 0.0, 0.1] as const;
-export const TEMPLE_POINT = [0.12, 0.08, 0.085] as const;
+export const EARCUP_FACE = [0.085, 0.012, 0.172] as const;
+/** The temple in front of the cup, skin or hair surface (raycast: 0.09–0.105 L out at 0.12 up, 0.1 forward). */
+export const TEMPLE_POINT = [0.13, 0.1, 0.098] as const;
 
-/**
- * Wrist offsets (up, fwd, out) from the point the fingertips should touch: the hand comes from in
- * front with the elbow forward and out at shoulder height (fitted on the rig, see the tests).
- */
-const EAR_WRIST_OFFSET = [-0.04, 0.08, 0.11] as const;
-const TEMPLE_WRIST_OFFSET = [-0.08, 0.08, 0.08] as const;
+type Vec3Tuple = readonly [number, number, number];
+type Shape = { index: readonly number[]; middle: readonly number[]; ring: readonly number[]; little: readonly number[]; thumb: number };
+type Keys = ReadonlyArray<readonly [number, number]>;
 
-function wristFor(
-  ctx: PoseContext,
-  point: readonly [number, number, number],
-  offset: readonly [number, number, number],
-  side: 1 | -1
-): THREE.Vector3 {
-  const [u, f, l] = point;
-  return ctx.headPoint(u + offset[0], f + offset[1], side * (l + offset[2]));
-}
-
-interface ReachKeys {
-  /** [time, 0..1] envelope from idle (0) to the reach pose (1). */
-  reach: ReadonlyArray<readonly [number, number]>;
-  /** Extra pull of the wrist towards the head (a press), in L units. */
-  press: ReadonlyArray<readonly [number, number]>;
-  /** Head roll towards the hand, pitch (+ = chin down) and yaw towards the hand, in degrees. */
+interface TouchSpec {
+  side: 1 | -1;
+  /** Surface point to touch (head frame, L units: up, fwd, out). */
+  point: Vec3Tuple;
+  /** Where the fingertips sit relative to `point` (head frame, L units; out = pad thickness). */
+  contact: Vec3Tuple;
+  /** Which fingertips aim at the contact point (their midpoint). */
+  fingers: ReadonlyArray<'index' | 'middle'>;
+  /** Finger direction and palm direction in the head frame (up, fwd, out). */
+  fingerDir: Vec3Tuple;
+  palmDir: Vec3Tuple;
+  /** Elbow pole (up, fwd, out), L units. */
+  pole: Vec3Tuple;
+  /** Finger curl in degrees per joint, knuckle first; thumb swing across the palm. */
+  shape: Shape;
+  /** Envelope from idle (0) to the touch (1). */
+  reach: Keys;
+  /** Fingers change from the idle curl to `shape` (lags the arm on the way in, leads it out). */
+  fingersIn: Keys;
+  /** Press into the surface (0..1): the knuckle gives, the contact moves in. */
+  press: Keys;
+  /** Extra index knuckle flex at full press, degrees; contact depth at full press, L units. */
+  pressFlex: number;
+  pressDepth: number;
+  /** Lift-off before the arm drops (0..1), L units out at 1. */
+  lift: Keys;
+  /** Head roll towards the hand, pitch (+ = chin down) and yaw towards the hand, degrees. */
   roll: number;
   pitch: number;
   yaw: number;
 }
 
-function reachGesture(
+function touchGesture(
   model: THREE.Object3D,
   rig: HumanoidRig,
   base: THREE.AnimationClip,
   name: BakedGestureClip,
   duration: number,
-  side: 1 | -1,
-  point: readonly [number, number, number],
-  keys: ReachKeys
+  spec: TouchSpec
 ): THREE.AnimationClip {
+  const side = spec.side;
+  const s = side === 1 ? rig.left : rig.right;
+  const named = namedFingers(s.fingers);
   return bakeKeyedClip(
     model,
     rig,
@@ -73,23 +86,87 @@ function reachGesture(
     FPS,
     false,
     (ctx, t) => {
-      const e = keyed(t, keys.reach);
-      const press = keyed(t, keys.press);
-      // Head first (the hand target is relative to it): the neck takes 40 %, the head the rest.
+      const e = keyed(t, spec.reach);
+      const fingersIn = keyed(t, spec.fingersIn);
+      const press = keyed(t, spec.press);
+      const lift = keyed(t, spec.lift);
+
+      // Head first (the touch point rides on it): the neck takes 40 %, the head the rest.
       const tilt = ctx
-        .roll(-side * keys.roll * e)
-        .multiply(ctx.pitch(keys.pitch * e))
-        .multiply(ctx.yaw(side * keys.yaw * e));
+        .roll(-side * spec.roll * e)
+        .multiply(ctx.pitch(spec.pitch * e))
+        .multiply(ctx.yaw(side * spec.yaw * e));
       const neck = rig.neck[0];
       if (neck) ctx.turn(neck, new THREE.Quaternion().slerp(tilt, 0.4));
       ctx.turn(rig.head, neck ? new THREE.Quaternion().slerp(tilt, 0.6) : tilt);
 
-      const s = side === 1 ? rig.left : rig.right;
-      const offset = point === EAR_POINT ? EAR_WRIST_OFFSET : TEMPLE_WRIST_OFFSET;
-      const wrist = wristFor(ctx, point, offset, side).add(ctx.v(0.005 * press, -0.01 * press, -side * 0.02 * press));
-      // Elbow forward and out, wrist flexed so the fingers curl onto the earpiece.
-      ctx.arm(side, wrist, ctx.v(-1, 0.3, side * 0.6), ctx.pitch(-20));
-      ctx.mix(s.upperarm, e);
+      // Idle arm, before anything below moves it: where the path starts.
+      const idleWrist = ctx.pos(s.hand);
+      const idleElbow = ctx.pos(s.forearm);
+      const shoulder = ctx.pos(s.upperarm);
+      const idleHand = ctx.rotation(s.hand);
+
+      const headQ = ctx.headRotation();
+      const inHead = (u: number, f: number, o: number) => ctx.v(u, f, side * o).applyQuaternion(headQ);
+      const [pu, pf, po] = spec.point;
+      const [cu, cf, co] = spec.contact;
+      const target = ctx.headPoint(pu + cu, pf + cf, side * (po + co - spec.pressDepth * press + 0.03 * lift));
+      const fingerDir = inHead(...spec.fingerDir);
+      const palmDir = inHead(...spec.palmDir);
+      const pole = inHead(...spec.pole).normalize();
+
+      const curlFingers = (frame: HandFrame | null, shapeWeight: number) => {
+        if (!frame) return;
+        const scale = (degs: readonly number[]) => degs.map((d) => d * shapeWeight);
+        const indexDegs = spec.shape.index.map((d, i) => (i === 0 ? d + spec.pressFlex * press : d));
+        ctx.curl(named.index, scale(indexDegs), frame.curlAxis);
+        ctx.curl(named.middle, scale(spec.shape.middle), frame.curlAxis);
+        ctx.curl(named.ring, scale(spec.shape.ring), frame.curlAxis);
+        ctx.curl(named.little, scale(spec.shape.little), frame.curlAxis);
+        if (s.thumb) ctx.curl([s.thumb[0]], [spec.shape.thumb * shapeWeight], frame.thumbAxis);
+      };
+      const tipNow = () => {
+        const tips = spec.fingers
+          .map((k) => named[k])
+          .filter((c): c is THREE.Bone[] => Boolean(c))
+          .map((c) => ctx.fingertip(c));
+        if (tips.length === 0) return ctx.pos(s.hand);
+        return tips.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / tips.length);
+      };
+
+      // The touch: fingertip IK. Solve the arm for a wrist guess, pose the hand, see where the
+      // fingertips landed and move the wrist by the miss; a few rounds converge to well under 1 mm.
+      const touchHand = ctx.handRotationFor(side, fingerDir, palmDir);
+      const wrist = target.clone().addScaledVector(fingerDir, -0.2 * ctx.L);
+      for (let i = 0; i < 5; i++) {
+        ctx.arm(side, wrist, pole);
+        curlFingers(touchHand ? ctx.setHand(side, touchHand) : null, 1);
+        wrist.add(new THREE.Vector3().subVectors(target, tipNow()));
+      }
+      const touchElbow = ctx.pos(s.forearm);
+
+      // The way there and back: the wrist rises on an arc bowed forward, in front of the shoulder
+      // (a straight line from the hip would pass the shoulder so close that the arm folds and the
+      // elbow flies up like a wing); the hand turns from its idle angle to the touch angle a little
+      // behind the arm.
+      const arc = Math.sin(Math.PI * e);
+      const path = idleWrist
+        .clone()
+        .lerp(wrist, e)
+        .add(ctx.v(0, 0.16 * arc, side * 0.04 * arc));
+      // Elbow: its own path from the idle spot to the touch spot, bowed forward and a little down;
+      // the IK pole points at it, so the elbow glides instead of flipping between planes.
+      const elbowAt = idleElbow
+        .clone()
+        .lerp(touchElbow, THREE.MathUtils.smoothstep(e, 0, 1))
+        .add(ctx.v(-0.06 * arc, 0.12 * arc, side * 0.04 * arc));
+      const swing = elbowAt.sub(shoulder.clone().lerp(path, 0.5));
+      ctx.arm(side, path, swing.lengthSq() > 1e-10 ? swing.normalize() : pole);
+      const handTurn = THREE.MathUtils.smoothstep(e, 0.15, 0.85);
+      const hand = touchHand ? idleHand.clone().slerp(touchHand, handTurn) : null;
+      curlFingers(hand ? ctx.setHand(side, hand, fingersIn) : null, fingersIn);
+      // The solved arm matches the idle one closely at e = 0; this makes it exact.
+      ctx.mix(s.upperarm, THREE.MathUtils.smoothstep(e, 0, 0.12));
     },
     { base }
   );
@@ -106,25 +183,61 @@ export function bakeDialogueGestureClips(
   for (const name of names) {
     let clip: THREE.AnimationClip;
     if (name === 'radio_listen') {
-      clip = reachGesture(model, rig, base, name, 1.6, 1, EAR_POINT, {
-        reach: [[0.04, 0], [0.48, 1], [1.08, 1], [1.56, 0]],
-        press: [[0.5, 0], [0.62, 0.6], [0.8, 0]],
-        roll: 10,
-        pitch: 3,
+      clip = touchGesture(model, rig, base, name, 1.7, {
+        side: 1,
+        point: EARCUP_FACE,
+        contact: [0.03, 0.004, 0.012],
+        fingers: ['index', 'middle'],
+        fingerDir: [0.75, -0.55, -0.3],
+        palmDir: [0, 0.25, -1],
+        pole: [-1, 0.45, 0.7],
+        shape: { index: [2, 5, 3], middle: [3, 6, 3], ring: [70, 85, 50], little: [75, 85, 50], thumb: 30 },
+        reach: [[0.04, 0], [0.56, 1], [1.2, 1], [1.68, 0]],
+        fingersIn: [[0.18, 0], [0.5, 1], [1.12, 1], [1.4, 0]],
+        press: [[0.46, 0], [0.56, 0.6], [0.72, 0]],
+        pressFlex: 6,
+        pressDepth: 0.006,
+        lift: [[1.1, 0], [1.24, 1]],
+        roll: 12,
+        pitch: 5,
         yaw: 6,
       });
     } else if (name === 'radio_talk') {
-      clip = reachGesture(model, rig, base, name, 1.5, 1, EAR_POINT, {
-        reach: [[0.04, 0], [0.42, 1], [1.02, 1], [1.46, 0]],
-        press: [[0.46, 0], [0.56, 1], [0.86, 1], [0.98, 0]],
-        roll: 5,
-        pitch: 8,
+      clip = touchGesture(model, rig, base, name, 1.5, {
+        side: 1,
+        point: EARCUP_FACE,
+        contact: [0.018, 0.02, 0.01],
+        fingers: ['index'],
+        fingerDir: [0.7, -0.5, -0.45],
+        palmDir: [0, 0.35, -1],
+        pole: [-1, 0.5, 0.6],
+        shape: { index: [4, 8, 6], middle: [55, 75, 45], ring: [75, 85, 50], little: [80, 85, 50], thumb: 35 },
+        reach: [[0.04, 0], [0.4, 1], [1.02, 1], [1.46, 0]],
+        fingersIn: [[0.14, 0], [0.4, 1], [0.98, 1], [1.24, 0]],
+        press: [[0.42, 0], [0.52, 1], [0.86, 1], [0.96, 0]],
+        pressFlex: 16,
+        pressDepth: 0.012,
+        lift: [[0.94, 0], [1.06, 1]],
+        roll: 6,
+        pitch: 10,
         yaw: 0,
       });
     } else {
-      clip = reachGesture(model, rig, base, name, 1.5, -1, TEMPLE_POINT, {
+      clip = touchGesture(model, rig, base, name, 1.5, {
+        side: -1,
+        point: TEMPLE_POINT,
+        contact: [0, 0, 0.008],
+        fingers: ['index', 'middle'],
+        fingerDir: [0.8, -0.3, -0.4],
+        palmDir: [0, 0.35, -1],
+        pole: [-1, 0.55, 0.55],
+        shape: { index: [8, 12, 8], middle: [8, 12, 8], ring: [70, 85, 50], little: [75, 85, 50], thumb: 30 },
         reach: [[0.04, 0], [0.46, 1], [1.0, 1], [1.46, 0]],
+        fingersIn: [[0.16, 0], [0.46, 1], [0.96, 1], [1.22, 0]],
         press: [[0.46, 0], [0.6, 0.5], [0.9, 0.3], [1.0, 0]],
+        pressFlex: 8,
+        pressDepth: 0.006,
+        lift: [[0.94, 0], [1.06, 1]],
         roll: 4,
         pitch: 7,
         yaw: -4,

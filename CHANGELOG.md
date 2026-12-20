@@ -6,6 +6,31 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Dopracowane dotknięcia słuchawki i skroni (`dialogueGestureClips.ts`, `prologueChoreography.ts`)
+- **Palce lądują na nauszniku, a nie pod nim.**
+  - Wcześniej cel leżał wewnątrz nausznika i pięść trafiała pod niego, przy żuchwie.
+  - Nowy cel to zewnętrzna powierzchnia nausznika zmierzona raycastem na obu modelach Fagatki (w bieliźnie i w kurtce).
+  - IK prowadzi opuszki palców, nie nadgarstek: kilka rund „ręka → palce → pomiar → poprawka” daje styk z dokładnością poniżej milimetra.
+- **Słucha dwoma palcami, mówi jednym:**
+  - przy kwestii Flagera opuszki palca wskazującego i środkowego lekko osiadają na nauszniku, a głowa przechyla się do dłoni (`radio_listen`);
+  - przy jej własnych zdaniach sam palec wskazujący wyraźnie dociska nausznik (zgina się w pierwszym stawie), a broda idzie w dół (`radio_talk`);
+  - serdeczny i mały są podwinięte, kciuk przy dłoni.
+- **Ręka nie przecina twarzy i nie „wachluje” łokciem.**
+  - Przedramię podchodzi od dołu, łokieć jest na zewnątrz i lekko z przodu.
+  - Droga dłoni z biodra wygina się do przodu przed barkiem, a łokieć ma własny tor, więc w połowie ruchu nie wyskakuje w górę.
+  - Palce otwierają się dopiero przy dojściu i zwijają się zanim ręka opadnie.
+- **Dotyk implantu** (`implant_touch`): dwa palce na skroni zmierzonej tym samym raycastem; łokieć nisko zamiast w bok jak przy salucie.
+- **Nowe narzędzia pozy dłoni:**
+  - `handTo` (kierunek palców i wnętrza dłoni) i `curl` (zgięcie paliczków w stronę wnętrza dłoni);
+  - `fingertip` (pozycja opuszki);
+  - `arm()` można wołać w pętli.
+- **Testy:**
+  - opuszka przy nauszniku, a nie w głowie;
+  - docisk głębszy niż przy słuchaniu;
+  - wskazujący prosty, mały podwinięty;
+  - łokieć za barkiem;
+  - kierunek palców i strona wnętrza dłoni w `handTo`.
+
 ### 2026-12-20 — Wydajność: ulica i przejścia między lokacjami (`lightPool.ts`, `TopDown3DViewport.tsx`, `customGlbRegistry.ts`, `bundledGlbLoader.ts`)
 - **Stała pula świateł.**
   - Renderer widzi zawsze tę samą liczbę świateł punktowych: 8 na komputerze, 5 na telefonie.
