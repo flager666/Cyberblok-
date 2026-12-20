@@ -85,3 +85,49 @@ test('blendMechPose eases towards the target and reaches it', () => {
   for (let i = 0; i < 200; i++) blendMechPose(cur, target, 10, 0.05);
   assert.ok(Math.abs(cur.crouch - 1) < 1e-6 && Math.abs(cur.lean + 0.4) < 1e-6);
 });
+
+test('solveLegIK puts the ankle on the target with the knee forward and the foot flat', async () => {
+  const { buildRig } = await import('./testRigFixture');
+  const { solveLegIK, setBoneModelOffset, boneModelPosition } = await import('./mechRig');
+  const { root } = buildRig();
+  root.rotation.set(-Math.PI / 2, 0, 0.3); // lying in the scene like the boss
+  root.position.set(3, 0.4, -2);
+  root.updateMatrixWorld(true);
+  const rig = createMechRig(root, ['Hip', 'Pelvis', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot']);
+  const restAnkle = boneModelPosition(rig, 'L_Foot', new THREE.Vector3())!;
+  const restFootQ = rig.bones.get('L_Foot')!.restModelQ.clone();
+  // lower the body: the planted foot must stay put, the knee bends forward
+  setBoneModelOffset(rig, 'Hip', new THREE.Vector3(0.01, -0.06, 0));
+  const target = restAnkle.clone().add(new THREE.Vector3(0.02, 0.03, 0.01));
+  const reach = solveLegIK(rig, 'L', target, new THREE.Vector3(0, 0, 1));
+  assert.ok(reach > 0.5 && reach < 1);
+  const ankle = boneModelPosition(rig, 'L_Foot', new THREE.Vector3())!;
+  assert.ok(ankle.distanceTo(target) < 1e-4, `ankle ${ankle.toArray()} vs ${target.toArray()}`);
+  const hip = boneModelPosition(rig, 'L_Thigh', new THREE.Vector3())!;
+  const knee = boneModelPosition(rig, 'L_Calf', new THREE.Vector3())!;
+  const mid = hip.clone().lerp(ankle, 0.5);
+  assert.ok(knee.z - mid.z > 0.01, 'knee bent forward');
+  // foot flat: its model-space orientation is its rest one
+  root.updateMatrixWorld(true);
+  const rootQ = root.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const footQ = rootQ.multiply(rig.bones.get('L_Foot')!.bone.getWorldQuaternion(new THREE.Quaternion()));
+  assert.ok(footQ.angleTo(restFootQ) < 1e-4, `foot turned by ${footQ.angleTo(restFootQ)}`);
+});
+
+test('solveLegIK stretches towards an out-of-reach target without flipping', async () => {
+  const { buildRig } = await import('./testRigFixture');
+  const { solveLegIK, boneModelPosition } = await import('./mechRig');
+  const { root } = buildRig();
+  const rig = createMechRig(root, ['Hip', 'Pelvis', 'R_Thigh', 'R_Calf', 'R_Foot']);
+  const hip = boneModelPosition(rig, 'R_Thigh', new THREE.Vector3())!;
+  const far = hip.clone().add(new THREE.Vector3(0, -2, 0));
+  const reach = solveLegIK(rig, 'R', far, new THREE.Vector3(0, 0, 1));
+  assert.equal(reach, 1);
+  const ankle = boneModelPosition(rig, 'R_Foot', new THREE.Vector3())!;
+  const dir = ankle.clone().sub(hip).normalize();
+  assert.ok(dir.y < -0.99, 'leg points at the target');
+  // repeated solves from the solved pose stay put
+  const again = ankle.clone();
+  solveLegIK(rig, 'R', far, new THREE.Vector3(0, 0, 1));
+  assert.ok(boneModelPosition(rig, 'R_Foot', new THREE.Vector3())!.distanceTo(again) < 1e-4);
+});

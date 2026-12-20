@@ -68,8 +68,15 @@ import {
   pollGamepadState,
   triggerGamepadRumble,
 } from '../game/gamepad';
-import { WitekBossGlb, type WitekFrame } from '../three/witekBoss';
-import { transformCameraBlend, transformTimeScale } from '../three/witekChoreography';
+import { WitekBossGlb, type WitekFrame, type WitekFx } from '../three/witekBoss';
+import {
+  transformCameraBlend,
+  transformCameraOrbit,
+  transformCameraPunch,
+  transformTimeScale,
+} from '../three/witekChoreography';
+import { createPuffTexture, createScreenFlash } from '../three/witekFx';
+import { WitekLaserFx, type LaserFrame } from '../three/witekLaser';
 
 interface Cyberspace3DViewportProps {
   skrypty: number;
@@ -473,7 +480,10 @@ export function Cyberspace3DViewport({
     const unsubscribeWitek = subscribeCustomGlbRegistry(() => {
       if (witekGlb) return;
       witekGlb = WitekBossGlb.build(witekOptions);
-      if (witekGlb) scene.add(witekGlb.root);
+      if (!witekGlb) return;
+      scene.add(witekGlb.root);
+      // the patched hull shaders (cracks, dissolve) compile now rather than mid-fight
+      if (!isSoftwareGl) renderer.compile(witekGlb.root, camera, scene);
     });
     if (import.meta.env.DEV) {
       // dev-only handle for Playwright checks of the boss model
@@ -495,50 +505,32 @@ export function Cyberspace3DViewport({
       marchSteps: -1,
       climax: null,
       coreHex: 0,
+      cameraPosition: camera.position,
     };
-    const stripGeo = new THREE.PlaneGeometry(1, 1);
-    stripGeo.rotateX(-Math.PI / 2);
-    stripGeo.translate(0, 0, 0.5); // starts at its origin and runs along +Z
-    const aimMat = new THREE.MeshBasicMaterial({
-      color: 0xff1f1f,
-      transparent: true,
-      opacity: 0.6,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      // drawn over the mech, so the line visibly leaves the raised muzzle rather than its legs
-      depthTest: false,
-      side: THREE.DoubleSide,
-    });
-    const aimLine = new THREE.Mesh(stripGeo, aimMat);
-    aimLine.visible = false;
-    aimLine.renderOrder = 3;
-    scene.add(aimLine);
-    const beamGlowMat = new THREE.MeshBasicMaterial({
-      color: 0xff3b2f,
-      transparent: true,
-      opacity: 0.8,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide,
-    });
-    const beamGlow = new THREE.Mesh(stripGeo, beamGlowMat);
-    beamGlow.visible = false;
-    beamGlow.renderOrder = 3;
-    scene.add(beamGlow);
-    const beamCoreMat = new THREE.MeshBasicMaterial({
-      color: 0xfff1e6,
-      transparent: true,
-      opacity: 1,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-      side: THREE.DoubleSide,
-    });
-    const beamCore = new THREE.Mesh(stripGeo, beamCoreMat);
-    beamCore.visible = false;
-    beamCore.renderOrder = 4;
-    scene.add(beamCore);
+    // The heavy cannon as a laser (sight, charge, beam, burn on the deck), its red light on the
+    // scene and the flash of the shot; set up once the fx textures below exist.
+    let laserFx: WitekLaserFx | null = null;
+    const laserFrame: LaserFrame = {
+      dt: 0,
+      elapsed: 0,
+      state: 'idle',
+      progress: 0,
+      timeLeft: 0,
+      ox: 0,
+      oz: 0,
+      dx: 0,
+      dz: 1,
+      length: 0,
+      halfWidth: 0,
+      muzzle: new THREE.Vector3(),
+      aimX: 0,
+      aimZ: 0,
+      drift: 0,
+    };
+    const beamLight = new THREE.PointLight(0xff3322, 0, 18, 1.6);
+    scene.add(beamLight);
+    const screenFlash = createScreenFlash();
+    scene.add(screenFlash);
     const dashStreakMat = new THREE.MeshBasicMaterial({
       color: 0xf97316,
       transparent: true,
@@ -664,6 +656,20 @@ export function Cyberspace3DViewport({
     const fxRingMesh = makeBulletPool(glowQuadGeo, fxRingMat, MAX_FX_RINGS);
     fxGlowMesh.renderOrder = 4;
     fxRingMesh.renderOrder = 4;
+    // Dust, steam and smoke: soft lumpy puffs (additive, so they read as light haze on the deck)
+    const puffTex = createPuffTexture();
+    const MAX_FX_PUFFS = 96;
+    const fxPuffMat = createGlowMaterial(puffTex);
+    fxPuffMat.depthTest = false;
+    const fxPuffMesh = makeBulletPool(glowQuadGeo, fxPuffMat, MAX_FX_PUFFS);
+    fxPuffMesh.renderOrder = 4;
+    laserFx = new WitekLaserFx(haloTex, ringTex, {
+      minX: -arenaW / 2,
+      maxX: arenaW / 2,
+      minZ: -arenaD / 2,
+      maxZ: arenaD / 2,
+    });
+    scene.add(laserFx.root);
     const laneMat = new THREE.MeshBasicMaterial({
       map: laneTex,
       color: 0xff2d2d,
@@ -680,9 +686,12 @@ export function Cyberspace3DViewport({
     scene.add(laneMesh);
 
     interface FxSprite {
-      kind: 'hit' | 'fire' | 'ring';
+      kind: 'hit' | 'fire' | 'ring' | 'puff' | 'ember';
       x: number;
       z: number;
+      /** drift (world units per second), for smoke, dust and embers */
+      vx?: number;
+      vz?: number;
       /** Negative while waiting to start (staggered secondary blasts). */
       age: number;
       life: number;
@@ -730,6 +739,115 @@ export function Cyberspace3DViewport({
       }
     };
 
+    /** Sparks, dust, smoke and sounds for what the GLB boss reports this frame. */
+    const witekSounds = new Set<string>();
+    const playWitekFx = (list: WitekFx[]) => {
+      witekSounds.clear();
+      const once = (key: string, play: () => void) => {
+        if (witekSounds.has(key)) return;
+        witekSounds.add(key);
+        play();
+      };
+      const push = pushFxSprite;
+      for (const fx of list) {
+        const { x, z } = fx;
+        const rnd = () => Math.random() - 0.5;
+        switch (fx.kind) {
+          case 'spark':
+            push({ kind: 'hit', x, z, age: 0, life: 0.16, size: 1.1, color: 0xf5d0fe });
+            break;
+          case 'clank':
+            push({ kind: 'hit', x, z, age: 0, life: 0.2, size: 1.6, color: 0xfde68a });
+            push({ kind: 'ring', x, z, age: 0, life: 0.3, size: 1.8, color: 0xfff1c1 });
+            once('clank', () => {
+              sound.playMechClank();
+              world.trauma = Math.min(1, world.trauma + 0.08);
+            });
+            break;
+          case 'step':
+            for (let k = 0; k < 2; k++) {
+              push({ kind: 'puff', x: x + rnd() * 0.5, z, age: 0, life: 0.55, size: 1.1, color: 0x6b7280, vx: rnd() * 1.6, vz: -0.3 });
+            }
+            once('step', () => sound.playMechStep());
+            break;
+          case 'dust':
+          case 'land':
+            for (let k = 0; k < 4; k++) {
+              const side = k % 2 === 0 ? -1 : 1;
+              push({ kind: 'puff', x: x + side * 0.3, z: z + rnd() * 0.3, age: -k * 0.02, life: 0.7, size: 1.6, color: 0x8b8f98, vx: side * (1.4 + Math.random() * 1.6), vz: -0.4 + rnd() });
+            }
+            push({ kind: 'ring', x, z, age: 0, life: 0.4, size: 2.4, color: 0x9ca3af });
+            if (fx.kind === 'land') {
+              once('land', () => {
+                sound.playMechStomp();
+                world.trauma = Math.min(1, world.trauma + 0.1);
+              });
+            }
+            break;
+          case 'smoke':
+            push({ kind: 'puff', x, z, age: 0, life: 0.9, size: 0.9, color: 0xcbd5e1, vx: rnd() * 0.6, vz: -1.4 - Math.random() });
+            break;
+          case 'ignite':
+            push({ kind: 'hit', x, z, age: 0, life: 0.16, size: 1.5, color: 0xffd7a0 });
+            push({ kind: 'ring', x, z, age: 0, life: 0.25, size: 1.4, color: 0xffb070 });
+            once('ignite', () => sound.playJetIgnite());
+            break;
+          case 'cutoff':
+            for (let k = 0; k < 3; k++) {
+              push({ kind: 'puff', x: x + rnd() * 0.4, z, age: -k * 0.04, life: 0.8, size: 1.2, color: 0x6b7280, vx: rnd() * 1.2, vz: 0.6 + Math.random() });
+            }
+            break;
+          case 'surge':
+            push({ kind: 'hit', x, z, age: 0, life: 0.35, size: 6.5, color: 0xffe4fb });
+            push({ kind: 'ring', x, z, age: 0, life: 0.55, size: 9, color: 0xf0abfc });
+            push({ kind: 'ring', x, z, age: -0.08, life: 0.45, size: 5.5, color: 0xffffff });
+            once('surge', () => {
+              sound.playEnergySurge();
+              world.trauma = Math.min(1, world.trauma + 0.3);
+            });
+            break;
+          case 'arc':
+            push({ kind: 'hit', x, z, age: 0, life: 0.1, size: 0.8, color: 0xe9d5ff });
+            once('arc', () => sound.playArcCrackle());
+            break;
+          case 'powerup':
+            push({ kind: 'ring', x, z, age: 0, life: 0.5, size: 4.5, color: 0xf0abfc });
+            once('powerup', () => sound.playPowerUp());
+            break;
+          case 'stomp':
+            push({ kind: 'ring', x, z, age: 0, life: 0.55, size: 6.5, color: 0x9ca3af });
+            push({ kind: 'ring', x, z, age: -0.05, life: 0.45, size: 3.6, color: 0xfcd34d });
+            push({ kind: 'hit', x, z, age: 0, life: 0.18, size: 2.4, color: 0xfde68a });
+            for (let k = 0; k < 8; k++) {
+              const a = (k / 8) * Math.PI * 2;
+              push({ kind: 'puff', x: x + Math.cos(a) * 0.6, z: z + Math.sin(a) * 0.3, age: 0, life: 0.85, size: 1.9, color: 0x8b8f98, vx: Math.cos(a) * 3.2, vz: Math.sin(a) * 1.4 });
+            }
+            once('stomp', () => {
+              sound.playMechStomp();
+              triggerGamepadRumble(0.6, 0.9, 200);
+              world.trauma = Math.min(1, world.trauma + 0.35);
+            });
+            break;
+          case 'burst':
+            push({ kind: 'fire', x, z, age: 0, life: 0.38, size: 1.6, color: 0 });
+            once('burst', () => sound.playExplosion(false));
+            break;
+          case 'blast':
+            push({ kind: 'fire', x, z, age: 0, life: 0.7, size: 4.6, color: 0 });
+            for (let k = 0; k < 5; k++) {
+              const a = (k / 5) * Math.PI * 2 + 0.4;
+              push({ kind: 'fire', x: x + Math.cos(a) * 1.1, z: z + Math.sin(a) * 1.1, age: -0.04 - k * 0.05, life: 0.5, size: 2.2, color: 0 });
+            }
+            push({ kind: 'ring', x, z, age: 0, life: 0.6, size: 7.5, color: 0xffe2bf });
+            once('blast', () => sound.playExplosion(true));
+            break;
+          case 'ember':
+            push({ kind: 'ember', x, z, age: 0, life: 0.9, size: 0.45, color: 0xff6a2a, vx: rnd() * 0.8, vz: -1.6 - Math.random() });
+            break;
+        }
+      }
+    };
+
     /** Poses the GLB WITEK-OMEGA for this frame and plays what it reports (sparks, clanks). */
     const syncWitekGlb = (glb: WitekBossGlb, vdt: number, climax: number | null, coreHex: number) => {
       const b = world.boss;
@@ -762,21 +880,15 @@ export function Cyberspace3DViewport({
       }
       f.climax = climax;
       f.coreHex = coreHex;
+      f.cameraPosition = camera.position;
       const out = glb.update(f);
       if (out.visible && out.shadow.w > 0.05) {
         addFlyerShadow(out.shadow.x, out.shadow.z, out.shadow.w, out.shadow.h, 0);
       }
-      for (const p of out.bursts) {
-        pushFxSprite({ kind: 'hit', x: p.x, z: p.z, age: 0, life: 0.16, size: 1.1, color: 0xbae6fd });
+      for (const fs of out.footShadows) {
+        if (out.visible && fs.w > 0.05) addFlyerShadow(fs.x, fs.z, fs.w, fs.h, 0);
       }
-      for (const p of out.clanks) {
-        pushFxSprite({ kind: 'hit', x: p.x, z: p.z, age: 0, life: 0.2, size: 1.5, color: 0xfde68a });
-        pushFxSprite({ kind: 'ring', x: p.x, z: p.z, age: 0, life: 0.28, size: 1.6, color: 0xfff1c1 });
-      }
-      if (out.clanks.length > 0) {
-        sound.playMechClank();
-        world.trauma = Math.min(1, world.trauma + 0.08);
-      }
+      playWitekFx(out.fx);
       return out;
     };
 
@@ -804,6 +916,7 @@ export function Cyberspace3DViewport({
     let lastScroll = world.scrollDistance;
     let visScroll = world.scrollDistance;
     let camCine = 0;
+    let flashAmount = 0;
     const camPos = new THREE.Vector3();
     const camLook = new THREE.Vector3();
     const tmpCamV = new THREE.Vector3();
@@ -957,10 +1070,13 @@ export function Cyberspace3DViewport({
           } else if (snd === 'stomp') {
             sound.playMechStomp();
             triggerGamepadRumble(0.5, 0.75, 140);
-          } else if (snd === 'cannon_charge') sound.playGlitch();
-          else if (snd === 'cannon_fire') {
-            sound.playExplosion(true);
-            sound.playShock();
+          } else if (snd === 'cannon_charge') {
+            const t = MECH_TUNING[world.boss.phase === 3 ? 3 : 2];
+            sound.playLaserCharge(t.cannonTrack + t.cannonLock);
+          } else if (snd === 'cannon_fire') {
+            const t = MECH_TUNING[world.boss.phase === 3 ? 3 : 2];
+            sound.playLaserBeam(t.cannonFire);
+            sound.playExplosion(false);
             triggerGamepadRumble(0.9, 1.0, 320);
           }
         }
@@ -996,6 +1112,8 @@ export function Cyberspace3DViewport({
       const scrollStep = world.scrollDistance - lastScroll;
       lastScroll = world.scrollDistance;
       visScroll = scrollStep < 0 || scrollStep > 400 ? world.scrollDistance : visScroll + scrollStep * timeScale;
+      // how far the deck slid this frame, as seen at the play plane (the laser's burn rides it)
+      const laserDrift = scrollStep < 0 || scrollStep > 400 ? 0 : scrollStep * timeScale * SCALE * 0.85;
 
       // --- Stage backdrop: graphite with a hint of the stage's hue (shmupBackdrop.ts) ---
       const theme = backdropTheme(world.stage, world.boss.active);
@@ -1103,6 +1221,8 @@ export function Cyberspace3DViewport({
 
       // --- Sync WITEK-OMEGA: battleship (phase 1) → transformation → mech (phases 2–3) ---
       const boss = world.boss;
+      let witekOut: ReturnType<typeof syncWitekGlb> | null = null;
+      let laserLive: LaserFrame | null = null;
       if (boss.active && !boss.destroyed) {
         const bx = toX(boss.x, world.width);
         const bz = toZ(boss.y, world.height);
@@ -1117,7 +1237,7 @@ export function Cyberspace3DViewport({
               : 0;
         const shipScale = witekGlb ? 0 : 1 - THREE.MathUtils.smoothstep(tf, 0, 0.6);
         const mechScale = witekGlb ? 0 : THREE.MathUtils.smoothstep(tf, 0.35, 1);
-        if (witekGlb) syncWitekGlb(witekGlb, vdt, null, phaseCoreHex);
+        if (witekGlb) witekOut = syncWitekGlb(witekGlb, vdt, null, phaseCoreHex);
 
         // Procedural fallback: battleship (phase 1, folding away while transforming)
         bossVis.group.visible = shipScale > 0.01;
@@ -1234,54 +1354,29 @@ export function Cyberspace3DViewport({
                 : 1;
         }
 
-        // Red aim line (tracking → locked) and the one-shot beam
+        // The heavy cannon's laser: sight and charge while it tracks and locks, then the beam
         const mechOut = witekGlb ? boss.form === 'mech' : mechVis.group.visible;
         const line = mechOut ? getBossCannonLine(world) : null;
         if (line) {
-          const ox = toX(line.x0, world.width);
-          const oz = toZ(line.y0, world.height);
-          const yaw = Math.atan2(line.dx, line.dy);
-          const len = line.length * SCALE;
-          if (line.state === 'firing') {
-            aimLine.visible = false;
-            beamGlow.visible = true;
-            beamCore.visible = true;
-            const fade = 1 - line.progress * 0.6;
-            const w = line.halfWidth * 2 * SCALE;
-            beamGlow.position.set(ox, 0.62, oz);
-            beamGlow.rotation.y = yaw;
-            beamGlow.scale.set(w * (1.7 + Math.sin(world.elapsed * 70) * 0.15), 1, len);
-            beamGlowMat.opacity = 0.75 * fade;
-            beamCore.position.set(ox, 0.66, oz);
-            beamCore.rotation.y = yaw;
-            beamCore.scale.set(w * 0.55, 1, len);
-            beamCoreMat.opacity = fade;
-          } else {
-            beamGlow.visible = false;
-            beamCore.visible = false;
-            aimLine.visible = true;
-            aimLine.position.set(ox, 0.6, oz);
-            aimLine.rotation.y = yaw;
-            const locked = line.state === 'locked';
-            aimLine.scale.set(
-              locked ? 0.3 : 0.12 + line.progress * 0.1 + Math.sin(world.elapsed * 22) * 0.03,
-              1,
-              len
-            );
-            aimMat.opacity = locked
-              ? Math.sin(world.elapsed * 60) > 0
-                ? 1
-                : 0.35
-              : 0.6 + line.progress * 0.3 + Math.sin(world.elapsed * 18) * 0.1;
-          }
-        } else {
-          aimLine.visible = false;
-          beamGlow.visible = false;
-          beamCore.visible = false;
+          const lf = laserFrame;
+          lf.state = line.state;
+          lf.progress = line.progress;
+          lf.timeLeft = boss.cannonTimer;
+          lf.ox = toX(line.x0, world.width);
+          lf.oz = toZ(line.y0, world.height);
+          lf.dx = line.dx;
+          lf.dz = line.dy;
+          lf.length = line.length * SCALE;
+          lf.halfWidth = line.halfWidth * SCALE;
+          if (witekOut?.muzzle) lf.muzzle.copy(witekOut.muzzle);
+          else lf.muzzle.set(lf.ox, 1.2, lf.oz);
+          lf.aimX = toX(boss.cannonAimX, world.width);
+          lf.aimZ = toZ(boss.cannonAimY, world.height);
+          laserLive = lf;
         }
 
-        // Dash streak between the start of the dash and the mech
-        if (mechOut && boss.dashState === 'dash') {
+        // Dash streak between the start of the dash and the mech (the GLB mech shows its jets instead)
+        if (!witekGlb && mechOut && boss.dashState === 'dash') {
           const fromX = toX(boss.dashFromX, world.width);
           const span = Math.abs(bx - fromX);
           dashStreak.visible = span > 0.2;
@@ -1317,20 +1412,37 @@ export function Cyberspace3DViewport({
           dying.rotation.z += 0.012;
         }
         bossVis.laserBeam.visible = false;
-        aimLine.visible = false;
-        beamGlow.visible = false;
-        beamCore.visible = false;
         dashStreak.visible = false;
         bossLight.intensity = Math.max(0, 6.5 - world.climaxTimer * 3.5);
       } else {
         bossVis.group.visible = false;
         mechVis.group.visible = false;
         witekGlb?.hide();
-        aimLine.visible = false;
-        beamGlow.visible = false;
-        beamCore.visible = false;
         dashStreak.visible = false;
         bossLight.intensity = 0;
+      }
+
+      // Laser: update every frame so the burn on the deck and the muzzle can cool down after it
+      if (laserFx) {
+        if (laserLive) {
+          laserLive.dt = vdt;
+          laserLive.elapsed = world.elapsed;
+          laserLive.drift = laserDrift;
+        }
+        const lr = laserFx.update(laserLive, vdt, world.elapsed);
+        beamLight.position.set(lr.lightX, 1.6, lr.lightZ);
+        beamLight.intensity += (lr.light - beamLight.intensity) * (1 - Math.exp(-25 * vdt));
+        if (lr.light <= 0 && beamLight.intensity < 0.05) beamLight.intensity = 0;
+        flashAmount = Math.max(flashAmount * Math.exp(-14 * vdt), lr.flash);
+        const flashMat = screenFlash.material as THREE.ShaderMaterial;
+        flashMat.uniforms.uAmount.value = flashAmount * 0.4;
+        screenFlash.visible = flashAmount > 0.01;
+        for (const sp of lr.sparks) {
+          pushFxSprite({ kind: 'hit', x: sp.x, z: sp.z, age: 0, life: 0.12, size: 0.7 + Math.random() * 0.5, color: Math.random() < 0.5 ? 0xffd2c8 : 0xff6a4a });
+        }
+        if (lr.fired) {
+          triggerGamepadRumble(0.9, 1.0, 420);
+        }
       }
 
       // --- Sync Enemy Ship Meshes & Animated Rotors ---
@@ -1601,6 +1713,17 @@ export function Cyberspace3DViewport({
         fxRingMesh.setColorAt(ringCount, color);
         ringCount++;
       };
+      let puffCount = 0;
+      const putPuff = (x: number, z: number, size: number, color: THREE.Color) => {
+        if (puffCount >= MAX_FX_PUFFS) return;
+        dummy.position.set(x, 0.9, z);
+        dummy.rotation.set(0, (x * 7.3 + z * 3.1) % (Math.PI * 2), 0);
+        dummy.scale.set(size, 1, size);
+        dummy.updateMatrix();
+        fxPuffMesh.setMatrixAt(puffCount, dummy.matrix);
+        fxPuffMesh.setColorAt(puffCount, color);
+        puffCount++;
+      };
       const drift = cyberScrollSpeed(world) * SCALE * 0.35 * vdt * timeScale;
       for (let i = fxSprites.length - 1; i >= 0; i--) {
         const f = fxSprites[i];
@@ -1611,9 +1734,16 @@ export function Cyberspace3DViewport({
         }
         if (f.age < 0) continue;
         f.z += drift;
+        if (f.vx !== undefined) f.x += f.vx * vdt * timeScale;
+        if (f.vz !== undefined) f.z += f.vz * vdt * timeScale;
         const t = f.age / f.life;
         const ease = 1 - (1 - t) * (1 - t);
-        if (f.kind === 'hit') {
+        if (f.kind === 'puff') {
+          putPuff(f.x, f.z, f.size * (0.4 + 0.9 * ease), tmpColor.setHex(f.color).multiplyScalar(0.7 * Math.pow(1 - t, 1.3)));
+        } else if (f.kind === 'ember') {
+          const flick = 0.7 + 0.3 * Math.sin(f.age * 40 + f.x * 9);
+          putGlow(f.x, 0.95, f.z, f.size * (1 - 0.5 * t), tmpColor.setHex(f.color).multiplyScalar((1 - t) * flick));
+        } else if (f.kind === 'hit') {
           putGlow(f.x, 0.8, f.z, f.size * (1 - 0.45 * t), tmpColor.setHex(f.color).multiplyScalar(1 - t));
         } else if (f.kind === 'fire') {
           // White-hot flash → orange → deep red, swelling and fading out.
@@ -1664,6 +1794,7 @@ export function Cyberspace3DViewport({
       for (const [mesh, count] of [
         [fxGlowMesh, glowCount],
         [fxRingMesh, ringCount],
+        [fxPuffMesh, puffCount],
       ] as const) {
         mesh.count = count;
         mesh.instanceMatrix.needsUpdate = true;
@@ -1679,7 +1810,12 @@ export function Cyberspace3DViewport({
       if (camCine > 0) {
         const fx = toX(world.boss.x, world.width);
         const fz = toZ(world.boss.y, world.height);
-        camPos.lerp(tmpCamV.set(fx, 13.5, fz + 5.2), camCine);
+        // swing slowly round the boss while it rebuilds itself, kicking in at the burst and the landing
+        const orbit = tfVis >= 0 ? transformCameraOrbit(tfVis) : 0.3;
+        const punch = tfVis >= 0 ? transformCameraPunch(tfVis) : 0;
+        const reach = 1 - 0.1 * punch;
+        tmpCamV.set(fx + Math.sin(orbit) * 4.8 * reach, PLAY_Y + 13.15 * reach, fz + 0.4 + Math.cos(orbit) * 4.8 * reach);
+        camPos.lerp(tmpCamV, camCine);
         camLook.lerp(tmpCamV.set(fx, PLAY_Y, fz + 0.4), camCine);
       }
 
@@ -1727,6 +1863,11 @@ export function Cyberspace3DViewport({
         scene.remove(witekGlb.root);
         witekGlb.dispose();
       }
+      if (laserFx) {
+        scene.remove(laserFx.root);
+        laserFx.dispose();
+      }
+      puffTex.dispose();
 
       deckTex.dispose();
       deckNormalTex.dispose();

@@ -3,10 +3,16 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
   buildSegmentPlans,
+  launchTime,
   lockTime,
   segmentState,
+  swapTime,
+  transformAirLift,
   transformCameraBlend,
+  transformCore,
+  transformCrack,
   transformTimeScale,
+  TRANSFORM_STAGES,
   WITEK_ASSEMBLY_ORDER,
   WITEK_SEGMENT_MAP,
   WITEK_SHIP_TURRETS,
@@ -46,11 +52,16 @@ test('The show starts as the ship and ends as the assembled mech', () => {
     assert.ok(a.quaternion.angleTo(p.ship.quaternion) < 1e-6);
     assert.equal(a.shipScale, 1);
     assert.equal(a.mechScale, 0);
+    assert.equal(a.shipDissolve, 0);
+    assert.equal(a.mechDissolve, 1);
+    assert.equal(a.tether, 0);
     const z = segmentState(p, 1);
     assert.ok(z.position.distanceTo(p.mech.position) < 1e-9);
     assert.ok(z.quaternion.angleTo(p.mech.quaternion) < 1e-6);
     assert.equal(z.shipScale, 0);
     assert.equal(z.mechScale, 1);
+    assert.equal(z.mechDissolve, 0);
+    assert.equal(z.tether, 0);
     assert.equal(z.locked, true);
   }
 });
@@ -71,16 +82,59 @@ test('Assembly order: legs before the torso, the head before the cannon, which l
 test('Pieces move smoothly: no jumps, and the scales stay in range', () => {
   for (const p of plans) {
     let prev = segmentState(p, 0).position.clone();
+    const swap = swapTime(p.index, p.count);
     for (let i = 1; i <= 2000; i++) {
-      const s = segmentState(p, i / 2000);
-      // the visible piece never teleports (the swap hides behind a pinch to zero scale)
-      assert.ok(s.position.distanceTo(prev) < 0.15, `jump at t=${i / 2000}`);
+      const t = i / 2000;
+      const s = segmentState(p, t);
+      assert.ok(s.position.distanceTo(prev) < 0.12, `jump at t=${t}`);
       assert.ok(s.shipScale >= 0 && s.shipScale <= 1);
-      assert.ok(s.mechScale >= 0 && s.mechScale <= 1.2);
+      assert.ok(s.mechScale >= 0 && s.mechScale <= 1.1);
       assert.ok(s.flash >= 0 && s.flash <= 1);
-      assert.ok(!(s.shipScale > 0 && s.mechScale > 0), 'never both pieces at once');
+      assert.ok(s.tether >= 0 && s.tether <= 1);
+      assert.ok(s.shipDissolve >= 0 && s.shipDissolve <= 1 && s.mechDissolve >= 0 && s.mechDissolve <= 1);
+      // both forms show only while one dissolves into the other
+      if (s.shipScale > 0 && s.mechScale > 0) assert.ok(Math.abs(t - swap) < 0.03, `overlap at t=${t}`);
       prev = s.position.clone();
     }
+  }
+});
+
+test('Each part is whole before it flies in, and slides home along its slot', () => {
+  for (const p of plans) {
+    const launch = launchTime(p.rank, p.rankCount);
+    const formed = segmentState(p, launch);
+    assert.equal(formed.mechDissolve, 0, 'formed before launch');
+    assert.equal(formed.shipScale, 0, 'ship piece gone before launch');
+    const lock = lockTime(p.rank, p.rankCount);
+    // just before the clunk it is right by its slot, already facing the right way
+    const late = segmentState(p, lock - 0.004);
+    assert.ok(late.position.distanceTo(p.mech.position) < 0.2);
+    assert.ok(late.quaternion.angleTo(p.mech.quaternion) < 1e-6);
+    // the slot approach comes from above (towards the camera)
+    const mid = segmentState(p, lock - 0.03);
+    assert.ok(mid.position.y > p.mech.position.y);
+  }
+});
+
+test('Tethers hold the loose pieces only; the core flares and the assembly lands', () => {
+  for (const p of plans) {
+    assert.ok(segmentState(p, 0.45).tether > 0.5, 'tethered while circling');
+    assert.equal(segmentState(p, lockTime(p.rank, p.rankCount) + 0.001).tether, 0, 'free once locked');
+  }
+  assert.equal(transformCrack(0), 0);
+  assert.equal(transformCrack(TRANSFORM_STAGES.approach), 1);
+  assert.ok(transformCore(TRANSFORM_STAGES.compress + 0.01) > transformCore(0.3), 'blazes at the burst');
+  assert.ok(transformCore(0) < 0.05);
+  assert.equal(transformAirLift(0), 0);
+  assert.equal(transformAirLift(0.75), 1, 'hangs in the air while assembling');
+  assert.equal(transformAirLift(TRANSFORM_STAGES.land), 0, 'down on the floor');
+  assert.equal(transformAirLift(1), 0);
+  let prev = 1;
+  for (let i = 0; i <= 20; i++) {
+    const t = TRANSFORM_STAGES.drop + ((TRANSFORM_STAGES.land - TRANSFORM_STAGES.drop) * i) / 20;
+    const h = transformAirLift(t);
+    assert.ok(h <= prev + 1e-9, 'falls');
+    prev = h;
   }
 });
 

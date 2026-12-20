@@ -565,8 +565,8 @@ export const MECH_ADVANCE_DEPTH = 150;
 /** The leap comes down this far below the hover line, hurting a ship within this radius. */
 export const MECH_LEAP_DROP = 60;
 export const MECH_LEAP_SPLASH = 100;
-const MECH_RETREAT_TIME = 0.6;
-const MECH_LAND_TIME = 0.35;
+export const MECH_RETREAT_TIME = 0.6;
+export const MECH_LAND_TIME = 0.35;
 /** Where the mech's feet are, for footfall dust (px from its centre). */
 /** body box that hurts the player on contact (dashes, marches) */
 const MECH_CONTACT = { halfWidth: 84, halfHeight: 100 };
@@ -603,7 +603,7 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonCooldown: 6.0,
     cannonTrack: 1.6,
     cannonLock: 0.5,
-    cannonFire: 0.25,
+    cannonFire: 0.55,
     stepInterval: 0.55,
     steps: 4,
     stompBullets: 5,
@@ -618,7 +618,7 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonCooldown: 4.2,
     cannonTrack: 1.1,
     cannonLock: 0.35,
-    cannonFire: 0.25,
+    cannonFire: 0.55,
     stepInterval: 0.4,
     steps: 4,
     stompBullets: 7,
@@ -1849,8 +1849,10 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
     const hoverVx = Math.sin(b.phaseTime * (fury ? 1.6 : 0.9)) * (fury ? 85 : 55);
     b.vx = hoverVx;
     b.x = Math.max(leftX, Math.min(rightX, b.x + b.vx * dt));
-    const desiredY = hoverY + Math.sin(b.phaseTime * 2.1) * 18;
-    b.vy = (desiredY - b.y) * 4.2;
+    // the mech stands on the deck: a slow drift up and down the screen, walked back at a stepping
+    // pace after a march or a leap rather than slid
+    const desiredY = hoverY + Math.sin(b.phaseTime * 0.8) * 10;
+    b.vy = Math.max(-110, Math.min(110, (desiredY - b.y) * 4.2));
     b.y += b.vy * dt;
 
     b.dashCooldown -= dt;

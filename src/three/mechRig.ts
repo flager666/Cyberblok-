@@ -39,8 +39,12 @@ export const MODEL_Z = new THREE.Vector3(0, 0, 1);
 interface RigBone {
   bone: THREE.Object3D;
   rest: THREE.Quaternion;
+  restPos: THREE.Vector3;
   /** inverse of the parent's rest orientation in model space: model axis → parent-local axis */
   parentInv: THREE.Quaternion;
+  /** the bone's own rest orientation and position in model space */
+  restModelQ: THREE.Quaternion;
+  restModelPos: THREE.Vector3;
 }
 
 export interface MechRig {
@@ -55,6 +59,7 @@ export interface MechRig {
 export function createMechRig(root: THREE.Object3D, names: readonly string[] = MECH_BONES): MechRig {
   root.updateMatrixWorld(true);
   const rootInv = root.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const rootMatInv = root.matrixWorld.clone().invert();
   const bones = new Map<string, RigBone>();
   const wanted = new Set(names);
   root.traverse((obj) => {
@@ -64,15 +69,21 @@ export function createMechRig(root: THREE.Object3D, names: readonly string[] = M
     bones.set(obj.name, {
       bone: obj,
       rest: obj.quaternion.clone(),
+      restPos: obj.position.clone(),
       parentInv: parentModel.invert(),
+      restModelQ: rootInv.clone().multiply(obj.getWorldQuaternion(new THREE.Quaternion())),
+      restModelPos: obj.getWorldPosition(new THREE.Vector3()).applyMatrix4(rootMatInv),
     });
   });
   return { root, bones };
 }
 
-/** Puts every rigged bone back in its rest orientation. */
+/** Puts every rigged bone back in its rest orientation and place. */
 export function resetMechRig(rig: MechRig) {
-  for (const b of rig.bones.values()) b.bone.quaternion.copy(b.rest);
+  for (const b of rig.bones.values()) {
+    b.bone.quaternion.copy(b.rest);
+    b.bone.position.copy(b.restPos);
+  }
 }
 
 const tmpAxis = new THREE.Vector3();
@@ -152,18 +163,23 @@ export function blendMechPose(cur: MechPose, target: MechPose, rate: number, dt:
   }
 }
 
-/** Layers `pose` on the rig's current bone orientations. */
-export function applyMechPose(rig: MechRig, pose: MechPose) {
+/**
+ * Layers `pose` on the rig's current bone orientations. With `legs` false the legs are left alone
+ * (they are placed by `solveLegIK` instead) and the crouch only hunches the upper body.
+ */
+export function applyMechPose(rig: MechRig, pose: MechPose, legs = true) {
   const c = pose.crouch;
-  // Legs: thighs forward (knee up) and calves back for the crouch; − about X swings a limb forward.
-  turnBone(rig, 'L_Thigh', MODEL_X, -(pose.legL + c * 0.75));
-  turnBone(rig, 'R_Thigh', MODEL_X, -(pose.legR + c * 0.75));
-  turnBone(rig, 'L_Thigh', MODEL_Z, pose.legSpread);
-  turnBone(rig, 'R_Thigh', MODEL_Z, -pose.legSpread);
-  turnBone(rig, 'L_Calf', MODEL_X, c * 1.3 + pose.kneeL);
-  turnBone(rig, 'R_Calf', MODEL_X, c * 1.3 + pose.kneeR);
-  turnBone(rig, 'L_Foot', MODEL_X, -c * 0.45);
-  turnBone(rig, 'R_Foot', MODEL_X, -c * 0.45);
+  if (legs) {
+    // Thighs forward (knee up) and calves back for the crouch; − about X swings a limb forward.
+    turnBone(rig, 'L_Thigh', MODEL_X, -(pose.legL + c * 0.75));
+    turnBone(rig, 'R_Thigh', MODEL_X, -(pose.legR + c * 0.75));
+    turnBone(rig, 'L_Thigh', MODEL_Z, pose.legSpread);
+    turnBone(rig, 'R_Thigh', MODEL_Z, -pose.legSpread);
+    turnBone(rig, 'L_Calf', MODEL_X, c * 1.3 + pose.kneeL);
+    turnBone(rig, 'R_Calf', MODEL_X, c * 1.3 + pose.kneeR);
+    turnBone(rig, 'L_Foot', MODEL_X, -c * 0.45);
+    turnBone(rig, 'R_Foot', MODEL_X, -c * 0.45);
+  }
 
   // Spine: hunch forward in the crouch, lean, twist, kick back from the cannon, flinch from hits.
   turnBone(rig, 'Waist', MODEL_X, c * 0.35 - pose.recoil * 0.12 - Math.abs(pose.flinch) * 0.15);
@@ -185,4 +201,130 @@ export function applyMechPose(rig: MechRig, pose: MechPose) {
   // Head: tracks the player, ducks into the crouch.
   turnBone(rig, 'Head', MODEL_Y, pose.headYaw);
   turnBone(rig, 'Head', MODEL_X, pose.headPitch + c * 0.15);
+}
+
+// --- Placing the body and the feet in the model's own frame ---
+
+const tmpM = new THREE.Matrix4();
+const tmpV = new THREE.Vector3();
+const rootQInv = new THREE.Quaternion();
+const parentQ = new THREE.Quaternion();
+const conj = new THREE.Quaternion();
+const hipP = new THREE.Vector3();
+const kneeP = new THREE.Vector3();
+const ankleP = new THREE.Vector3();
+const want = new THREE.Vector3();
+const dirV = new THREE.Vector3();
+const perpV = new THREE.Vector3();
+const fromV = new THREE.Vector3();
+const toV = new THREE.Vector3();
+const footQ = new THREE.Quaternion();
+const turnQ = new THREE.Quaternion();
+
+/** World position of `obj` in the model's frame (matrices must be current). */
+function modelPos(rig: MechRig, obj: THREE.Object3D, out: THREE.Vector3): THREE.Vector3 {
+  return obj.getWorldPosition(out).applyMatrix4(tmpM.copy(rig.root.matrixWorld).invert());
+}
+
+/** Current orientation of `obj`'s parent in the model's frame. */
+function parentModelQ(rig: MechRig, obj: THREE.Object3D, out: THREE.Quaternion): THREE.Quaternion {
+  rig.root.getWorldQuaternion(rootQInv).invert();
+  if (!obj.parent) return out.copy(rootQInv);
+  return out.copy(rootQInv).multiply(obj.parent.getWorldQuaternion(parentQ));
+}
+
+/** Turns a bone by a rotation given in the model's frame, about the bone's own pivot. */
+function rotateInModel(rig: MechRig, bone: THREE.Object3D, q: THREE.Quaternion) {
+  parentModelQ(rig, bone, conj);
+  // local' = P⁻¹ · q · P · local
+  const p = conj.clone();
+  conj.invert().multiply(q).multiply(p);
+  bone.quaternion.premultiply(conj).normalize();
+  bone.updateMatrixWorld(true);
+}
+
+/**
+ * Moves a bone (the Hip, say: the whole body over the planted feet) by `offset` from its rest
+ * place, both in the model's frame.
+ */
+export function setBoneModelOffset(rig: MechRig, name: string, offset: THREE.Vector3) {
+  const b = rig.bones.get(name);
+  if (!b || !b.bone.parent) return;
+  const parent = b.bone.parent;
+  rig.root.updateWorldMatrix(true, false);
+  parent.updateWorldMatrix(true, false);
+  tmpV.copy(b.restModelPos).add(offset).applyMatrix4(rig.root.matrixWorld);
+  b.bone.position.copy(parent.worldToLocal(tmpV));
+}
+
+/**
+ * Two-bone IK for one leg in the model's frame: bends the thigh and the calf so the ankle (the
+ * foot bone) reaches `target`, the knee pointing along `pole`, then sets the foot flat at its rest
+ * orientation turned by `pitch` (toes down +) about the model's X and `roll` about its Z.
+ * Returns how far the target is from the leg's full reach (1 = fully stretched, clamped).
+ */
+export function solveLegIK(
+  rig: MechRig,
+  side: 'L' | 'R',
+  target: THREE.Vector3,
+  pole: THREE.Vector3,
+  pitch = 0,
+  roll = 0
+): number {
+  const thigh = rig.bones.get(`${side}_Thigh`);
+  const calf = rig.bones.get(`${side}_Calf`);
+  const foot = rig.bones.get(`${side}_Foot`);
+  if (!thigh || !calf || !foot) return 0;
+  thigh.bone.updateWorldMatrix(true, true);
+  modelPos(rig, thigh.bone, hipP);
+  modelPos(rig, calf.bone, kneeP);
+  modelPos(rig, foot.bone, ankleP);
+  const a = hipP.distanceTo(kneeP);
+  const b = kneeP.distanceTo(ankleP);
+  want.subVectors(target, hipP);
+  let d = want.length();
+  const minD = Math.abs(a - b) + 1e-4;
+  const maxD = (a + b) * 0.9995;
+  const reach = Math.min(1, d / (a + b));
+  if (d < 1e-6) want.set(0, -1, 0);
+  d = Math.max(minD, Math.min(maxD, d));
+  dirV.copy(want).normalize();
+  // knee: in the plane of the hip, the target and the pole, at the thigh's length from the hip
+  const cosA = Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)));
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  perpV.copy(pole).addScaledVector(dirV, -pole.dot(dirV));
+  if (perpV.lengthSq() < 1e-8) perpV.subVectors(kneeP, hipP).addScaledVector(dirV, -kneeP.clone().sub(hipP).dot(dirV));
+  if (perpV.lengthSq() < 1e-8) perpV.set(0, 0, 1);
+  perpV.normalize();
+  const kneeWant = hipP.clone().addScaledVector(dirV, a * cosA).addScaledVector(perpV, a * sinA);
+  const ankleWant = hipP.clone().addScaledVector(dirV, d);
+
+  fromV.subVectors(kneeP, hipP).normalize();
+  toV.subVectors(kneeWant, hipP).normalize();
+  turnQ.setFromUnitVectors(fromV, toV);
+  rotateInModel(rig, thigh.bone, turnQ);
+
+  modelPos(rig, calf.bone, kneeP);
+  modelPos(rig, foot.bone, ankleP);
+  fromV.subVectors(ankleP, kneeP).normalize();
+  toV.subVectors(ankleWant, kneeP).normalize();
+  turnQ.setFromUnitVectors(fromV, toV);
+  rotateInModel(rig, calf.bone, turnQ);
+
+  // the foot: rest orientation in the model frame, tipped and rolled, expressed under the calf
+  footQ.copy(foot.restModelQ);
+  if (pitch !== 0) footQ.premultiply(turnQ.setFromAxisAngle(MODEL_X, pitch));
+  if (roll !== 0) footQ.premultiply(turnQ.setFromAxisAngle(MODEL_Z, roll));
+  parentModelQ(rig, foot.bone, conj);
+  foot.bone.quaternion.copy(conj.invert().multiply(footQ));
+  foot.bone.updateMatrixWorld(true);
+  return reach;
+}
+
+/** Where a bone sits now, in the model's frame. */
+export function boneModelPosition(rig: MechRig, name: string, out: THREE.Vector3): THREE.Vector3 | null {
+  const b = rig.bones.get(name);
+  if (!b) return null;
+  b.bone.updateWorldMatrix(true, false);
+  return modelPos(rig, b.bone, out);
 }

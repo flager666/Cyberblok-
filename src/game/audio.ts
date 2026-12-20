@@ -511,6 +511,160 @@ class SoundEngine {
     this.noiseBurst(0.05, 0.06, 4200);
   }
 
+  /** An ordinary mech footstep: a soft thud with a faint metal tick (quieter than a stomp). */
+  public playMechStep() {
+    this.tone(66, 0.16, 'sine', 0.075, 40);
+    this.noiseBurst(0.08, 0.035, 420);
+    this.tone(640, 0.03, 'triangle', 0.012, 430);
+  }
+
+  /** Jets lighting up: a whoosh rising through a band-pass over a low thump. */
+  public playJetIgnite() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = 0.42;
+    const length = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.4;
+    band.frequency.setValueAtTime(380, now);
+    band.frequency.exponentialRampToValueAtTime(2600, now + dur * 0.7);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.085, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(band);
+    band.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+    this.tone(92, 0.2, 'sine', 0.07, 48);
+  }
+
+  /**
+   * The heavy cannon charging over `seconds`: a whine climbing through a narrowing band with a
+   * quickening wobble, over a low throb that swells with it.
+   */
+  public playLaserCharge(seconds = 1.6) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = Math.max(0.3, seconds);
+    const end = now + dur;
+    const whine = ctx.createOscillator();
+    whine.type = 'sawtooth';
+    whine.frequency.setValueAtTime(170, now);
+    whine.frequency.exponentialRampToValueAtTime(1500, end);
+    const wobble = ctx.createOscillator();
+    wobble.frequency.setValueAtTime(7, now);
+    wobble.frequency.linearRampToValueAtTime(30, end);
+    const wobbleDepth = ctx.createGain();
+    wobbleDepth.gain.setValueAtTime(10, now);
+    wobbleDepth.gain.linearRampToValueAtTime(70, end);
+    wobble.connect(wobbleDepth);
+    wobbleDepth.connect(whine.frequency);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 5;
+    band.frequency.setValueAtTime(520, now);
+    band.frequency.exponentialRampToValueAtTime(2800, end);
+    const whineGain = ctx.createGain();
+    whineGain.gain.setValueAtTime(0.0001, now);
+    whineGain.gain.exponentialRampToValueAtTime(0.055, now + dur * 0.85);
+    whineGain.gain.exponentialRampToValueAtTime(0.0001, end + 0.06);
+    whine.connect(band);
+    band.connect(whineGain);
+    whineGain.connect(ctx.destination);
+
+    const throb = ctx.createOscillator();
+    throb.type = 'sine';
+    throb.frequency.setValueAtTime(48, now);
+    throb.frequency.exponentialRampToValueAtTime(96, end);
+    const throbGain = ctx.createGain();
+    throbGain.gain.setValueAtTime(0.0001, now);
+    throbGain.gain.exponentialRampToValueAtTime(0.07, now + dur * 0.9);
+    throbGain.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
+    throb.connect(throbGain);
+    throbGain.connect(ctx.destination);
+
+    for (const o of [whine, wobble, throb]) {
+      o.start(now);
+      o.stop(end + 0.12);
+    }
+  }
+
+  /** The cannon's beam: a crack on firing, then a searing buzz held for `seconds`. */
+  public playLaserBeam(seconds = 0.55) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const hold = Math.max(0.15, seconds);
+    this.noiseBurst(0.2, 0.15, 6000);
+    this.tone(2300, 0.14, 'square', 0.05, 640);
+    this.tone(62, hold + 0.35, 'sawtooth', 0.1, 34);
+
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, now);
+    out.gain.exponentialRampToValueAtTime(0.075, now + 0.02);
+    out.gain.setValueAtTime(0.075, now + hold);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + hold + 0.18);
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(4200, now);
+    low.frequency.exponentialRampToValueAtTime(900, now + hold + 0.18);
+    low.connect(out);
+    out.connect(ctx.destination);
+    // two detuned saws beating against each other, with a fast tremolo for the crackle
+    const tremolo = ctx.createOscillator();
+    tremolo.frequency.setValueAtTime(38, now);
+    const tremoloDepth = ctx.createGain();
+    tremoloDepth.gain.setValueAtTime(0.35, now);
+    const body = ctx.createGain();
+    body.gain.setValueAtTime(0.65, now);
+    tremolo.connect(tremoloDepth);
+    tremoloDepth.connect(body.gain);
+    body.connect(low);
+    const oscs: OscillatorNode[] = [tremolo];
+    for (const f of [182, 189, 364]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.exponentialRampToValueAtTime(f * 0.82, now + hold + 0.18);
+      o.connect(body);
+      oscs.push(o);
+    }
+    for (const o of oscs) {
+      o.start(now);
+      o.stop(now + hold + 0.25);
+    }
+  }
+
+  /** Energy tearing the battleship apart: a deep boom under a bright zap. */
+  public playEnergySurge() {
+    this.tone(48, 0.7, 'sine', 0.14, 26);
+    this.tone(1900, 0.22, 'sawtooth', 0.04, 260);
+    this.noiseBurst(0.5, 0.11, 2600);
+  }
+
+  /** A short electric crackle (the arcs tying the loose pieces to the core). */
+  public playArcCrackle() {
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => this.noiseBurst(0.025, 0.03, 3200 + Math.random() * 2600), i * 32);
+    }
+  }
+
+  /** The assembled mech powering up: a rising hum. */
+  public playPowerUp() {
+    this.tone(110, 0.5, 'sawtooth', 0.045, 440);
+    setTimeout(() => this.tone(220, 0.35, 'square', 0.025, 880), 120);
+  }
+
   public playRadioChirp() {
     this.noiseBurst(0.06, 0.07, 1900);
     this.tone(1120, 0.05, 'sine', 0.045, 840);

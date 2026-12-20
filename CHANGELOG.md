@@ -6,6 +6,40 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — WITEK-OMEGA: laser, mech chodzący po podłodze, dysze do szybkich ruchów, nowa transformacja
+- **Laserowe działo (`src/three/witekLaser.ts`, `src/three/witekFx.ts`):**
+  - namierzanie: cienki, migoczący celownik z siatką celowniczą przy graczu i ładowaniem energii u wylotu lufy;
+  - blokada: pulsująca czerwona linia;
+  - strzał trwa 0,55 s (wcześniej 0,25 s): gruba wiązka z białym jądrem i falującą poświatą, iskry na końcu, czerwone światło na scenie, błysk ekranu i wstrząs;
+  - na pokładzie zostaje stygnący ślad, a lufa stygnie z czerwonego na ciemny i paruje z zamka;
+  - nowe dźwięki: `playLaserCharge` (narastające ładowanie) i `playLaserBeam`.
+- **Mech chodzi po podłodze (`src/three/mechGait.ts`, `src/three/mechRig.ts`):**
+  - stopy stoją na pokładzie i przestawiają się krokami, gdy ciało odjedzie za daleko;
+  - nogi z IK (`solveLegIK`), biodra z podskokiem i przenoszeniem ciężaru nad stopę podporową;
+  - ręce w kontrze do kroków, przechył w stronę ruchu, tułów i głowa za graczem;
+  - natarcie to marsz w rytm kroków silnika z kurzem przy każdym tupnięciu;
+  - przy namierzaniu działa mech szerzej się zapiera;
+  - powrót na linię bossa krokami, z ograniczoną prędkością, bez dawnego bujania w powietrzu.
+- **Dysze tylko do szybkich ruchów:**
+  - płomienie z diamentami uderzeniowymi (`JetFlame`) w podeszwach i na naramiennikach;
+  - odpalają przy przeskoku (najpierw dopalacz po przeciwnej stronie), w końcówce przysiadu do skoku, w locie i przy odwrocie;
+  - przy zwykłym chodzie są wyłączone;
+  - zapłon i odcięcie mają własny błysk i kłąb dymu, dźwięk `playJetIgnite`.
+- **Transformacja:**
+  - kadłub pęka świecącymi szczelinami i przegrzewa się na biało, zanim się rozpadnie;
+  - rdzeń energii wznosi się w środek pierścienia części, a do każdej trzymanej części biegną łuki elektryczne;
+  - segmenty statku rozpuszczają się, a z energii wyłaniają się części mecha;
+  - całość składa się w powietrzu na dyszach podudzi, potem dysze gasną, a mech spada i ląduje z tąpnięciem;
+  - kamera okrąża bossa i dociska przy wybuchu;
+  - nowe dźwięki: `playEnergySurge`, `playArcCrackle`, `playPowerUp`.
+- **Efekty:**
+  - kurz, para i dym jako miękkie kłęby;
+  - iskry z pęknięć w furii, cienie obu stóp;
+  - trafienia w bossa migoczą zamiast stale barwić kadłub na pomarańczowo;
+  - przy statku w fazie 1 kadłub pęka czerwono przed progiem fazy 2;
+  - przy śmierci mech klęka z rosnącymi pęknięciami, a części rozlatują się i spalają.
+- **Testy:** chód (kroki, marsz, tryb w powietrzu, sprężyna), IK nóg, przesunięcia kości, nowe etapy choreografii i ciągłość krzywych.
+
 ### 2026-12-20 — WITEK-OMEGA z modeli GLB: statek, transformacja „jak Transformers”, mech w ruchu
 - **Modele:** `witek_ship.glb` (13 segmentów) i `witek_mech.glb` (11 części na szkielecie) w `public/models/`, sloty `witek_ship`/`witek_mech`. Proceduralny boss zostaje jako zapas, dopóki pliki się nie wczytają (`src/three/witekBoss.ts`).
 - **Statek (faza 1):**
