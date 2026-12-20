@@ -117,6 +117,9 @@ export class PointLightPool {
   private sources = new Map<number, THREE.PointLight>();
   private readonly tmp = new THREE.Vector3();
   private samples: LightSourceSample[] = [];
+  /** Cutscene dimmer (blackout, flicker): multiplies every shown light but the exempt ones. */
+  globalScale = 1;
+  readonly scaleExempt = new Set<number>();
 
   constructor(readonly size: number) {
     this.group.name = 'pointLightPool';
@@ -200,7 +203,8 @@ export class PointLightPool {
         return;
       }
       light.color.copy(src.color);
-      light.intensity = src.intensity * slot.fade;
+      const scale = this.scaleExempt.has(slot.key!) ? 1 : this.globalScale;
+      light.intensity = src.intensity * slot.fade * scale;
       light.distance = src.distance;
       light.decay = src.decay;
       light.position.set(sample.x, sample.y, sample.z);

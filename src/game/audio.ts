@@ -364,6 +364,44 @@ class SoundEngine {
     setTimeout(() => this.tone(990, 0.16, 'sine', 0.08), 80);
   }
 
+  // ── In-engine cutscenes (cinematics.ts) ────────────────────────────────────────────────────
+  /** The kevlar cable locking into the port at the back of the head. */
+  public playCableClick() {
+    this.tone(2400, 0.03, 'square', 0.06, 1400);
+    setTimeout(() => this.tone(180, 0.09, 'triangle', 0.09, 60), 25);
+    setTimeout(() => this.noiseBurst(0.08, 0.05, 3200), 30);
+  }
+
+  /** Service elevator: a long low rumble with two grinding jolts. */
+  public playElevatorRumble() {
+    this.tone(48, 2.4, 'sawtooth', 0.05, 38);
+    this.noiseBurst(2.2, 0.045, 260);
+    setTimeout(() => this.tone(96, 0.35, 'square', 0.04, 70), 120);
+    setTimeout(() => this.noiseBurst(0.25, 0.08, 1400), 1300);
+    setTimeout(() => this.tone(660, 0.22, 'sine', 0.035, 640), 2250);
+  }
+
+  /** Electric sparks from a fuse box or a ripped-out port. */
+  public playSpark() {
+    for (let i = 0; i < 4; i++) {
+      setTimeout(() => this.noiseBurst(0.05 + Math.random() * 0.05, 0.07, 4200), i * 55 + Math.random() * 30);
+    }
+    this.tone(3100, 0.06, 'square', 0.025, 900);
+  }
+
+  /** A monitor dying: the CRT whine falls and clicks off. */
+  public playMonitorOff() {
+    this.tone(15000 / 2, 0.5, 'sine', 0.02, 400);
+    setTimeout(() => this.tone(90, 0.12, 'square', 0.05, 40), 420);
+  }
+
+  /** Hologram building up: a rising shimmer. */
+  public playHoloMaterialize() {
+    this.tone(220, 1.6, 'triangle', 0.045, 880);
+    setTimeout(() => this.tone(330, 1.2, 'sine', 0.035, 1320), 200);
+    setTimeout(() => this.noiseBurst(0.6, 0.025, 5200), 400);
+  }
+
   public playGlitch() {
     this.tone(145, 0.12, 'sawtooth', 0.07, 48);
     setTimeout(() => this.tone(420, 0.08, 'square', 0.05, 90), 55);

@@ -82,6 +82,7 @@ export function HudOverlay({
 
   return (
     <div
+      data-hud-root
       className={`fixed inset-0 ${mobileMenuOpen ? 'z-40' : 'z-20'} pointer-events-none flex flex-col justify-between md:p-4`}
       style={{
         paddingTop: 'max(0.5rem, env(safe-area-inset-top))',

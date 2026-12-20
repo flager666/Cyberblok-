@@ -141,6 +141,16 @@ import type {
   StreamAuditSummary,
 } from './game/types';
 import { preloadBundledGlbModels } from './three/bundledGlbLoader';
+import {
+  CINEMATIC_PREVIEWS,
+  CINEMATICS,
+  getCinematicPreview,
+  TRANSITION_COVER_DELAY,
+  TRANSITIONS,
+  type TransitionId,
+} from './game/cinematics';
+import { CinematicOverlay } from './components/CinematicOverlay';
+import { CinematicTransition } from './components/CinematicTransition';
 
 const VALID_DIALOGUE_IDS: ReadonlySet<string> = new Set(Object.keys(DIALOGUES));
 
@@ -155,9 +165,11 @@ function readInitialMode():
   | 'basement'
   | 'den'
   | 'prologue'
-  | 'epilogue' {
+  | 'epilogue'
+  | 'cinematic' {
   if (typeof window === 'undefined') return 'normal';
   const params = new URLSearchParams(window.location.search);
+  if (import.meta.env.DEV && params.get('cinematic')) return 'cinematic';
   if (params.get('prologue') === '1') return 'prologue';
   if (params.get('epilogue') === '1') return 'epilogue';
   if (params.get('basement') === '1') return 'basement';
@@ -189,6 +201,26 @@ export default function App() {
         ...createInitialState(true),
         shell: 'prologue',
       };
+    }
+    if (mode === 'cinematic') {
+      // DEV: ?cinematic=<nodeId> opens the game straight on a cutscene (see cinematics.ts).
+      const nodeId = new URLSearchParams(window.location.search).get('cinematic') ?? '';
+      const cue = CINEMATICS[nodeId];
+      const preview =
+        getCinematicPreview(nodeId) ?? CINEMATIC_PREVIEWS.find((p) => cue && p.mapId === cue.mapId);
+      if (preview && VALID_DIALOGUE_IDS.has(nodeId)) {
+        const base = createInitialState(true);
+        return {
+          ...base,
+          act: preview.act,
+          mapId: preview.mapId,
+          mode: preview.mode ?? 'physical',
+          playerX: preview.x,
+          playerY: preview.y,
+          activeDialogueId: nodeId,
+          flags: { ...base.flags, ...preview.flags },
+        };
+      }
     }
     if (mode === 'epilogue') {
       const base = createInitialState(true);
@@ -1025,7 +1057,13 @@ export default function App() {
   });
 
   // Handle dialogue advancement
-  const handleAdvanceDialogue = useCallback(() => {
+  // Cutscene transitions (elevator, jack in/out): the screen is covered first, then the node's
+  // effects switch the map or the mode underneath (see cinematics.ts TRANSITIONS).
+  const [cineTransition, setCineTransition] = useState<{ id: TransitionId; key: number } | null>(null);
+  const transitionPendingRef = useRef(false);
+  const endCineTransition = useCallback(() => setCineTransition(null), []);
+
+  const advanceDialogueNow = useCallback(() => {
     setState((prev) => {
       if (!prev.activeDialogueId) return prev;
       const node = DIALOGUES[prev.activeDialogueId];
@@ -1100,6 +1138,22 @@ export default function App() {
       };
     });
   }, [triggerVisualFx]);
+
+  const handleAdvanceDialogue = useCallback(() => {
+    if (transitionPendingRef.current) return;
+    const id = stateRef.current.activeDialogueId;
+    const transition = id ? TRANSITIONS[id] : undefined;
+    if (!transition) {
+      advanceDialogueNow();
+      return;
+    }
+    transitionPendingRef.current = true;
+    setCineTransition({ id: transition, key: Date.now() });
+    window.setTimeout(() => {
+      transitionPendingRef.current = false;
+      advanceDialogueNow();
+    }, TRANSITION_COVER_DELAY * 1000);
+  }, [advanceDialogueNow]);
 
   const handleDialogueChoice = useCallback(
     (choice: DialogueChoice) => {
@@ -2087,6 +2141,12 @@ export default function App() {
               }
             }}
           >
+            {/* In-engine cutscenes: cinema bars, REC / stream split, transitions over map switches */}
+            {state.shell === 'playing' && <CinematicOverlay />}
+            {cineTransition && (
+              <CinematicTransition key={cineTransition.key} id={cineTransition.id} onDone={endCineTransition} />
+            )}
+
             {/* MGS-style Implant Dialogue Overlay + Disco Elysium Passive Voices & 2d6 Checks */}
             {activeDialogue && state.shell === 'playing' && (
               <DialogueBox

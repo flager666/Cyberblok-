@@ -1,4 +1,5 @@
 import type { SpeakerId } from '../assets/portraits';
+import type { CinematicCue } from './cinematics';
 import type { GestureCommand } from './dialogueGestures';
 
 /**
@@ -10,7 +11,9 @@ import type { GestureCommand } from './dialogueGestures';
 export type DialogueStageEvent =
   | { type: 'gestures'; commands: GestureCommand[] }
   /** Who takes part in the conversation now (their idle breakers wait); empty when it ends. */
-  | { type: 'cast'; speakers: SpeakerId[] };
+  | { type: 'cast'; speakers: SpeakerId[] }
+  /** The cutscene cue of the node on screen (`null` = no cutscene, back to the normal camera). */
+  | { type: 'cinematic'; nodeId: string | null; cue: CinematicCue | null };
 
 type Listener = (event: DialogueStageEvent) => void;
 
@@ -24,16 +27,24 @@ declare global {
     __dialogueGestures?: GestureLogEntry[];
     /** DEV only: what the 3D scene did with each gesture (`played: false` = no body or no clip). */
     __dialogueGesturesPlayed?: (GestureLogEntry & { played: boolean })[];
+    /** DEV only: every cutscene cue change (`nodeId: null` = the cutscene ended). */
+    __cinematicLog?: { nodeId: string | null; at: number }[];
+    /** DEV only: what the cutscene camera frames now. */
+    __cinematicCamera?: { nodeId: string | null; t: number; shot: number };
+    /** DEV only: jumps the cutscene camera to `seconds` into the current node's shots. */
+    __cinematicSeek?: (seconds: number) => void;
   }
 }
 
 class DialogueStage {
   private listeners = new Set<Listener>();
   private cast: SpeakerId[] = [];
+  private cinematic: { nodeId: string; cue: CinematicCue } | null = null;
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
     if (this.cast.length > 0) fn({ type: 'cast', speakers: [...this.cast] });
+    if (this.cinematic) fn({ type: 'cinematic', ...this.cinematic });
     return () => {
       this.listeners.delete(fn);
     };
@@ -56,8 +67,24 @@ class DialogueStage {
     this.emit({ type: 'cast', speakers: [...next] });
   }
 
+  /** Called on every node change; repeated calls for the same node do nothing. */
+  setCinematic(nodeId: string, cue: CinematicCue | null): void {
+    const next = cue ? { nodeId, cue } : null;
+    if (next?.nodeId === this.cinematic?.nodeId && next?.cue === this.cinematic?.cue) return;
+    this.cinematic = next;
+    if (import.meta.env?.DEV && typeof window !== 'undefined') {
+      (window.__cinematicLog ??= []).push({ nodeId: next ? nodeId : null, at: Date.now() });
+    }
+    this.emit({ type: 'cinematic', nodeId: next ? nodeId : null, cue });
+  }
+
+  getCinematic(): { nodeId: string; cue: CinematicCue } | null {
+    return this.cinematic;
+  }
+
   end(): void {
     this.setCast([]);
+    if (this.cinematic) this.setCinematic('', null);
   }
 
   private emit(event: DialogueStageEvent): void {

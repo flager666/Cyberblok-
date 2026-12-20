@@ -6,6 +6,25 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Cutscenki w silniku gry w 8 kluczowych momentach (`cinematics.ts`, `cinematicFx.ts`, `CinematicOverlay.tsx`, `CinematicTransition.tsx`)
+- Wspólny system cutscenek: rejestr ujęć kamery w `cinematics.ts`, osobno od scenariusza, jak gesty. Napisy i lektor zostają z dialogu.
+  - Kamera przejmuje kadr na czas węzłów z wpisem i płynnie wraca za plecy Fagatki po pierwszym węźle bez wpisu.
+  - Wejście w cutscenkę: pasy kinowe, przygaszony HUD, Fagatka odwraca się w stronę celu.
+- Osiem miejsc:
+  - **Router w Piwnicy:** zbliżenie na skrzynkę, rdzawy błysk, iskry, mruganie świateł i odjazd kamery na Fagatkę.
+  - **Przyjazd Kondzia:** zbliżenie na ekran terminala, fioletowy impuls, hologram składa się od stóp z linią skanu, kamera okrąża go do twarzy.
+  - **Start transmisji 20:00:** najazd na obiektyw z nakładką REC i licznikiem widzów, potem podzielony ekran: studio Kondzia, oscyloskop Flagera i Fagatka „z kamery” w trzecim oknie (ramka podświetla mówiącego).
+  - **Zjazd windą na -2:** przejście z licznikiem pięter (−1 → −2) i zgrzytem, potem jazda kamery przez Serwerownię.
+  - **Alarm WITEK-OMEGA:** rdzawe ekrany konsoli, iskry, obracające się światło alarmowe, szeroki przejazd przez salę, gasnący wizjer Flagera.
+  - **Wpięcie kabla:** profil Fagatki, zbliżenie na port w potylicy i przejście w cyberprzestrzeń (klik, biały błysk, cyjanowa siatka).
+  - **Powrót z sieci:** rdzawy glitch i zapaść do czerni, potem czerwone światło i zbliżenie na kark.
+  - **Ostatni szlug:** niski kadr na stanowisko Flagera; żar leci łukiem do jego wizjera, sala gaśnie i zostają dwa żary.
+- Przejścia (winda, wpięcie, wyrwanie kabla) zasłaniają ekran, zanim zmieni się mapa lub tryb, i trzymają pełne krycie, aż nowa scena się narysuje.
+- Efekty używają tylko świateł z istniejącej puli, cząsteczek i materiałów obiektów w pokoju. Nie ma nowych modeli ani dodatkowych świateł, które wymusiłyby rekompilację shaderów.
+- Nowe syntezowane dźwięki: klik kabla, winda, iskry, gaśnięcie monitora, hologram.
+- DEV: `?cinematic=<id węzła>` otwiera grę od razu na cutscence.
+- Testy w `cinematics.test.ts`: istnienie węzłów i kotwic na właściwych mapach, próbkowanie ujęć bez NaN, efekty w oknach czasu, przejścia tylko na węzłach zmieniających mapę lub tryb.
+
 ### 2026-12-20 — Akt III → IV: scena po transmisji zamiast teleportu (`act3Aftermath.ts`, `rules.ts`, `maps.ts`, `App.tsx`)
 - Po audycie na żywo Fagatka nie ląduje od razu w Serwerowni: zostaje w kapsule na ok. 10 min sceny (42 nowe węzły).
 - **Rozliczenie z Kondziem (obowiązkowe):** hologram zostaje na prywatnym kanale.

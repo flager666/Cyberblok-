@@ -19,6 +19,8 @@ export function createGradingPass(opts: { mobile: boolean }): ShaderPass {
       uShadowTint: { value: new THREE.Vector3(0.93, 1.0, 1.07) },
       uHighlightTint: { value: new THREE.Vector3(1.05, 1.0, 0.94) },
       uSaturation: { value: 1.06 },
+      /** Cutscene colour multiplier (red alarm, purple pulse); 1,1,1 = none. */
+      uFxTint: { value: new THREE.Vector3(1, 1, 1) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -37,6 +39,7 @@ export function createGradingPass(opts: { mobile: boolean }): ShaderPass {
       uniform vec3 uShadowTint;
       uniform vec3 uHighlightTint;
       uniform float uSaturation;
+      uniform vec3 uFxTint;
       varying vec2 vUv;
 
       float hash(vec2 p) {
@@ -62,7 +65,7 @@ export function createGradingPass(opts: { mobile: boolean }): ShaderPass {
         // split toning by luminance
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         vec3 tint = mix(uShadowTint, uHighlightTint, smoothstep(0.15, 0.75, l));
-        col *= tint;
+        col *= tint * uFxTint;
         // saturation
         col = mix(vec3(l), col, uSaturation);
         // vignette

@@ -31,6 +31,7 @@ import {
 } from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
+import { CinematicFxDirector } from '../three/cinematicFx';
 import { prioritizeBundledGlbSlots } from '../three/bundledGlbLoader';
 import { createTextureBank } from '../three/textures';
 import { buildPhysicalWorld3D, type BuiltWorldScene } from '../three/worldScene';
@@ -38,6 +39,14 @@ import { MobileTouchControls } from './MobileTouchControls';
 import { sound } from '../game/audio';
 import type { GestureCommand } from '../game/dialogueGestures';
 import { dialogueStage } from '../game/dialogueStage';
+import {
+  fxDueBetween,
+  offsetToWorld,
+  sampleShotSequence,
+  type CinematicAnchor,
+  type CinematicCue,
+  type ShotFrame,
+} from '../game/cinematics';
 import {
   pollGamepadState,
   triggerGamepadRumble,
@@ -328,6 +337,7 @@ export function TopDown3DViewport({
     let cameraProximityTargets: CameraProximityTarget[] = [];
     let builtSig = '';
     let visibleObjs: MapInteractable[] = [];
+    let cineFx: CinematicFxDirector | null = null;
 
     // Rebuild Fagatka rig when jacket, bleeding status, or her own GLB slots change — independent
     // of the room, which only rebuilds for the slots it shows.
@@ -403,9 +413,193 @@ export function TopDown3DViewport({
       scene.updateMatrixWorld(true);
       lightPool.setSources([builtWorld.root], lightFocus);
       lightPool.addSource(playerGlow);
+      cineFx?.reattachLights();
     };
 
     rebuildRoomIfNeeded();
+
+    // ── In-engine cutscenes (game/cinematics.ts): anchors, camera shots and scene effects ──────
+    const headBones = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
+    const findHead = (): THREE.Object3D | null => {
+      const root = playerRig.group;
+      let head = headBones.get(root);
+      if (head === undefined) {
+        head = null;
+        root.traverse((o) => {
+          if (!head && (o as THREE.Bone).isBone && /head$/i.test(o.name)) head = o;
+        });
+        if (!head && !playerRig.isCustomGlb) head = playerRig.headGroup;
+        headBones.set(root, head);
+      }
+      return head;
+    };
+    const resolveAnchor = (anchor: CinematicAnchor, out: THREE.Vector3): THREE.Vector3 => {
+      const pl = playerRef.current;
+      if (anchor === 'player') return out.set(pl.x, 0, pl.y);
+      if (anchor === 'player_head' || anchor === 'player_neck') {
+        const head = findHead();
+        if (head) {
+          head.getWorldPosition(out);
+          out.y = THREE.MathUtils.clamp(out.y + 0.07, 1.1, 1.95);
+        } else {
+          out.set(pl.x, 1.55, pl.y);
+        }
+        if (anchor === 'player_neck') {
+          // The port at the back of the head, just under the hairline.
+          out.x -= Math.sin(pl.yaw) * 0.08;
+          out.z -= Math.cos(pl.yaw) * 0.08;
+          out.y -= 0.06;
+        }
+        return out;
+      }
+      if ('point' in anchor) return out.set(anchor.point[0], anchor.point[1], anchor.point[2]);
+      const obj = MAPS[propsRef.current.mapId].interactables.find((o) => o.id === anchor.interactable);
+      if (!obj) return out.set(pl.x, anchor.y ?? 1, pl.y);
+      return out.set(obj.tileX + (obj.width ?? 1) / 2, anchor.y ?? 1, obj.tileY + (obj.height ?? 1) / 2);
+    };
+    cineFx = new CinematicFxDirector({
+      scene,
+      lightPool,
+      getWorld: () => builtWorld,
+      resolveAnchor,
+      playerEmber: (out) => {
+        if (playerRig.cigEmber.parent) return playerRig.cigEmber.getWorldPosition(out);
+        return resolveAnchor('player_head', out);
+      },
+      tint: isSoftwareGl ? undefined : (gradingPass.uniforms.uFxTint.value as THREE.Vector3),
+    });
+    const cineState = {
+      pending: null as { nodeId: string | null; cue: CinematicCue | null } | null,
+      nodeId: null as string | null,
+      cue: null as CinematicCue | null,
+      start: 0,
+      prevT: -1,
+      /** Player yaw the player-frame offsets are measured in (fixed per cutscene). */
+      frameYaw: 0,
+      faceYaw: null as number | null,
+      blendDur: 0,
+      blendFromPos: new THREE.Vector3(),
+      blendFromLook: new THREE.Vector3(),
+      blendFromFov: 40,
+      look: new THREE.Vector3(),
+      mapId: propsRef.current.mapId as MapId,
+    };
+    const cinePos = new THREE.Vector3();
+    const cineLookV = new THREE.Vector3();
+    const cinePos2 = new THREE.Vector3();
+    const cineLook2 = new THREE.Vector3();
+    const evalShotFrame = (f: ShotFrame, outPos: THREE.Vector3, outLook: THREE.Vector3) => {
+      resolveAnchor(f.anchor, outPos);
+      const off = offsetToWorld(f.offset, f.frame, cineState.frameYaw);
+      outPos.x += off[0];
+      outPos.y += off[1];
+      outPos.z += off[2];
+      resolveAnchor(f.look, outLook);
+      outLook.x += f.lookOffset[0];
+      outLook.y += f.lookOffset[1];
+      outLook.z += f.lookOffset[2];
+    };
+    const yawToward = (anchor: CinematicAnchor): number | null => {
+      const pl = playerRef.current;
+      const p = resolveAnchor(anchor, cinePos2);
+      const dx = p.x - pl.x;
+      const dz = p.z - pl.y;
+      return Math.hypot(dx, dz) < 0.05 ? null : Math.atan2(dx, dz);
+    };
+    // Cutscene camera: returns true when it framed the shot (the chase camera is skipped).
+    const updateCinematicCamera = (dt: number): boolean => {
+      const cue = cineState.cue;
+      if (!cue) return false;
+      const t = elapsed - cineState.start;
+      const sample = sampleShotSequence(cue, t);
+      if (!sample) return false;
+      evalShotFrame(sample.frame, cinePos, cineLookV);
+      let fov = sample.frame.fov;
+      let roll = sample.frame.roll;
+      if (sample.previous && sample.previousWeight > 0) {
+        evalShotFrame(sample.previous, cinePos2, cineLook2);
+        cinePos.lerp(cinePos2, sample.previousWeight);
+        cineLookV.lerp(cineLook2, sample.previousWeight);
+        fov = THREE.MathUtils.lerp(fov, sample.previous.fov, sample.previousWeight);
+        roll = THREE.MathUtils.lerp(roll, sample.previous.roll, sample.previousWeight);
+      }
+      if (cineState.blendDur > 0 && t < cineState.blendDur) {
+        const w = 1 - THREE.MathUtils.smoothstep(t / cineState.blendDur, 0, 1);
+        cinePos.lerp(cineState.blendFromPos, w);
+        cineLookV.lerp(cineState.blendFromLook, w);
+        fov = THREE.MathUtils.lerp(fov, cineState.blendFromFov, w);
+        roll *= 1 - w;
+      }
+      camera.position.copy(cinePos);
+      cineState.look.copy(cineLookV);
+      camera.lookAt(cineLookV);
+      if (roll !== 0) camera.rotateZ(roll);
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      // Effects due in this frame's window.
+      for (const fx of fxDueBetween(cue, cineState.prevT, t)) cineFx?.trigger(fx);
+      cineState.prevT = t;
+      if (import.meta.env.DEV) {
+        window.__cinematicCamera = { nodeId: cineState.nodeId, t, shot: sample.index };
+        window.__cinematicSeek = (seconds: number) => {
+          // Fast-forward the scene effects too, so a preview frame shows them as in real time.
+          let ahead = seconds - (elapsed - cineState.start);
+          cineState.start = elapsed - seconds;
+          if (cineState.cue) {
+            for (const fx of fxDueBetween(cineState.cue, cineState.prevT, seconds)) cineFx?.trigger(fx);
+            cineState.prevT = seconds;
+          }
+          while (ahead > 0) {
+            cineFx?.update(Math.min(0.05, ahead));
+            ahead -= 0.05;
+          }
+        };
+      }
+      void dt;
+      return true;
+    };
+    // Called every frame after the room is rebuilt: applies the latest cue from DialogueBox.
+    const processCinematicEvents = (dt: number) => {
+      const curMap = propsRef.current.mapId;
+      if (curMap !== cineState.mapId) {
+        cineState.mapId = curMap;
+        cineFx?.reset();
+      }
+      const ev = cineState.pending;
+      if (ev) {
+        cineState.pending = null;
+        if (ev.nodeId !== cineState.nodeId || ev.cue !== cineState.cue) {
+          const wasActive = Boolean(cineState.cue);
+          const pl = playerRef.current;
+          if (ev.cue) {
+            cineState.blendFromPos.copy(camera.position);
+            cineState.blendFromLook.copy(wasActive ? cineState.look : camTarget);
+            cineState.blendFromFov = camera.fov;
+            cineState.blendDur = ev.cue.blendIn ?? 0.6;
+            cineState.start = elapsed;
+            cineState.prevT = -1;
+            cineState.faceYaw = ev.cue.face ? yawToward(ev.cue.face) : wasActive ? cineState.faceYaw : null;
+            if (!wasActive || ev.cue.face) cineState.frameYaw = cineState.faceYaw ?? pl.yaw;
+          } else if (wasActive) {
+            // Back to the chase camera from where the cutscene left it (its damping blends).
+            camTarget.copy(cineState.look);
+            pl.camYaw = normalizeAngle(pl.yaw + Math.PI);
+            pl.manualCamTimer = 0;
+            cineState.faceYaw = null;
+            cineFx?.endAll();
+          }
+          cineState.nodeId = ev.cue ? ev.nodeId : null;
+          cineState.cue = ev.cue;
+        }
+      }
+      if (cineState.cue && cineState.faceYaw !== null) {
+        const pl = playerRef.current;
+        pl.yaw = stepYawTowards(pl.yaw, cineState.faceYaw, 4.2, dt);
+      }
+      cineFx?.update(dt);
+    };
 
     // Camera initial placement (3/4 isometric diagonal corner angle matching concept art)
     const initMap = MAPS[propsRef.current.mapId];
@@ -605,6 +799,7 @@ export function TopDown3DViewport({
     let castSlots = new Set<string>();
     const unsubscribeStage = dialogueStage.subscribe((ev) => {
       if (ev.type === 'gestures') pendingGestures.push(...ev.commands);
+      else if (ev.type === 'cinematic') cineState.pending = { nodeId: ev.nodeId, cue: ev.cue };
       else castSlots = new Set(ev.speakers.map((sp) => SPEAKER_GLB_SLOTS[sp]).filter((x): x is NonNullable<typeof x> => Boolean(x)));
     });
     const playPendingGestures = (flagsNow: StoryFlags) => {
@@ -635,6 +830,7 @@ export function TopDown3DViewport({
       elapsed += dt;
 
       rebuildRoomIfNeeded();
+      processCinematicEvents(dt);
 
       const {
         mapId: curMapId,
@@ -958,7 +1154,7 @@ export function TopDown3DViewport({
         handleInteract(closest);
       }
 
-      if (closest && !locked) {
+      if (closest && !locked && !cineState.cue) {
         const cx = closest.tileX + (closest.width ?? 1) / 2;
         const cz = closest.tileY + (closest.height ?? 1) / 2;
         selectRing.visible = true;
@@ -1095,14 +1291,20 @@ export function TopDown3DViewport({
       const zScale = zoomRef.current;
       const isTpp = cameraModeRef.current === 'tpp';
 
+      const cinematicFramed = updateCinematicCamera(dt);
+
       // Smoothly adjust camera FOV (wider in TPP + subtle speed widen during sprint)
       const targetFov = isTpp ? (isRunning ? 49.2 : 46.0) : 36.0;
-      if (Math.abs(camera.fov - targetFov) > 0.05) {
+      if (cinematicFramed) {
+        // The cutscene owns the camera this frame.
+      } else if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7 * dt));
         camera.updateProjectionMatrix();
       }
 
-      if (isTpp) {
+      if (cinematicFramed) {
+        // (see updateCinematicCamera)
+      } else if (isTpp) {
         pl.manualCamTimer = Math.max(0, pl.manualCamTimer - dt);
         if (!locked && pl.manualCamTimer <= 0) {
           pl.camYaw = computeTppAutoFollowYaw(
@@ -1217,6 +1419,7 @@ export function TopDown3DViewport({
       disposed = true;
       unsubscribeGlb();
       unsubscribeStage();
+      cineFx?.dispose();
       cancelAnimationFrame(rafId);
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();

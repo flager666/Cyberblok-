@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPEAKERS, type SpeakerId } from '../assets/portraits';
 import { sound } from '../game/audio';
 import { GestureDirector } from '../game/dialogueGestures';
+import { CINEMATICS } from '../game/cinematics';
 import { dialogueStage } from '../game/dialogueStage';
 import { pollGamepadState, triggerGamepadRumble } from '../game/gamepad';
 import { narrator, type NarratorSnapshot } from '../game/narrator';
@@ -241,6 +242,10 @@ export function DialogueBox({
     dialogueStage.setCast(castRef.current);
   }, [node.speaker]);
   useEffect(() => () => dialogueStage.end(), []);
+  // Cutscenka: ujęcia kamery i efekty sceny dla węzła na ekranie (cinematics.ts).
+  useEffect(() => {
+    dialogueStage.setCinematic(node.id, CINEMATICS[node.id] ?? null);
+  }, [node.id]);
   useEffect(() => {
     const key = `${node.id}|${fullText}|${cueIdx}`;
     if (lines.length === 0 || gestureKeyRef.current === key) return;
