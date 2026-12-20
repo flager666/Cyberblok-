@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
   createAmbientGestureScheduler,
+  createPlayerIdleBreaker,
   measureLegLength,
   parentQuaternionSampler,
   retargetClipTracks,
@@ -342,4 +343,40 @@ test('ambientGestures: reset restarts the countdown, and an empty pool yields no
     createAmbientGestureScheduler({ clips: [], minDelaySec: 5, maxDelaySec: 9 }),
     null
   );
+});
+
+test('createPlayerIdleBreaker: looks around after standing a while, never while busy or moving', () => {
+  const breaker = createPlayerIdleBreaker({ clips: ['look_around'], minDelaySec: 14, maxDelaySec: 14 }, () => 0)!;
+  const idle = { standing: true, busy: false, oneShotActive: false };
+  const run = (secs: number, state: typeof idle) => {
+    const started: string[] = [];
+    let cancelled = false;
+    for (let t = 0; t < secs; t += 0.1) {
+      const step = breaker.update(0.1, state);
+      cancelled ||= step.cancel;
+      if (step.start) {
+        // The animator now plays it: stop here, the caller says what happens next.
+        started.push(step.start);
+        break;
+      }
+    }
+    return { started, cancelled };
+  };
+  // 13 s standing: not yet; walking resets the countdown.
+  assert.deepEqual(run(13, idle).started, []);
+  run(1, { ...idle, standing: false });
+  assert.deepEqual(run(13, idle).started, []);
+  // A long conversation never triggers it, and the countdown starts over after it.
+  run(1, idle);
+  assert.deepEqual(run(60, { ...idle, busy: true }).started, []);
+  assert.deepEqual(run(13, idle).started, []);
+  assert.deepEqual(run(1.2, idle).started, ['look_around']);
+  // Moving off during the breaker fades it out.
+  assert.equal(run(0.2, { ...idle, oneShotActive: true, standing: false }).cancelled, true);
+  // So does a conversation starting.
+  assert.deepEqual(run(15, idle).started, ['look_around']);
+  assert.equal(run(0.2, { ...idle, oneShotActive: true, busy: true }).cancelled, true);
+  // A conversation gesture playing does not count as standing idle.
+  breaker.external();
+  assert.deepEqual(run(30, { ...idle, oneShotActive: true }).started, []);
 });

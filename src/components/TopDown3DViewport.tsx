@@ -839,6 +839,8 @@ export function TopDown3DViewport({
       playPendingGestures(curFlags);
       if (playerRig.isCustomGlb) {
         if (playerRig.animator) {
+          // No idle breakers (looking around) while a conversation, menu or modal holds the game.
+          playerRig.animator.setDialogueBusy?.(locked);
           playerRig.animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
           if (playerRig.animator.consumeFootstep?.() && !locked) {
             sound.playStep();

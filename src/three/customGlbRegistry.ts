@@ -599,7 +599,8 @@ function buildGaitBlendAnimator(
   clips: THREE.AnimationClip[],
   idleClip: THREE.AnimationClip | null,
   gait: ProceduralGaitSet,
-  worldScale: number
+  worldScale: number,
+  ambient?: AmbientGestureOptions
 ): CustomGlbAnimator {
   // Walk: the model's own (mocap) walk when it exists — far more natural than the IK-baked cycle.
   const authored = gait.authoredWalk
@@ -667,6 +668,17 @@ function buildGaitBlendAnimator(
   let oneShot: THREE.AnimationAction | null = null;
   let oneShotWeight = 0;
   let oneShotTarget = 0;
+  let dialogueBusy = false;
+  const breakerClips = (ambient?.clips ?? []).filter((name) => clips.some((c) => c.name === name));
+  const breaker = ambient && breakerClips.length > 0 ? createPlayerIdleBreaker({ ...ambient, clips: breakerClips }) : null;
+  const startOneShot = (target: THREE.AnimationClip) => {
+    if (oneShot) oneShot.stop();
+    oneShot = mixer.clipAction(target);
+    oneShot.setLoop(THREE.LoopOnce, 1);
+    oneShot.clampWhenFinished = true;
+    oneShot.reset().play();
+    oneShotTarget = 1;
+  };
 
   mixer.addEventListener('finished', (e: { action?: THREE.AnimationAction }) => {
     if (oneShot && e.action === oneShot) oneShotTarget = 0;
@@ -683,13 +695,12 @@ function buildGaitBlendAnimator(
     playOneShot: (clipPattern: RegExp) => {
       const target = clips.find((c) => clipPattern.test(c.name));
       if (!target) return false;
-      if (oneShot) oneShot.stop();
-      oneShot = mixer.clipAction(target);
-      oneShot.setLoop(THREE.LoopOnce, 1);
-      oneShot.clampWhenFinished = true;
-      oneShot.reset().play();
-      oneShotTarget = 1;
+      breaker?.external();
+      startOneShot(target);
       return true;
+    },
+    setDialogueBusy: (busy: boolean) => {
+      dialogueBusy = busy;
     },
     update: (dt: number, isMoving: boolean, actualSpeed = 0) => {
       const speed = Math.max(0, actualSpeed);
@@ -697,6 +708,17 @@ function buildGaitBlendAnimator(
       const moveRate = isMoving ? 10 : 7.5;
       moveWeight += ((isMoving ? 1 : 0) - moveWeight) * (1 - Math.exp(-moveRate * dt));
       if (!isMoving && moveWeight < 0.002) moveWeight = 0;
+
+      if (breaker) {
+        const step = breaker.update(dt, {
+          standing: !isMoving && moveWeight === 0,
+          busy: dialogueBusy,
+          oneShotActive: oneShot !== null && oneShotTarget > 0,
+        });
+        if (step.cancel) oneShotTarget = 0;
+        const target = step.start ? clips.find((c) => c.name === step.start) : null;
+        if (target) startOneShot(target);
+      }
 
       const t = THREE.MathUtils.clamp((speed - blendLo) / (blendHi - blendLo), 0, 1);
       const jogTarget = t * t * (3 - 2 * t);
@@ -740,6 +762,52 @@ function buildGaitBlendAnimator(
       jogAction.setEffectiveWeight(moveWeight * jogWeight * base);
 
       mixer.update(dt);
+    },
+  };
+}
+
+/**
+ * The player's idle breakers (`look_around` after standing a while): the countdown runs only
+ * while she stands still, no conversation or menu holds the game and no other gesture plays, and
+ * starts over whenever any of that stops being true. A breaker in progress is faded out as soon as
+ * she moves or a conversation starts.
+ */
+export function createPlayerIdleBreaker(
+  options: AmbientGestureOptions,
+  rng: () => number = Math.random
+): {
+  update: (
+    dt: number,
+    state: { standing: boolean; busy: boolean; oneShotActive: boolean }
+  ) => { start: string | null; cancel: boolean };
+  /** Another one-shot (a conversation gesture) took over. */
+  external: () => void;
+} | null {
+  const scheduler = createAmbientGestureScheduler(options, rng);
+  if (!scheduler) return null;
+  let breakerPlaying = false;
+  return {
+    external: () => {
+      breakerPlaying = false;
+      scheduler.reset();
+    },
+    update: (dt, { standing, busy, oneShotActive }) => {
+      let cancel = false;
+      if (breakerPlaying) {
+        if (!standing || busy) {
+          cancel = true;
+          breakerPlaying = false;
+        } else if (!oneShotActive) {
+          breakerPlaying = false;
+        }
+      }
+      if (!standing || busy || oneShotActive || cancel) {
+        scheduler.reset();
+        return { start: null, cancel };
+      }
+      const start = scheduler.update(dt, false);
+      if (start) breakerPlaying = true;
+      return { start, cancel };
     },
   };
 }
@@ -814,7 +882,7 @@ function buildAnimator(
   if (gait && isPlayerSlot(slot) && animationMode === 'auto') {
     // The baked living stand (`idle_live`) once it exists; the mocap `wait` until then.
     const requestedIdle = extras.baseClip ? clips.find((c) => c.name === extras.baseClip) ?? null : null;
-    return buildGaitBlendAnimator(slot, mixer, clips, requestedIdle ?? idleClip, gait, worldScale);
+    return buildGaitBlendAnimator(slot, mixer, clips, requestedIdle ?? idleClip, gait, worldScale, extras.ambientGestures);
   }
   if (clips.length === 0) return undefined;
   const runClip =

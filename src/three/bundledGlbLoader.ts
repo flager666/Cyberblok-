@@ -52,6 +52,8 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'auto',
       // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
       baseClip: LIVING_IDLE_CLIP,
+      // Looks around after standing a while (never in a conversation: the viewport marks it busy).
+      ambientGestures: { clips: ['look_around'], minDelaySec: 14, maxDelaySec: 24 },
     },
     bakedGestures: FAGATKA_GESTURES,
     livingIdleOver: 'wait',
@@ -71,6 +73,8 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'auto',
       // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
       baseClip: LIVING_IDLE_CLIP,
+      // Looks around after standing a while (never in a conversation: the viewport marks it busy).
+      ambientGestures: { clips: ['look_around'], minDelaySec: 14, maxDelaySec: 24 },
     },
     graftClips: [
       { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },

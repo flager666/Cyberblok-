@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Fagatka rozgląda się po dłuższym staniu (`customGlbRegistry.ts`, `bundledGlbLoader.ts`, `TopDown3DViewport.tsx`)
+- Po 14–24 s stania bez ruchu Fagatka odgrywa `look_around` (oba modele: w kurtce i w bieliźnie).
+- Nigdy w rozmowie, menu, modalu ani poza grą: viewport oznacza animator jako zajęty (`setDialogueBusy`), a odliczanie startuje od nowa po zakończeniu rozmowy.
+- Ruszenie lub początek rozmowy płynnie wygasza rozglądanie; gesty rozmowy mają pierwszeństwo.
+- Logika w czystym `createPlayerIdleBreaker` (test jednostkowy).
+
 ### 2026-12-20 — Stanie, chód i bieg Fagatki (`livingIdle.ts`, `proceduralGait.ts`, `customGlbRegistry.ts`)
 - **Stanie żyje.**
   - Mocapowe `wait` trzymało głowę w miejscu (0,1° przez 6 s) i nie oddychało, więc stojąca Fagatka wyglądała jak zatrzymana klatka.
