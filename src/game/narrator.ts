@@ -171,6 +171,38 @@ class DialogueNarratorController {
     }
   }
 
+  /**
+   * Czas odtwarzania bieżącego nagrania (sekundy) — napisy dialogów idą za nim.
+   * `duration` jest null, dopóki przeglądarka nie zna długości pliku.
+   */
+  getPlayback(): { currentTime: number; duration: number | null; paused: boolean } | null {
+    if (!this.audio) return null;
+    const d = this.audio.duration;
+    return {
+      currentTime: this.audio.currentTime,
+      duration: Number.isFinite(d) && d > 0 ? d : null,
+      paused: this.audio.paused,
+    };
+  }
+
+  /** Przewija bieżące nagranie (przeskok napisu). */
+  seek(seconds: number): void {
+    if (!this.audio) return;
+    try {
+      this.audio.currentTime = Math.max(0, seconds);
+    } catch {
+      // Ignore seek errors on unready audio elements
+    }
+  }
+
+  /** Odtwarza gotowe nagranie (np. dubbing aktora z `public/voice/`). */
+  async playUrl(key: string, url: string): Promise<void> {
+    this.stop();
+    const seq = this.requestSeq;
+    this.emit({ status: 'loading', activeKey: key, error: null, endedKey: null });
+    await this.playObjectUrl(url, key, seq);
+  }
+
   async speak(key: string, rawText: string, speaker: SpeakerId): Promise<void> {
     const cleanText = prepareDialogueSpeechText(rawText);
     if (!cleanText) {

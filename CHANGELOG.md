@@ -6,6 +6,25 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Dialogi jako napisy pod dubbing i zwijane odpowiedzi (`DialogueBox.tsx`, `subtitles.ts`, `voice.ts`)
+- **Napisy zamiast bloków tekstu.**
+  - Kwestia jest dzielona na zdania (`splitSubtitles`). Na dole ekranu, bez ramki i portretu, widać naraz imię postaci i jedno zdanie.
+  - Napis znika i pojawia się następny w tempie mowy.
+  - Zdania z głosem idą za czasem nagrania; bez głosu za tempem czytania (`buildCueTimeline`).
+  - Klik, dotyk, Spacja, E albo przycisk A na padzie przeskakuje zdanie i przewija nagranie.
+- **Myśli cech** (głosy pasywne) pokazują się jako osobne napisy w kolorze cechy, a przy odpowiedziach jako podpowiedź nad listą.
+- **AUTO:** przełącznik w rogu sam przechodzi do następnej kwestii. Domyślnie gra czeka na klik.
+- **HISTORIA (klawisz H):** panel z całą bieżącą rozmową i wybranymi odpowiedziami. Gdy jest otwarty, napisy i głos są wstrzymane.
+- **Odpowiedzi są zwinięte.** Każda pokazuje tylko początek zdania w jednej linii oraz szansę testu.
+  - Pierwsze kliknięcie rozwija odpowiedź: pełny tekst, warunki, modyfikatory. Rozwinięta może być tylko jedna.
+  - Drugie kliknięcie w tę samą odpowiedź zatwierdza wybór.
+  - Klawiatura: strzałki lub numer rozwijają, a Enter albo ten sam numer zatwierdza. Na padzie krzyżyk rozwija, a A zatwierdza.
+- **Pod dubbing:**
+  - Kwestia może mieć nagranie aktora w `public/voice/` zgłoszone w `public/voice/manifest.json` (z opcjonalnymi znacznikami czasu napisów).
+  - Skrót tekstu wykrywa nieaktualne nagranie; wtedy gra wraca do lektora AI.
+  - `npx tsx scripts/export-dubbing.ts` generuje scenariusz do nagrań: `docs/dubbing/scenariusz.csv` i `.md` (355 kwestii, 1025 napisów).
+- Lektor (`narrator.ts`) zyskał `playUrl`, `seek` i `getPlayback`.
+
 ### 2026-12-20 — Pasek stanu interakcji zamiast etykiet nad obiektami (`TopDown3DViewport.tsx`, `MobileTouchControls.tsx`)
 - Nad podświetlonym obiektem nie wyświetla się już pływająca etykieta 3D.
 - Zniknęła też duża karta „[E / Pad A] INTERAKCJA” w lewym dolnym rogu oraz dymek z podpowiedzią przy przycisku AKCJA na telefonie.

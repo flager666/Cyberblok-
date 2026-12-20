@@ -175,7 +175,23 @@
   animation: shockFlash 560ms ease-out forwards;
 }
 
+@keyframes subtitleIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-subtitle-in {
+  animation: subtitleIn 170ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-subtitle-in,
   .animate-cramp,
   .animate-slap-shake,
   .animate-retinal-glitch,
