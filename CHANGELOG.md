@@ -12,7 +12,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
   - Napis znika i pojawia się następny w tempie mowy.
   - Zdania z głosem idą za czasem nagrania; bez głosu za tempem czytania (`buildCueTimeline`).
   - Klik, dotyk, Spacja, E albo przycisk A na padzie przeskakuje zdanie i przewija nagranie.
-- **Myśli cech** (głosy pasywne) pokazują się jako osobne napisy w kolorze cechy, a przy odpowiedziach jako podpowiedź nad listą.
+- **Myśli cech** (głosy pasywne, np. GADANE) wyskakują w osobnym małym okienku na górze ekranu chwilę po pierwszym zdaniu. Nie mieszają się z napisami ani z odpowiedziami. Dotknięcie okienka je chowa; treść trafia też do historii.
+- **Telefon poziomo:**
+  - odpowiedzi idą w jeden rząd krótkich kafelków na dole, żeby było widać scenę;
+  - rozwinięta odpowiedź pokazuje się nad rzędem zamiast ostatniego zdania;
+  - drugie dotknięcie zatwierdza wybór;
+  - cień pod napisami jest niższy.
 - **AUTO:** przełącznik w rogu sam przechodzi do następnej kwestii. Domyślnie gra czeka na klik.
 - **HISTORIA (klawisz H):** panel z całą bieżącą rozmową i wybranymi odpowiedziami. Gdy jest otwarty, napisy i głos są wstrzymane.
 - **Odpowiedzi są zwinięte.** Każda pokazuje tylko początek zdania w jednej linii oraz szansę testu.

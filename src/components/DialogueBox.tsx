@@ -19,7 +19,6 @@ import {
 import {
   buildCueTimeline,
   cueIndexAt,
-  estimateCueMs,
   splitSubtitles,
   type SubtitleCue,
 } from '../game/subtitles';
@@ -27,7 +26,6 @@ import type {
   ActNumber,
   DialogueChoice,
   DialogueNode,
-  PassiveCheckDef,
   PlayerStats,
   SkillRollResult,
   StoryFlags,
@@ -57,8 +55,6 @@ interface ActiveRollState {
   settled: boolean;
 }
 
-/** Jeden napis na ekranie: zdanie postaci albo wewnętrzny głos cechy. */
-type Cue = { kind: 'line'; text: string } | { kind: 'passive'; text: string; passive: PassiveCheckDef };
 
 interface HistoryEntry {
   id: number;
@@ -66,6 +62,22 @@ interface HistoryEntry {
   colorHex: string;
   text: string;
   kind: 'line' | 'passive' | 'choice';
+}
+
+const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 540px)';
+
+/** Telefon trzymany poziomo — tam odpowiedzi idą w jeden rząd, żeby nie zasłaniać sceny. */
+function usePhoneLandscape(): boolean {
+  const [match, setMatch] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(PHONE_LANDSCAPE_QUERY).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_LANDSCAPE_QUERY);
+    const onChange = () => setMatch(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return match;
 }
 
 const AUTO_PREF_KEY = 'cyberblok4_dialogue_auto_v1';
@@ -164,6 +176,7 @@ export function DialogueBox({
   const [narratorState, setNarratorState] = useState<NarratorSnapshot>(() => narrator.getSnapshot());
   const [autoAdvance, setAutoAdvance] = useState(readAutoPref);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [passiveDismissed, setPassiveDismissed] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [elapsed, setElapsed] = useState(0);
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
@@ -171,7 +184,7 @@ export function DialogueBox({
   const rollIntervalRef = useRef<number | null>(null);
   const rollTimeoutRef = useRef<number | null>(null);
   const historyIdRef = useRef(0);
-  const loggedRef = useRef<{ key: string; upTo: number }>({ key: '', upTo: -1 });
+  const loggedRef = useRef<{ key: string; upTo: number; passive: boolean }>({ key: '', upTo: -1, passive: false });
   const historyScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Zegar napisów: `base` ms w chwili `anchor` (null = wstrzymany).
@@ -194,34 +207,22 @@ export function DialogueBox({
   const passiveVoices = useMemo(() => evaluatePassiveChecks(node, stats), [node, stats]);
 
   const lines = useMemo(() => splitSubtitles(fullText), [fullText]);
-  const cues = useMemo<Cue[]>(
-    () => [
-      ...lines.map((text) => ({ kind: 'line' as const, text })),
-      ...passiveVoices.map((pv) => ({ kind: 'passive' as const, text: pv.text, passive: pv })),
-    ],
-    [lines, passiveVoices]
+
+  const timeline = useMemo<SubtitleCue[]>(
+    () => buildCueTimeline(lines, audioDuration, explicitCues),
+    [lines, audioDuration, explicitCues]
   );
 
-  const timeline = useMemo<SubtitleCue[]>(() => {
-    const spoken = buildCueTimeline(lines, audioDuration, explicitCues);
-    let t = spoken.length > 0 ? spoken[spoken.length - 1].end : 0;
-    const inner = passiveVoices.map((pv) => {
-      const start = t;
-      t += estimateCueMs(pv.text) + 300;
-      return { start, end: t };
-    });
-    return [...spoken, ...inner];
-  }, [lines, audioDuration, explicitCues, passiveVoices]);
-
-  const spokenEnd = lines.length > 0 ? (timeline[lines.length - 1]?.end ?? 0) : 0;
   const totalMs = timeline.length > 0 ? timeline[timeline.length - 1].end : 0;
+  const spokenEnd = totalMs;
   const finished = elapsed >= totalMs;
   const cueIdx = Math.max(0, cueIndexAt(timeline, elapsed));
   const showChoices = finished && visibleChoices.length > 0;
-  // Przy odpowiedziach nad listą zostaje ostatnie zdanie postaci (kontekst pytania),
-  // a myśli cech przechodzą nad odpowiedzi jako podpowiedzi.
-  const displayIdx = showChoices && lines.length > 0 ? lines.length - 1 : cueIdx;
-  const currentCue = cues[displayIdx] ?? null;
+  const currentLine = lines[cueIdx] ?? null;
+  /** Myśli cech wyskakują w okienku na górze chwilę po pierwszym zdaniu. */
+  const passiveVisible =
+    passiveVoices.length > 0 && !passiveDismissed && (finished || elapsed >= Math.min(1200, totalMs));
+  const compact = usePhoneLandscape();
 
   const timelineRef = useRef({ timeline, spokenEnd, totalMs });
   timelineRef.current = { timeline, spokenEnd, totalMs };
@@ -267,6 +268,7 @@ export function DialogueBox({
     );
     setSelectedChoiceIdx(firstAllowed >= 0 ? firstAllowed : 0);
     setExpandedChoiceIdx(null);
+    setPassiveDismissed(false);
     return () => clearRollTimers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node.id, fullText, clearRollTimers]);
@@ -349,31 +351,31 @@ export function DialogueBox({
     return () => window.clearInterval(id);
   }, [node.id, readClock]);
 
-  // Historia: dopisujemy napisy w miarę, jak się pokazują.
+  // Historia: dopisujemy zdania w miarę, jak się pokazują, i myśli cech, gdy wyskoczą.
   useEffect(() => {
     const key = `${node.id}|${fullText}`;
-    if (loggedRef.current.key !== key) loggedRef.current = { key, upTo: -1 };
-    const upTo = finished ? cues.length - 1 : cueIdx;
-    if (upTo <= loggedRef.current.upTo) return;
+    if (loggedRef.current.key !== key) loggedRef.current = { key, upTo: -1, passive: false };
     const fresh: HistoryEntry[] = [];
+    const upTo = finished ? lines.length - 1 : cueIdx;
     for (let i = loggedRef.current.upTo + 1; i <= upTo; i++) {
-      const cue = cues[i];
-      if (!cue) continue;
-      fresh.push(
-        cue.kind === 'line'
-          ? { id: historyIdRef.current++, who: speaker.name, colorHex: speaker.accentHex, text: cue.text, kind: 'line' }
-          : {
-              id: historyIdRef.current++,
-              who: CORE_STATS_META[cue.passive.stat].label,
-              colorHex: CORE_STATS_META[cue.passive.stat].colorHex,
-              text: cue.text,
-              kind: 'passive',
-            }
-      );
+      if (lines[i] === undefined) continue;
+      fresh.push({ id: historyIdRef.current++, who: speaker.name, colorHex: speaker.accentHex, text: lines[i], kind: 'line' });
     }
-    loggedRef.current.upTo = upTo;
+    loggedRef.current.upTo = Math.max(loggedRef.current.upTo, upTo);
+    if (passiveVisible && !loggedRef.current.passive) {
+      loggedRef.current.passive = true;
+      for (const pv of passiveVoices) {
+        fresh.push({
+          id: historyIdRef.current++,
+          who: CORE_STATS_META[pv.stat].label,
+          colorHex: CORE_STATS_META[pv.stat].colorHex,
+          text: pv.text,
+          kind: 'passive',
+        });
+      }
+    }
     if (fresh.length > 0) setHistory((h) => [...h, ...fresh].slice(-200));
-  }, [cueIdx, finished, cues, node.id, fullText, speaker.name, speaker.accentHex]);
+  }, [cueIdx, finished, lines, passiveVisible, passiveVoices, node.id, fullText, speaker.name, speaker.accentHex]);
 
   useEffect(() => {
     if (historyOpen && historyScrollRef.current) {
@@ -687,7 +689,6 @@ export function DialogueBox({
     : timeline[cueIdx]
       ? Math.max(0, Math.min(1, (elapsed - timeline[cueIdx].start) / Math.max(1, cueSpan)))
       : 0;
-  const passiveMeta = currentCue?.kind === 'passive' ? CORE_STATS_META[currentCue.passive.stat] : null;
   const voiceStatus = muted
     ? 'muted'
     : narratorState.activeKey === node.id
@@ -699,7 +700,9 @@ export function DialogueBox({
   const voiceError =
     narratorState.status === 'error' && narratorState.activeKey === node.id ? narratorState.error : null;
 
-  const subtitle = (
+  const subtitleHidden = compact && showChoices && expandedChoiceIdx !== null;
+
+  const subtitle = subtitleHidden ? null : (
     <div
       data-testid="dialogue-subtitle"
       role="button"
@@ -709,19 +712,15 @@ export function DialogueBox({
       }}
       className={`pointer-events-auto w-full select-none text-center ${showChoices || activeRoll ? '' : 'cursor-pointer'}`}
     >
-      {/* Imię postaci i drobne przełączniki */}
-      <div className="mb-1 flex items-center justify-center gap-2">
+      <div className="mb-1 flex items-center justify-center gap-2 phone-land:mb-0.5">
         <span
-          className="font-display text-sm font-bold tracking-[0.14em] uppercase sm:text-base"
-          style={{ color: passiveMeta ? passiveMeta.colorHex : speaker.accentHex }}
+          className="font-display text-sm font-bold tracking-[0.14em] uppercase sm:text-base phone-land:text-[13px]"
+          style={{ color: speaker.accentHex }}
           data-testid="dialogue-speaker"
         >
-          {passiveMeta ? passiveMeta.label : speaker.name}
+          {speaker.name}
         </span>
-        {passiveMeta && (
-          <span className="font-mono text-[10px] tracking-wider text-slate-500 uppercase">myśl</span>
-        )}
-        {!passiveMeta && relationship && (
+        {relationship && (
           <span
             data-testid="dialogue-relationship-tag"
             className="font-mono text-[10px] tracking-wider uppercase"
@@ -733,50 +732,38 @@ export function DialogueBox({
         {julkizacja && <span className="font-mono text-[10px] text-red-400">· JULKIZACJA</span>}
       </div>
 
-      {stageNote && cueIdx === 0 && !finished && (
+      {stageNote && cueIdx === 0 && !finished && !compact && (
         <div className="mx-auto mb-1 max-w-[40rem] text-[11px] leading-snug text-slate-400 italic sm:text-xs">
           {stageNote}
         </div>
       )}
 
-      {currentCue && (
-        <div
-          key={`${node.id}:${displayIdx}`}
-          className="animate-subtitle-in mx-auto max-w-[46rem]"
-          {...(currentCue.kind === 'passive'
-            ? { 'data-testid': 'passive-voices' }
-            : { 'data-testid': 'dialogue-line' })}
-        >
+      {currentLine !== null && (
+        <div key={`${node.id}:${cueIdx}`} className="animate-subtitle-in mx-auto max-w-[46rem]" data-testid="dialogue-line">
           <p
-            {...(currentCue.kind === 'passive' ? { 'data-testid': `passive-voice-${currentCue.passive.id}` } : {})}
-            className={`text-[17px] leading-snug font-medium [text-shadow:0_1px_3px_rgba(0,0,0,0.95),0_0_14px_rgba(0,0,0,0.8)] sm:text-[19px] touch:text-[16px] phone-land:text-[15px] ${
-              currentCue.kind === 'passive' ? 'italic' : 'text-white'
+            className={`text-[17px] leading-snug font-medium text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.95),0_0_14px_rgba(0,0,0,0.8)] sm:text-[19px] touch:text-[16px] phone-land:text-[15px] ${
+              compact && showChoices ? 'line-clamp-2 text-[14px] text-slate-200' : ''
             }`}
-            style={passiveMeta ? { color: `color-mix(in srgb, ${passiveMeta.colorHex} 38%, white)` } : undefined}
           >
-            {currentCue.text}
+            {currentLine}
           </p>
-          {currentCue.kind === 'passive' && currentCue.passive.xpReward && (
-            <span className="font-mono text-[10px] text-amber-400">+{currentCue.passive.xpReward} XP</span>
-          )}
         </div>
       )}
 
-      {/* Postęp napisów + podpowiedź */}
-      <div className="mt-2 flex items-center justify-center gap-3">
-        {cues.length > 1 && (
-          <div className="flex items-center gap-1" aria-hidden="true">
-            {cues.map((_, i) => (
-              <span key={i} className="relative h-[3px] w-4 overflow-hidden bg-white/15">
-                <span
-                  className="absolute inset-y-0 left-0 bg-white/70"
-                  style={{ width: `${i < cueIdx || finished ? 100 : i === cueIdx ? cueProgress * 100 : 0}%` }}
-                />
-              </span>
-            ))}
-          </div>
-        )}
-        {!showChoices && !activeRoll && (
+      {!showChoices && !activeRoll && (
+        <div className="mt-2 flex items-center justify-center gap-3 phone-land:mt-1">
+          {lines.length > 1 && (
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {lines.map((_, i) => (
+                <span key={i} className="relative h-[3px] w-4 overflow-hidden bg-white/15">
+                  <span
+                    className="absolute inset-y-0 left-0 bg-white/70"
+                    style={{ width: `${i < cueIdx || finished ? 100 : i === cueIdx ? cueProgress * 100 : 0}%` }}
+                  />
+                </span>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             data-testid="dialogue-advance-btn"
@@ -799,10 +786,137 @@ export function DialogueBox({
               </>
             )}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
+
+  /** Myśli cech: małe okienko na górze ekranu, poza napisami i odpowiedziami. */
+  const passiveWindow = passiveVisible ? (
+    <div
+      data-testid="passive-voices"
+      className="pointer-events-auto fixed top-[6.25rem] left-1/2 z-30 w-[min(30rem,calc(100vw-1.5rem))] -translate-x-1/2 touch:top-[5.5rem] phone-land:top-2 phone-land:w-[min(24rem,42vw)]"
+      style={{ marginTop: 'env(safe-area-inset-top)' }}
+    >
+      <button
+        type="button"
+        onClick={() => setPassiveDismissed(true)}
+        title="Ukryj myśl"
+        className="animate-subtitle-in block w-full cursor-pointer space-y-1.5 border border-slate-700/70 bg-[#05080c]/85 px-3 py-2 text-left shadow-lg backdrop-blur-sm"
+      >
+        {passiveVoices.map((pv) => {
+          const meta = CORE_STATS_META[pv.stat];
+          return (
+            <div key={pv.id} data-testid={`passive-voice-${pv.id}`} className="border-l-2 pl-2" style={{ borderColor: meta.colorHex }}>
+              <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-wider uppercase">
+                <span style={{ color: meta.colorHex }}>{meta.label}</span>
+                <span className="font-normal text-slate-500">myśl · {getDifficultyLabel(pv.difficulty)}</span>
+                {pv.xpReward && <span className="ml-auto text-amber-400">+{pv.xpReward} XP</span>}
+              </div>
+              <p className="text-[12.5px] leading-snug text-slate-200 italic phone-land:text-[11.5px] phone-land:line-clamp-3">
+                {pv.text}
+              </p>
+            </div>
+          );
+        })}
+      </button>
+    </div>
+  ) : null;
+
+  /** Telefon poziomo: jeden rząd krótkich odpowiedzi, rozwinięta nad nim. */
+  const compactChoices = (() => {
+    const exp = expandedChoiceIdx !== null ? visibleChoices[expandedChoiceIdx] : undefined;
+    const expStatus = exp ? canSelectChoice(exp, stats, flags, failedWhiteChecks, attemptedRedChecks, act) : null;
+    const expSc = exp?.skillCheck;
+    const expMods = expSc ? computeSkillModifiers(expSc, flags, stats, act) : null;
+    const expMeta: string[] = [];
+    if (exp && expStatus) {
+      if (!expStatus.allowed && expStatus.reason) expMeta.push(expStatus.reason);
+      if (expStatus.allowed && exp.sublabel) expMeta.push(exp.sublabel);
+      if (expSc && expStatus.allowed) expMeta.push(`ST ${expSc.difficulty} · ${getDifficultyLabel(expSc.difficulty)}`);
+      if (expMods && expMods.labels.length > 0 && expStatus.allowed) expMeta.push(expMods.labels.join(' · '));
+    }
+    const expBypass = Boolean(
+      exp &&
+        expSc &&
+        expStatus &&
+        onKartofelBypass &&
+        canBypassCheckWithKartofel(expSc, flags) &&
+        (expStatus.allowed || (expSc.kind === 'white' && failedWhiteChecks[expSc.id] !== undefined))
+    );
+    return (
+      <div data-testid="dialogue-choices" className="animate-subtitle-in pointer-events-auto w-full space-y-1">
+        {exp && expStatus && (
+          <div className="mx-auto max-w-[40rem] bg-black/60 px-3 py-1.5 text-left backdrop-blur-[2px]">
+            <button
+              type="button"
+              onClick={() => expandedChoiceIdx !== null && pressChoice(expandedChoiceIdx)}
+              className={`block w-full text-left ${expStatus.allowed ? 'cursor-pointer text-white' : 'cursor-default text-slate-500'}`}
+            >
+              <span className="block text-[13.5px] leading-snug">{resolveChoiceLabel(exp, relationship)}</span>
+              {expMeta.length > 0 && (
+                <span className="mt-0.5 block font-mono text-[10px] leading-snug text-slate-400">{expMeta.join(' · ')}</span>
+              )}
+              {expStatus.allowed && (
+                <span data-testid="choice-confirm-hint" className="mt-0.5 block font-mono text-[10px] tracking-wider text-[#7dd3fc] uppercase">
+                  dotknij ponownie, aby wybrać
+                </span>
+              )}
+            </button>
+            {expBypass && exp && onKartofelBypass && (
+              <button
+                type="button"
+                data-testid={`kartofel-bypass-${exp.id}`}
+                onClick={() => onKartofelBypass(exp)}
+                className="mt-1 min-h-[32px] cursor-pointer font-mono text-[10px] text-emerald-300"
+              >
+                ↳ KARTOFEL-BANK: ciche hakowanie (100% sukces)
+              </button>
+            )}
+          </div>
+        )}
+        <ol className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none]">
+          {visibleChoices.map((ch, idx) => {
+            const status = canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks, act);
+            const sc = ch.skillCheck;
+            const scMeta = sc ? CORE_STATS_META[sc.stat] : null;
+            const mods = sc ? computeSkillModifiers(sc, flags, stats, act) : null;
+            const chance = sc && mods ? calculate2d6Chance(stats[sc.stat], mods.bonus, sc.difficulty) : null;
+            const isExpanded = expandedChoiceIdx === idx;
+            const accent = sc?.kind === 'red' ? 'border-rose-400' : 'border-[#38bdf8]';
+            return (
+              <li key={ch.id} className="min-w-[9rem] flex-1 basis-0">
+                <button
+                  type="button"
+                  data-testid={`choice-${ch.id}`}
+                  data-selected={isExpanded && status.allowed ? 'true' : 'false'}
+                  data-expanded={isExpanded ? 'true' : 'false'}
+                  aria-disabled={!status.allowed}
+                  aria-expanded={isExpanded}
+                  onClick={() => pressChoice(idx)}
+                  className={`flex h-10 w-full items-center gap-1.5 border-b-2 bg-black/60 px-2.5 text-left outline-none backdrop-blur-[2px] transition-colors ${
+                    !status.allowed
+                      ? 'cursor-default border-transparent text-slate-600'
+                      : isExpanded
+                        ? `cursor-pointer bg-white/[0.12] text-white ${accent}`
+                        : 'cursor-pointer border-transparent text-slate-200'
+                  }`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{resolveChoiceLabel(ch, relationship)}</span>
+                  {sc && scMeta && chance !== null && (
+                    <span className="shrink-0 font-mono text-[10px] tabular-nums">
+                      {sc.kind === 'red' && <span className="mr-0.5 text-rose-400">●</span>}
+                      <span className={status.allowed ? chanceClass(chance) : ''}>{chance}%</span>
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  })();
 
   const choicesPanel = activeRoll ? (
     <div
@@ -862,28 +976,13 @@ export function DialogueBox({
         </button>
       )}
     </div>
+  ) : showChoices && compact ? (
+    compactChoices
   ) : showChoices ? (
     <ol
       data-testid="dialogue-choices"
-      className="animate-subtitle-in pointer-events-auto mx-auto w-full max-w-[40rem] space-y-0.5 overflow-y-auto overscroll-contain bg-black/45 py-1 backdrop-blur-[2px] max-h-[42vh] phone-land:max-h-[78vh]"
+      className="animate-subtitle-in pointer-events-auto mx-auto w-full max-w-[40rem] space-y-0.5 overflow-y-auto overscroll-contain bg-black/45 py-1 backdrop-blur-[2px] max-h-[42vh]"
     >
-      {lines.length > 0 && passiveVoices.length > 0 && (
-        <li data-testid="passive-voices" className="space-y-0.5 px-3 pt-1 pb-1.5">
-          {passiveVoices.map((pv) => (
-            <p
-              key={pv.id}
-              data-testid={`passive-voice-${pv.id}`}
-              className="text-[12px] leading-snug italic sm:text-[13px]"
-              style={{ color: `color-mix(in srgb, ${CORE_STATS_META[pv.stat].colorHex} 45%, white)` }}
-            >
-              <span className="mr-1.5 font-mono text-[10px] font-bold tracking-wider not-italic" style={{ color: CORE_STATS_META[pv.stat].colorHex }}>
-                {CORE_STATS_META[pv.stat].label}
-              </span>
-              {pv.text}
-            </p>
-          ))}
-        </li>
-      )}
       {visibleChoices.map((ch, idx) => {
         const status = canSelectChoice(ch, stats, flags, failedWhiteChecks, attemptedRedChecks, act);
         const sc = ch.skillCheck;
@@ -1001,7 +1100,7 @@ export function DialogueBox({
       {/* Miękki cień pod napisami zamiast ramki */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t from-black/80 via-black/40 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] bg-gradient-to-t phone-land:h-[30vh] from-black/80 via-black/40 to-transparent"
       />
 
       <div className="relative flex w-full max-w-[52rem] flex-col items-center gap-2 phone-land:max-w-none">
@@ -1067,17 +1166,13 @@ export function DialogueBox({
           />
         </div>
 
-        <div
-          className={`flex w-full flex-col items-center gap-2 ${
-            showChoices || activeRoll
-              ? 'phone-land:grid phone-land:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] phone-land:items-end phone-land:gap-4'
-              : ''
-          }`}
-        >
+        <div className="flex w-full flex-col items-center gap-2 phone-land:gap-1">
           {subtitle}
           {choicesPanel}
         </div>
       </div>
+
+      {!historyOpen && passiveWindow}
 
       {historyOpen && (
         <div
