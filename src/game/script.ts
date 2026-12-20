@@ -1,3 +1,4 @@
+import { ACT3_AFTERMATH_DIALOGUES } from './act3Aftermath';
 import { DANEK_DIALOGUES, injectDanekChoices } from './danekQuest';
 import type { DialogueNode } from './types';
 
@@ -2262,7 +2263,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     id: 'act3_stream_point_of_no_return',
     speaker: 'flager',
     stageNote: 'Głos w słuchawce, w tle stukot klawiatury.',
-    text: 'Młody, jak odpalisz kamerę, to po transmisji schodzimy prosto do Serwerowni i nie ma powrotu na Ulicę. Masz jeszcze rozgrzebane sprawy na mieście — lista na interfejsie. Kończysz je czy lecimy?',
+    text: 'Młody, jak odpalisz kamerę, to po transmisji tylko rozliczasz się w kapsule i schodzimy do Serwerowni — nie ma powrotu na Ulicę. Masz jeszcze rozgrzebane sprawy na mieście — lista na interfejsie. Kończysz je czy lecimy?',
     choices: [
       {
         id: 'a3_stream_go_anyway',
@@ -2377,25 +2378,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     text: 'Ja na dzisiaj kończę, idę grać. Flager, odpalaj serwer.',
     nextNodeId: 'act3_stream_outro_3',
   },
-  act3_stream_outro_3: {
-    id: 'act3_stream_outro_3',
-    speaker: 'flager',
-    stageNote: 'Kamery gasną, ale zielony oscyloskop na łączu prywatnym wciąż pulsuje',
-    text: 'Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy. — A ty, Fagatka, pakuj sprzęt i schodź do naszej nowej Serwerowni na Poziomie -2. Witek zaraz odpali swoją zmianę w elektrowni i wyjebie nam ping pod sufit. Gotowy?',
-    toneVariants: [
-      {
-        tiers: ['trusted', 'warm'],
-        stageNote: 'Kamery gasną; w prywatnym kanale głos Flagera brzmi spokojniej, niemal po partnersku',
-        text: 'Roznieśliśmy tę antenę, Fagatka — szacun. Zwijaj graty i schodź do naszej Serwerowni na Poziomie -2, bo Witek zaraz wbija na zmianę i spróbuje nam uwalić łącze. Jesteś gotowy?',
-      },
-    ],
-    effects: {
-      setAct: 4,
-      setMap: { mapId: 'server_room', x: 6.5, y: 7.5 },
-      flags: { streamDone: true },
-      toast: 'Odblokowano Serwerownię Poziomu -2 (Akt IV)',
-    },
-  },
+  // act3_stream_outro_3 and the capsule scene after the stream: see act3Aftermath.ts
 
   // =========================================================================
   // AKT IV: PROTOKÓŁ WITEK — SERWEROWNIA 3D I CHŁODZENIE AZOTEM
@@ -2678,6 +2661,11 @@ export const DIALOGUES: Record<string, DialogueNode> = {
               flag: 'droneInspected',
               bonus: 2,
               label: 'Czarna skrzynka drona z Aktu I',
+            },
+            {
+              flag: 'witekSignalTraced',
+              bonus: 2,
+              label: 'Rdzawa klatka z powtórki streamu',
             },
           ],
           successNodeId: 'act4_jack_in_trace_win',
@@ -5176,6 +5164,9 @@ export const DIALOGUES: Record<string, DialogueNode> = {
     text: 'Kurwa, młody... serio oddajesz mi swojego Pascala? Wiesz co, wstawię ją prosto w główny węzeł stabilizacji. Jak wejdziesz do rdzenia Witek-Omegi w Akcie IV, ta bestia weźmie pierwsze uderzenie roju na swoją klatę. Masz moje słowo.',
   },
 };
+
+// Act III after the stream: the capsule scene before the descent to Level -2.
+Object.assign(DIALOGUES, ACT3_AFTERMATH_DIALOGUES);
 
 // Minority Control (Danek „Jasnowidz”): own nodes plus choices injected into existing ones.
 Object.assign(DIALOGUES, DANEK_DIALOGUES);

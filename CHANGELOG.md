@@ -6,6 +6,19 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Akt III → IV: scena po transmisji zamiast teleportu (`act3Aftermath.ts`, `rules.ts`, `maps.ts`, `App.tsx`)
+- Po audycie na żywo Fagatka nie ląduje od razu w Serwerowni: zostaje w kapsule na ok. 10 min sceny (42 nowe węzły).
+- **Rozliczenie z Kondziem (obowiązkowe):** hologram zostaje na prywatnym kanale.
+  - Reakcja zależy od wyniku audytu (triumf / mieszany / klapa).
+  - Oferta drugiej transmisji 80/20: czerwony test GADANE (+300 K) albo test CWANIACTWA, który wykrywa podsłuch kanału spod ziemi.
+- **Powtórka streamu na Kamerze (opcjonalne):** piąty dzwoniący „W1TEK_2025” i rdzawa klatka.
+  - Odczyt klatki (SKRYPTY) daje +2 do dekodowania routingu Witka w Akcie IV.
+  - Po powtórce terminal w kapsule rdzewieje.
+- **Wiadomości z bloku na Terminalu (opcjonalne):** Sąsiad 4B, Melci, Rysiek, Danek (zależnie od wcześniejszych wyborów) i anonimowy Julek; do tego ostatnie zakupy na Neo-Vinted.
+- **Drzwi kapsuły = zejście z Flagerem:** rozmowa przez słuchawkę i test ANTY-JULEK (+1 AUTONOMIA), potem winda na -2 i Akt IV.
+- Cele HUD prowadzą przez scenę. Dziennik ma osobne wpisy „Akt III: Transmisja zakończona” i „Po transmisji”, a wpis Aktu IV powstaje dopiero przy zejściu.
+- Testy w `act3Aftermath.test.ts`: linki, routing, widoczność obiektów, cele, poczta bez farmienia nagród, bonus w Akcie IV. Zregenerowany scenariusz dubbingu, zaktualizowane `DIALOGI_DRZEWKA.md`.
+
 ### 2026-12-20 — Fagatka rozgląda się po dłuższym staniu (`customGlbRegistry.ts`, `bundledGlbLoader.ts`, `TopDown3DViewport.tsx`)
 - Po 14–24 s stania bez ruchu Fagatka odgrywa `look_around` (oba modele: w kurtce i w bieliźnie).
 - Nigdy w rozmowie, menu, modalu ani poza grą: viewport oznacza animator jako zajęty (`setDialogueBusy`), a odliczanie startuje od nowa po zakończeniu rozmowy.

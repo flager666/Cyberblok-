@@ -670,11 +670,32 @@
 │   > Ja na dzisiaj kończę, idę grać. Flager, odpalaj serwer.
 │   └─ → **[act3_stream_outro_3] FLAGER**
 │   │   *Didaskalia: Kamery gasną, ale zielony oscyloskop na łączu prywatnym wciąż pulsuje*
-│   │   > Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy. — A ty, Fagatka, pakuj sprzęt i schodź do naszej nowej Serwerowni na Poziomie -2. Witek zaraz odpali swoją zmianę w elektrowni i wyjebie nam ping pod sufit. Gotowy?
+│   │   > Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy. — Kamery off. A ty, Fagatka, nie rozłączaj się. Kondzio chce się rozliczyć, a ja muszę przepiąć zasilanie w Serwerowni na -2. Daj mi kwadrans, potem schodzimy.
 │   │   - **Wariant tonu** (`relacja: trusted/warm`):
 │   │     *Didaskalia: Kamery gasną; w prywatnym kanale głos Flagera brzmi spokojniej, niemal po partnersku*
-│   │     > Roznieśliśmy tę antenę, Fagatka — szacun. Zwijaj graty i schodź do naszej Serwerowni na Poziomie -2, bo Witek zaraz wbija na zmianę i spróbuje nam uwalić łącze. Jesteś gotowy?
-│   │   *(koniec rozmowy)*
+│   │     > Roznieśliśmy tę antenę, Fagatka — szacun. Kamery off. Nie rozłączaj się jeszcze: Kondzio chce się rozliczyć, a ja przepinam zasilanie w Serwerowni na -2. Daj mi kwadrans, potem schodzimy razem.
+│   │   └─ → **[act3_after_kondzio_1] KONDZIO** (patrz niżej: „Akt III — po transmisji”)
+
+### Akt III — po transmisji (kapsuła, `src/game/act3Aftermath.ts`)
+Fagatka zostaje w kapsule (Akt III, `streamDone`). Pełne teksty w pliku źródłowym i w `docs/dubbing/scenariusz.md`.
+
+- **Rozliczenie z Kondziem (obowiązkowe, od razu po `outro_3`)** — `act3_after_kondzio_1`:
+  - reakcja zależy od wyniku audytu (`streamResult`): triumf ≥ 3 spionizowanych, mieszany = 2, klapa ≤ 1;
+  - oferta drugiej transmisji 80/20 (`act3_after_kondzio_deal`):
+    - **[Czerwony GADANE ST 12]** pół na pół + 300 K (`kondzioDealWon`);
+    - **[Biały CWANIACTWO ST 11]** ktoś trzeci podsłuchuje kanał spod ziemi (`bandwidthLeakSpotted`);
+    - „Pogadamy po wszystkim” → `act3_after_kondzio_end` (`kondzioDebriefed`).
+- **Kamera — powtórka transmisji (opcjonalne)** — `act3_vod_1`: piąty dzwoniący „W1TEK_2025”, rdzawa klatka 47:12.
+  - **[Biały SKRYPTY ST 11]** odczyt klatki (`witekSignalTraced`, +2 do dekodowania routingu w Akcie IV);
+  - każdy wynik ustawia `witekPinged` (rdzawy terminal).
+- **Terminal — wiadomości z bloku (opcjonalne)** — `act3_feed_hub`:
+  - Sąsiad 4B (po naprawie wizjera / bez), Melci (po sukcesie / po policzku), Rysiek, Danek, anonimowy „Julek_z_Sektora_C”;
+  - Neo-Vinted na ostatnie zakupy.
+- **Drzwi kapsuły — zejście z Flagerem** — przed Kondziem `act3_after_door_wait`, potem `act3_descent_1`:
+  - pytania o Serwerownię i „czemu ja”;
+  - jeśli wcześniej odkryte: rdzawa klatka i podsłuch;
+  - **[Biały ANTY-JULEK ST 11]** +1 AUTONOMIA;
+  - „Schodzę.” → `act3_descent_go` (Akt IV, Serwerownia) → `act3_descent_arrive`.
 
 ---
 ## 9. AKT IV: PROTOKÓŁ WITEK — SERWEROWNIA 3D I CHŁODZENIE AZOTEM

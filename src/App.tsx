@@ -87,6 +87,8 @@ import {
   grantXp,
   hasNegativeStatus,
   getUnfinishedSideQuests,
+  resolveAct3AftermathInteraction,
+  streamResultFor,
   applyRouterShock,
   KARTOFEL_CHARGED_ITEM,
   KARTOFEL_HUD_TOAST,
@@ -1326,6 +1328,12 @@ export default function App() {
     setState((prev) => {
       const cacheDialogue = DANEK_CACHE_DIALOGUES[obj.id];
       if (cacheDialogue) return { ...prev, activeDialogueId: cacheDialogue };
+      // Act III after the stream: the capsule scene (Kondzio, replay, messages, descent with Flager)
+      const aftermathDialogue = resolveAct3AftermathInteraction(prev, obj.id);
+      if (aftermathDialogue) {
+        if (aftermathDialogue === 'act3_vod_1') sound.playGlitch();
+        return { ...prev, activeDialogueId: aftermathDialogue };
+      }
       switch (obj.id) {
         case 'basement_to_den':
           if (!prev.flags.routerFixed) {
@@ -1773,11 +1781,12 @@ export default function App() {
             antyJulek: summary.antyJulekDelta,
           },
           xp: summary.xpEarned,
+          flags: { streamResult: streamResultFor(summary.pionizedCount) },
           addJournal: {
-            id: 'entry_act4_server',
-            title: `Akt IV: Serwerownia Poziomu -2 (${summary.pionizedCount}/${summary.totalCallers} spionizowanych)`,
-            body: `Transmisja przyniosła +${summary.totalPayout.toLocaleString('pl-PL')} Kredytów (${summary.pionizedCount}/${summary.totalCallers} spionizowanych dzwoniących, zaangażowanie ${summary.finalEngagement}%). Podejdź do Głównej Konsoli, by odpalić test na Archiwum: WITEK.`,
-            act: 4,
+            id: 'entry_act3_stream_result',
+            title: `Akt III: Transmisja zakończona (${summary.pionizedCount}/${summary.totalCallers} spionizowanych)`,
+            body: `Transmisja przyniosła +${summary.totalPayout.toLocaleString('pl-PL')} Kredytów (${summary.pionizedCount}/${summary.totalCallers} spionizowanych dzwoniących, zaangażowanie ${summary.finalEngagement}%). Kamery gasną — przed zejściem na -2 trzeba się rozliczyć z Kondziem.`,
+            act: 3,
           },
           toast: `+${summary.totalPayout.toLocaleString('pl-PL')} K z transmisji (${summary.pionizedCount}/${summary.totalCallers} spionizowanych)!`,
         },

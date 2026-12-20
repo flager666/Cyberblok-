@@ -39,7 +39,21 @@ export const MAPS: Record<MapId, TileMapDef> = {
         solid: true,
         minAct: 3,
         maxAct: 3,
+        hideIfFlag: 'streamDone',
         accent: '#ef4444',
+      },
+      {
+        id: 'capsule_camera_vod',
+        label: 'Kamera — powtórka transmisji',
+        hint: 'Przewiń nagranie z dzisiejszego streamu',
+        tileX: 3,
+        tileY: 1,
+        kind: 'camera',
+        solid: true,
+        minAct: 3,
+        maxAct: 3,
+        showIfFlag: 'streamDone',
+        accent: '#f97316',
       },
       {
         id: 'capsule_bed',
@@ -96,6 +110,19 @@ export const MAPS: Record<MapId, TileMapDef> = {
         minAct: 2,
         maxAct: 2,
         showIfFlag: 'kondzioArrived',
+        accent: '#a78bfa',
+      },
+      {
+        id: 'capsule_kondzio_after',
+        label: 'Hologram Kondzia (kanał prywatny)',
+        hint: 'Rozliczenie po transmisji',
+        tileX: 4,
+        tileY: 2,
+        kind: 'hologram',
+        solid: true,
+        minAct: 3,
+        maxAct: 3,
+        showIfFlag: 'streamDone',
         accent: '#a78bfa',
       },
       {
@@ -700,15 +727,24 @@ export const MAPS: Record<MapId, TileMapDef> = {
   },
 };
 
+/** Whether an interactable is present for this act and these flags (same rules as walkability). */
+export function isInteractableVisible(
+  obj: TileMapDef['interactables'][number],
+  act: number,
+  flags: Record<string, unknown>
+): boolean {
+  if (obj.minAct && act < obj.minAct) return false;
+  if (obj.maxAct && act > obj.maxAct) return false;
+  if (obj.hideIfFlag && flags[obj.hideIfFlag]) return false;
+  if (obj.showIfFlag && !flags[obj.showIfFlag]) return false;
+  return true;
+}
+
 export function isTileWalkable(map: TileMapDef, tx: number, ty: number, act: number, flags: Record<string, unknown>): boolean {
   if (tx < 0 || ty < 0 || tx >= map.cols || ty >= map.rows) return false;
   if (map.grid[ty][tx] === 1) return false;
   for (const obj of map.interactables) {
-    if (!obj.solid) continue;
-    if (obj.minAct && act < obj.minAct) continue;
-    if (obj.maxAct && act > obj.maxAct) continue;
-    if (obj.hideIfFlag && flags[obj.hideIfFlag]) continue;
-    if (obj.showIfFlag && !flags[obj.showIfFlag]) continue;
+    if (!obj.solid || !isInteractableVisible(obj, act, flags)) continue;
     const w = obj.width ?? 1;
     const h = obj.height ?? 1;
     if (tx >= obj.tileX && tx < obj.tileX + w && ty >= obj.tileY && ty < obj.tileY + h) {

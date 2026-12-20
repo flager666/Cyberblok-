@@ -2,7 +2,7 @@
 
 Wygenerowane przez `npx tsx scripts/export-dubbing.ts` — nie edytuj ręcznie.
 
-Kwestii do nagrania: **355**, napisów: **1025**.
+Kwestii do nagrania: **401**, napisów: **1161**.
 
 ## Jak dodać nagranie
 1. Nagraj kwestię jako jeden plik (np. OGG/MP3) i wrzuć do `public/voice/`.
@@ -948,12 +948,13 @@ _Hologram uśmiecha się cierpliwie, jakby czekał na to pytanie od sześciu lat
 3. Zamiast zgadywać, zobacz dane.
 
 ### act3_stream_point_of_no_return
-**FLAGER** · plik `act3_stream_point_of_no_return.ogg` · skrót `c3191e10`  
+**FLAGER** · plik `act3_stream_point_of_no_return.ogg` · skrót `156673b8`  
 _Głos w słuchawce, w tle stukot klawiatury._
 
-1. Młody, jak odpalisz kamerę, to po transmisji schodzimy prosto do Serwerowni i nie ma powrotu na Ulicę.
-2. Masz jeszcze rozgrzebane sprawy na mieście — lista na interfejsie.
-3. Kończysz je czy lecimy?
+1. Młody, jak odpalisz kamerę,
+2. to po transmisji tylko rozliczasz się w kapsule i schodzimy do Serwerowni — nie ma powrotu na Ulicę.
+3. Masz jeszcze rozgrzebane sprawy na mieście — lista na interfejsie.
+4. Kończysz je czy lecimy?
 
 ### act3_stream_intro_1
 **KONDZIO** · plik `act3_stream_intro_1.ogg` · skrót `397dfabc`  
@@ -1022,24 +1023,6 @@ _2 000 000 widzów otrzymuje automatyczny mikro-przelew 5 Kredytów z tytułem: 
 _Gasi peta w wgniecionej menażce z resztkami wtorkowego bigosu_
 
 1. Ja na dzisiaj kończę, idę grać. Flager, odpalaj serwer.
-
-### act3_stream_outro_3
-**FLAGER** · plik `act3_stream_outro_3.ogg` · skrót `83421a27`  
-_Kamery gasną, ale zielony oscyloskop na łączu prywatnym wciąż pulsuje_
-
-1. Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy.
-2. — A ty, Fagatka, pakuj sprzęt i schodź do naszej nowej Serwerowni na Poziomie -2.
-3. Witek zaraz odpali swoją zmianę w elektrowni i wyjebie nam ping pod sufit.
-4. Gotowy?
-
-### act3_stream_outro_3 — wariant 1 (trusted/warm)
-**FLAGER** · plik `act3_stream_outro_3_v1.ogg` · skrót `5365b9b9`  
-_Kamery gasną; w prywatnym kanale głos Flagera brzmi spokojniej, niemal po partnersku_
-
-1. Roznieśliśmy tę antenę, Fagatka — szacun.
-2. Zwijaj graty i schodź do naszej Serwerowni na Poziomie -2,
-3. bo Witek zaraz wbija na zmianę i spróbuje nam uwalić łącze.
-4. Jesteś gotowy?
 
 ### act4_flager_idle
 **FLAGER** · plik `act4_flager_idle.ogg` · skrót `f75d763e`
@@ -2176,6 +2159,386 @@ _Po drugiej stronie implantu zapada zaskoczona cisza, po czym słychać cichy, a
 2. Wiesz co, wstawię ją prosto w główny węzeł stabilizacji.
 3. Jak wejdziesz do rdzenia Witek-Omegi w Akcie IV, ta bestia weźmie pierwsze uderzenie roju na swoją klatę.
 4. Masz moje słowo.
+
+### act3_stream_outro_3
+**FLAGER** · plik `act3_stream_outro_3.ogg` · skrót `9c16f661`  
+_Kamery gasną, ale zielony oscyloskop na łączu prywatnym wciąż pulsuje_
+
+1. Macie pięć minut, żeby ogarnąć swoje życie. Wstawajcie, brudasy.
+2. — Kamery off. A ty, Fagatka, nie rozłączaj się.
+3. Kondzio chce się rozliczyć, a ja muszę przepiąć zasilanie w Serwerowni na -2.
+4. Daj mi kwadrans, potem schodzimy.
+
+### act3_stream_outro_3 — wariant 1 (trusted/warm)
+**FLAGER** · plik `act3_stream_outro_3_v1.ogg` · skrót `d324747c`  
+_Kamery gasną; w prywatnym kanale głos Flagera brzmi spokojniej, niemal po partnersku_
+
+1. Roznieśliśmy tę antenę, Fagatka — szacun. Kamery off.
+2. Nie rozłączaj się jeszcze: Kondzio chce się rozliczyć, a ja przepinam zasilanie w Serwerowni na -2.
+3. Daj mi kwadrans, potem schodzimy razem.
+
+### act3_after_kondzio_1
+**KONDZIO** · plik `act3_after_kondzio_1.ogg` · skrót `bc8e25ba`  
+_Studio Kondzia gaśnie, ale fioletowy hologram zostaje w kapsule — tylko już bez uśmiechu do kamery_
+
+1. Wyłączyli nas z anteny, ale ja jeszcze nie skończyłem.
+2. Kanał prywatny, bez widzów.
+3. Porozmawiajmy jak ludzie, którzy właśnie przewrócili ramówkę całego sektora.
+
+### act3_after_kondzio_triumph
+**KONDZIO** · plik `act3_after_kondzio_triumph.ogg` · skrót `cd50a225`  
+_Za hologramem przewijają się wykresy, które pną się pionowo w górę jak kolejka górska_
+
+1. Trzy miliony udostępnień, zarząd Sektora Alfa dzwoni do mnie od dwudziestu minut.
+2. Ludzie wyłączają kapsuły i wychodzą na klatki schodowe, Fagatka.
+3. Na klatki!
+4. Algorytm nie wie, co z tym zrobić — oznaczył nas jako „anomalię behawioralną”.
+
+### act3_after_kondzio_mixed
+**KONDZIO** · plik `act3_after_kondzio_mixed.ogg` · skrót `e30fc830`  
+_Hologram przewija słupki: połowa zielona, połowa czerwona_
+
+1. Połowa czatu wstała, połowa napisała, że jesteśmy sektą z piwnicy.
+2. Statystycznie to i tak najlepszy wynik od czasu, gdy pokazałem medytację z kotem.
+3. Zarząd jest... zaintrygowany.
+
+### act3_after_kondzio_flop
+**KONDZIO** · plik `act3_after_kondzio_flop.ogg` · skrót `5d6cc017`  
+_Hologram poprawia marynarkę, jakby chciał przykryć nią słupki oglądalności_
+
+1. Nie będę słodził.
+2. Dzwoniący wyszli z anteny bardziej zjulkowani, niż weszli, a reklamodawcy pytają, czy to był skecz.
+3. Ale wiesz, co jest dziwne?
+4. Nikt nie przełączył kanału.
+5. Piętnaście milionów ludzi patrzyło do samego końca.
+
+### act3_after_kondzio_2
+**FAGATKA** · plik `act3_after_kondzio_2.ogg` · skrót `6ae596da`  
+_Odpala prawdziwego szluga od żarzącego się jeszcze peta_
+
+1. Liczby liczbami.
+2. Mów, ile jest na koncie i czego jeszcze chcesz, bo widzę po hologramie, że coś kombinujesz.
+
+### act3_after_kondzio_deal
+**KONDZIO** · plik `act3_after_kondzio_deal.ogg` · skrót `cc350c8c`  
+_Splata palce i pochyla się do przodu, jakby siedział za biurkiem prezesa_
+
+1. Jutro o 20:00 druga transmisja.
+2. Ekskluzywnie dla Sektora Alfa — zamknięty kanał, czyści widzowie, sponsor z branży suplementów.
+3. Podział osiemdziesiąt do dwudziestu.
+4. Dla mnie, oczywiście — to ja ryzykuję licencję.
+
+### act3_after_kondzio_deal — wariant 1 (hostile)
+**KONDZIO** · plik `act3_after_kondzio_deal_v1.ogg` · skrót `90afe821`  
+_Hologram mruga chłodnym fioletem, bez krzty udawanej serdeczności_
+
+1. Nie lubimy się, wiem. Ale liczby lubią nas obu.
+2. Jutro o 20:00 druga transmisja dla Sektora Alfa, zamknięty kanał.
+3. Osiemdziesiąt do dwudziestu dla mnie — i nie zaczynaj,
+4. to hojna oferta jak na kogoś, kto mnie publicznie prześwietlał.
+
+### act3_after_kondzio_deal — wariant 2 (warm/trusted)
+**KONDZIO** · plik `act3_after_kondzio_deal_v2.ogg` · skrót `e276f55e`  
+_Uśmiecha się szczerze, pierwszy raz bez studyjnego filtra_
+
+1. Jutro o 20:00 druga transmisja, ekskluzywnie dla Sektora Alfa.
+2. Zamknięty kanał, sponsor z suplementów.
+3. Wiem, że osiemdziesiąt do dwudziestu dla mnie brzmi jak rozbój, ale tak się zaczyna w tej branży.
+4. Zaufaj mi.
+
+### act3_after_deal_win
+**KONDZIO** · plik `act3_after_deal_win.ogg` · skrót `8af2db0c`  
+_Długa pauza. Hologram zacina się na pół sekundy, jakby ktoś po drugiej stronie liczył na palcach_
+
+1. Pół na pół... i trzysta za dzisiaj. Przelew poszedł.
+2. Wiesz, że zarząd mnie za to zje? Nieważne.
+3. Lubię przegrywać z kimś, kto umie się targować.
+
+### act3_after_deal_fail
+**KONDZIO** · plik `act3_after_deal_fail.ogg` · skrót `b13be828`  
+_Uśmiecha się cierpliwie, jak do dziecka, które próbuje negocjować kieszonkowe_
+
+1. Ładna przemowa. Na antenie by przeszła.
+2. Tu jest kanał prywatny, Fagatka — a tu liczę ja.
+3. Osiemdziesiąt do dwudziestu albo nic.
+4. Przemyśl to na spokojnie w swojej piwnicy.
+
+### act3_after_bandwidth_win
+**FAGATKA** · plik `act3_after_bandwidth_win.ogg` · skrót `2c61c538`  
+_Przełącza wizjer na podgląd ruchu sieciowego i patrzy, jak pakiety Kondzia przeciskają się przez stary światłowód_
+
+1. Twój sygnał idzie po naszym łączu jak po autostradzie, bo ktoś mu ją poszerzył.
+2. Na kanale jest trzeci uczestnik, Kondzio.
+3. Siedzi od początku streamu i nic nie nadaje — tylko słucha.
+4. I nie siedzi w Sektorze Alfa. Siedzi pod nami.
+
+### act3_after_bandwidth_win_2
+**KONDZIO** · plik `act3_after_bandwidth_win_2.ogg` · skrót `9435ea3e`  
+_Hologram pierwszy raz traci rytm i zaczyna mówić szybciej_
+
+1. Pod wami jest tylko Serwerownia Flagera i farma HyperQuantumCPU.
+2. Jeśli ktoś się podpiął do farmy... to wszystko, co dziś nadaliśmy, poszło też do niego.
+3. Powiedz Flagerowi. Dziś, nie jutro.
+
+### act3_after_bandwidth_fail
+**FAGATKA** · plik `act3_after_bandwidth_fail.ogg` · skrót `6d80a569`  
+_Mruży oczy nad podglądem ruchu, który skacze jak szum na starym kineskopie_
+
+1. Pakiety skaczą jak pchły po starym kocu.
+2. Coś jest nie tak z tym łączem, ale bez sniffera nie powiem ci, co.
+
+### act3_after_deal_more
+**KONDZIO** · plik `act3_after_deal_more.ogg` · skrót `0067ad72`
+
+1. Coś jeszcze, czy mogę wracać tłumaczyć zarządowi, czemu piętnaście milionów ludzi stoi na klatkach schodowych?
+
+### act3_after_kondzio_end
+**KONDZIO** · plik `act3_after_kondzio_end.ogg` · skrót `e81ffd1e`  
+_Hologram blednie do półprzezroczystości, ale nie znika z kapsuły_
+
+1. Dobrze. Zostawiam kanał otwarty — gdybyś zmienił zdanie, jestem tu.
+2. I Fagatka... coś z podziemi zżera mi sygnał od godziny.
+3. Uważaj na siebie na tym -2.
+
+### act3_after_kondzio_repeat
+**KONDZIO** · plik `act3_after_kondzio_repeat.ogg` · skrót `45339694`
+
+1. Kanał otwarty, zarząd dzwoni co trzy minuty.
+2. Jeśli chcesz wrócić do rozmowy o jutrzejszej transmisji — słucham.
+
+### act3_vod_1
+**SYSTEM IMPLANTU** · plik `act3_vod_1.ogg` · skrót `f8aacbb0`  
+_Na małym monitorze nad kamerą rusza nagranie z 20:00. Pasek przewijania skacze po trzech godzinach materiału._
+
+1. POWTÓRKA TRANSMISJI // PROGRAM PIONIZACJA // 20:00–22:47
+2. > Szczyt oglądalności: 15 102 044
+3. > Kolejka dzwoniących: 4 obsłużonych · 1 oczekujący (połączenie odrzucone przez system)
+
+### act3_vod_2
+**FAGATKA** · plik `act3_vod_2.ogg` · skrót `02a12e3f`  
+_Przewija klatka po klatce, z petem w kąciku ust_
+
+1. Pięciu dzwoniących? Odebraliśmy czterech. Kto był piąty...
+2. „W1TEK_2025”, w kolejce od równej 20:00. I czekaj — 47:12. Jedna klatka.
+3. Cała rdzawa.
+
+### act3_vod_trace_win
+**WITEK-OMEGA** · plik `act3_vod_trace_win.ogg` · skrót `ecfe9536`  
+_Klatka rozwija się na cały monitor. Rdzawe litery na czarnym tle, czcionką z terminali z 2025 roku._
+
+1. > WIDZIAŁEM CAŁY STREAM, FAGATKA > CZTERECH DZWONIĄCYCH.
+2. PIĄTEGO NIE WPUŚCILIŚCIE > NIC NOWEGO
+
+### act3_vod_trace_win_2
+**FAGATKA** · plik `act3_vod_trace_win_2.ogg` · skrót `f8974171`  
+_Gasi szluga szybciej, niż zamierzał_
+
+1. Ta klatka nie przyszła z zewnątrz.
+2. Wstrzyknął ją ktoś, kto miał dostęp do naszego enkodera — na łączu Flagera.
+3. Zapisuję jego sygnaturę. Jak go spotkam w sieci, poznam po zapachu.
+
+### act3_vod_trace_fail
+**FAGATKA** · plik `act3_vod_trace_fail.ogg` · skrót `ebaa07cf`  
+_Klatka pęka na piksele i znika z nagrania na jego oczach. Ekran terminala obok na sekundę zachodzi rdzą._
+
+1. Skasowała się. Sama.
+2. Nagranie nie kasuje się samo, chyba że ktoś po drugiej stronie widzi, że w nie patrzysz.
+
+### act3_vod_skip
+**FAGATKA** · plik `act3_vod_skip.ogg` · skrót `16924c73`  
+_Wyłącza monitor, ale ekran terminala obok na sekundę zachodzi rdzą_
+
+1. Kompresja. Na pewno kompresja.
+
+### act3_vod_again
+**SYSTEM IMPLANTU** · plik `act3_vod_again.ogg` · skrót `e7aaf73b`  
+_Nagranie stoi na stopklatce. Licznik dzwoniących wciąż pokazuje jednego oczekującego._
+
+1. POWTÓRKA TRANSMISJI // 47:12 — klatka oznaczona przez Fagatkę.
+
+### act3_feed_hub
+**SYSTEM IMPLANTU** · plik `act3_feed_hub.ogg` · skrót `db5d2ec8`  
+_Skrzynka odbiorcza wyje powiadomieniami jak alarm przeciwpożarowy_
+
+1. NEO-POCZTA // 3 412 nowych wiadomości po transmisji.
+2. Filtr „znajomi z bloku i okolic”:
+
+### act3_feed_sasiad_fixed
+**SĄSIAD Z CELI 4B** · plik `act3_feed_sasiad_fixed.ogg` · skrót `03814829`  
+_Wiadomość głosowa, w tle szum klatki schodowej i trzask zapalniczki_
+
+1. Oglądałem na wizjerze, który mi naprawiłeś — czysty obraz, zero chwilówek.
+2. Jak gadałeś o tym kablu z Allegro, to pół piętra wyszło na korytarz.
+3. Stoimy tu teraz i palimy.
+4. Pierwszy raz od lat ktoś się tu do kogoś odezwał.
+
+### act3_feed_sasiad
+**SĄSIAD Z CELI 4B** · plik `act3_feed_sasiad.ogg` · skrót `9c273ef9`  
+_Krótka wiadomość tekstowa, pisana jednym palcem_
+
+1. Nie odzywałem się od tamtego razu, ale... widziałem stream.
+2. Przez szparę w drzwiach od 4C, bo mój wizjer dalej świruje.
+3. Jak będziesz wracał z tego swojego -2, zapukaj. Mam coś do pogadania.
+
+### act3_feed_melci_ok
+**MYSZKA MELCI** · plik `act3_feed_melci_ok.ogg` · skrót `85e3928f`  
+_Wiadomość z doklejonym gifem kota w kominiarce_
+
+1. Widziałam cię w telewizji, milionerze z piwnicy.
+2. Muszę przyznać — ten tekst o Julku to było coś.
+3. Pół ulicy pod latarnią gadało tylko o tym.
+4. Jakbyś kiedyś wyszedł na powierzchnię bez misji ratowania świata, wiesz, gdzie stoję.
+
+### act3_feed_melci_slap
+**MYSZKA MELCI** · plik `act3_feed_melci_slap.ogg` · skrót `b90e95cf`  
+_Wiadomość bez emotek, co u Melci znaczy więcej niż krzyk_
+
+1. Widziałam stream.
+2. Ładnie mówisz o szacunku do ludzi jak na kogoś, kto mi przywalił pod latarnią.
+3. Piętnaście milionów może ci wierzyć. Ja pamiętam.
+
+### act3_feed_rysiek
+**RYSIEK „BGA”** · plik `act3_feed_rysiek.ogg` · skrót `8f536a6b`  
+_Wiadomość pisana capslockiem, z literówkami i rozmazanym zdjęciem kramu_
+
+1. FACHOWCU!!! oglądałem na starym kineskopie w kramie,
+2. cały zaułek się zebrał. jak mówiłeś o składaniu kompów ze
+3. śmietnika to mi się łza zakręciła. jutro mam promocję „na Fagatkę”
+4. — wszystko z demobilu -10%. nie dziękuj.
+
+### act3_feed_danek
+**DANEK JASNOWIDZ** · plik `act3_feed_danek.ogg` · skrót `be4960e5`  
+_Wiadomość przychodzi o 22:47:00, co do sekundy w chwili końca streamu_
+
+1. Widziałem cię w kineskopie, zanim się włączyłeś.
+2. Za tobą stał rdzawy człowiek. Nie w kapsule — w kablu.
+3. Siedział w kablu i słuchał.
+4. Jak zejdziesz pod ziemię, nie patrz mu w oczy, tylko w port.
+5. Port nie kłamie.
+
+### act3_feed_julek
+**SYSTEM IMPLANTU** · plik `act3_feed_julek.ogg` · skrót `1c555d5b`  
+_Wiadomość z konta założonego o 22:51. Zero znajomych, zero zdjęć._
+
+1. JULEK_Z_SEKTORA_C: nie wiem po co to piszę. jestem tym julkiem. od roku nie
+2. wyszedłem z kapsuły. po waszym streamie wyszedłem. stoję na dachu bloku,
+3. pada kwas, a ja się śmieję jak debil. nie odpisuj. chciałem tylko żebyś wiedział.
+
+### act3_feed_julek_2
+**FAGATKA** · plik `act3_feed_julek_2.ogg` · skrót `54439759`  
+_Patrzy na wiadomość dłuższą chwilę i nie odpisuje_
+
+1. Peszek, Julek. Witaj na zewnątrz.
+
+### act3_after_door_wait
+**FLAGER** · plik `act3_after_door_wait.ogg` · skrót `e8f03f23`  
+_Głos w słuchawce, w tle szczęk przekaźników_
+
+1. Gdzie się wybierasz?
+2. Kondzio wisi na prywatnym kanale i spamuje mi, że nie odbierasz.
+3. Rozlicz się z nim, zanim zejdziemy — nie chcę, żeby jutro pisał do mnie o karach umownych.
+
+### act3_descent_1
+**FLAGER** · plik `act3_descent_1.ogg` · skrót `77082b09`  
+_Głos w słuchawce, przerywany trzaskiem. W tle wyją wentylatory i coś metalicznie stuka._
+
+1. Zasilanie przepięte.
+2. Serwerownia stoi, ale farma HyperQuantumCPU dziwnie mi się dziś grzeje, a nikt na niej nic nie liczy.
+3. Schodź, młody. Winda serwisowa za kotłownią, kod 2025. Tak, wiem.
+4. Śmieszne.
+
+### act3_descent_1 — wariant 1 (trusted/warm)
+**FLAGER** · plik `act3_descent_1_v1.ogg` · skrót `3d7332ab`  
+_Głos w słuchawce, spokojniejszy niż zwykle, choć w tle wyją wentylatory_
+
+1. Zasilanie przepięte. Dobra robota dziś, Fagatka, serio.
+2. Tylko farma HyperQuantumCPU grzeje mi się bez powodu, a nikt na niej nic nie liczy.
+3. Schodź — winda serwisowa za kotłownią, kod 2025. Nie śmiej się.
+
+### act3_descent_1 — wariant 2 (hostile/tense)
+**FLAGER** · plik `act3_descent_1_v2.ogg` · skrót `9d98d35a`  
+_Głos w słuchawce, szorstki i zmęczony_
+
+1. Zasilanie przepięte.
+2. Rusz dupę, farma grzeje mi się bez powodu i nie mam czasu na twoje fochy.
+3. Winda serwisowa za kotłownią, kod 2025. Nie komentuj.
+
+### act3_descent_hub
+**FLAGER** · plik `act3_descent_hub.ogg` · skrót `4fea3872`  
+_W słuchawce słychać, jak zaciąga się szlugiem i czeka_
+
+1. Coś jeszcze, czy schodzisz?
+
+### act3_descent_room
+**FLAGER** · plik `act3_descent_room.ogg` · skrót `7a2bc293`
+
+1. Piętro pod kotłownią, którego nie ma na planach bloku.
+2. Szafy serwerowe, farma HyperQuantumCPU, zawór ciekłego azotu, który pamięta czasy, kiedy prąd był tani.
+3. Stamtąd robię całą Pionizację — każdy twój bliczek przeszedł przez te szafy.
+
+### act3_descent_why
+**FLAGER** · plik `act3_descent_why.ogg` · skrót `1615a191`  
+_Długa cisza w słuchawce, tylko szum wentylatorów_
+
+1. Bo w 2025 płakałeś na czacie jak wszyscy, ale jako jedyny potem wstałeś i zrobiłeś to obejście na routerze.
+2. Sam. Z kablem za dwadzieścia ziko.
+3. Kolejka do Pionizacji jest pełna ludzi, którzy chcą, żeby ktoś za nich wstał.
+4. Ty nie chciałeś.
+
+### act3_descent_why — wariant 1 (hostile/tense)
+**FLAGER** · plik `act3_descent_why_v1.ogg` · skrót `b9e5814b`  
+_Długa cisza w słuchawce, tylko szum wentylatorów_
+
+1. Bo byłeś najtańszy. — Dobra, nie tylko.
+2. W 2025 płakałeś jak wszyscy, ale potem sam zrobiłeś obejście na routerze.
+3. Tacy się nie zdarzają często.
+4. Nie rób z tego wielkiej sprawy.
+
+### act3_descent_witek
+**FLAGER** · plik `act3_descent_witek.ogg` · skrót `70733cfc`  
+_Stukot klawiatury w tle urywa się w pół słowa_
+
+1. ... To niemożliwe. Witek nie ma dostępu do niczego od 2025.
+2. Sam mu odciąłem uprawnienia, osobiście. — Dobra.
+3. Schodź szybko i nic nie dotykaj, dopóki nie przejrzę logów enkodera.
+
+### act3_descent_leak
+**FLAGER** · plik `act3_descent_leak.ogg` · skrót `7bb53dcd`  
+_Słychać, jak przełącza coś na konsoli, raz, drugi, trzeci_
+
+1. Kondzio widzi spiski w każdym pingu.
+2. — Ale farma faktycznie grzeje się bez obciążenia.
+3. Jeśli ktoś na niej siedzi, to znaczy, że siedzi w samym sercu Pionizacji.
+4. Zejdź i sprawdzimy razem.
+
+### act3_descent_leash_win
+**FLAGER** · plik `act3_descent_leash_win.ogg` · skrót `76f283a4`  
+_Pierwszy raz od początku znajomości Flager nie odpyskowuje od razu_
+
+1. Dobra. Masz rację.
+2. Po dzisiejszym streamie nie jesteś już moim pionkiem, tylko wspólnikiem.
+3. Zejdź, kiedy będziesz gotowy. Czekam.
+
+### act3_descent_leash_fail
+**FLAGER** · plik `act3_descent_leash_fail.ogg` · skrót `b1ffc764`  
+_Parska śmiechem prosto w mikrofon_
+
+1. Zejdziesz, kiedy ja powiem, bo to ja płacę za prąd w tej twojej puszce.
+2. Jeden dobry stream i już gwiazda. Rusz się.
+
+### act3_descent_go
+**FAGATKA** · plik `act3_descent_go.ogg` · skrót `1b0bac2a`  
+_Zarzuca kurtkę, wsuwa paczkę prawdziwych szlugów do kieszeni i ostatni raz patrzy na swoją kapsułę_
+
+1. Dobra. Pokaż mi tę swoją piwnicę pod piwnicą.
+
+### act3_descent_arrive
+**SYSTEM IMPLANTU** · plik `act3_descent_arrive.ogg` · skrót `66fb873a`  
+_Winda serwisowa zgrzyta przez trzy piętra betonu. Drzwi otwierają się na szum setek wentylatorów._
+
+1. SERWEROWNIA POZIOMU -2 // Centrum Danych Programu Pionizacja.
+2. Przy stanowisku po prawej mruga wizjer Flagera,
+3. a w głębi sali Główna Konsola wyświetla: ARCHIWUM KONFLIKTÓW: WITEK — gotowe do testu.
 
 ### danek_intro_1
 **DANEK JASNOWIDZ** · plik `danek_intro_1.ogg` · skrót `22ffe9ad`  

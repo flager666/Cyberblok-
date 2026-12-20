@@ -73,6 +73,8 @@ export type MelciState = 'unmet' | 'success' | 'dismissed' | 'slapped';
 export type ShedDoorMethod = 'locked' | 'tech' | 'forced';
 export type GoatState = 'locked' | 'hacked' | 'calmed' | 'forced';
 export type GpuOutcome = 'none' | 'mounted' | 'sold' | 'gifted_flager';
+/** How the live audit went (pionized callers): triumph ≥ 3, mixed = 2, flop ≤ 1. */
+export type StreamResult = 'none' | 'triumph' | 'mixed' | 'flop';
 export type RedPixelOutcome = 'none' | 'patched_dns' | 'soldered_clean' | 'hijacked_ads' | 'taped_over';
 /**
  * „Minority Control” (Danek Jasnowidz): three cycles, one per act. Per cycle: `gather` the three
@@ -112,6 +114,16 @@ export interface StoryFlags {
   boughtFirewall: boolean;
   boughtCooling: boolean;
   streamDone: boolean;
+  // Akt III, po transmisji (kapsuła, przed zejściem do Serwerowni)
+  streamResult: StreamResult;
+  kondzioDebriefed: boolean;
+  kondzioDealWon: boolean;
+  bandwidthLeakSpotted: boolean;
+  /** The stream replay was watched: Witek's rusty frame showed up (rust terminal screen). */
+  witekPinged: boolean;
+  /** The rusty frame was traced (SKRYPTY): helps decode Witek's routing in Act IV. */
+  witekSignalTraced: boolean;
+  descentLeashCheckDone: boolean;
   thermalCrisisActive: boolean;
   pionizedFlager: boolean;
   bossDefeated: boolean;

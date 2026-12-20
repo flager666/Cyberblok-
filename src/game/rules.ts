@@ -17,6 +17,7 @@ import type {
   StoryFlags,
   StreamAuditSummary,
   StreamCallerOutcome,
+  StreamResult,
   XpProgressInfo,
   XpRankInfo,
 } from './types';
@@ -253,6 +254,13 @@ export const INITIAL_FLAGS: StoryFlags = {
   boughtFirewall: false,
   boughtCooling: false,
   streamDone: false,
+  streamResult: 'none',
+  kondzioDebriefed: false,
+  kondzioDealWon: false,
+  bandwidthLeakSpotted: false,
+  witekPinged: false,
+  witekSignalTraced: false,
+  descentLeashCheckDone: false,
   thermalCrisisActive: false,
   pionizedFlager: false,
   bossDefeated: false,
@@ -2247,7 +2255,54 @@ export function getCurrentObjective(act: ActNumber, mapId: MapId, flags: StoryFl
   return objective;
 }
 
+/** How the live audit went, from the number of pionized callers. */
+export function streamResultFor(pionizedCount: number): StreamResult {
+  if (pionizedCount >= 3) return 'triumph';
+  if (pionizedCount === 2) return 'mixed';
+  return 'flop';
+}
+
+/** Act III after the stream: the capsule scene before the descent to Level -2. */
+function getAct3AftermathObjective(flags: StoryFlags): string {
+  if (!flags.kondzioDebriefed) {
+    return 'Po transmisji — Rozlicz się z Hologramem Kondzia na prywatnym kanale';
+  }
+  const optional: string[] = [];
+  if (!flags.witekPinged) optional.push('obejrzyj powtórkę na Kamerze');
+  optional.push('przeczytaj wiadomości na Terminalu');
+  return `Po transmisji — ${optional.join(', ')}, potem wyjdź Drzwiami kapsuły i zejdź z Flagerem na -2`;
+}
+
+/**
+ * Act III after the stream, in the capsule: the replay camera, the private Kondzio hologram, the
+ * block's messages on the terminal and the door (the descent with Flager instead of the corridor).
+ * Returns the dialogue node to open, or null to fall back to the regular interaction.
+ */
+export function resolveAct3AftermathInteraction(
+  state: Pick<GameState, 'act' | 'flags'>,
+  interactableId: string
+): string | null {
+  const { act, flags } = state;
+  if (act !== 3 || !flags.streamDone) return null;
+  switch (interactableId) {
+    case 'capsule_kondzio_after':
+      return flags.kondzioDebriefed ? 'act3_after_kondzio_repeat' : 'act3_after_kondzio_deal';
+    case 'capsule_camera_vod':
+      return flags.witekPinged ? 'act3_vod_again' : 'act3_vod_1';
+    case 'capsule_terminal':
+      // side-quest items still waiting for the terminal keep priority (handled by the caller)
+      if (flags.fifiDriveFound && !flags.fifiQuestCompleted) return null;
+      if (flags.gpuAcquired && !flags.gpuQuestCompleted) return null;
+      return 'act3_feed_hub';
+    case 'capsule_door':
+      return flags.kondzioDebriefed ? 'act3_descent_1' : 'act3_after_door_wait';
+    default:
+      return null;
+  }
+}
+
 function getLocalObjective(act: ActNumber, mapId: MapId, flags: StoryFlags): string {
+  if (act === 3 && flags.streamDone) return getAct3AftermathObjective(flags);
   const danek = getDanekObjective(mapId, flags, act);
   if (mapId === 'danek_den') return danek ?? 'Dziupla Danka — Wróć drzwiami do Piwnicy';
   if (mapId === 'shed') {

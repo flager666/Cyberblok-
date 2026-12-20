@@ -43,7 +43,7 @@ import {
   triggerGamepadRumble,
   useGamepadStatus,
 } from '../game/gamepad';
-import { isTileWalkable, MAPS } from '../game/maps';
+import { isInteractableVisible, isTileWalkable, MAPS } from '../game/maps';
 import {
   computeCameraRelativeMove,
   computeCameraWallClamp,
@@ -80,13 +80,7 @@ function getVisibleInteractables(
   flags: StoryFlags
 ): MapInteractable[] {
   const map = MAPS[mapId];
-  return map.interactables.filter((obj) => {
-    if (obj.minAct && act < obj.minAct) return false;
-    if (obj.maxAct && act > obj.maxAct) return false;
-    if (obj.hideIfFlag && flags[obj.hideIfFlag]) return false;
-    if (obj.showIfFlag && !flags[obj.showIfFlag]) return false;
-    return true;
-  });
+  return map.interactables.filter((obj) => isInteractableVisible(obj, act, flags as unknown as Record<string, unknown>));
 }
 
 function getVisualSignature(mapId: MapId, act: ActNumber, flags: StoryFlags): string {
@@ -96,6 +90,9 @@ function getVisualSignature(mapId: MapId, act: ActNumber, flags: StoryFlags): st
     flags.collectedDdr4 ? 1 : 0,
     flags.tookJacket ? 1 : 0,
     flags.kondzioArrived ? 1 : 0,
+    // after the stream (Act III): replay camera + Kondzio's hologram, rusty terminal after the replay
+    flags.streamDone ? 1 : 0,
+    flags.witekPinged ? 1 : 0,
     flags.routerFixed ? 1 : 0,
     flags.thermalCrisisActive ? 1 : 0,
     flags.ventStashDiscovered ? 1 : 0,

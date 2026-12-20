@@ -677,6 +677,8 @@ export function buildPropModel(
       const screenColor =
         act === 2 && flags.kondzioArrived
           ? 0xa78bfa
+          : act === 3 && flags.witekPinged
+            ? 0xc2410c // Witek's rusty frame from the stream replay bled into the terminal
           : flags.terminalOverclocked
             ? 0x10b981
             : 0x38bdf8;
