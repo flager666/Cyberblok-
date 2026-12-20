@@ -6,6 +6,41 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Stanie, chód i bieg Fagatki (`livingIdle.ts`, `proceduralGait.ts`, `customGlbRegistry.ts`)
+- **Stanie żyje.**
+  - Mocapowe `wait` trzymało głowę w miejscu (0,1° przez 6 s) i nie oddychało, więc stojąca Fagatka wyglądała jak zatrzymana klatka.
+  - Nowa pętla `idle_live` (12 s, bez szwu) jest pieczona nad `wait` dla obu modeli:
+    - oddech: 3 wdechy (krótszy wdech, dłuższy wydech), klatka się unosi, barki idą w górę, głowa zostaje poziomo;
+    - wzrok wolno błądzi (obrót ±5°, lekkie pochylenie i przechył).
+  - Dłonie zostają na biodrach: ręka co klatkę wraca do pozycji z mocapu, ale zachowuje jego skręt ramienia.
+  - Animator gracza stoi w `idle_live` (nowe `baseClip`). Gesty rozmowy dalej startują z `wait`, a różnica to ok. 2°.
+- **Bieg bez „skrzydełek”.**
+  - Łokieć w proceduralnym truchcie zginał się wokół osi lewo-prawo ciała.
+  - Przy ramionach w A-pozie przedramiona odstawały na boki (dłoń 0,5 długości przedramienia za łokciem).
+  - Zgięcie łokcia i nadgarstka idzie teraz wokół zawiasu prostopadłego do kości.
+  - Strojenie `UE5_JOG_PROFILE`:
+    - ramiona bliżej ciała, łokieć ok. 80°;
+    - przedramiona lekko do środka (`armInward`);
+    - łokieć pracuje bardziej do tyłu niż dłoń do przodu, dłonie na wysokości klatki, a nie brody;
+    - tułów pochylony 9°, wyższe podbicie pięty.
+- **Model w bieliźnie nie zapada się w podłogę.**
+  - Klipy przenoszone z drugiego eksportu kopiowały lokalne obroty kości 1:1, a każdy eksport Tripo ma inne osie kości (`BoneRoot` 166°, miednica 46°, stopy 18°).
+  - Stopy wchodziły w podłogę: w `wait` do 9 cm, w chodzie do 8 cm.
+  - Teraz ruch jest przenoszony względem pozy spoczynkowej: stopy trzymają podłogę z dokładnością ±4 mm, jak w modelu w kurtce.
+- **Chód w miejscu nie pływa.**
+  - `createInPlaceClip` liczył przesuw w ramie spoczynkowej `BoneRoot`, a przeniesiony klip obraca `BoneRoot` po swojemu.
+  - Biodro unosiło się i odskakiwało co 2,3 s.
+  - Rama rodzica jest teraz próbkowana z klipu w każdej klatce.
+- **T-poza kontra A-poza.**
+  - Jasnowidz ma spoczynkową T-pozę, a Kondzio i Fagatka A-pozę.
+  - Przenoszenie wyrównuje kierunki kości o ponad 15–30° różnicy, więc siedzące gesty Danka nie rozkładają rąk.
+  - Drobne różnice dopasowania szkieletu (12–17°) zostają bez zmian, żeby nie podnosić pięt.
+- **Testy:**
+  - przeniesienie między eksportami o różnych osiach;
+  - klip z A-pozy na rig w T-pozie (ręce w dół);
+  - łokcie truchtu w płaszczyźnie ramienia;
+  - `idle_live`: bez szwu, oddycha, głowa się rusza, dłonie i stopy w miejscu.
+
 ### 2026-12-20 — Dopracowane dotknięcia słuchawki i skroni (`dialogueGestureClips.ts`, `prologueChoreography.ts`)
 - **Palce lądują na nauszniku, a nie pod nim.**
   - Wcześniej cel leżał wewnątrz nausznika i pięść trafiała pod niego, przy żuchwie.

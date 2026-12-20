@@ -5,6 +5,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
 import { bakeDialogueGestureClips, type BakedGestureClip } from './dialogueGestureClips';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
+import { bakeLivingIdleClip, LIVING_IDLE_CLIP } from './livingIdle';
 import {
   bakePoseClip,
   buildProceduralGaitSet,
@@ -444,9 +445,71 @@ export function getAllCustomGlbSummaries(): CustomGlbSlotSummary[] {
 }
 
 /**
+ * World rotation of `node`'s parent at a clip time, as the clip itself poses it: ancestors the
+ * clip keys use their keyed rotation, the rest keep the model's own. Tripo clips key every bone,
+ * `BoneRoot` included, and a clip grafted from another Tripo export carries that export's root
+ * orientation (up to 166° off), so the model's rest frame would put the travel on the wrong axes.
+ */
+export function parentQuaternionSampler(
+  clip: THREE.AnimationClip,
+  node: THREE.Object3D | undefined,
+  rootObject: THREE.Object3D
+): (time: number, out: THREE.Quaternion) => THREE.Quaternion {
+  const chain: THREE.Object3D[] = [];
+  for (let o = node?.parent ?? null; o; o = o.parent) {
+    chain.unshift(o);
+    if (o === rootObject) break;
+  }
+  const top = chain[0]?.parent ?? null;
+  const above = top ? top.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  const keyed = new Map<THREE.Object3D, THREE.KeyframeTrack>();
+  for (const track of clip.tracks) {
+    if (!track.name.endsWith('.quaternion')) continue;
+    const raw = track.name.slice(0, -'.quaternion'.length);
+    const short = raw.includes('/') ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+    const owner = chain.find(
+      (o) => o.name && (o.name === short || THREE.PropertyBinding.sanitizeNodeName(o.name) === short)
+    );
+    if (owner) keyed.set(owner, track);
+  }
+  const local = new THREE.Quaternion();
+  const next = new THREE.Quaternion();
+  const sample = (track: THREE.KeyframeTrack, time: number) => {
+    const { times, values } = track;
+    let lo = 0;
+    let hi = times.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (times[mid] <= time) lo = mid;
+      else hi = mid - 1;
+    }
+    const i = lo;
+    local.fromArray(values, i * 4);
+    if (i < times.length - 1 && time > times[i]) {
+      next.fromArray(values, (i + 1) * 4);
+      local.slerp(next, (time - times[i]) / (times[i + 1] - times[i]));
+    }
+    return local.normalize();
+  };
+  return (time, out) => {
+    out.copy(above);
+    for (const o of chain) {
+      const track = keyed.get(o);
+      if (track) {
+        out.multiply(sample(track, time));
+      } else {
+        out.multiply(o.quaternion);
+      }
+    }
+    return out;
+  };
+}
+
+/**
  * Strips horizontal world-space (X/Z) root-motion drift from an AnimationClip while
  * preserving vertical (Y) walking bounce and all bone rotations, regardless of whether
- * the GLB rig is Y-up, Z-up, or Mixamo 90-deg Armature-rotated.
+ * the GLB rig is Y-up, Z-up, or Mixamo 90-deg Armature-rotated. The travel is measured in the
+ * frame the clip poses the parent in (see `parentQuaternionSampler`).
  */
 function createInPlaceClip(
   sourceClip: THREE.AnimationClip,
@@ -504,14 +567,12 @@ function createInPlaceClip(
       continue;
     }
 
-    if (targetNode?.parent) {
-      targetNode.parent.getWorldQuaternion(parentWorldQuat);
-    } else {
-      parentWorldQuat.identity();
-    }
-    invParentWorldQuat.copy(parentWorldQuat).invert();
+    const parentAt = parentQuaternionSampler(clonedClip, targetNode, rootObject);
+    const times = track.times;
 
     for (let i = 0; i < vals.length; i += 3) {
+      parentAt(times[i / 3], parentWorldQuat);
+      invParentWorldQuat.copy(parentWorldQuat).invert();
       deltaLocal.set(vals[i] - anchorX, vals[i + 1] - anchorY, vals[i + 2] - anchorZ);
       deltaWorld.copy(deltaLocal).applyQuaternion(parentWorldQuat);
       // Lock horizontal X/Z travel so the character walks cleanly in place; preserve vertical Y bob
@@ -751,7 +812,9 @@ function buildAnimator(
     clips.find((c) => /idle|stand|breath|wait|rest|stoi|fold_arms/i.test(c.name)) ?? null;
 
   if (gait && isPlayerSlot(slot) && animationMode === 'auto') {
-    return buildGaitBlendAnimator(slot, mixer, clips, idleClip, gait, worldScale);
+    // The baked living stand (`idle_live`) once it exists; the mocap `wait` until then.
+    const requestedIdle = extras.baseClip ? clips.find((c) => c.name === extras.baseClip) ?? null : null;
+    return buildGaitBlendAnimator(slot, mixer, clips, requestedIdle ?? idleClip, gait, worldScale);
   }
   if (clips.length === 0) return undefined;
   const runClip =
@@ -1129,6 +1192,99 @@ function resolveTrackNode(
   );
 }
 
+/**
+ * Rest-pose rotation of every node relative to `root` (from the local transforms, so a template
+ * that was posed and restored, or never had its world matrices updated, still reads right).
+ */
+function restWorldQuaternions(root: THREE.Object3D): Map<THREE.Object3D, THREE.Quaternion> {
+  const out = new Map<THREE.Object3D, THREE.Quaternion>();
+  out.set(root, new THREE.Quaternion());
+  root.traverse((node) => {
+    if (node === root) return;
+    const parent = (node.parent && out.get(node.parent)) ?? new THREE.Quaternion();
+    out.set(node, parent.clone().multiply(node.quaternion));
+  });
+  return out;
+}
+
+/**
+ * Rest-pose direction of every bone relative to `root`: the mean direction to its child joints
+ * (one child: along the bone; the chest: up between neck and clavicles). Leaf bones and joints
+ * sitting on top of their children have none.
+ */
+function restBoneDirections(root: THREE.Object3D): Map<THREE.Object3D, THREE.Vector3> {
+  const world = new Map<THREE.Object3D, THREE.Matrix4>();
+  world.set(root, new THREE.Matrix4());
+  root.traverse((node) => {
+    if (node === root) return;
+    const parent = (node.parent && world.get(node.parent)) ?? new THREE.Matrix4();
+    world.set(node, parent.clone().multiply(new THREE.Matrix4().compose(node.position, node.quaternion, node.scale)));
+  });
+  const out = new Map<THREE.Object3D, THREE.Vector3>();
+  const at = (node: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(world.get(node)!);
+  // Joints closer than this carry no direction: `BoneRoot` sits 4 mm off `Hip`, in front of it on
+  // one export and behind on another, which would read as a half turn.
+  let minY = Infinity;
+  let maxY = -Infinity;
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Bone)) return;
+    const y = at(node).y;
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  });
+  const minLength = Math.max(1e-5, (maxY - minY) * 0.015);
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Bone)) return;
+    const from = at(node);
+    const sum = new THREE.Vector3();
+    for (const child of node.children) {
+      if (!(child instanceof THREE.Bone)) continue;
+      const offset = at(child).sub(from);
+      if (offset.length() > minLength) sum.add(offset.normalize());
+    }
+    if (sum.length() > 0.3) out.set(node, sum.normalize());
+  });
+  return out;
+}
+
+/**
+ * Per target bone, the rotation that turns its rest direction onto the source bone's rest
+ * direction. Identity when both rigs rest in the same pose; ~60° on the arms between an A-pose and
+ * a T-pose export. Each bone starts from its parent's turn and adds the shortest arc still missing,
+ * so a raised arm comes down as a whole and the hand keeps its roll. A bone without a direction
+ * takes its parent's, so fingertips and twist bones follow their limb.
+ *
+ * Arcs under 15° are left alone and the turn fades in up to 30°: two exports of the same A-pose
+ * still differ by 12–17° on the hip, feet, clavicles and fingers because each skeleton was fitted to
+ * its own mesh (a foot bone 14° steeper on a flat foot), and bending those would lift heels and toes.
+ */
+function restPoseAlignment(
+  srcTemplate: THREE.Object3D,
+  dstTemplate: THREE.Object3D,
+  srcNodes: Map<string, THREE.Object3D>
+): Map<THREE.Object3D, THREE.Quaternion> {
+  const srcDirs = restBoneDirections(srcTemplate);
+  const dstDirs = restBoneDirections(dstTemplate);
+  const out = new Map<THREE.Object3D, THREE.Quaternion>();
+  dstTemplate.traverse((node) => {
+    const inherited = (node.parent && out.get(node.parent)) ?? new THREE.Quaternion();
+    const srcNode = node instanceof THREE.Bone ? resolveTrackNode(srcNodes, node.name) : null;
+    const s = srcNode ? srcDirs.get(srcNode) : undefined;
+    const d = dstDirs.get(node);
+    const turn = inherited.clone();
+    if (s && d) {
+      const from = d.clone().applyQuaternion(inherited);
+      const weight = THREE.MathUtils.smoothstep(THREE.MathUtils.radToDeg(from.angleTo(s)), 15, 30);
+      if (weight > 0) {
+        const arc = new THREE.Quaternion().setFromUnitVectors(from, s);
+        turn.premultiply(new THREE.Quaternion().slerp(arc, weight));
+      }
+    }
+    out.set(node, turn);
+  });
+  return out;
+}
+
 /** A bone whose translation is real animation data rather than a baked rest-pose offset. */
 function isRootBone(node: THREE.Object3D): boolean {
   if (/^(hips?|pelvis_root|boneroot|root)$/i.test(node.name)) return true;
@@ -1163,6 +1319,11 @@ export function measureLegLength(template: THREE.Object3D): number | null {
  * clavicles shift by up to 0.077 on a ~1.0-unit-tall rig. Dropping them is motion-lossless.
  * `Hip.position` is carried as a delta from the source rest pose, scaled by the leg-length ratio
  * so a taller rig bobs and crouches proportionally, and re-anchored on the target's rest pose.
+ *
+ * Rotations are carried the same way, as motion relative to the rest pose: every Tripo export
+ * orients its bones differently (`BoneRoot` up to 166° apart, `Hip` 12°, `Pelvis` 46°, feet 18°
+ * between Fagatka's two models), so copying local rotations verbatim tilted the pelvis, shifted the
+ * leg joints and sank the feet up to 9 cm into the floor.
  */
 export function retargetClipTracks(
   srcClip: THREE.AnimationClip,
@@ -1174,8 +1335,18 @@ export function retargetClipTracks(
   const srcLeg = measureLegLength(srcTemplate);
   const dstLeg = measureLegLength(dstTemplate);
   const legRatio = srcLeg && dstLeg ? dstLeg / srcLeg : 1;
+  const srcRest = restWorldQuaternions(srcTemplate);
+  const dstRest = restWorldQuaternions(dstTemplate);
+  const align = restPoseAlignment(srcTemplate, dstTemplate, srcNodes);
+  const restOf = (rest: Map<THREE.Object3D, THREE.Quaternion>, node: THREE.Object3D | null) =>
+    (node && rest.get(node)) ?? new THREE.Quaternion();
+  // Target rest rotation turned onto the source's rest pose (A-pose arms on a T-pose rig).
+  const alignedDstRest = (node: THREE.Object3D | null) =>
+    ((node && align.get(node)) ?? new THREE.Quaternion()).clone().multiply(restOf(dstRest, node));
 
   const tracks: THREE.KeyframeTrack[] = [];
+  const q = new THREE.Quaternion();
+  const d = new THREE.Vector3();
   for (const track of srcClip.tracks) {
     const dotIdx = track.name.lastIndexOf('.');
     if (dotIdx <= 0) continue;
@@ -1185,18 +1356,37 @@ export function retargetClipTracks(
     if (!dstNode) continue;
 
     if (property === 'scale') continue;
+    const srcNode = resolveTrackNode(srcNodes, rawNode);
+    // Parent frame of the source expressed in the target's parent frame (rest poses).
+    const parentFix = srcNode
+      ? alignedDstRest(dstNode.parent).invert().multiply(restOf(srcRest, srcNode.parent))
+      : null;
 
     if (property === 'position') {
       if (!isRootBone(dstNode)) continue;
       const clone = track.clone();
-      const srcNode = resolveTrackNode(srcNodes, rawNode);
-      if (srcNode) {
+      if (srcNode && parentFix) {
         const vals = clone.values;
         for (let i = 0; i + 2 < vals.length; i += 3) {
-          vals[i] = dstNode.position.x + (vals[i] - srcNode.position.x) * legRatio;
-          vals[i + 1] = dstNode.position.y + (vals[i + 1] - srcNode.position.y) * legRatio;
-          vals[i + 2] = dstNode.position.z + (vals[i + 2] - srcNode.position.z) * legRatio;
+          d.set(vals[i], vals[i + 1], vals[i + 2]).sub(srcNode.position).applyQuaternion(parentFix);
+          vals[i] = dstNode.position.x + d.x * legRatio;
+          vals[i + 1] = dstNode.position.y + d.y * legRatio;
+          vals[i + 2] = dstNode.position.z + d.z * legRatio;
         }
+      }
+      tracks.push(clone);
+      continue;
+    }
+
+    if (property === 'quaternion' && srcNode && parentFix) {
+      // Same pose, whatever each export's bone axes and rest pose are (A = rest alignment):
+      // local_dst = (A·Rd)(parent)^-1 Rs(parent) * local_src * Rs(bone)^-1 (A·Rd)(bone).
+      const selfFix = restOf(srcRest, srcNode).clone().invert().multiply(alignedDstRest(dstNode));
+      const clone = track.clone();
+      const vals = clone.values;
+      for (let i = 0; i + 3 < vals.length; i += 4) {
+        q.fromArray(vals, i).premultiply(parentFix).multiply(selfFix).normalize();
+        q.toArray(vals, i);
       }
       tracks.push(clone);
       continue;
@@ -1304,6 +1494,25 @@ export function addBakedGestureClips(
     bumpVersion(slot);
   }
   return names.filter((n) => entry.animations.some((c) => c.name === n));
+}
+
+/**
+ * Bakes the living stand (`idle_live`: breathing, a wandering gaze) over a slot's idle `basePose`,
+ * see livingIdle.ts. Returns true once the clip is on the slot.
+ */
+export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string): boolean {
+  const entry = slotEntries.get(slot);
+  if (!entry) return false;
+  if (entry.animations.some((c) => c.name === LIVING_IDLE_CLIP)) return true;
+  const base = entry.animations.find((c) => c.name === basePose);
+  const rig = base ? resolveHumanoidRig(entry.template) : null;
+  if (!base || !rig) return false;
+  entry.animations = [...entry.animations, bakeLivingIdleClip(entry.template, rig, base)];
+  entry.hasAnimations = true;
+  entry.animationCount = entry.animations.length;
+  entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+  bumpVersion(slot);
+  return true;
 }
 
 export function updateCustomGlbOptions(

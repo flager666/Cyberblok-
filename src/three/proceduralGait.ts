@@ -59,6 +59,8 @@ export interface GaitProfile {
   armSwingForwardBias: number;
   /** Phase lag of the arms behind the legs (fraction of the cycle). */
   armLag: number;
+  /** Inward rotation of the upper arm, carrying the bent forearms toward the midline (radians). */
+  armInward: number;
   elbowFlex: number;
   elbowFlexSwing: number;
   wristFlex: number;
@@ -96,6 +98,7 @@ export const UE5_WALK_PROFILE: GaitProfile = {
   armSwing: 19 * DEG,
   armSwingForwardBias: 3 * DEG,
   armLag: 0.04,
+  armInward: 3 * DEG,
   elbowFlex: 14 * DEG,
   elbowFlexSwing: 20 * DEG,
   wristFlex: 6 * DEG,
@@ -114,7 +117,7 @@ export const UE5_JOG_PROFILE: GaitProfile = {
   toeOffPitch: 40 * DEG,
   heelRockerEnd: 0.18,
   heelOffStart: 0.45,
-  swingLift: 0.24,
+  swingLift: 0.28,
   footWidthScale: 0.72,
   toeOutYaw: 5 * DEG,
   pelvisDrop: 0.09,
@@ -124,15 +127,17 @@ export const UE5_JOG_PROFILE: GaitProfile = {
   pelvisYaw: 9 * DEG,
   pelvisList: 3.5 * DEG,
   pelvisTilt: 6 * DEG,
-  spineLean: 7 * DEG,
+  spineLean: 9 * DEG,
   thoraxYaw: 9 * DEG,
   headPitch: -3 * DEG,
-  armHang: 14 * DEG,
-  armSwing: 27 * DEG,
-  armSwingForwardBias: 3 * DEG,
+  armHang: 9 * DEG,
+  armSwing: 28 * DEG,
+  // Runners drive the elbow back further than the hand comes forward.
+  armSwingForwardBias: -6 * DEG,
   armLag: 0.03,
-  elbowFlex: 70 * DEG,
-  elbowFlexSwing: 12 * DEG,
+  armInward: 10 * DEG,
+  elbowFlex: 80 * DEG,
+  elbowFlexSwing: 6 * DEG,
   wristFlex: 4 * DEG,
   fingerCurl: 48 * DEG,
 };
@@ -598,6 +603,23 @@ export function bakeGaitClip(
   const adductL = armAdduct(1);
   const adductR = armAdduct(-1);
 
+  // Elbow and wrist hinges in rest space: across each bone, square to `fwd`, so flexing folds the
+  // forearm forward in the arm's own plane. Flexing about the body's left axis instead splayed the
+  // forearms of an A-posed rig out sideways ("chicken wings" seen from behind).
+  const armHinges = (side: 1 | -1) => {
+    const bones = side === 1 ? rig.left : rig.right;
+    const upperDir = new THREE.Vector3().subVectors(P(bones.forearm), P(bones.upperarm)).normalize();
+    const foreDir = new THREE.Vector3().subVectors(P(bones.hand), P(bones.forearm)).normalize();
+    const elbow = new THREE.Vector3().crossVectors(upperDir, fwd).normalize();
+    const wrist = new THREE.Vector3().crossVectors(foreDir, fwd).normalize();
+    // Inward (internal) rotation about the upper arm turns its forward side toward the midline.
+    const probe = fwd.clone().applyQuaternion(axisAngle(upperDir, 0.1));
+    const inwardSign = probe.dot(left) * -side >= 0 ? 1 : -1;
+    return { upperDir, elbow, wrist, inwardSign };
+  };
+  const hingesL = armHinges(1);
+  const hingesR = armHinges(-1);
+
   // Finger curl axes (across the palm) and curl direction toward the palm.
   const fingerCurlSetup = (side: 1 | -1) => {
     const bones = side === 1 ? rig.left : rig.right;
@@ -630,18 +652,20 @@ export function bakeGaitClip(
     // Clavicles ride the thorax (inherited); the arm itself hangs like a pendulum in model space,
     // keeping a little of the chest twist and arcing slightly toward the midline when forward.
     const adduct = side === 1 ? adductL : adductR;
+    const hinges = side === 1 ? hingesL : hingesR;
     const cUpper = yawQ(thoraxYaw * 0.4 - side * forwardness * 0.12)
       .multiply(pitchQ(-swing))
-      .multiply(rollQ(adduct));
+      .multiply(rollQ(adduct))
+      .multiply(axisAngle(hinges.upperDir, hinges.inwardSign * profile.armInward));
     C.set(bones.upperarm, cUpper);
 
     const flex = profile.elbowFlex + profile.elbowFlexSwing * forwardness;
-    const cFore = cUpper.clone().multiply(pitchQ(-flex));
+    const cFore = cUpper.clone().multiply(axisAngle(hinges.elbow, flex));
     C.set(bones.forearm, cFore);
 
     // Wrist trails the swing a little (follow-through).
     const wrist = profile.wristFlex * (1 + 0.6 * side * Math.sin(armPhase));
-    const cHand = cFore.clone().multiply(pitchQ(-wrist));
+    const cHand = cFore.clone().multiply(axisAngle(hinges.wrist, wrist));
     C.set(bones.hand, cHand);
 
     const curl = side === 1 ? curlL : curlR;

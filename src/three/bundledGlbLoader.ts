@@ -1,6 +1,8 @@
 import { BAKED_GESTURE_CLIPS, type BakedGestureClip } from './dialogueGestureClips';
+import { LIVING_IDLE_CLIP } from './livingIdle';
 import {
   addBakedGestureClips,
+  addLivingIdleClip,
   addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
@@ -17,14 +19,16 @@ export interface BundledGlbAsset {
   options: CustomGlbOptions;
   /**
    * Clips copied onto this model from slots loaded earlier in the list, by exact clip name.
-   * All CyberBlok characters are Tripo 2.0 rigs (the same 78 bones), so clips transfer with no
-   * retargeting beyond dropping the source's rest-pose offsets (see `retargetClipTracks`).
+   * All CyberBlok characters are Tripo 2.0 rigs (the same 78 bones); each export orients its bones
+   * its own way, so motion is carried relative to the rest pose (see `retargetClipTracks`).
    */
   graftClips?: ReadonlyArray<{ from: GlbTargetSlot; clips: readonly string[] }>;
   /** Gestures re-composed over a seated base loop after grafting (`look_around` -> `sit_look_around`). */
   seatedGestures?: { basePose: string; clips: readonly string[] };
   /** Conversation gestures baked over an idle clip after grafting (see dialogueGestureClips.ts). */
   bakedGestures?: { basePose: string; clips: readonly BakedGestureClip[] };
+  /** Living stand (`idle_live`: breathing, wandering gaze) baked over this idle (see livingIdle.ts). */
+  livingIdleOver?: string;
 }
 
 /** Fagatka's conversation gestures: touching the implant earpiece and the temple. */
@@ -46,8 +50,11 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'auto',
+      // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
+      baseClip: LIVING_IDLE_CLIP,
     },
     bakedGestures: FAGATKA_GESTURES,
+    livingIdleOver: 'wait',
   },
   {
     // Fagatka in underwear: the game opens with her (prologue and Capsule 4A until she takes
@@ -62,11 +69,14 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'auto',
+      // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
+      baseClip: LIVING_IDLE_CLIP,
     },
     graftClips: [
       { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },
     ],
     bakedGestures: FAGATKA_GESTURES,
+    livingIdleOver: 'wait',
   },
   {
     slot: 'bed',
@@ -467,6 +477,7 @@ export function preloadBundledGlbModels(): Promise<void> {
         if (asset.bakedGestures) {
           addBakedGestureClips(asset.slot, asset.bakedGestures.basePose, asset.bakedGestures.clips);
         }
+        if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver);
       } catch (err) {
         console.warn(`[bundledGlbLoader] Failed to load ${asset.url}:`, err);
       }

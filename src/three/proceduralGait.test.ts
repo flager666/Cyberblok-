@@ -114,6 +114,28 @@ test('proceduralGait: left and right legs are half a cycle apart and arms counte
   assert.ok(Math.abs(lHand.x) < 0.2 && Math.abs(rHand.x) < 0.2);
 });
 
+test('proceduralGait: jog elbows fold forward in the arm plane, not out to the side', () => {
+  // The fixture rests in an A-pose (upper arms ~30° out). Bending the elbow about the body's left
+  // axis used to swing the forearms out sideways; the hinge must keep the hand by the body.
+  const { root, bones } = buildRig();
+  const rig = resolveHumanoidRig(root)!;
+  const clip = bakeGaitClip(root, rig, UE5_JOG_PROFILE).clip;
+  for (const phase of [0, 0.25, 0.5, 0.75]) {
+    for (const [side, prefix] of [[1, 'L'], [-1, 'R']] as const) {
+      const shoulder = sampleAnkle(root, clip, bones.get(`${prefix}_Upperarm`)!, phase);
+      const elbow = sampleAnkle(root, clip, bones.get(`${prefix}_Forearm`)!, phase);
+      const hand = sampleAnkle(root, clip, bones.get(`${prefix}_Hand`)!, phase);
+      const forearm = hand.distanceTo(elbow);
+      // +X is the character's left: outward is +X for the left arm, -X for the right.
+      const handOut = (hand.x - elbow.x) * side;
+      assert.ok(handOut < 0.15 * forearm, `${prefix} hand ${(handOut / forearm).toFixed(2)} forearm out of the elbow at ${phase}`);
+      // A bent jog elbow: the hand is well in front of the elbow, below the shoulder.
+      assert.ok(hand.z - elbow.z > 0.5 * forearm, `${prefix} forearm not forward at ${phase}`);
+      assert.ok(hand.y < shoulder.y, `${prefix} hand above the shoulder at ${phase}`);
+    }
+  }
+});
+
 test('proceduralGait: an authored walk with root motion is measured and preferred over the baked one', () => {
   const { root } = buildRig();
   const baked = buildProceduralGaitSet(root)!;

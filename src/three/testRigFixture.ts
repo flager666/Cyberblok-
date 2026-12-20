@@ -41,17 +41,42 @@ export const SPEC: BoneSpec[] = [
   ['R_Pinky2', 'R_Pinky1', -0.245, 0.487, -0.003],
 ];
 
-/** Builds the skeleton with deliberately scrambled local bone axes (like real exported rigs). */
-export function buildRig(): { root: THREE.Group; bones: Map<string, THREE.Bone> } {
+/** Arm joints below each shoulder, raised about the forward axis into a T-pose. */
+function tPoseSpec(): BoneSpec[] {
+  const shoulder = new Map<string, THREE.Vector3>();
+  for (const [name, , x, y, z] of SPEC) if (/_Upperarm$/.test(name)) shoulder.set(name[0], new THREE.Vector3(x, y, z));
+  return SPEC.map(([name, parent, x, y, z]) => {
+    const side = name[0];
+    if (!/^[LR]_(Forearm|Hand|Index|Pinky)/.test(name)) return [name, parent, x, y, z];
+    const s = shoulder.get(side)!;
+    const elbow = SPEC.find(([n]) => n === `${side}_Forearm`)!;
+    const down = Math.atan2(elbow[3] - s.y, Math.abs(elbow[2] - s.x));
+    const p = new THREE.Vector3(x, y, z)
+      .sub(s)
+      .applyAxisAngle(new THREE.Vector3(0, 0, 1), side === 'L' ? -down : down)
+      .add(s);
+    return [name, parent, p.x, p.y, p.z];
+  });
+}
+
+/**
+ * Builds the skeleton with deliberately scrambled local bone axes (like real exported rigs); a
+ * different `axesSeed` gives the same joints with other axes, like two Tripo exports. `tPose`
+ * raises the arms level, like Danek Jasnowidz's export (the others rest in an A-pose).
+ */
+export function buildRig(
+  axesSeed = 7,
+  tPose = false
+): { root: THREE.Group; bones: Map<string, THREE.Bone> } {
   const root = new THREE.Group();
   const bones = new Map<string, THREE.Bone>();
   const worldQuat = new Map<string, THREE.Quaternion>();
-  let seed = 7;
+  let seed = axesSeed;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return seed / 2147483647;
   };
-  for (const [name, parent, x, y, z] of SPEC) {
+  for (const [name, parent, x, y, z] of tPose ? tPoseSpec() : SPEC) {
     const bone = new THREE.Bone();
     bone.name = name;
     const wq = new THREE.Quaternion()

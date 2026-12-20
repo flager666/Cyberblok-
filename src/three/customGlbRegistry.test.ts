@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import {
   createAmbientGestureScheduler,
   measureLegLength,
+  parentQuaternionSampler,
   retargetClipTracks,
 } from './customGlbRegistry';
+import { buildRig as buildTripoRig } from './testRigFixture';
 
 type BoneSpec = [name: string, parent: string | null, x: number, y: number, z: number];
 
@@ -157,6 +159,113 @@ test('retargetClipTracks: hip translation is re-anchored and scaled by leg lengt
   assert.ok(Math.abs(v[4] - (dstHip.y + 0.05 * ratio)) < 1e-6, `frame 1 y ${v[4]}`);
   // Without re-anchoring the hip would sit at the SOURCE height (the rigs differ).
   assert.ok(Math.abs(v[1] - srcHip.y) > 0.05, 'hip was not re-anchored on the target rest pose');
+});
+
+test('retargetClipTracks: carries motion between exports with different bone axes', () => {
+  // Same joints, other local axes on every bone (BoneRoot included), like Fagatka's two models.
+  const src = buildTripoRig(7);
+  const dst = buildTripoRig(29);
+  const times = [0, 1];
+  const tracks: THREE.KeyframeTrack[] = [];
+  const turn = (name: string, axis: THREE.Vector3, deg: number) => {
+    const b = src.bones.get(name)!;
+    const parentWorld = b.parent!.getWorldQuaternion(new THREE.Quaternion());
+    const local = axis.clone().applyQuaternion(parentWorld.clone().invert()).normalize();
+    const posed = new THREE.Quaternion().setFromAxisAngle(local, (deg * Math.PI) / 180).multiply(b.quaternion);
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, [...b.quaternion.toArray(), ...posed.toArray()]));
+  };
+  // Every bone keyed at rest (as Tripo clips do), a few of them moving.
+  for (const [name, b] of src.bones) {
+    if (['BoneRoot', 'Hip', 'L_Thigh', 'L_Calf', 'Spine02', 'L_Upperarm'].includes(name)) continue;
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, [...b.quaternion.toArray(), ...b.quaternion.toArray()]));
+  }
+  turn('BoneRoot', new THREE.Vector3(0, 1, 0), 0);
+  turn('Hip', new THREE.Vector3(0, 0, 1), 8);
+  turn('L_Thigh', new THREE.Vector3(1, 0, 0), -35);
+  turn('L_Calf', new THREE.Vector3(1, 0, 0), 50);
+  turn('Spine02', new THREE.Vector3(1, 0, 0), 12);
+  turn('L_Upperarm', new THREE.Vector3(0, 0, 1), -40);
+  const hip = src.bones.get('Hip')!.position;
+  tracks.push(new THREE.VectorKeyframeTrack('Hip.position', times, [...hip.toArray(), hip.x, hip.y - 0.03, hip.z]));
+  const clip = new THREE.AnimationClip('crouch', 1, tracks);
+
+  const grafted = retargetClipTracks(clip, src.root, dst.root);
+  assert.ok(grafted);
+  const play = (rig: { root: THREE.Group }, c: THREE.AnimationClip) => {
+    const mixer = new THREE.AnimationMixer(rig.root);
+    const action = mixer.clipAction(c);
+    action.play();
+    action.time = 1;
+    mixer.update(0);
+    rig.root.updateMatrixWorld(true);
+  };
+  play(src, clip);
+  play(dst, grafted);
+  for (const name of ['Hip', 'L_Calf', 'L_Foot', 'R_Foot', 'Head', 'L_Hand', 'R_Hand']) {
+    const a = src.bones.get(name)!.getWorldPosition(new THREE.Vector3());
+    const b = dst.bones.get(name)!.getWorldPosition(new THREE.Vector3());
+    assert.ok(a.distanceTo(b) < 1e-4, `${name}: ${a.distanceTo(b).toFixed(4)} away from the source pose`);
+  }
+});
+
+test('retargetClipTracks: an A-pose clip lands on a T-pose rig with the arms down', () => {
+  // Kondzio and Fagatka rest in an A-pose, Danek Jasnowidz in a T-pose: a clip keyed at the
+  // source's rest must hang the target's arms the same way, not keep them level.
+  const src = buildTripoRig(7);
+  const dst = buildTripoRig(29, true);
+  const times = [0, 1];
+  const tracks: THREE.KeyframeTrack[] = [];
+  for (const [name, b] of src.bones) {
+    const posed = b.quaternion.clone();
+    if (name === 'L_Forearm') {
+      const parentWorld = b.parent!.getWorldQuaternion(new THREE.Quaternion());
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(parentWorld.invert()).normalize();
+      posed.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, -0.9));
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, [...b.quaternion.toArray(), ...posed.toArray()]));
+  }
+  const clip = new THREE.AnimationClip('elbow', 1, tracks);
+  const grafted = retargetClipTracks(clip, src.root, dst.root);
+  assert.ok(grafted);
+  const restHand = dst.bones.get('L_Hand')!.getWorldPosition(new THREE.Vector3());
+  for (const time of [0, 1]) {
+    for (const [rig, c] of [[src, clip], [dst, grafted]] as const) {
+      const mixer = new THREE.AnimationMixer(rig.root);
+      const action = mixer.clipAction(c);
+      action.play();
+      action.time = time;
+      mixer.update(0);
+      rig.root.updateMatrixWorld(true);
+    }
+    for (const name of ['L_Forearm', 'L_Hand', 'L_Index2', 'R_Hand', 'R_Pinky2', 'L_Foot']) {
+      const a = src.bones.get(name)!.getWorldPosition(new THREE.Vector3());
+      const b = dst.bones.get(name)!.getWorldPosition(new THREE.Vector3());
+      // Shortest arcs leave the forearm's roll a fraction of a degree off: < 2 mm on a 0.92 rig.
+      assert.ok(a.distanceTo(b) < 2e-3, `t=${time} ${name}: ${a.distanceTo(b).toFixed(4)} away from the source pose`);
+    }
+  }
+  const hand = dst.bones.get('L_Hand')!.getWorldPosition(new THREE.Vector3());
+  assert.ok(restHand.y - hand.y > 0.15, `the T-pose hand dropped only ${(restHand.y - hand.y).toFixed(3)}`);
+});
+
+test('parentQuaternionSampler: follows the root rotation the clip keys, not the rest pose', () => {
+  // A grafted clip turns BoneRoot its own way (another export's axes): the in-place pass must read
+  // Hip travel in that frame, sampled per key.
+  const { root, bones } = buildTripoRig(7);
+  const boneRoot = bones.get('BoneRoot')!;
+  const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2).multiply(boneRoot.quaternion);
+  const clip = new THREE.AnimationClip('graft', 1, [
+    new THREE.QuaternionKeyframeTrack('BoneRoot.quaternion', [0, 1], [...boneRoot.quaternion.toArray(), ...turned.toArray()]),
+  ]);
+  const at = parentQuaternionSampler(clip, bones.get('Hip')!, root);
+  const q = new THREE.Quaternion();
+  assert.ok(at(0, q).angleTo(boneRoot.quaternion) < 1e-6, 'rest at the first key');
+  assert.ok(at(1, q).angleTo(turned) < 1e-6, 'keyed rotation at the last key');
+  assert.ok(Math.abs(at(0.5, q).angleTo(boneRoot.quaternion) - Math.PI / 4) < 1e-4, 'slerped between keys');
+  // Ancestors the clip does not key keep the model's own rotation.
+  const calf = parentQuaternionSampler(clip, bones.get('L_Calf')!, root);
+  const thighWorld = turned.clone().multiply(bones.get('Hip')!.quaternion).multiply(bones.get('Pelvis')!.quaternion).multiply(bones.get('L_Thigh')!.quaternion);
+  assert.ok(calf(1, q).angleTo(thighWorld) < 1e-6, 'unkeyed ancestors use their own rotation');
 });
 
 test('retargetClipTracks: returns null when no track survives', () => {
