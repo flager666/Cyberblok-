@@ -1,0 +1,164 @@
+import type { SpeakerId } from '../assets/portraits';
+import type { DialogueGestureCue, DialogueGestureId, DialogueNode } from './types';
+
+/**
+ * Picks the body language for each subtitle line of a conversation. DialogueBox calls the
+ * director when a line starts (in sync with the voice, see subtitles.ts) and forwards the result
+ * to the 3D scene through dialogueStage.ts. Rules, strongest first:
+ * 1. hand-placed cues from the script (`node.gestures`, anchored to a fragment of the line);
+ * 2. the implant link: Flager has no body and always talks over Fagatka's earpiece, so each of
+ *    his lines makes her touch it (`radio_listen`), and so does each of her own lines, or answer,
+ *    in that conversation (`radio_talk`);
+ * 3. the stage note on a node's first line ("kiwa głową" -> `agree`), plus `implant_touch` for
+ *    implant notifications;
+ * 4. a few cautious cues in the line itself (greetings, "Dobra," ...).
+ * Automatic gestures are rate-limited per character so fast clicking never makes anyone twitch.
+ */
+
+export interface GestureCommand {
+  /** `fagatka` is the player character. */
+  actor: SpeakerId;
+  gesture: DialogueGestureId;
+}
+
+/** Speakers heard over the implant link, never seen in the room. */
+export const REMOTE_SPEAKERS: ReadonlySet<SpeakerId> = new Set<SpeakerId>(['flager']);
+
+/** Speakers whose lines say nothing about the room's company (narration, the player). */
+const NEUTRAL_SPEAKERS: ReadonlySet<SpeakerId> = new Set<SpeakerId>(['fagatka', 'system']);
+
+export const RADIO_GESTURE_GAP_MS = 1200;
+export const CONTENT_GESTURE_GAP_MS = 4000;
+
+const STAGE_NOTE_RULES: ReadonlyArray<readonly [RegExp, DialogueGestureId]> = [
+  [/płacz|płacze|łz[aąy]|szloch/i, 'cry'],
+  [/klaszcz|klaskan|bije brawo/i, 'clap'],
+  [/kiwa głową|kiwnięci|potakuj|przytakuj|skin(?:ie|ął|ęła) głową/i, 'agree'],
+  [/krzyżuje (?:ręce|ramiona)|zakłada ręce|skrzyżowan/i, 'fold_arms'],
+  [/krzyk|krzycz|wrzeszcz|wrzask|wściek|uderza pięścią|warczy/i, 'angry'],
+  // Not "westchnienie ulgi" (relief) and not "przekrzywiony" (a tilted lamp post).
+  [/^(?!.*ulg[iaą]).*(?:westchn|wzdycha|(?:^|\s)krzywi|zirytowan|irytacj|przewraca oczami)/i, 'frustrated'],
+  [/rozgląda|zerka|podejrzliwie|lustruje/i, 'look_around'],
+  [/macha|wita się|pozdrawia|salutuje/i, 'greet'],
+];
+
+const IMPLANT_RULE = /implant|siatków|powiadomieni|aktualizacj/i;
+
+/** Lookahead instead of \b: JS word boundaries do not understand Polish letters (cześć). */
+const WORD_END = '(?=[\\s,.!?…:;—–-]|$)';
+const OPENING = '^[„"«(\\s]*';
+const GREETING_RULE = new RegExp(
+  `${OPENING}(?:siema(?:nko|ka)?|cześć|hej|elo|witaj(?:cie)?|witam|dzień dobry|dobry wieczór|yo)${WORD_END}`,
+  'i'
+);
+const AGREE_RULE = new RegExp(`${OPENING}(?:no dobra|tak|dobra|jasne|spoko|okej|ok|zgoda)(?=[,.!…])`, 'i');
+const SWEAR_RULE = /kurw|pierdol|jeb|chuj/i;
+
+/** The stage-note gesture for a speaker who is in the room, or null. */
+export function gestureFromStageNote(stageNote: string | undefined): DialogueGestureId | null {
+  if (!stageNote) return null;
+  for (const [rule, gesture] of STAGE_NOTE_RULES) {
+    if (rule.test(stageNote)) return gesture;
+  }
+  return null;
+}
+
+/** A gesture suggested by the words of the line itself, or null. */
+export function gestureFromLine(line: string): DialogueGestureId | null {
+  if (GREETING_RULE.test(line)) return 'greet';
+  if (AGREE_RULE.test(line)) return 'agree';
+  if (line.includes('!') && SWEAR_RULE.test(line)) return 'angry';
+  return null;
+}
+
+/** Index of the line a hand-placed cue belongs to, or -1 when its anchor matches no line. */
+export function cueLineIndex(cue: DialogueGestureCue, lines: readonly string[]): number {
+  if (!cue.onText) return lines.length > 0 ? 0 : -1;
+  const needle = cue.onText.toLocaleLowerCase('pl');
+  return lines.findIndex((l) => l.toLocaleLowerCase('pl').includes(needle));
+}
+
+export interface LineStart {
+  node: Pick<DialogueNode, 'id' | 'speaker' | 'gestures' | 'autoGestures'>;
+  /** The stage note shown for this node (tone variants included). */
+  stageNote?: string;
+  /** All subtitle lines of the node, and the one that starts now. */
+  lines: readonly string[];
+  lineIdx: number;
+  nowMs: number;
+}
+
+/** One per conversation: remembers who spoke before and when each character last moved. */
+export class GestureDirector {
+  private lastNodeId: string | null = null;
+  private radio = false;
+  private lastRadioAt = new Map<SpeakerId, number>();
+  private lastContentAt = new Map<SpeakerId, number>();
+
+  /** True while the conversation runs over the implant link. */
+  get inRadioConversation(): boolean {
+    return this.radio;
+  }
+
+  lineStarted({ node, stageNote, lines, lineIdx, nowMs }: LineStart): GestureCommand[] {
+    if (node.id !== this.lastNodeId) {
+      this.lastNodeId = node.id;
+      if (REMOTE_SPEAKERS.has(node.speaker)) this.radio = true;
+      else if (!NEUTRAL_SPEAKERS.has(node.speaker)) this.radio = false;
+    }
+
+    const out: GestureCommand[] = [];
+    const busy = new Set<SpeakerId>();
+    for (const cue of node.gestures ?? []) {
+      if (cueLineIndex(cue, lines) !== lineIdx) continue;
+      const actor = cue.actor ?? node.speaker;
+      if (busy.has(actor)) continue;
+      busy.add(actor);
+      out.push({ actor, gesture: cue.gesture });
+      this.lastContentAt.set(actor, nowMs);
+    }
+    if (node.autoGestures === false) return out;
+
+    const speaker = node.speaker;
+    const line = lines[lineIdx] ?? '';
+
+    // 2. Implant link.
+    if (this.radio && (REMOTE_SPEAKERS.has(speaker) || speaker === 'fagatka') && !busy.has('fagatka')) {
+      const last = this.lastRadioAt.get('fagatka');
+      if (last === undefined || nowMs - last >= RADIO_GESTURE_GAP_MS) {
+        out.push({ actor: 'fagatka', gesture: speaker === 'fagatka' ? 'radio_talk' : 'radio_listen' });
+        this.lastRadioAt.set('fagatka', nowMs);
+        busy.add('fagatka');
+      }
+    }
+
+    // 3. + 4. Stage note and the words of the line (speakers with a body only).
+    let auto: GestureCommand | null = null;
+    if (speaker === 'system') {
+      if (lineIdx === 0 && (IMPLANT_RULE.test(stageNote ?? '') || IMPLANT_RULE.test(line))) {
+        auto = { actor: 'fagatka', gesture: 'implant_touch' };
+      }
+    } else if (!REMOTE_SPEAKERS.has(speaker)) {
+      const fromNote = lineIdx === 0 ? gestureFromStageNote(stageNote) : null;
+      const gesture = fromNote ?? gestureFromLine(line);
+      if (gesture) auto = { actor: speaker, gesture };
+    }
+    if (auto && !busy.has(auto.actor)) {
+      const last = this.lastContentAt.get(auto.actor);
+      if (last === undefined || nowMs - last >= CONTENT_GESTURE_GAP_MS) {
+        out.push(auto);
+        this.lastContentAt.set(auto.actor, nowMs);
+      }
+    }
+    return out;
+  }
+
+  /** The player picked an answer: over the link she presses the earpiece to talk. */
+  choiceMade(nowMs: number): GestureCommand[] {
+    if (!this.radio) return [];
+    const last = this.lastRadioAt.get('fagatka');
+    if (last !== undefined && nowMs - last < RADIO_GESTURE_GAP_MS) return [];
+    this.lastRadioAt.set('fagatka', nowMs);
+    return [{ actor: 'fagatka', gesture: 'radio_talk' }];
+  }
+}

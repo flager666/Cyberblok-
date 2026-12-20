@@ -6,6 +6,25 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Gesty postaci zsynchronizowane z początkiem zdań (`dialogueGestures.ts`, `dialogueGestureClips.ts`, `dialogueStage.ts`)
+- **Gest startuje razem ze zdaniem.** Każdy nowy napis (a przy dubbingu: początek nagranego zdania) może uruchomić gest postaci w scenie 3D.
+- **Rozmowy przez łącze z Flagerem:**
+  - przy każdym zdaniu Flagera Fagatka na chwilę dotyka słuchawki i lekko przechyla głowę (`radio_listen`);
+  - przy jej własnych zdaniach i po wyborze odpowiedzi dociska słuchawkę palcem (`radio_talk`);
+  - ręka zawsze wraca w dół; przy szybkim przeklikiwaniu dotknięcia są nie częściej niż co 1,2 s.
+- **Komunikaty implantu** (powiadomienia, siatkówka, aktualizacja): Fagatka przykłada dwa palce do skroni (`implant_touch`).
+- **Nowe klipy** są pieczone z pozy `wait` na szkielecie Tripo (IK ręki do ucha/skroni, `bakeKeyedClip` z klipem bazowym). Zaczynają się i kończą w pozie spoczynku, więc nie ma przeskoków.
+- **Gesty automatyczne, ostrożnie dobrane:**
+  - z opisu sceny (kiwa głową → potakiwanie, krzyżuje ręce, rozgląda się, wzdycha/krzywi się, krzyczy, płacze, klaszcze, macha);
+  - z treści zdania (powitanie, „Tak, / Dobra, / Jasne,” na początku, wykrzyknik z przekleństwem);
+  - nie częściej niż co 4 s na postać.
+- **Ręczne znaczniki w scenariuszu:**
+  - `gestures: [{ gesture, actor?, onText? }]` przypina gest do zdania zawierającego dany fragment;
+  - `autoGestures: false` wyłącza dobór automatyczny dla węzła;
+  - ok. 13 znaczników w kluczowych scenach: Witek, sąsiad, Kondzio, stream, Melci, Danek.
+- Postaci w rozmowie nie wykonują losowych gestów w spoczynku, żeby nie wypadały w środku cudzego zdania.
+- **Poprawka:** wczytywanie modeli z cyberprzestrzeni (statki, WITEK) nie przebudowuje już kapsuły ani postaci gracza. Wcześniej przy starcie scena przebudowywała się kilkadziesiąt razy i przerywała animacje.
+
 ### 2026-12-20 — Dialogi jako napisy pod dubbing i zwijane odpowiedzi (`DialogueBox.tsx`, `subtitles.ts`, `voice.ts`)
 - **Napisy zamiast bloków tekstu.**
   - Kwestia jest dzielona na zdania (`splitSubtitles`). Na dole ekranu, bez ramki i portretu, widać naraz imię postaci i jedno zdanie.

@@ -20,14 +20,22 @@ import {
   scheduleAfterDraw,
 } from '../three/glUtils';
 import {
-  getCustomGlbVersion,
+  CYBERSPACE_ONLY_GLB_SLOTS,
+  getCustomGlbSlotsVersion,
   subscribeCustomGlbRegistry,
 } from '../three/customGlbRegistry';
+import {
+  SEATED_GLB_SLOTS,
+  SPEAKER_GLB_SLOTS,
+  playDialogueGesture,
+} from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { createTextureBank } from '../three/textures';
 import { buildPhysicalWorld3D, type BuiltWorldScene } from '../three/worldScene';
 import { MobileTouchControls } from './MobileTouchControls';
 import { sound } from '../game/audio';
+import type { GestureCommand } from '../game/dialogueGestures';
+import { dialogueStage } from '../game/dialogueStage';
 import {
   pollGamepadState,
   triggerGamepadRumble,
@@ -272,10 +280,17 @@ export function TopDown3DViewport({
     let lastJacketFlag = propsRef.current.flags.tookJacket;
     let lastBleedingFlag =
       propsRef.current.act === 5 || Boolean(propsRef.current.flags.bossDefeated);
-    let lastCustomGlbVer = getCustomGlbVersion();
-    let liveCustomGlbVer = lastCustomGlbVer;
+    // Only models this scene shows count: cyberspace ships streaming in at boot must not rebuild
+    // the room or the player rig (that would also cut off a dialogue gesture mid-motion).
+    const worldGlbVersion = () => getCustomGlbSlotsVersion({ except: CYBERSPACE_ONLY_GLB_SLOTS });
+    const playerGlbVersion = () =>
+      getCustomGlbSlotsVersion({ only: ['player', 'player_underwear'] });
+    let liveCustomGlbVer = worldGlbVersion();
+    let lastPlayerGlbVer = playerGlbVersion();
+    let livePlayerGlbVer = lastPlayerGlbVer;
     const unsubscribeGlb = subscribeCustomGlbRegistry(() => {
-      liveCustomGlbVer = getCustomGlbVersion();
+      liveCustomGlbVer = worldGlbVersion();
+      livePlayerGlbVer = playerGlbVersion();
     });
     let playerRig: CharacterRig = buildFagatkaCharacter(
       texBank,
@@ -355,11 +370,11 @@ export function TopDown3DViewport({
       if (
         curFlags.tookJacket !== lastJacketFlag ||
         curBleeding !== lastBleedingFlag ||
-        liveCustomGlbVer !== lastCustomGlbVer
+        livePlayerGlbVer !== lastPlayerGlbVer
       ) {
         lastJacketFlag = curFlags.tookJacket;
         lastBleedingFlag = curBleeding;
-        lastCustomGlbVer = liveCustomGlbVer;
+        lastPlayerGlbVer = livePlayerGlbVer;
         playerRig.group.remove(playerGlow);
         scene.remove(playerRig.group);
         disposeObject3DGeometryAndMaterials(playerRig.group);
@@ -563,6 +578,31 @@ export function TopDown3DViewport({
     let prevGpCam = false;
     let prevGpR3 = false;
     let prevVisualFx: TopDown3DViewportProps['activeVisualFx'] = null;
+
+    // Conversation gestures (DialogueBox -> dialogueStage), played at the start of each line.
+    const pendingGestures: GestureCommand[] = [];
+    let castSlots = new Set<string>();
+    const unsubscribeStage = dialogueStage.subscribe((ev) => {
+      if (ev.type === 'gestures') pendingGestures.push(...ev.commands);
+      else castSlots = new Set(ev.speakers.map((sp) => SPEAKER_GLB_SLOTS[sp]).filter((x): x is NonNullable<typeof x> => Boolean(x)));
+    });
+    const playPendingGestures = (flagsNow: StoryFlags) => {
+      while (pendingGestures.length > 0) {
+        const cmd = pendingGestures.shift()!;
+        let played = false;
+        const slot = SPEAKER_GLB_SLOTS[cmd.actor];
+        if (cmd.actor === 'fagatka') {
+          played = Boolean(playerRig.isCustomGlb) && playDialogueGesture(playerRig.animator, cmd.gesture, false);
+        } else if (slot && builtWorld?.animators && !(slot === 'jasnowidz' && /_vision$/.test(flagsNow.danekStage))) {
+          // (Danek in a vision trance stays slumped.)
+          const animator = builtWorld.animators.find((a) => a.slot === slot);
+          played = playDialogueGesture(animator, cmd.gesture, SEATED_GLB_SLOTS.has(slot));
+        }
+        if (import.meta.env.DEV) {
+          (window.__dialogueGesturesPlayed ??= []).push({ ...cmd, played, at: Date.now() });
+        }
+      }
+    };
 
     const tick = () => {
       if (disposed) return;
@@ -772,6 +812,7 @@ export function TopDown3DViewport({
       playerRig.group.position.set(pl.x, 0, pl.y);
       playerRig.bodyPivot.rotation.y = pl.yaw;
       playerRig.bodyPivot.rotation.z = pl.bankAngle;
+      playPendingGestures(curFlags);
       if (playerRig.isCustomGlb) {
         if (playerRig.animator) {
           playerRig.animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
@@ -987,6 +1028,7 @@ export function TopDown3DViewport({
         // Advance embedded GLTF/GLB skeletal or keyframe animations on loaded Drive 3D models
         if (builtWorld.animators) {
           for (const animator of builtWorld.animators) {
+            animator.setDialogueBusy?.(Boolean(animator.slot && castSlots.has(animator.slot)));
             animator.update(dt, false);
           }
         }
@@ -1143,6 +1185,7 @@ export function TopDown3DViewport({
     return () => {
       disposed = true;
       unsubscribeGlb();
+      unsubscribeStage();
       cancelAnimationFrame(rafId);
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();

@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
+import { bakeDialogueGestureClips, type BakedGestureClip } from './dialogueGestureClips';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
 import {
   bakePoseClip,
@@ -332,6 +333,8 @@ export interface CustomGlbAnimator {
   slot?: GlbTargetSlot;
   update: (dt: number, isMoving: boolean, actualSpeed?: number, isRunning?: boolean) => void;
   playOneShot?: (clipPattern: RegExp) => boolean;
+  /** While true, random idle breakers wait (a conversation drives the gestures instead). */
+  setDialogueBusy?: (busy: boolean) => void;
   /** Returns true once per heel strike (animation-synced footsteps), when supported. */
   consumeFootstep?: () => boolean;
   hasWalkAnimation: boolean;
@@ -340,15 +343,50 @@ export interface CustomGlbAnimator {
 const slotEntries = new Map<GlbTargetSlot, StoredCustomGlbEntry>();
 const listeners = new Set<() => void>();
 let registryVersion = 0;
+/** Per-slot change counters, so a scene can ignore models it never shows. */
+const slotVersions = new Map<GlbTargetSlot, number>();
 
-function bumpVersion(): void {
+function bumpVersion(slot?: GlbTargetSlot): void {
   registryVersion += 1;
+  if (slot) {
+    slotVersions.set(slot, (slotVersions.get(slot) ?? 0) + 1);
+  } else {
+    // A change with no single slot (clear-all) invalidates every slot.
+    for (const key of new Set<GlbTargetSlot>([...slotVersions.keys(), ...slotEntries.keys()])) {
+      slotVersions.set(key, (slotVersions.get(key) ?? 0) + 1);
+    }
+  }
   listeners.forEach((fn) => fn());
 }
 
 export function getCustomGlbVersion(): number {
   return registryVersion;
 }
+
+/**
+ * Sum of change counters of the given slots (or of every slot not excluded). Bundled models
+ * stream in one by one at boot, so a scene keyed on the global version would rebuild — and drop
+ * whatever its characters were animating — for every cyberspace ship that finishes loading.
+ */
+export function getCustomGlbSlotsVersion(
+  filter: { only: readonly GlbTargetSlot[] } | { except: ReadonlySet<GlbTargetSlot> }
+): number {
+  let total = 0;
+  slotVersions.forEach((v, slot) => {
+    if ('only' in filter ? filter.only.includes(slot) : !filter.except.has(slot)) total += v;
+  });
+  return total;
+}
+
+/** Slots shown only in cyberspace (shooter ships, the WITEK boss), never in the top-down world. */
+export const CYBERSPACE_ONLY_GLB_SLOTS: ReadonlySet<GlbTargetSlot> = new Set<GlbTargetSlot>([
+  'shmup_player',
+  'shmup_interceptor',
+  'shmup_heavy',
+  'shmup_turret',
+  'witek_ship',
+  'witek_mech',
+]);
 
 export function subscribeCustomGlbRegistry(listener: () => void): () => void {
   listeners.add(listener);
@@ -755,6 +793,7 @@ function buildAnimator(
     loopAction.reset().play();
 
     let activeOneShot: THREE.AnimationAction | null = null;
+    let dialogueBusy = false;
 
     const gestureNames = (extras.ambientGestures?.clips ?? []).filter(
       (name) => name !== loopClip.name && clips.some((c) => c.name === name)
@@ -797,8 +836,12 @@ function buildAnimator(
         startOneShot(target, 0.12);
         return true;
       },
+      setDialogueBusy: (busy: boolean) => {
+        if (dialogueBusy && !busy) gestures?.reset();
+        dialogueBusy = busy;
+      },
       update: (dt: number) => {
-        const gesture = gestures?.update(dt, activeOneShot !== null) ?? null;
+        const gesture = gestures?.update(dt, activeOneShot !== null || dialogueBusy) ?? null;
         if (gesture) {
           const target = clips.find((c) => c.name === gesture);
           if (target) startOneShot(target, 0.12);
@@ -1044,7 +1087,7 @@ export async function registerCustomGlbFromBuffer(
   };
 
   slotEntries.set(slot, entry);
-  bumpVersion();
+  bumpVersion(slot);
 
   const {
     template: _t,
@@ -1194,7 +1237,7 @@ export function graftAnimationClipBetweenSlots(
   target.hasAnimations = target.animations.length > 0;
   target.animationCount = target.animations.length;
   target.animationNames = target.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
-  bumpVersion();
+  bumpVersion(targetSlot);
   return true;
 }
 
@@ -1229,8 +1272,33 @@ export function addSeatedGestureComposites(
   entry.hasAnimations = entry.animations.length > 0;
   entry.animationCount = entry.animations.length;
   entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
-  bumpVersion();
+  bumpVersion(slot);
   return created;
+}
+
+/**
+ * Bakes conversation gestures (`radio_listen`, ...) for a slot over its idle `basePose`, see
+ * dialogueGestureClips.ts. Returns the names of the clips now on the slot.
+ */
+export function addBakedGestureClips(
+  slot: GlbTargetSlot,
+  basePose: string,
+  names: readonly BakedGestureClip[]
+): string[] {
+  const entry = slotEntries.get(slot);
+  if (!entry) return [];
+  const base = entry.animations.find((c) => c.name === basePose);
+  const rig = base ? resolveHumanoidRig(entry.template) : null;
+  if (!base || !rig) return [];
+  const missing = names.filter((n) => !entry.animations.some((c) => c.name === n));
+  if (missing.length > 0) {
+    entry.animations = [...entry.animations, ...bakeDialogueGestureClips(entry.template, rig, base, missing)];
+    entry.hasAnimations = entry.animations.length > 0;
+    entry.animationCount = entry.animations.length;
+    entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+    bumpVersion(slot);
+  }
+  return names.filter((n) => entry.animations.some((c) => c.name === n));
 }
 
 export function updateCustomGlbOptions(
@@ -1254,7 +1322,7 @@ export function updateCustomGlbOptions(
   if (patch.animationMode) {
     entry.animationMode = patch.animationMode;
   }
-  bumpVersion();
+  bumpVersion(slot);
 }
 
 export function clearCustomGlbSlot(slot: GlbTargetSlot): void {
@@ -1262,7 +1330,7 @@ export function clearCustomGlbSlot(slot: GlbTargetSlot): void {
   if (!existing) return;
   disposeObject3DGeometryAndMaterials(existing.template);
   slotEntries.delete(slot);
-  bumpVersion();
+  bumpVersion(slot);
 }
 
 export function clearAllCustomGlbSlots(): void {

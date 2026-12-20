@@ -45,6 +45,8 @@ function windowed(t: number, a: number, b: number, edge = 0.15): number {
 
 interface RestInfo {
   pos: THREE.Vector3;
+  /** Rest (bind pose) model-space rotation. */
+  quat: THREE.Quaternion;
   parentQuat: THREE.Quaternion;
   localQuat: THREE.Quaternion;
 }
@@ -76,6 +78,23 @@ export interface PoseContext {
   armDown(side: 1 | -1): THREE.Vector3;
   /** A vector from axis weights: v(up, fwd, left) in L units. */
   v(up: number, fwd: number, left: number): THREE.Vector3;
+  /** Rotates a bone and everything under it, in model space, about the bone's own joint. */
+  turn(bone: THREE.Object3D, delta: THREE.Quaternion): void;
+  /**
+   * With a base clip: blends a bone's subtree from the base pose (`weight` 0) to what has been set
+   * on it so far (1). Without one, from the rest pose.
+   */
+  mix(bone: THREE.Object3D, weight: number): void;
+}
+
+export interface BakeKeyedOptions {
+  /**
+   * Clip the frame function starts from instead of the rest pose, sampled at the same time (it
+   * loops if shorter). Every bone then starts posed as in the base, so a gesture can move just an
+   * arm and the head while the body keeps breathing in its idle. `trunk` is not meant for this
+   * mode: it would leave the arms behind; use `turn`.
+   */
+  base?: THREE.AnimationClip;
 }
 
 /**
@@ -89,7 +108,8 @@ export function bakeKeyedClip(
   duration: number,
   fps: number,
   loop: boolean,
-  frame: (ctx: PoseContext, t: number) => void
+  frame: (ctx: PoseContext, t: number) => void,
+  options: BakeKeyedOptions = {}
 ): THREE.AnimationClip {
   modelRoot.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(modelRoot.matrixWorld).invert();
@@ -114,7 +134,7 @@ export function bakeKeyedClip(
       m.multiplyMatrices(rootInv, obj.parent.matrixWorld);
       m.decompose(tmpP, parentQuat, tmpS);
     }
-    info = { pos, parentQuat, localQuat: obj.quaternion.clone() };
+    info = { pos, quat: q, parentQuat, localQuat: obj.quaternion.clone() };
     restMap.set(obj, info);
     return info;
   };
@@ -224,6 +244,22 @@ export function bakeKeyedClip(
       const handC = getC(s.forearm).clone();
       if (handExtra) handC.multiply(handExtra);
       setC(s.hand, handC);
+      // Seeded bones under the arm (twist bones, fingers) keep their pose relative to the hand.
+      // Twist bones follow the solved joint above them; fingers follow the hand.
+      if (seeded.size > 0) {
+        const joints: THREE.Object3D[] = [s.upperarm, s.forearm, s.hand];
+        const deltas = new Map(
+          joints.map((j) => [j, getC(j).clone().multiply(seeded.get(j)!.clone().invert())] as const)
+        );
+        s.upperarm.traverse((o) => {
+          const base = seeded.get(o);
+          if (!base || joints.includes(o)) return;
+          let j: THREE.Object3D | null = o.parent;
+          while (j && !joints.includes(j)) j = j.parent;
+          if (j) C.set(o, deltas.get(j)!.clone().multiply(base));
+        });
+        animPos.clear();
+      }
     },
     leg: (side, ankle, pole, foot) => {
       const s = rig[sideKey(side)];
@@ -236,6 +272,51 @@ export function bakeKeyedClip(
       return fk(s.upperarm).clone().add(v(0, 0.05, side * 0.07).addScaledVector(up, -armLen(sideKey(side)) * 0.94));
     },
     v,
+    turn: (bone, delta) => {
+      if (!C.has(bone)) C.set(bone, getC(bone).clone());
+      bone.traverse((o) => {
+        const own = C.get(o);
+        if (own) C.set(o, delta.clone().multiply(own));
+      });
+      animPos.clear();
+    },
+    mix: (bone, weight) => {
+      const w = THREE.MathUtils.clamp(weight, 0, 1);
+      bone.traverse((o) => {
+        const own = C.get(o);
+        if (!own) return;
+        const from = seeded.get(o) ?? IDENTITY;
+        C.set(o, from.clone().slerp(own, w));
+      });
+      animPos.clear();
+    },
+  };
+
+  // Base clip: every frame starts from its pose (see BakeKeyedOptions.base).
+  const seeded = new Map<THREE.Object3D, THREE.Quaternion>();
+  let seedBaseHips: THREE.Vector3 | null = null;
+  const baseClip = options.base ?? null;
+  const baseMixer = baseClip ? new THREE.AnimationMixer(modelRoot) : null;
+  const baseAction = baseClip && baseMixer ? baseMixer.clipAction(baseClip) : null;
+  const savedLocal = baseAction ? bones.map((b) => [b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const) : [];
+  baseAction?.play();
+  const seedFromBase = (t: number) => {
+    if (!baseAction || !baseMixer || !baseClip) return;
+    const d = Math.max(baseClip.duration, 1e-3);
+    baseAction.time = ((t % d) + d) % d;
+    baseMixer.update(0);
+    modelRoot.updateMatrixWorld(true);
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    for (const b of bones) {
+      m.multiplyMatrices(rootInv, b.matrixWorld);
+      m.decompose(p, q, tmpS);
+      const c = q.clone().multiply(restOf(b).quat.clone().invert());
+      C.set(b, c);
+      seeded.set(b, c.clone());
+      if (b === rig.hips) seedBaseHips = p.clone();
+    }
+    if (seedBaseHips) hipsPos = (seedBaseHips as THREE.Vector3).clone();
   };
 
   const hipsParentInv = new THREE.Matrix4();
@@ -254,6 +335,7 @@ export function bakeKeyedClip(
     C.clear();
     animPos.clear();
     hipsPos = restHips.clone();
+    seedFromBase(t);
     frame(ctx, t);
 
     for (const b of bones) {
@@ -276,6 +358,18 @@ export function bakeKeyedClip(
     }
     const localHip = hipsPos.clone().applyMatrix4(hipsParentInv);
     hipValues.push(localHip.x, localHip.y, localHip.z);
+  }
+
+  if (baseMixer) {
+    baseMixer.stopAllAction();
+    baseMixer.uncacheRoot(modelRoot);
+    bones.forEach((b, i) => {
+      const [p, q, s] = savedLocal[i];
+      b.position.copy(p);
+      b.quaternion.copy(q);
+      b.scale.copy(s);
+    });
+    modelRoot.updateMatrixWorld(true);
   }
 
   const tracks: THREE.KeyframeTrack[] = [];

@@ -335,6 +335,33 @@ export interface DialogueChoice {
   effects?: DialogueEffect;
 }
 
+/**
+ * Body language played in the 3D scene when a subtitle line starts (see dialogueGestures.ts).
+ * `radio_*` and `implant_touch` are baked for Fagatka; the rest map to the mocap clips each
+ * character ships with (a character without the clip simply skips the gesture).
+ */
+export type DialogueGestureId =
+  | 'radio_listen'
+  | 'radio_talk'
+  | 'implant_touch'
+  | 'agree'
+  | 'angry'
+  | 'frustrated'
+  | 'fold_arms'
+  | 'look_around'
+  | 'greet'
+  | 'cry'
+  | 'clap';
+
+/** A hand-placed gesture in the script: fires when the subtitle line containing `onText` starts. */
+export interface DialogueGestureCue {
+  gesture: DialogueGestureId;
+  /** Who performs it (`fagatka` is the player). Defaults to the node's speaker. */
+  actor?: SpeakerId;
+  /** Fragment of the line (case-insensitive) that triggers it. Defaults to the first line. */
+  onText?: string;
+}
+
 export interface DialogueNode {
   id: string;
   speaker: SpeakerId;
@@ -345,6 +372,10 @@ export interface DialogueNode {
   nextNodeId?: string;
   effects?: DialogueEffect;
   choices?: DialogueChoice[];
+  /** Hand-placed gestures, played on top of the automatic ones. */
+  gestures?: DialogueGestureCue[];
+  /** `false` turns the automatic gestures off for this node (hand-placed ones still play). */
+  autoGestures?: false;
 }
 
 export interface ShopItem {

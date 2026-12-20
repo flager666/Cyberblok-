@@ -127,6 +127,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act1_fagatka_witek: {
     id: 'act1_fagatka_witek',
+    gestures: [{ gesture: 'angry', onText: 'Znowu' }],
     speaker: 'fagatka',
     stageNote: 'Wstaje z koi, zahaczając głową o niski sufit kapsuły',
     text: 'Znowu?! Przysięgam, te drony mają wgrany algorytm Witka. Pamiętasz, jak w 2025 roku Witek rozwalił krzesłem ten kabel z Allegro za 25 zeta?',
@@ -794,6 +795,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act1_neighbor_wake_win: {
     id: 'act1_neighbor_wake_win',
+    gestures: [{ gesture: 'frustrated', onText: 'Głowa mnie pęka' }],
     speaker: 'sasiad',
     stageNote: 'Mruga oczami, powoli zdejmuje świecące słuchawki i kładzie je obok maty',
     text: 'Czekaj... jak długo ja tu siedziałem? Głowa mnie pęka. Słuchaj, pracowałem kiedyś przy kablach w piwnicy. Masz moją kartę serwisową ze schematem — i powiedz temu całemu Kondziowi, jeśli go kiedyś spotkasz, że kończę z jego sektą.',
@@ -806,6 +808,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act1_neighbor_reprog_win: {
     id: 'act1_neighbor_reprog_win',
+    gestures: [{ gesture: 'agree', onText: 'mocny przekaz' }],
     speaker: 'sasiad',
     stageNote: 'Diody na słuchawkach przeskakują z fioletu na ostry cyjan. Sąsiad prostuje plecy jak struna.',
     text: '„Nie bądź jak Julek... Julek to stan umysłu...” Kurde, ale mocny przekaz! Masz tu trzydzieści kredytów za kalibrację kanału i mój stary schemat routera z piwnicy!',
@@ -1104,6 +1107,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   redpixel_dns_win: {
     id: 'redpixel_dns_win',
+    gestures: [{ gesture: 'agree', onText: 'Zero banerów' }],
     speaker: 'sasiad',
     stageNote: 'Czerwona poświata wizjera przechodzi w kojącą, czystą zieleń. Sąsiad wypuszcza długi obłok dymu.',
     text: 'O kurczę... Cisza! Zero banerów, zero chwilówek, nawet martwy piksel zgasł! Jesteś magik, Fagatka. Łap czterdzieści pięć kredytów i ostatnią paczkę analogowych „Mocnych 2031” — jeszcze ci się przydadzą.',
@@ -1681,6 +1685,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_fagatka_lag: {
     id: 'act2_fagatka_lag',
+    gestures: [{ gesture: 'look_around', onText: 'Kondzio' }],
     speaker: 'fagatka',
     stageNote: 'Powietrze na środku kapsuły faluje. Materializuje się sylwetka w garniturze z włókna węglowego.',
     text: 'Flager… To chyba nie jest zwykły lag. Kondzio?!',
@@ -1763,6 +1768,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_kondzio_2: {
     id: 'act2_kondzio_2',
+    gestures: [{ gesture: 'fold_arms', onText: 'Moje zasięgi' }],
     speaker: 'kondzio',
     stageNote: 'Opiera się o niewidzialne biurko',
     text: 'I to jest właśnie problem. Moje zasięgi to bańka. Mówiłem ludziom: „Zrozum swoje wnętrze, a zhakujesz system”. W 2026 to działało. W 2031, kiedy żrą syntetyczne nuggetsy z przydziału, ta miękka gadka to przyklejanie plastra na odciętą rękę. Są zbyt otępiali od cyber-marazmu.',
@@ -1895,6 +1901,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_kondzio_4: {
     id: 'act2_kondzio_4',
+    gestures: [{ gesture: 'clap', onText: 'Program Pionizacja' }],
     speaker: 'kondzio',
     text: 'Potrzebuję was. Koniec z rozwojem osobistym. Robimy obóz przetrwania — Program Pionizacja. Flager pionizuje miliony moich widzów, a ty, Fagatka, jesteś żywym dowodem. Case study. Od darmowego smażenia 150 kotletów i płaczu o kabel z Allegro do przetrwania na Poziomie -2.',
     nextNodeId: 'act2_flager_deal',
@@ -1907,6 +1914,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_kondzio_deal: {
     id: 'act2_kondzio_deal',
+    gestures: [{ gesture: 'agree' }],
     speaker: 'kondzio',
     text: 'Umowa stoi. Zróbmy z tego miasta prawdziwą Twierdzę.',
     nextNodeId: 'act2_fagatka_clash',
@@ -2335,6 +2343,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act3_stream_intro_5_win: {
     id: 'act3_stream_intro_5_win',
+    gestures: [{ gesture: 'clap', onText: 'Widzicie te wykresy' }],
     speaker: 'kondzio',
     stageNote: 'Licznik udostępnień przebija sufit — trzy miliony komentarzy na sekundę',
     text: 'Widzicie te wykresy?! Piętnaście milionów ludzi wstrzymało oddech. Oni nie chcą kolejnej medytacji — oni chcą usłyszeć prawdę prosto z Poziomu -2!',
@@ -3087,6 +3096,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   // =========================================================================
   street_melci_1: {
     id: 'street_melci_1',
+    gestures: [{ gesture: 'fold_arms', onText: 'Szukasz czegoś konkretnego' }],
     speaker: 'melci',
     stageNote:
       'Oparta o przekrzywiony słup latarni, odwraca wzrok od holo-ekranu i wypuszcza chmurę dymu z e-fajki. Jej tani implant optyczny lekko jarzy się w kwaśnej mżawce.',
@@ -3335,6 +3345,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_melci_dismissed: {
     id: 'street_melci_dismissed',
+    gestures: [{ gesture: 'fold_arms', onText: 'Serio?' }],
     speaker: 'melci',
     stageNote:
       'Śmieje się krótko pod nosem, wypuszcza kolejną chmurę dymu z e-fajki i wraca wzrokiem do swojego holo-interfejsu.',

@@ -280,6 +280,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_intro_2: {
     id: 'danek_intro_2',
+    gestures: [{ gesture: 'look_around' }],
     speaker: 'danek',
     stageNote: 'Wskazuje na tablicę: mapę dzielnicy przeszytą czerwonymi kablami ze skrętki. Obraz na monitorach drga jak stream w 144p.',
     text: 'Słuchaj, Fagatka, nie patrz na mnie jak na ćpuna. Ja tu robię za cały wydział prewencji czasoprzestrzennej. Widzisz te mapy? Każda nitka to potencjalny koniec świata. Dopóki trzymam cykl i mam dobry temat, wyłapuję te anomalie, zanim się zmaterializują. Wystarczy skasować jeden drobny element z przeszłości i cyk — ludzkość kupuje sobie kolejny tydzień.',
@@ -567,6 +568,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c2_ing2_kondzio: {
     id: 'danek_c2_ing2_kondzio',
+    gestures: [{ gesture: 'frustrated', onText: 'Ej, ej' }],
     speaker: 'kondzio',
     stageNote: 'Hologram migocze, kiedy wsadzasz pędzelek w kratkę wentylatora projektora.',
     text: 'Ej, ej, EJ! Co ty robisz z moim wentylatorem?! To jest sprzęt firmowy, mam na niego leasing!',

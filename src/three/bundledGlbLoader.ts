@@ -1,4 +1,6 @@
+import { BAKED_GESTURE_CLIPS, type BakedGestureClip } from './dialogueGestureClips';
 import {
+  addBakedGestureClips,
   addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
@@ -21,7 +23,12 @@ export interface BundledGlbAsset {
   graftClips?: ReadonlyArray<{ from: GlbTargetSlot; clips: readonly string[] }>;
   /** Gestures re-composed over a seated base loop after grafting (`look_around` -> `sit_look_around`). */
   seatedGestures?: { basePose: string; clips: readonly string[] };
+  /** Conversation gestures baked over an idle clip after grafting (see dialogueGestureClips.ts). */
+  bakedGestures?: { basePose: string; clips: readonly BakedGestureClip[] };
 }
+
+/** Fagatka's conversation gestures: touching the implant earpiece and the temple. */
+const FAGATKA_GESTURES = { basePose: 'wait', clips: BAKED_GESTURE_CLIPS } as const;
 
 /**
  * Bundled 3D .glb assets imported from public/models/ so they load offline
@@ -40,6 +47,7 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       lockRootMotion: true,
       animationMode: 'auto',
     },
+    bakedGestures: FAGATKA_GESTURES,
   },
   {
     // Fagatka in underwear: the game opens with her (prologue and Capsule 4A until she takes
@@ -58,6 +66,7 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     graftClips: [
       { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },
     ],
+    bakedGestures: FAGATKA_GESTURES,
   },
   {
     slot: 'bed',
@@ -424,6 +433,9 @@ export function preloadBundledGlbModels(): Promise<void> {
         }
         if (asset.seatedGestures) {
           addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);
+        }
+        if (asset.bakedGestures) {
+          addBakedGestureClips(asset.slot, asset.bakedGestures.basePose, asset.bakedGestures.clips);
         }
       } catch (err) {
         console.warn(`[bundledGlbLoader] Failed to load ${asset.url}:`, err);

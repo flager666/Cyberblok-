@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SPEAKERS } from '../assets/portraits';
+import { SPEAKERS, type SpeakerId } from '../assets/portraits';
 import { sound } from '../game/audio';
+import { GestureDirector } from '../game/dialogueGestures';
+import { dialogueStage } from '../game/dialogueStage';
 import { pollGamepadState, triggerGamepadRumble } from '../game/gamepad';
 import { narrator, type NarratorSnapshot } from '../game/narrator';
 import { resolveChoiceLabel, resolveDialoguePresentation } from '../game/relationships';
@@ -229,6 +231,25 @@ export function DialogueBox({
   const historyOpenRef = useRef(historyOpen);
   historyOpenRef.current = historyOpen;
 
+  // Gesty w scenie 3D: start każdego zdania (zgrany z głosem) to sygnał dla postaci.
+  const gestureDirectorRef = useRef<GestureDirector | null>(null);
+  gestureDirectorRef.current ??= new GestureDirector();
+  const gestureKeyRef = useRef('');
+  const castRef = useRef<SpeakerId[]>([]);
+  useEffect(() => {
+    if (!castRef.current.includes(node.speaker)) castRef.current = [...castRef.current, node.speaker];
+    dialogueStage.setCast(castRef.current);
+  }, [node.speaker]);
+  useEffect(() => () => dialogueStage.end(), []);
+  useEffect(() => {
+    const key = `${node.id}|${fullText}|${cueIdx}`;
+    if (lines.length === 0 || gestureKeyRef.current === key) return;
+    gestureKeyRef.current = key;
+    dialogueStage.publishGestures(
+      gestureDirectorRef.current!.lineStarted({ node, stageNote, lines, lineIdx: cueIdx, nowMs: performance.now() })
+    );
+  }, [node, fullText, stageNote, lines, cueIdx]);
+
   const clearRollTimers = useCallback(() => {
     if (rollIntervalRef.current !== null) {
       window.clearInterval(rollIntervalRef.current);
@@ -447,6 +468,7 @@ export function DialogueBox({
   const triggerChoice = useCallback(
     (ch: DialogueChoice) => {
       if (activeRoll) return;
+      dialogueStage.publishGestures(gestureDirectorRef.current!.choiceMade(performance.now()));
       setHistory((h) => [
         ...h,
         {
