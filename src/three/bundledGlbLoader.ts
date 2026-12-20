@@ -365,6 +365,32 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
 ];
 
 let preloadPromise: Promise<void> | null = null;
+/** Slots the scene on screen asked for; the preloader fetches these before the rest. */
+let prioritySlots = new Set<string>();
+
+/** Called by a scene after it builds, so models it shows load ahead of ones it does not. */
+export function prioritizeBundledGlbSlots(slots: Iterable<string>): void {
+  prioritySlots = new Set(slots);
+}
+
+/**
+ * Next asset to fetch: the first one the current scene wants, else the next in list order. An
+ * asset that grafts clips from another slot still waiting in the queue yields to that source,
+ * so the graft finds its clips.
+ */
+export function pickNextBundledAsset<
+  T extends { slot: string; graftClips?: ReadonlyArray<{ from: string }> },
+>(remaining: readonly T[], wanted: ReadonlySet<string>): T | undefined {
+  let pick = remaining.find((a) => wanted.has(a.slot)) ?? remaining[0];
+  for (let guard = 0; pick && guard < remaining.length; guard++) {
+    const source = (pick.graftClips ?? [])
+      .map((g) => remaining.find((a) => a.slot === g.from))
+      .find((a): a is T => a !== undefined && a !== pick);
+    if (!source) break;
+    pick = source;
+  }
+  return pick;
+}
 
 function yieldToMain(ms = 24): Promise<void> {
   return new Promise((resolve) => {
@@ -399,7 +425,11 @@ export function preloadBundledGlbModels(): Promise<void> {
   preloadPromise = (async () => {
     // Allow first paint and title interactions to settle before streaming 3D assets
     await yieldToMain(300);
-    for (const asset of BUNDLED_GLB_ASSETS) {
+    const remaining = [...BUNDLED_GLB_ASSETS];
+    for (;;) {
+      const asset = pickNextBundledAsset(remaining, prioritySlots);
+      if (!asset) break;
+      remaining.splice(remaining.indexOf(asset), 1);
       if (hasCustomGlbSlot(asset.slot)) continue;
       await waitWhileHidden();
       try {

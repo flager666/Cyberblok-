@@ -6,6 +6,21 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Wydajność: ulica i przejścia między lokacjami (`lightPool.ts`, `TopDown3DViewport.tsx`, `customGlbRegistry.ts`, `bundledGlbLoader.ts`)
+- **Stała pula świateł.**
+  - Renderer widzi zawsze tę samą liczbę świateł punktowych: 8 na komputerze, 5 na telefonie.
+  - Pula odtwarza najmocniejsze i najbliższe światła lokacji (latarnie, świetlówki, neony, poświata obiektów).
+  - Migotanie działa jak wcześniej, a zamiana świateł przy chodzeniu jest płynna (0,25 s).
+  - Ulica liczyła wcześniej 17 świateł na każdy piksel, teraz 8 (na telefonie 5).
+- **Przejścia bez kompilacji shaderów od nowa.**
+  - Liczba świateł się nie zmienia, więc zmiana lokacji nie wymusza już ponownej kompilacji wszystkich materiałów.
+  - Nowa lokacja jest budowana, zanim stara zostanie zwolniona, więc wspólne shadery nie są kasowane i kompilowane ponownie.
+  - Pomiar (Playwright, liczba linkowanych programów w pierwszych ~75 s): kapsuła 344 → 66, ulica 341 → 152.
+- **Mniej przebudów przy wczytywaniu modeli.**
+  - Scena zapamiętuje, o które sloty GLB pytała przy budowie, i przebudowuje się tylko wtedy, gdy zmieni się któryś z nich.
+  - Postać gracza przebudowuje się osobno, tylko dla własnych modeli.
+  - Modele potrzebne bieżącej lokacji wczytują się pierwsze, a źródła przeszczepianych klipów jeszcze przed nimi.
+
 ### 2026-12-20 — Gesty postaci zsynchronizowane z początkiem zdań (`dialogueGestures.ts`, `dialogueGestureClips.ts`, `dialogueStage.ts`)
 - **Gest startuje razem ze zdaniem.** Każdy nowy napis (a przy dubbingu: początek nagranego zdania) może uruchomić gest postaci w scenie 3D.
 - **Rozmowy przez łącze z Flagerem:**

@@ -20,8 +20,8 @@ import {
   scheduleAfterDraw,
 } from '../three/glUtils';
 import {
-  CYBERSPACE_ONLY_GLB_SLOTS,
   getCustomGlbSlotsVersion,
+  recordGlbSlotUsage,
   subscribeCustomGlbRegistry,
 } from '../three/customGlbRegistry';
 import {
@@ -30,6 +30,8 @@ import {
   playDialogueGesture,
 } from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
+import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
+import { prioritizeBundledGlbSlots } from '../three/bundledGlbLoader';
 import { createTextureBank } from '../three/textures';
 import { buildPhysicalWorld3D, type BuiltWorldScene } from '../three/worldScene';
 import { MobileTouchControls } from './MobileTouchControls';
@@ -280,17 +282,17 @@ export function TopDown3DViewport({
     let lastJacketFlag = propsRef.current.flags.tookJacket;
     let lastBleedingFlag =
       propsRef.current.act === 5 || Boolean(propsRef.current.flags.bossDefeated);
-    // Only models this scene shows count: cyberspace ships streaming in at boot must not rebuild
-    // the room or the player rig (that would also cut off a dialogue gesture mid-motion).
-    const worldGlbVersion = () => getCustomGlbSlotsVersion({ except: CYBERSPACE_ONLY_GLB_SLOTS });
-    const playerGlbVersion = () =>
-      getCustomGlbSlotsVersion({ only: ['player', 'player_underwear'] });
-    let liveCustomGlbVer = worldGlbVersion();
-    let lastPlayerGlbVer = playerGlbVersion();
+    // Only models this scene shows count: a model that streams in at boot rebuilds the room only
+    // if the current room asked for its slot, and the player rig only for its own two slots
+    // (a rebuild also cuts off a dialogue gesture mid-motion).
+    const PLAYER_GLB_SLOTS = ['player', 'player_underwear'];
+    let worldGlbSlots: string[] = [];
+    let liveCustomGlbVer = 0;
+    let lastPlayerGlbVer = getCustomGlbSlotsVersion(PLAYER_GLB_SLOTS);
     let livePlayerGlbVer = lastPlayerGlbVer;
     const unsubscribeGlb = subscribeCustomGlbRegistry(() => {
-      liveCustomGlbVer = worldGlbVersion();
-      livePlayerGlbVer = playerGlbVersion();
+      liveCustomGlbVer = getCustomGlbSlotsVersion(worldGlbSlots);
+      livePlayerGlbVer = getCustomGlbSlotsVersion(PLAYER_GLB_SLOTS);
     });
     let playerRig: CharacterRig = buildFagatkaCharacter(
       texBank,
@@ -302,6 +304,12 @@ export function TopDown3DViewport({
     const playerGlow = new THREE.PointLight(0x94a3b8, 0.16, 3.2, 2.0);
     playerGlow.position.set(0, 2.35, 0.55);
     playerRig.group.add(playerGlow);
+
+    // Constant number of point lights for every location: the renderer never sees the rooms' own
+    // lights, only this pool mirroring the strongest ones near the camera (see lightPool.ts).
+    const lightPool = new PointLightPool(defaultLightPoolSize());
+    scene.add(lightPool.group);
+    const lightFocus = new THREE.Vector3(playerRef.current.x, 0.6, playerRef.current.y);
 
     // Pulsing floor selection ring highlighting the nearest interactable (boosted for selective bloom)
     const ringGeo = new THREE.RingGeometry(0.46, 0.57, 28);
@@ -324,29 +332,58 @@ export function TopDown3DViewport({
     let builtSig = '';
     let visibleObjs: MapInteractable[] = [];
 
+    // Rebuild Fagatka rig when jacket, bleeding status, or her own GLB slots change — independent
+    // of the room, which only rebuilds for the slots it shows.
+    const rebuildPlayerIfNeeded = (): boolean => {
+      const { act: curAct, flags: curFlags } = propsRef.current;
+      const curBleeding = curAct === 5 || Boolean(curFlags.bossDefeated);
+      if (
+        curFlags.tookJacket !== lastJacketFlag ||
+        curBleeding !== lastBleedingFlag ||
+        livePlayerGlbVer !== lastPlayerGlbVer
+      ) {
+        lastJacketFlag = curFlags.tookJacket;
+        lastBleedingFlag = curBleeding;
+        lastPlayerGlbVer = livePlayerGlbVer;
+        const previousRig = playerRig;
+        playerRig = buildFagatkaCharacter(texBank, curFlags.tookJacket, curBleeding);
+        playerRig.group.position.copy(previousRig.group.position);
+        playerRig.group.rotation.copy(previousRig.group.rotation);
+        playerRig.group.add(playerGlow);
+        scene.add(playerRig.group);
+        scene.remove(previousRig.group);
+        disposeObject3DGeometryAndMaterials(previousRig.group);
+        lightPool.addSource(playerGlow);
+        return true;
+      }
+      return false;
+    };
+
     const rebuildRoomIfNeeded = () => {
       const { mapId: curMapId, act: curAct, flags: curFlags } = propsRef.current;
+      rebuildPlayerIfNeeded();
       const sig = `${getVisualSignature(curMapId, curAct, curFlags)}|glb:${liveCustomGlbVer}`;
       if (sig === builtSig && builtWorld) return;
 
-      if (builtWorld) {
-        scene.remove(builtWorld.root);
-        builtWorld.dispose();
-        builtWorld = null;
-      }
-
+      // Build the new room before releasing the old one: materials of both share shader programs,
+      // and disposing first would delete those programs only to compile them again a frame later.
+      const previousWorld = builtWorld;
       const map = MAPS[curMapId];
       visibleObjs = getVisibleInteractables(curMapId, curAct, curFlags);
-      builtWorld = buildPhysicalWorld3D(
-        map,
-        visibleObjs,
-        texBank,
-        curAct,
-        curFlags,
-        isSoftwareGl
+      const recorded = recordGlbSlotUsage(() =>
+        buildPhysicalWorld3D(map, visibleObjs, texBank, curAct, curFlags, isSoftwareGl)
       );
+      builtWorld = recorded.result;
+      worldGlbSlots = [...recorded.slots];
+      prioritizeBundledGlbSlots(worldGlbSlots);
+      liveCustomGlbVer = getCustomGlbSlotsVersion(worldGlbSlots);
       scene.add(builtWorld.root);
-      builtSig = sig;
+      // Signature of what was actually built (the slot set may differ from the previous room's)
+      builtSig = `${getVisualSignature(curMapId, curAct, curFlags)}|glb:${liveCustomGlbVer}`;
+      if (previousWorld) {
+        scene.remove(previousWorld.root);
+        previousWorld.dispose();
+      }
       cameraProximityTargets = collectCameraProximityTargets(
         Array.from(builtWorld.propsById.values(), (p) => p.group)
       );
@@ -365,23 +402,10 @@ export function TopDown3DViewport({
       // RoomEnvironment washes wet asphalt and painted walls out to a milky grey outdoors.
       scene.environmentIntensity = look.envIntensity;
 
-      // Rebuild Fagatka rig when jacket, bleeding status, or custom Google Drive GLB changes
-      const curBleeding = curAct === 5 || Boolean(curFlags.bossDefeated);
-      if (
-        curFlags.tookJacket !== lastJacketFlag ||
-        curBleeding !== lastBleedingFlag ||
-        livePlayerGlbVer !== lastPlayerGlbVer
-      ) {
-        lastJacketFlag = curFlags.tookJacket;
-        lastBleedingFlag = curBleeding;
-        lastPlayerGlbVer = livePlayerGlbVer;
-        playerRig.group.remove(playerGlow);
-        scene.remove(playerRig.group);
-        disposeObject3DGeometryAndMaterials(playerRig.group);
-        playerRig = buildFagatkaCharacter(texBank, curFlags.tookJacket, curBleeding);
-        playerRig.group.add(playerGlow);
-        scene.add(playerRig.group);
-      }
+      lightFocus.set(playerRef.current.x, 0.6, playerRef.current.y);
+      scene.updateMatrixWorld(true);
+      lightPool.setSources([builtWorld.root], lightFocus);
+      lightPool.addSource(playerGlow);
     };
 
     rebuildRoomIfNeeded();
@@ -1160,6 +1184,14 @@ export function TopDown3DViewport({
       // hide props the chase camera has clipped into (passage posts, NPCs, machines)
       updateCameraProximity(cameraProximityTargets, camera.position, isTpp);
 
+      // Halfway between the heroine and what the camera looks at: the lights the player notices.
+      lightFocus.set(
+        (playerRig.group.position.x + camTarget.x) * 0.5,
+        0.6,
+        (playerRig.group.position.z + camTarget.z) * 0.5
+      );
+      lightPool.update(dt, lightFocus);
+
       if (!contextLost && !document.hidden) {
         if (isSoftwareGl) {
           renderer.render(scene, camera);
@@ -1212,6 +1244,7 @@ export function TopDown3DViewport({
       ringGeo.dispose();
       ringMat.dispose();
       disposeObject3DGeometryAndMaterials(playerRig.group);
+      lightPool.dispose();
       texBank.dispose();
       envTex.dispose();
       bloomPass.dispose();

@@ -364,29 +364,33 @@ export function getCustomGlbVersion(): number {
 }
 
 /**
- * Sum of change counters of the given slots (or of every slot not excluded). Bundled models
- * stream in one by one at boot, so a scene keyed on the global version would rebuild — and drop
- * whatever its characters were animating — for every cyberspace ship that finishes loading.
+ * Sum of change counters of the given slots. Bundled models stream in one by one at boot, so a
+ * scene keyed on the global version would rebuild — and recompile, and drop whatever its
+ * characters were animating — for every model that finishes loading, shown in it or not.
  */
-export function getCustomGlbSlotsVersion(
-  filter: { only: readonly GlbTargetSlot[] } | { except: ReadonlySet<GlbTargetSlot> }
-): number {
+export function getCustomGlbSlotsVersion(slots: Iterable<string>): number {
   let total = 0;
-  slotVersions.forEach((v, slot) => {
-    if ('only' in filter ? filter.only.includes(slot) : !filter.except.has(slot)) total += v;
-  });
+  for (const slot of slots) total += slotVersions.get(slot as GlbTargetSlot) ?? 0;
   return total;
 }
 
-/** Slots shown only in cyberspace (shooter ships, the WITEK boss), never in the top-down world. */
-export const CYBERSPACE_ONLY_GLB_SLOTS: ReadonlySet<GlbTargetSlot> = new Set<GlbTargetSlot>([
-  'shmup_player',
-  'shmup_interceptor',
-  'shmup_heavy',
-  'shmup_turret',
-  'witek_ship',
-  'witek_mech',
-]);
+let slotUsageRecorder: Set<string> | null = null;
+
+/**
+ * Runs `build` and returns every slot it asked about or instantiated — loaded or not — so the
+ * caller can rebuild only when one of those slots changes.
+ */
+export function recordGlbSlotUsage<T>(build: () => T): { result: T; slots: Set<string> } {
+  const outer = slotUsageRecorder;
+  const slots = new Set<string>();
+  slotUsageRecorder = slots;
+  try {
+    return { result: build(), slots };
+  } finally {
+    slotUsageRecorder = outer;
+    if (outer) for (const slot of slots) outer.add(slot);
+  }
+}
 
 export function subscribeCustomGlbRegistry(listener: () => void): () => void {
   listeners.add(listener);
@@ -408,6 +412,7 @@ export function getSlotDescriptor(slot: GlbTargetSlot): GlbSlotDescriptor {
 }
 
 export function hasCustomGlbSlot(slot: string): boolean {
+  slotUsageRecorder?.add(slot);
   return slotEntries.has(slot as GlbTargetSlot);
 }
 
@@ -1371,6 +1376,7 @@ export function instantiateCustomGlb(
   overrideTargetHeight?: number,
   overrides: CustomGlbInstanceOverrides = {}
 ): InstantiatedGlb | null {
+  slotUsageRecorder?.add(slot);
   const entry = slotEntries.get(slot);
   if (!entry) return null;
 
