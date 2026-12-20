@@ -1,13 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Dices,
   Flame,
+  HelpCircle,
+  Lightbulb,
   PhoneIncoming,
   PhoneOff,
   Radio,
-  Sparkles,
   Tv,
   Users,
   XCircle,
@@ -39,12 +40,38 @@ interface StreamDuelModalProps {
   onComplete: (summary: StreamAuditSummary) => void;
 }
 
+/** What one answer did: the dice (if any) and how far resistance and engagement moved. */
+interface AnswerEffect {
+  roll: SkillRollResult | null;
+  julkDelta: number;
+  engDelta: number;
+  instantFail: boolean;
+}
+
 interface TranscriptEntry {
-  speaker: 'CALLER' | 'FAGATKA' | 'FLGR' | 'KNDZ' | 'SYS' | 'PASSIVE';
+  speaker: 'CALLER' | 'FAGATKA' | 'FLGR' | 'KNDZ' | 'SYS' | 'PASSIVE' | 'EFFECT';
   label: string;
   text: string;
   colorHex?: string;
+  /** SYS lines: green for a win, red for a loss, amber for alerts, grey for plain info */
+  tone?: 'good' | 'bad' | 'alert' | 'info';
+  effect?: AnswerEffect;
 }
+
+/** A caller is won once their resistance is at or below this. */
+const PIONIZE_THRESHOLD = 25;
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+/** Studio notes are written as „FLGR: …” or „KNDZ: …”: show them as that host's line. */
+const hostEntry = (note: string): TranscriptEntry => {
+  const m = /^(FLGR|KNDZ):\s*/.exec(note);
+  const speaker = m?.[1] === 'KNDZ' ? 'KNDZ' : 'FLGR';
+  return { speaker, label: speaker === 'KNDZ' ? 'KONDZIO' : 'FLAGER', text: m ? note.slice(m[0].length) : note };
+};
+
+const chanceTone = (chance: number) =>
+  chance >= 70 ? 'text-emerald-300' : chance >= 40 ? 'text-amber-300' : 'text-red-300';
 
 export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
   act = 3,
@@ -64,52 +91,45 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
   const [callerPhase, setCallerPhase] = useState<'talking' | 'resolved'>('talking');
   const [currentOutcome, setCurrentOutcome] = useState<StreamCallerOutcome | null>(null);
   const [outcomes, setOutcomes] = useState<StreamCallerOutcome[]>([]);
-  const [lastRoll, setLastRoll] = useState<SkillRollResult | null>(null);
+  const [lastEffect, setLastEffect] = useState<AnswerEffect | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  // the rules start open where there is room for them; on a phone they would push the question away
+  const [showHelp, setShowHelp] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia('(max-width: 640px), (max-height: 700px)').matches
+  );
 
   const currentCaller = STREAM_CALLERS[callerIdx];
   const currentTurn = currentCaller.turns[turnIdx];
 
   const buildInitialLog = (cIdx: number): TranscriptEntry[] => {
     const caller = STREAM_CALLERS[cIdx];
-    const entries: TranscriptEntry[] = [
-      {
-        speaker: 'SYS',
-        label: 'LINIA NA ŻYWO',
-        text: `POŁĄCZENIE #${cIdx + 1}/${STREAM_CALLERS.length}: ${caller.handle} (${caller.sector}) · TEMAT: ${caller.topic}`,
-      },
-    ];
+    // (who is on the line and the call number live in the caller card above the conversation)
+    const entries: TranscriptEntry[] = [];
     if (cIdx === 0 && hasOverheatFault) {
       entries.push({
         speaker: 'SYS',
+        tone: 'alert',
         label: 'ALERT TERMICZNY GTX 1080 Ti',
         text: 'Nieserwisowana karta GTX 1080 Ti przegrzała się i wywołała spięcie na starcie transmisji! (+10 Julkizacji widza, -10% Zaangażowania).',
       });
     } else if (cIdx === 0 && hasGoldenSilicon) {
       entries.push({
         speaker: 'SYS',
+        tone: 'good',
         label: 'PERK: ZŁOTA ERA KRZEMU (GTX 1080 Ti)',
         text: '11 GB GDDR5X trzyma pełną stabilność transmisji — otrzymujesz +1 do wszystkich testów 2k6 obrony przed falą Julkizacji!',
       });
     }
     if (caller.turns[0].hostNote) {
-      entries.push({
-        speaker: 'FLGR',
-        label: 'STUDIO',
-        text: caller.turns[0].hostNote,
-      });
+      entries.push(hostEntry(caller.turns[0].hostNote));
     }
-    entries.push({
-      speaker: 'CALLER',
-      label: caller.handle,
-      text: caller.turns[0].callerPrompt,
-    });
+    entries.push({ speaker: 'CALLER', label: caller.handle, text: caller.turns[0].callerPrompt });
     const p = caller.passiveHint;
     if (stats[p.stat] + 6 >= p.difficulty) {
       const meta = CORE_STATS_META[p.stat];
       entries.push({
         speaker: 'PASSIVE',
-        label: `${meta.label} [Pasywny Sukces]`,
+        label: meta.label,
         text: p.text,
         colorHex: meta.colorHex,
       });
@@ -117,14 +137,37 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     return entries;
   };
 
-  const [transcript, setTranscript] = useState<TranscriptEntry[]>(() =>
-    buildInitialLog(0)
-  );
-  const logEndRef = useRef<HTMLDivElement | null>(null);
+  const [transcript, setTranscript] = useState<TranscriptEntry[]>(() => buildInitialLog(0));
+  /** Index of the first entry of the latest batch: the view scrolls so it starts there. */
+  const [anchorIdx, setAnchorIdx] = useState(0);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const entryRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [transcript, lastRoll, callerPhase]);
+  // Show the newest exchange from its start (Fagatka's reply, its effect, the reaction and the
+  // next question) instead of jumping to the very end and cutting the question in half.
+  // If it does not all fit, the latest question from the caller wins: it is what the answers reply to.
+  useLayoutEffect(() => {
+    const box = logRef.current;
+    const els = entryRefs.current.slice(0, transcript.length);
+    const anchor = els[anchorIdx];
+    const last = els[els.length - 1];
+    if (!box || !anchor || !last) return;
+    let callerAt = -1;
+    for (let i = transcript.length - 1; i >= anchorIdx; i--) {
+      if (transcript[i].speaker === 'CALLER') {
+        callerAt = i;
+        break;
+      }
+    }
+    const anchorTop = anchor.offsetTop - 8;
+    const end = last.offsetTop + last.offsetHeight + 8;
+    let top = anchorTop;
+    if (end - anchorTop > box.clientHeight) {
+      const callerTop = callerAt >= 0 ? (els[callerAt]?.offsetTop ?? anchorTop) - 8 : end - box.clientHeight;
+      top = Math.max(anchorTop, Math.min(end - box.clientHeight, callerTop));
+    }
+    box.scrollTo({ top: Math.max(0, top), behavior: anchorIdx === 0 ? 'auto' : 'smooth' });
+  }, [anchorIdx, transcript]);
 
   const handleSelectOption = (option: StreamDialogueOption) => {
     if (callerPhase !== 'talking') return;
@@ -140,23 +183,23 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     );
 
     if (res.roll) {
-      setLastRoll(res.roll);
       if (res.roll.success) sound.playBlik();
       else sound.playGlitch();
-    } else {
-      setLastRoll(null);
-      if (res.julkizacjaDelta < 0) sound.playUiClick();
-      else sound.playGlitch();
-    }
+    } else if (res.julkizacjaDelta < 0) sound.playUiClick();
+    else sound.playGlitch();
 
+    const effect: AnswerEffect = {
+      roll: res.roll,
+      julkDelta: res.julkizacja - callerJulkizacja,
+      engDelta: res.engagement - engagement,
+      instantFail: res.instantFail,
+    };
+    setLastEffect(effect);
     setEngagement(res.engagement);
 
     const newEntries: TranscriptEntry[] = [
-      {
-        speaker: 'FAGATKA',
-        label: 'FAGATKA (NA ŻYWO)',
-        text: res.fagatkaReply,
-      },
+      { speaker: 'FAGATKA', label: 'FAGATKA', text: res.fagatkaReply },
+      { speaker: 'EFFECT', label: '', text: '', effect },
       {
         speaker: res.reactionSpeaker,
         label:
@@ -173,8 +216,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     const earlyWin = !res.instantFail && res.julkizacja <= 0;
     const earlyFail = res.instantFail || res.julkizacja >= 100;
 
+    setAnchorIdx(transcript.length);
+
     if (earlyFail || earlyWin || isLastTurn) {
-      const pionized = !res.instantFail && res.julkizacja <= 25;
+      const pionized = !res.instantFail && res.julkizacja <= PIONIZE_THRESHOLD;
       const finalJulk = pionized ? 0 : Math.max(40, res.julkizacja);
       setCallerJulkizacja(finalJulk);
 
@@ -187,10 +232,13 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
 
       newEntries.push({
         speaker: 'SYS',
+        tone: pionized ? 'good' : 'bad',
         label: pionized ? 'AUDYT ZAKOŃCZONY SUKCESEM' : 'PORAŻKA AUDYTU WIDZA',
         text: pionized
           ? `${currentCaller.handle} został SPIONIZOWANY! Bliczki widzów dla tego połączenia: +${payout} K.`
-          : `Nie udało się spionizować użytkownika ${currentCaller.handle} (Julkizacja: ${finalJulk}%). Przepadła pula ${currentCaller.baseReward} K.`,
+          : res.instantFail
+            ? `Widz się rozłączył — ta odpowiedź od razu kończy rozmowę. Przepadła pula ${currentCaller.baseReward} K.`
+            : `Nie udało się spionizować użytkownika ${currentCaller.handle} (opór ${finalJulk}%, cel to ${PIONIZE_THRESHOLD}% lub mniej). Przepadła pula ${currentCaller.baseReward} K.`,
       });
 
       const outcome: StreamCallerOutcome = {
@@ -217,11 +265,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     setCallerJulkizacja(res.julkizacja);
     setTurnIdx(nextTurnIdx);
 
-    newEntries.push({
-      speaker: 'CALLER',
-      label: currentCaller.handle,
-      text: nextTurn.callerPrompt,
-    });
+    if (nextTurn.hostNote) {
+      newEntries.push(hostEntry(nextTurn.hostNote));
+    }
+    newEntries.push({ speaker: 'CALLER', label: currentCaller.handle, text: nextTurn.callerPrompt });
 
     setTranscript((prev) => [...prev, ...newEntries]);
   };
@@ -239,7 +286,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     setCallerJulkizacja(nextCaller.initialJulkizacja);
     setCallerPhase('talking');
     setCurrentOutcome(null);
-    setLastRoll(null);
+    setLastEffect(null);
+    setShowHelp(false);
+    entryRefs.current = [];
+    setAnchorIdx(0);
     setTranscript(buildInitialLog(nextIdx));
   };
 
@@ -247,454 +297,524 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     ? calculateStreamAuditSummary(outcomes, engagement, flags)
     : null;
 
+  const finish = useCallback(() => {
+    if (!auditSummary) return;
+    sound.playBlik();
+    onComplete(auditSummary);
+  }, [auditSummary, onComplete]);
+
+  // Keyboard: 1–4 answer, Enter / Space moves on once a call is settled and closes the report.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (showSummary) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        finish();
+      }
+      return;
+    }
+    if (callerPhase === 'talking') {
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= currentTurn.options.length) {
+        e.preventDefault();
+        handleSelectOption(currentTurn.options[n - 1]);
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleNextCaller();
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // --- pieces ---
+
+  const header = (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-red-500/40 bg-red-950/30 px-4 py-2.5 phone-land:py-1.5">
+      <span className="inline-flex items-center gap-1.5 bg-red-600 px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-white uppercase animate-pulse">
+        <Radio className="h-3.5 w-3.5" /> NA ŻYWO
+      </span>
+      <h2 className="font-display text-lg leading-none font-bold tracking-wide text-slate-100 uppercase">
+        Pionizacja · audyt na żywo
+      </h2>
+
+      {/* the four calls: waiting, live, won, lost */}
+      <div className="flex items-center gap-1.5" aria-label="Kolejka rozmów">
+        {STREAM_CALLERS.map((caller, idx) => {
+          const done = outcomes.find((o) => o.callerId === caller.id);
+          const live = !showSummary && idx === callerIdx && !done;
+          return (
+            <span
+              key={caller.id}
+              title={`#${idx + 1} ${caller.handle} — ${done ? (done.pionized ? 'spionizowany' : 'porażka') : live ? 'na żywo' : 'czeka'}`}
+              className={`flex h-6 min-w-6 items-center justify-center gap-0.5 border px-1 font-mono text-[11px] font-bold ${
+                done
+                  ? done.pionized
+                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                    : 'border-red-400/70 bg-red-500/20 text-red-200'
+                  : live
+                    ? 'border-amber-300 bg-amber-400/25 text-amber-100'
+                    : 'border-slate-700 bg-slate-900/60 text-slate-500'
+              }`}
+            >
+              {done ? (
+                done.pionized ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <XCircle className="h-3.5 w-3.5" />
+                )
+              ) : (
+                idx + 1
+              )}
+            </span>
+          );
+        })}
+      </div>
+
+      <div className="ml-auto flex items-center gap-3">
+        <span className="hidden items-center gap-1.5 font-mono text-xs text-red-300 sm:inline-flex">
+          <Users className="h-4 w-4 text-red-400" /> 15 mln widzów
+        </span>
+        <div className="flex items-center gap-2 font-mono text-xs text-cyan-200" title="Zaangażowanie widowni wpływa na premię za transmisję">
+          <span className="text-slate-300">Zaangażowanie</span>
+          <span className="relative h-2 w-16 overflow-hidden bg-slate-800">
+            <span
+              className="absolute inset-y-0 left-0 bg-cyan-400 transition-all duration-500"
+              style={{ width: `${engagement}%` }}
+            />
+          </span>
+          <span className="w-9 font-bold text-white">{engagement}%</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowHelp((v) => !v)}
+          aria-expanded={showHelp}
+          aria-label="Zasady audytu"
+          className={`flex h-7 w-7 items-center justify-center border transition ${
+            showHelp ? 'border-cyan-300 bg-cyan-500/20 text-cyan-100' : 'border-slate-600 text-slate-300 hover:border-cyan-400'
+          }`}
+        >
+          <HelpCircle className="h-4 w-4" />
+        </button>
+      </div>
+
+      {showHelp && (
+        <ul className="w-full space-y-0.5 border-t border-red-500/20 pt-2 text-[13px] leading-snug text-slate-200">
+          <li>
+            <span className="font-bold text-emerald-300">Cel:</span> zbij <b>opór widza</b> do{' '}
+            {PIONIZE_THRESHOLD}% lub mniej, a widz zostaje spionizowany i wpłaca pulę.
+          </li>
+          <li>
+            <span className="font-bold text-red-300">Porażka:</span> opór 100% albo kompromitująca rada
+            — widz się rozłącza i pula przepada.
+          </li>
+          <li>
+            <span className="font-bold text-cyan-300">Zaangażowanie</span> rośnie przy dobrych odpowiedziach i
+            podbija premię. Odpowiedzi z testem 2k6 to ryzyko z podaną szansą.
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+
+  const resistTone =
+    callerJulkizacja <= PIONIZE_THRESHOLD ? 'bg-emerald-500' : callerJulkizacja >= 85 ? 'bg-red-500' : 'bg-amber-500';
+
+  const callerCard = (
+    <div className="shrink-0 border-b border-slate-800 bg-slate-950/80 px-4 py-3 phone-land:px-3 phone-land:py-2">
+      <div className="flex items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-amber-400/60 bg-amber-950/50 font-mono text-xs font-bold text-amber-200 phone-land:h-8 phone-land:w-8">
+          {currentCaller.avatarBadge}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <PhoneIncoming className="h-4 w-4 shrink-0 text-amber-400" />
+            <span className="font-mono text-sm font-bold text-white">{currentCaller.handle}</span>
+            <span className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
+              {currentCaller.sector}
+            </span>
+            <span className="ml-auto font-mono text-[11px] text-slate-300">
+              Rozmowa {callerIdx + 1}/{STREAM_CALLERS.length} · Etap {Math.min(turnIdx + 1, currentCaller.turns.length)}/
+              {currentCaller.turns.length} · Pula{' '}
+              <b className="text-emerald-300">{currentCaller.baseReward} K</b>
+            </span>
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-amber-100/90 phone-land:line-clamp-1" title={currentCaller.topic}>
+            {currentCaller.topic}
+          </p>
+        </div>
+      </div>
+
+      {/* resistance: the number to drive down */}
+      <div className="mt-2.5 phone-land:mt-1.5">
+        <div className="mb-1 flex items-center justify-between font-mono text-[11px]">
+          <span className="font-bold tracking-wide text-amber-200 uppercase">Opór widza (Julkizacja)</span>
+          <span className="flex items-center gap-2">
+            {lastEffect && (
+              <span
+                key={`${callerIdx}-${turnIdx}-${callerPhase}`}
+                className={`font-bold ${lastEffect.julkDelta <= 0 ? 'text-emerald-300' : 'text-red-300'}`}
+              >
+                {signed(lastEffect.julkDelta)}% po odpowiedzi
+              </span>
+            )}
+            <span className="text-sm font-bold text-white">{callerJulkizacja}%</span>
+          </span>
+        </div>
+        <div className="relative h-3 w-full bg-slate-900">
+          <div className={`h-full transition-all duration-500 ${resistTone}`} style={{ width: `${callerJulkizacja}%` }} />
+          <div
+            className="absolute inset-y-[-3px] w-0.5 bg-emerald-300"
+            style={{ left: `${PIONIZE_THRESHOLD}%` }}
+            aria-hidden
+          />
+        </div>
+        <div className="relative mt-0.5 h-3.5 font-mono text-[10px] text-slate-400">
+          <span className="absolute -translate-x-1/2 text-emerald-300" style={{ left: `${PIONIZE_THRESHOLD}%` }}>
+            ▲ cel ≤{PIONIZE_THRESHOLD}%
+          </span>
+          <span className="absolute right-0 text-red-300">100% = rozłącza się</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderEffect = (fx: AnswerEffect) => {
+    const r = fx.roll;
+    const meta = r ? CORE_STATS_META[r.stat] : null;
+    return (
+      <div className="mx-auto flex max-w-[34rem] flex-wrap items-center justify-center gap-x-3 gap-y-1 border border-slate-700 bg-slate-900/80 px-3 py-1.5 font-mono text-[12px]">
+        {r && meta && (
+          <span className={`inline-flex items-center gap-1.5 font-bold ${r.success ? 'text-emerald-300' : 'text-red-300'}`}>
+            <Dices className="h-3.5 w-3.5" />
+            <span style={{ color: meta.colorHex }}>{meta.label}</span>
+            <span className="font-normal text-slate-300">
+              {r.d1}+{r.d2} + {r.statValue}
+              {r.modifierTotal !== 0 ? ` ${signed(r.modifierTotal)}` : ''} = <b className="text-white">{r.total}</b> vs DC{' '}
+              {r.difficulty}
+            </span>
+            {r.success ? 'SUKCES' : 'PORAŻKA'}
+          </span>
+        )}
+        <span className={fx.julkDelta <= 0 ? 'text-emerald-300' : 'text-red-300'}>
+          Opór {signed(fx.julkDelta)}%
+        </span>
+        <span className={fx.engDelta >= 0 ? 'text-cyan-300' : 'text-red-300'}>
+          Zaangażowanie {signed(fx.engDelta)}%
+        </span>
+        {fx.instantFail && (
+          <span className="inline-flex items-center gap-1 font-bold text-red-300">
+            <AlertTriangle className="h-3.5 w-3.5" /> rozmowa zerwana
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const renderEntry = (item: TranscriptEntry) => {
+    switch (item.speaker) {
+      case 'CALLER':
+        return (
+          <div className="mr-8 max-w-prose border-l-4 border-amber-400 bg-amber-950/25 px-3 py-2">
+            <div className="mb-0.5 font-mono text-[11px] font-bold tracking-wide text-amber-300 uppercase">
+              {item.label}
+            </div>
+            <p className="text-[15px] leading-relaxed text-slate-50">{item.text}</p>
+          </div>
+        );
+      case 'FAGATKA':
+        return (
+          <div className="ml-8 flex justify-end">
+          <div className="max-w-prose border-r-4 border-emerald-400 bg-emerald-950/30 px-3 py-2 text-right">
+            <div className="mb-0.5 font-mono text-[11px] font-bold tracking-wide text-emerald-300 uppercase">
+              Fagatka · na żywo
+            </div>
+            <p className="text-left text-[15px] leading-relaxed text-slate-50">{item.text}</p>
+          </div>
+          </div>
+        );
+      case 'FLGR':
+      case 'KNDZ': {
+        const flager = item.speaker === 'FLGR';
+        const Icon = flager ? Flame : Tv;
+        return (
+          <div className={`mx-4 flex gap-2 border px-3 py-1.5 ${flager ? 'border-red-500/30 bg-red-950/20' : 'border-cyan-500/30 bg-cyan-950/20'}`}>
+            <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${flager ? 'text-red-400' : 'text-cyan-400'}`} />
+            <p className="text-[14px] leading-relaxed text-slate-200">
+              <span className={`mr-1.5 font-mono text-[11px] font-bold uppercase ${flager ? 'text-red-300' : 'text-cyan-300'}`}>
+                Studio · {item.label}
+              </span>
+              {item.text}
+            </p>
+          </div>
+        );
+      }
+      case 'PASSIVE':
+        return (
+          <div
+            className="mx-4 flex gap-2 border border-dashed bg-slate-900/70 px-3 py-2"
+            style={{ borderColor: item.colorHex }}
+          >
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" style={{ color: item.colorHex }} />
+            <p className="text-[14px] leading-relaxed text-slate-200">
+              <span className="mr-1.5 font-mono text-[11px] font-bold uppercase" style={{ color: item.colorHex }}>
+                Podpowiedź · {item.label}
+              </span>
+              {item.text}
+            </p>
+          </div>
+        );
+      case 'EFFECT':
+        return item.effect ? renderEffect(item.effect) : null;
+      default: {
+        const tone =
+          item.tone === 'good'
+            ? 'border-emerald-500/50 bg-emerald-950/30 text-emerald-100'
+            : item.tone === 'bad'
+              ? 'border-red-500/50 bg-red-950/30 text-red-100'
+              : item.tone === 'alert'
+                ? 'border-amber-500/50 bg-amber-950/30 text-amber-100'
+                : 'border-slate-700 bg-slate-900/60 text-slate-300';
+        return (
+          <div className={`mx-auto max-w-[36rem] border px-3 py-1.5 text-center text-[13px] leading-snug ${tone}`}>
+            <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wide uppercase opacity-90">{item.label}:</span>
+            {item.text}
+          </div>
+        );
+      }
+    }
+  };
+
+  const transcriptView = (
+    <div
+      ref={logRef}
+      className="relative min-h-[7rem] flex-1 space-y-2.5 overflow-y-auto overscroll-contain bg-[#05080d] px-4 py-3 phone-land:px-3"
+    >
+      {transcript.map((item, idx) => (
+        <div
+          key={idx}
+          ref={(el) => {
+            entryRefs.current[idx] = el;
+          }}
+        >
+          {renderEntry(item)}
+        </div>
+      ))}
+    </div>
+  );
+
+  const answers =
+    callerPhase === 'talking' ? (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] text-slate-300 uppercase">
+          <span className="font-bold text-slate-200">Twoja odpowiedź na żywo</span>
+          <span className="hidden text-slate-400 normal-case sm:inline">Klawisze 1–{currentTurn.options.length}</span>
+        </div>
+        {currentTurn.options.map((opt, idx) => {
+          const sc = opt.skillCheck;
+          const meta = sc ? CORE_STATS_META[sc.stat] : null;
+          const gpuBonus = hasGoldenSilicon ? 1 : 0;
+          const conditionBonus = sc ? computeConditionModifiers(sc.stat, stats, flags, act).bonus : 0;
+          const chance = sc ? calculate2d6Chance(stats[sc.stat], gpuBonus + conditionBonus, sc.difficulty) : null;
+
+          return (
+            <button
+              key={opt.id}
+              id={`stream-choice-${idx}`}
+              type="button"
+              onClick={() => handleSelectOption(opt)}
+              className={`group flex min-h-12 w-full items-start gap-3 border p-2.5 text-left transition ${
+                sc
+                  ? 'border-amber-500/50 bg-amber-950/20 hover:border-amber-300 hover:bg-amber-950/40'
+                  : 'border-slate-600 bg-slate-900/90 hover:border-cyan-300 hover:bg-slate-800'
+              }`}
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-cyan-400/60 bg-cyan-950/40 font-mono text-sm font-bold text-cyan-200 group-hover:bg-cyan-500/30">
+                {idx + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                {sc && meta && (
+                  <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px]">
+                    <span
+                      className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-bold uppercase"
+                      style={{ borderColor: meta.colorHex, color: meta.colorHex }}
+                    >
+                      <Dices className="h-3 w-3" /> Test 2k6: {meta.label}
+                    </span>
+                    <span className="text-slate-300">
+                      {getDifficultyLabel(sc.difficulty)} · DC {sc.difficulty}
+                    </span>
+                    <span className={`font-bold ${chanceTone(chance ?? 0)}`}>Szansa {chance}%</span>
+                    {hasGoldenSilicon && (
+                      <span className="border border-emerald-500/40 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                        +1 GTX 1080 Ti
+                      </span>
+                    )}
+                  </span>
+                )}
+                <span className="block text-[15px] leading-snug text-slate-100 group-hover:text-white phone-land:text-[14px]">
+                  {opt.text}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    ) : (
+      currentOutcome && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 border p-3 ${
+            currentOutcome.pionized ? 'border-emerald-500/60 bg-emerald-950/30' : 'border-red-500/60 bg-red-950/30'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            {currentOutcome.pionized ? (
+              <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-400" />
+            ) : (
+              <PhoneOff className="h-7 w-7 shrink-0 text-red-400" />
+            )}
+            <div>
+              <div
+                className={`font-display text-lg leading-tight font-bold uppercase ${
+                  currentOutcome.pionized ? 'text-emerald-200' : 'text-red-200'
+                }`}
+              >
+                {currentOutcome.pionized ? 'Spionizowany' : 'Porażka rozmowy'}: {currentOutcome.callerHandle}
+              </div>
+              <div className="text-[13px] text-slate-200">
+                {currentOutcome.summaryNote} · końcowy opór {currentOutcome.finalJulkizacja}%
+              </div>
+            </div>
+          </div>
+
+          <button
+            id="btn-next-caller"
+            type="button"
+            onClick={handleNextCaller}
+            autoFocus
+            className="border-2 border-cyan-400 bg-cyan-500/20 px-4 py-2.5 font-mono text-xs font-bold tracking-wider text-cyan-100 uppercase transition hover:bg-cyan-500/30"
+          >
+            {callerIdx + 1 < STREAM_CALLERS.length
+              ? `Następny dzwoniący (${callerIdx + 2}/${STREAM_CALLERS.length}) →`
+              : 'Podsumowanie i wypłata →'}
+            <span className="ml-2 hidden font-normal text-cyan-300/80 normal-case sm:inline">[Enter]</span>
+          </button>
+        </div>
+      )
+    );
+
   return (
     <div
       id="modal-stream-duel"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-3 backdrop-blur-md touch:p-0"
     >
-      <div className="relative flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden touch:max-w-none touch:h-full touch:max-h-none touch:border-0 touch:pl-[env(safe-area-inset-left)] touch:pr-[env(safe-area-inset-right)] touch:pt-[env(safe-area-inset-top)] touch:pb-[env(safe-area-inset-bottom)] border-2 border-red-500/70 bg-[#070a10] shadow-[0_0_60px_rgba(239,68,68,0.28)]">
-        {/* Top Broadcast Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-500/40 bg-red-950/30 px-5 py-3">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 bg-red-600 px-2.5 py-0.5 font-mono text-xs font-bold tracking-widest text-white uppercase animate-pulse">
-              <Radio className="h-3.5 w-3.5" /> NA ŻYWO · 20:00
-            </span>
-            <div>
-              <h2 className="font-mono text-sm font-bold tracking-wider text-slate-100 uppercase">
-                PROGRAM PIONIZACJA — AUDYT WIDZÓW NA ANTENIE
-              </h2>
-              <p className="font-mono text-[11px] text-slate-400">
-                4 rozmowy na żywo · Uważaj, co mówisz: błędna rada lub oblany test pogrąży rozmowę i obetnie wypłatę
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 font-mono text-xs text-red-300">
-              <Users className="h-4 w-4 text-red-400" />
-              <span>15 000 000 WIDZÓW</span>
-            </div>
-            <div className="border border-cyan-500/40 bg-cyan-950/30 px-2.5 py-1 font-mono text-xs text-cyan-300">
-              ZAANGAŻOWANIE: <span className="font-bold text-white">{engagement}%</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 4-Caller Queue Strip */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-slate-800 bg-slate-950/90 px-5 py-2.5 sm:grid-cols-4">
-          {STREAM_CALLERS.map((caller, idx) => {
-            const doneOutcome = outcomes.find((o) => o.callerId === caller.id);
-            const isCurrent = !showSummary && idx === callerIdx;
-            return (
-              <div
-                key={caller.id}
-                className={`flex items-center justify-between border px-2.5 py-1.5 font-mono text-[11px] transition ${
-                  doneOutcome
-                    ? doneOutcome.pionized
-                      ? 'border-emerald-500/50 bg-emerald-950/25 text-emerald-300'
-                      : 'border-red-500/50 bg-red-950/25 text-red-300'
-                    : isCurrent
-                      ? 'border-amber-400 bg-amber-950/30 text-amber-200'
-                      : 'border-slate-800 bg-slate-900/40 text-slate-500'
-                }`}
-              >
-                <div className="truncate">
-                  <span className="mr-1 font-bold">#{idx + 1}</span>
-                  <span>{caller.handle}</span>
-                </div>
-                <span className="ml-1.5 shrink-0 text-[10px] font-bold uppercase">
-                  {doneOutcome
-                    ? doneOutcome.pionized
-                      ? 'OK'
-                      : 'FLOP'
-                    : isCurrent
-                      ? 'LIVE'
-                      : 'CZEKA'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+      <div className="relative flex h-[94dvh] w-full max-w-4xl flex-col overflow-hidden border-2 border-red-500/70 bg-[#070a10] shadow-[0_0_60px_rgba(239,68,68,0.28)] touch:h-full touch:max-w-none touch:border-0 touch:pt-[env(safe-area-inset-top)] touch:pr-[env(safe-area-inset-right)] touch:pb-[env(safe-area-inset-bottom)] touch:pl-[env(safe-area-inset-left)]">
+        {header}
 
         {showSummary && auditSummary ? (
           /* Final Broadcast Summary Screen */
-          <div className="flex-1 overflow-y-auto p-6">
-            <div className="mx-auto max-w-3xl space-y-5">
-              <div className="border border-cyan-500/40 bg-slate-900/80 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+              <div className="mx-auto max-w-3xl space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 pb-3">
                   <div>
-                    <div className="font-mono text-xs tracking-widest text-cyan-400 uppercase">
-                      RAPORT KOŃCOWY TRANSMISJI
-                    </div>
-                    <h3 className="mt-1 font-mono text-xl font-bold text-white uppercase">
-                      SPIONIZOWANI WIDZOWIE: {auditSummary.pionizedCount} / {auditSummary.totalCallers}
+                    <div className="font-mono text-xs tracking-widest text-cyan-300 uppercase">Raport końcowy transmisji</div>
+                    <h3 className="font-display text-2xl font-bold text-white uppercase">
+                      Spionizowani widzowie: {auditSummary.pionizedCount} / {auditSummary.totalCallers}
                     </h3>
                   </div>
-                  <div className="text-right font-mono">
-                    <div className="text-[11px] text-slate-400 uppercase">
-                      ŁĄCZNA WYPŁATA Z BLICZKÓW
-                    </div>
-                    <div className="text-2xl font-bold text-emerald-400">
+                  <div className="text-right">
+                    <div className="font-mono text-[11px] text-slate-300 uppercase">Łączna wypłata z bliczków</div>
+                    <div className="font-display text-3xl font-bold text-emerald-300">
                       +{auditSummary.totalPayout.toLocaleString('pl-PL')} K
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2.5">
+                <div className="space-y-2">
                   {auditSummary.callerOutcomes.map((item, idx) => (
                     <div
                       key={item.callerId}
-                      className={`flex flex-wrap items-center justify-between gap-2 border p-3 font-mono text-xs ${
-                        item.pionized
-                          ? 'border-emerald-500/40 bg-emerald-950/20'
-                          : 'border-red-500/40 bg-red-950/20'
+                      className={`flex items-center justify-between gap-3 border p-3 ${
+                        item.pionized ? 'border-emerald-500/40 bg-emerald-950/20' : 'border-red-500/40 bg-red-950/20'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         {item.pionized ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
                         ) : (
-                          <XCircle className="h-4 w-4 shrink-0 text-red-400" />
+                          <XCircle className="h-5 w-5 shrink-0 text-red-400" />
                         )}
-                        <div>
-                          <div className="font-bold text-slate-100">
-                            Rozmowa #{idx + 1}: {item.callerHandle}{' '}
-                            <span className="font-normal text-slate-400">({item.callerSector})</span>
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-bold text-slate-100">
+                            #{idx + 1} {item.callerHandle}{' '}
+                            <span className="font-normal text-slate-300">({item.callerSector})</span>
                           </div>
-                          <div className="text-[11px] text-slate-400">{item.summaryNote}</div>
+                          <div className="text-[13px] text-slate-300">{item.summaryNote}</div>
                         </div>
                       </div>
-                      <div
-                        className={`font-bold ${
-                          item.pionized ? 'text-emerald-300' : 'text-red-400'
-                        }`}
-                      >
+                      <div className={`shrink-0 font-mono text-sm font-bold ${item.pionized ? 'text-emerald-300' : 'text-red-300'}`}>
                         {item.pionized ? `+${item.payout} K` : '0 K'}
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-800 pt-4 font-mono text-xs sm:grid-cols-4">
-                  <div className="border border-slate-800 bg-slate-950/70 p-2.5">
-                    <div className="text-[10px] text-slate-400 uppercase">ZAANGAŻOWANIE WIDOWNI</div>
-                    <div className="mt-0.5 text-sm font-bold text-cyan-300">
-                      {auditSummary.finalEngagement}%
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {[
+                    { label: 'Zaangażowanie widowni', value: `${auditSummary.finalEngagement}%`, cls: 'text-cyan-300' },
+                    {
+                      label: 'Kontrakt z Kondziem',
+                      value: flags.negotiated7030 ? '70/30 (+15% wypłaty)' : 'Standard 60/40',
+                      cls: 'text-amber-300',
+                    },
+                    { label: 'Doświadczenie', value: `+${auditSummary.xpEarned} XP`, cls: 'text-purple-300' },
+                    {
+                      label: 'Wpływ na psychikę',
+                      value:
+                        auditSummary.autonomiaDelta > 0
+                          ? `+${auditSummary.autonomiaDelta} AUTONOMIA`
+                          : auditSummary.antyJulekDelta < 0
+                            ? '-1 ANTY-JULEK'
+                            : 'Stabilny',
+                      cls: 'text-emerald-300',
+                    },
+                  ].map((tile) => (
+                    <div key={tile.label} className="border border-slate-800 bg-slate-950/70 p-2.5">
+                      <div className="font-mono text-[10px] text-slate-300 uppercase">{tile.label}</div>
+                      <div className={`mt-0.5 text-sm font-bold ${tile.cls}`}>{tile.value}</div>
                     </div>
-                  </div>
-                  <div className="border border-slate-800 bg-slate-950/70 p-2.5">
-                    <div className="text-[10px] text-slate-400 uppercase">KONTRAKT Z KONDZIEM</div>
-                    <div className="mt-0.5 text-sm font-bold text-amber-300">
-                      {flags.negotiated7030 ? '70/30 (+15% wypłaty)' : 'Standard 60/40'}
-                    </div>
-                  </div>
-                  <div className="border border-slate-800 bg-slate-950/70 p-2.5">
-                    <div className="text-[10px] text-slate-400 uppercase">DOŚWIADCZENIE</div>
-                    <div className="mt-0.5 text-sm font-bold text-purple-300">
-                      +{auditSummary.xpEarned} XP
-                    </div>
-                  </div>
-                  <div className="border border-slate-800 bg-slate-950/70 p-2.5">
-                    <div className="text-[10px] text-slate-400 uppercase">WPŁYW NA PSYCHIKĘ</div>
-                    <div className="mt-0.5 text-sm font-bold text-emerald-300">
-                      {auditSummary.autonomiaDelta > 0
-                        ? `+${auditSummary.autonomiaDelta} AUTONOMIA`
-                        : auditSummary.antyJulekDelta < 0
-                          ? '-1 ANTY-JULEK'
-                          : 'Stabilny'}
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
-
+            </div>
+            <div className="shrink-0 border-t border-slate-800 bg-slate-950/95 p-3">
               <button
                 id="btn-finish-stream"
-                onClick={() => {
-                  sound.playBlik();
-                  onComplete(auditSummary);
-                }}
-                className="w-full border-2 border-emerald-400 bg-emerald-500/20 py-3.5 font-mono text-sm font-bold tracking-wider text-emerald-200 uppercase transition hover:bg-emerald-500/30"
+                type="button"
+                onClick={finish}
+                autoFocus
+                className="mx-auto block w-full max-w-3xl border-2 border-emerald-400 bg-emerald-500/20 py-3 font-mono text-sm font-bold tracking-wider text-emerald-100 uppercase transition hover:bg-emerald-500/30"
               >
                 Zakończ transmisję i odbierz przelew (+{auditSummary.totalPayout.toLocaleString('pl-PL')} K)
               </button>
             </div>
-          </div>
+          </>
         ) : (
-          /* Active Caller Interface */
-          <div className="flex flex-1 flex-col overflow-y-auto p-5 space-y-4">
-            {/* Studio + Caller Split Header */}
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-              {/* Studio Hosts Mini-Cards */}
-              <div className="grid grid-cols-3 gap-2 lg:col-span-5">
-                <div className="border border-cyan-500/30 bg-slate-900/80 p-2.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
-                    <span>CAM-01 · KONDZIO</span>
-                    <Tv className="h-3 w-3" />
-                  </div>
-                  <div className="mt-1 font-mono text-[11px] font-bold text-white">PROWADZĄCY</div>
-                  <div className="mt-0.5 text-[10px] text-slate-400">Kontrola słupków</div>
-                </div>
-
-                <div className="border border-red-500/40 bg-red-950/20 p-2.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-red-400">
-                    <span>CAM-02 · FLAGER</span>
-                    <Flame className="h-3 w-3" />
-                  </div>
-                  <div className="mt-1 font-mono text-[11px] font-bold text-white">MENTOR</div>
-                  <div className="mt-0.5 text-[10px] text-red-300">Ciśnienie: Max</div>
-                </div>
-
-                <div className="border border-emerald-500/40 bg-emerald-950/20 p-2.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-emerald-300">
-                    <span>CAM-03 · FAGATKA</span>
-                    <Sparkles className="h-3 w-3" />
-                  </div>
-                  <div className="mt-1 font-mono text-[11px] font-bold text-white">EKSPERT</div>
-                  <div className="mt-0.5 text-[10px] text-emerald-300">
-                    Etap {turnIdx + 1}/{currentCaller.turns.length}
-                  </div>
-                </div>
-              </div>
-
-              {/* Active Caller Feed & Meters */}
-              <div className="flex flex-col justify-between border border-amber-500/40 bg-slate-900/90 p-3 lg:col-span-7">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center border border-amber-400/60 bg-amber-950/50 font-mono text-xs font-bold text-amber-300">
-                      {currentCaller.avatarBadge}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 font-mono text-xs font-bold text-white">
-                        <PhoneIncoming className="h-3.5 w-3.5 text-amber-400" />
-                        <span>
-                          DZWONIĄCY #{callerIdx + 1}: {currentCaller.handle}
-                        </span>
-                        <span className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-normal text-slate-300">
-                          {currentCaller.sector}
-                        </span>
-                      </div>
-                      <div className="font-mono text-[11px] text-amber-300/90">
-                        Temat: {currentCaller.topic}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right font-mono text-xs">
-                    <span className="text-[10px] text-slate-400 uppercase">PULA WIDZA: </span>
-                    <span className="font-bold text-emerald-400">
-                      {currentCaller.baseReward} K
-                    </span>
-                  </div>
-                </div>
-
-                {/* Julkizacja Bar for Current Caller */}
-                <div className="mt-3">
-                  <div className="mb-1 flex items-center justify-between font-mono text-[11px]">
-                    <span className="text-amber-300 uppercase">
-                      OPÓR / JULKIZACJA DZWONIĄCEGO ({currentCaller.handle})
-                    </span>
-                    <span className="font-bold text-white">{callerJulkizacja}%</span>
-                  </div>
-                  <div className="h-2.5 w-full overflow-hidden bg-slate-950">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        callerJulkizacja <= 25
-                          ? 'bg-emerald-500'
-                          : callerJulkizacja >= 85
-                            ? 'bg-red-500'
-                            : 'bg-gradient-to-r from-amber-500 to-red-500'
-                      }`}
-                      style={{ width: `${callerJulkizacja}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
+          /* Active call: caller + conversation on one side, answers on the other (phone held sideways) */
+          <div className="flex min-h-0 flex-1 flex-col phone-land:flex-row">
+            <div className="flex min-h-0 flex-1 flex-col phone-land:basis-[54%] phone-land:border-r phone-land:border-slate-800">
+              {callerCard}
+              {transcriptView}
             </div>
-
-            {/* Live Transcript Box */}
-            <div className="max-h-56 overflow-y-auto border border-slate-800 bg-slate-950/95 p-3.5 font-mono text-xs space-y-2.5">
-              {transcript.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`leading-relaxed ${
-                    item.speaker === 'PASSIVE'
-                      ? 'border-l-2 pl-2.5 py-1 bg-slate-900/70'
-                      : item.speaker === 'SYS'
-                        ? 'text-amber-300 font-bold'
-                        : ''
-                  }`}
-                  style={
-                    item.speaker === 'PASSIVE' && item.colorHex
-                      ? { borderColor: item.colorHex }
-                      : undefined
-                  }
-                >
-                  <span
-                    className={`mr-2 font-bold uppercase ${
-                      item.speaker === 'CALLER'
-                        ? 'text-amber-400'
-                        : item.speaker === 'FAGATKA'
-                          ? 'text-emerald-400'
-                          : item.speaker === 'FLGR'
-                            ? 'text-red-400'
-                            : item.speaker === 'KNDZ'
-                              ? 'text-cyan-400'
-                              : item.speaker === 'PASSIVE'
-                                ? 'text-purple-300'
-                                : 'text-amber-300'
-                    }`}
-                    style={
-                      item.speaker === 'PASSIVE' && item.colorHex
-                        ? { color: item.colorHex }
-                        : undefined
-                    }
-                  >
-                    [{item.label}]:
-                  </span>
-                  <span className="text-slate-200">{item.text}</span>
-                </div>
-              ))}
-              <div ref={logEndRef} />
+            <div className="max-h-[46%] shrink-0 overflow-y-auto border-t border-slate-800 bg-slate-950/95 p-3 phone-land:max-h-none phone-land:basis-[46%] phone-land:border-t-0">
+              {answers}
             </div>
-
-            {/* 2d6 Roll Result Banner if a Skill Check was just rolled */}
-            {lastRoll && (
-              <div
-                className={`flex flex-wrap items-center justify-between gap-2 border px-3.5 py-2 font-mono text-xs ${
-                  lastRoll.success
-                    ? 'border-emerald-500/60 bg-emerald-950/30 text-emerald-200'
-                    : 'border-red-500/60 bg-red-950/30 text-red-200'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Dices className="h-4 w-4 shrink-0" />
-                  <span className="font-bold uppercase">
-                    TEST {CORE_STATS_META[lastRoll.stat].label}:{' '}
-                    {lastRoll.success ? 'SUKCES NA WIZJI!' : 'PORAŻKA NA WIZJI!'}
-                  </span>
-                </div>
-                <div>
-                  Kości 2k6: [{lastRoll.d1} + {lastRoll.d2}] + statystyka {lastRoll.statValue}
-                  {lastRoll.modifierTotal !== 0
-                    ? ` ${lastRoll.modifierTotal > 0 ? '+' : ''}${lastRoll.modifierTotal} (1080 Ti)`
-                    : ''}{' '}
-                  = <span className="font-bold text-white">{lastRoll.total}</span> vs DC{' '}
-                  {lastRoll.difficulty}
-                </div>
-              </div>
-            )}
-
-            {/* Choice Buttons OR Caller Resolution Banner */}
-            {callerPhase === 'talking' ? (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between font-mono text-[11px] text-slate-400 uppercase">
-                  <span>
-                    Wybierz odpowiedź na żywo (Rozmowa {callerIdx + 1}/{STREAM_CALLERS.length} ·
-                    Etap {turnIdx + 1}/{currentCaller.turns.length}):
-                  </span>
-                  <span className="text-slate-500">
-                    Brak podpowiedzi wyniku — oceń sytuację dzwoniącego
-                  </span>
-                </div>
-
-                {currentTurn.options.map((opt, idx) => {
-                  const sc = opt.skillCheck;
-                  const meta = sc ? CORE_STATS_META[sc.stat] : null;
-                  const gpuBonus = hasGoldenSilicon ? 1 : 0;
-                  const conditionBonus = sc
-                    ? computeConditionModifiers(sc.stat, stats, flags, act).bonus
-                    : 0;
-                  const chance = sc
-                    ? calculate2d6Chance(stats[sc.stat], gpuBonus + conditionBonus, sc.difficulty)
-                    : null;
-
-                  return (
-                    <button
-                      key={opt.id}
-                      id={`stream-choice-${idx}`}
-                      onClick={() => handleSelectOption(opt)}
-                      className={`group flex w-full flex-col gap-1 border p-3 text-left transition ${
-                        sc
-                          ? 'border-amber-500/50 bg-amber-950/15 hover:border-amber-400 hover:bg-amber-950/30'
-                          : 'border-slate-700 bg-slate-900/80 hover:border-cyan-400 hover:bg-slate-800/90'
-                      }`}
-                    >
-                      {sc && meta && (
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                          <span
-                            className=" inline-flex items-center gap-1 border px-1.5 py-0.5 font-bold uppercase"
-                            style={{
-                              borderColor: meta.colorHex,
-                              color: meta.colorHex,
-                            }}
-                          >
-                            <Dices className="h-3 w-3" />
-                            TEST 2K6: {meta.label}
-                          </span>
-                          <span className="text-slate-300">
-                            Trudność: {getDifficultyLabel(sc.difficulty)} (DC {sc.difficulty})
-                          </span>
-                          <span className="font-bold text-amber-300">
-                            Szansa: {chance}%
-                          </span>
-                          {hasGoldenSilicon && (
-                            <span className="border border-emerald-500/40 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                              +1 GTX 1080 Ti
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <div className="font-mono text-xs leading-relaxed text-slate-100 group-hover:text-white">
-                        <span className="mr-2 font-bold text-cyan-400">[{idx + 1}]</span>
-                        {opt.text}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              /* Caller Resolved Box */
-              currentOutcome && (
-                <div
-                  className={`flex flex-wrap items-center justify-between gap-4 border p-4 ${
-                    currentOutcome.pionized
-                      ? 'border-emerald-500/60 bg-emerald-950/25'
-                      : 'border-red-500/60 bg-red-950/25'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    {currentOutcome.pionized ? (
-                      <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-400" />
-                    ) : (
-                      <PhoneOff className="h-6 w-6 shrink-0 text-red-400" />
-                    )}
-                    <div>
-                      <div
-                        className={`font-mono text-sm font-bold uppercase ${
-                          currentOutcome.pionized ? 'text-emerald-300' : 'text-red-300'
-                        }`}
-                      >
-                        {currentOutcome.pionized
-                          ? `WIDZ SPIONIZOWANY: ${currentOutcome.callerHandle}`
-                          : `PORAŻKA ROZMOWY: ${currentOutcome.callerHandle}`}
-                      </div>
-                      <div className="font-mono text-xs text-slate-300">
-                        {currentOutcome.summaryNote}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    id="btn-next-caller"
-                    onClick={handleNextCaller}
-                    className="border-2 border-cyan-400 bg-cyan-500/20 px-5 py-2.5 font-mono text-xs font-bold tracking-wider text-cyan-200 uppercase transition hover:bg-cyan-500/30"
-                  >
-                    {callerIdx + 1 < STREAM_CALLERS.length
-                      ? `Następny dzwoniący na linii (${callerIdx + 2}/${STREAM_CALLERS.length}) →`
-                      : 'Podsumowanie transmisji i wypłata →'}
-                  </button>
-                </div>
-              )
-            )}
           </div>
         )}
       </div>

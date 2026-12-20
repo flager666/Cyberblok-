@@ -6,6 +6,32 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-20 — Czytelny ekran audytu „Program Pionizacja” (Akt III, `src/components/StreamDuelModal.tsx`)
+- **Telefon:** zapis rozmowy nie zapada się już do pustego paska.
+  - Pytanie dzwoniącego jest zawsze widoczne razem z odpowiedziami.
+  - Przy telefonie trzymanym poziomo rozmowa jest po lewej, a odpowiedzi po prawej.
+- **Układ:**
+  - jeden pasek górny: kolejka 4 rozmów jako kropki ze stanem, miernik zaangażowania i przycisk „?” z zasadami;
+  - pod nim karta dzwoniącego;
+  - rozmowa i odpowiedzi przyklejone do dołu;
+  - zniknęły karty kamer i zdublowane nagłówki.
+- **Opór widza:** duży pasek ze znacznikiem celu ≤ 25% i podpisem „100% = rozłącza się”. Po każdej odpowiedzi widać, o ile się zmienił.
+- **Rozmowa jak czat:**
+  - dzwoniący po lewej, Fagatka po prawej, wtrącenia studia (Flager / Kondzio) osobno;
+  - podpowiedź pasywna jako wyraźna karta;
+  - komunikaty systemu wycentrowane w kolorze wyniku;
+  - tekst większy i bezszeryfowy.
+- **Informacja zwrotna:**
+  - pod każdą odpowiedzią karta z rzutem 2k6 (kości, cecha, wynik, DC) i skutkiem: opór i zaangażowanie;
+  - przy zerwanej rozmowie jasny komunikat, że ta odpowiedź od razu kończy połączenie.
+- **Przewijanie:** widok pokazuje najnowszą wymianę od odpowiedzi Fagatki. Gdy wszystko się nie mieści, pierwszeństwo ma nowe pytanie dzwoniącego.
+- **Sterowanie:**
+  - klawisze 1–4 wybierają odpowiedź;
+  - Enter lub spacja przechodzi do następnego dzwoniącego i kończy transmisję;
+  - przyciski odpowiedzi są większe, a szansa testu ma kolor wg ryzyka.
+- **Podsumowanie:** czytelniejsze wiersze rozmów, kafle 2×2 na telefonie i przycisk wypłaty przyklejony do dołu.
+- Logika i teksty audytu bez zmian.
+
 ### 2026-12-20 — WITEK-OMEGA: laser, mech chodzący po podłodze, dysze do szybkich ruchów, nowa transformacja
 - **Laserowe działo (`src/three/witekLaser.ts`, `src/three/witekFx.ts`):**
   - namierzanie: cienki, migoczący celownik z siatką celowniczą przy graczu i ładowaniem energii u wylotu lufy;
