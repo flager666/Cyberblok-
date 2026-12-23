@@ -3,7 +3,8 @@
     "name": "CyberBlok Fagatka",
     "description": "Native Polish speaker. Young man, mid-twenties, slightly hoarse mid-range voice. Dry, tired, cynical and street-smart, with deadpan humour. Talks casually like a friend from a Warsaw housing block. Natural conversational acting, close microphone, clean studio recording.",
     "stability": 0.4,
-    "effect": "none"
+    "effect": "none",
+    "voiceId": "8iNotdTfxottoY6VpeM8"
   },
   "flager": {
     "name": "CyberBlok Flager",
@@ -11,7 +12,12 @@
     "stability": 0.4,
     "effect": "radio",
     "inPersonEffect": "none",
-    "inPerson": ["act4_", "act5_", "ep_"]
+    "inPerson": [
+      "act4_",
+      "act5_",
+      "ep_"
+    ],
+    "voiceId": "v0Dsos4fvkz0RD7wKfYY"
   },
   "kondzio": {
     "name": "CyberBlok Kondzio",
@@ -19,7 +25,10 @@
     "stability": 0.5,
     "effect": "hologram",
     "inPersonEffect": "none",
-    "inPerson": ["ep_"]
+    "inPerson": [
+      "ep_"
+    ],
+    "voiceId": "Y3KiA98ndcpzCKmhj80E"
   },
   "witek": {
     "name": "CyberBlok Witek",
@@ -43,7 +52,8 @@
     "name": "CyberBlok Sasiad",
     "description": "Native Polish speaker. Man around forty, soft, drowsy, breathy tenor. Absent-minded, as if half asleep in guided meditation, easily startled. Clean studio recording.",
     "stability": 0.4,
-    "effect": "none"
+    "effect": "none",
+    "voiceId": "5cEevuxn0MFIbNlUkFH1"
   },
   "danek": {
     "name": "CyberBlok Danek",
@@ -57,6 +67,9 @@
     "stability": 0.6,
     "effect": "implant",
     "inPersonEffect": "none",
-    "inPerson": ["ep_"]
+    "inPerson": [
+      "ep_"
+    ],
+    "voiceId": "Gtj9k1Sa5S0TMQaJw9r0"
   }
 }

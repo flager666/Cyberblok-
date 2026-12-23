@@ -34,3 +34,18 @@ npx tsx scripts/dubbing/listen.ts --match ^act1_ --name akt1
 Zmiana tekstu kwestii unieważnia tylko jej nagranie. Angielski działa tak samo z `--lang en`.
 
 Klucz API podaje sekret sieciowy środowiska dla `api.elevenlabs.io` (albo zmienna `ELEVENLABS_API_KEY`). Nie zapisuj go w repo.
+
+## Bez klucza API: wtyczka ElevenLabs
+
+Wtyczka `elevenlabs` w Claude Code nagrywa bez klucza. Na jednym flow każda postać ma listę tekstów
+(`creative_add_flow_list_node`) podłączoną w trybie `each` do węzła `tts` z modelem `eleven_v4` i jej głosem.
+Teksty muszą być dokładnie takie, jakie buduje `buildSpeech` (z tagiem reżyserskim). Gotowy wynik
+`creative_get_flow_run_status`, zapisany do pliku, zamienia na pliki gry:
+
+```bash
+npx tsx scripts/dubbing/import-flow.ts wynik.json
+npx tsx scripts/dubbing/listen.ts --match ^act1_ --name akt1
+```
+
+Koszt mowy: 0,5 kredytu za znak. Transkrypcja węzła podłączonego prosto do `tts` oddaje tekst wejściowy,
+więc niczego nie sprawdza. Do prawdziwej kontroli trzeba wgrać nagranie jako plik (ok. 330 kredytów za minutę).

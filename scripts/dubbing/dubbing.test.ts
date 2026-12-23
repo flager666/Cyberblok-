@@ -6,7 +6,7 @@ import { splitSubtitles } from '../../src/game/subtitles';
 import { listVoiceLines } from '../../src/game/voiceLines';
 import { effectFor, loadDirections, loadSample, loadVoices, MANIFEST, VOICE_DIR } from './project';
 import { reviewTake, transcriptMismatch } from './review';
-import { buildSpeech, computeTiming, toSpeech, type Alignment } from './speech';
+import { buildSpeech, computeTiming, toSpeech, type Alignment, alignmentFromWords } from './speech';
 import type { VoiceEntry } from '../../src/game/voice';
 
 const pl = listVoiceLines('pl');
@@ -109,4 +109,15 @@ test('manifest gry: każdy wpis ma plik i tyle czasów, ile napisów', () => {
       if (e.cues) assert.equal(e.cues.length, splitSubtitles(l.text).length, e.file);
     }
   }
+});
+
+test('czasy słów z wtyczki dają czasy napisów mimo tagu na początku', () => {
+  const speech = { text: '[tense] Ten Kondzio? Twój szef.', segments: [{ start: 8, end: 20 }, { start: 21, end: 31 }] };
+  const words = [
+    { text: '[tense]', start: 0, end: 0.06 }, { text: 'Ten', start: 0.08, end: 0.32 },
+    { text: 'Kondzio?', start: 0.48, end: 1.32 }, { text: 'Twój', start: 1.6, end: 1.84 },
+    { text: 'szef.', start: 1.92, end: 2.4 },
+  ];
+  const timing = computeTiming(speech, alignmentFromWords(words), 3);
+  assert.deepEqual(timing?.cues, [{ start: 0, end: 1.6 }, { start: 1.6, end: 2.7 }]);
 });

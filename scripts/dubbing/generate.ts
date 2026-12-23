@@ -15,15 +15,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { splitSubtitles } from '../../src/game/subtitles';
 import { listVoiceLines, type VoiceLine } from '../../src/game/voiceLines';
 import { ApiError, callApi, MODEL } from './api';
-import { audioDuration, meanVolume, renderVoice } from './audio';
+import { audioDuration } from './audio';
+import { finishTake } from './finish';
 import {
   effectFor, loadDirections, loadSample, loadTakes, loadVoices, outFile, rawFile, saveTakes, writeManifest,
   type DubLang, type Take,
 } from './project';
-import { reviewTake, transcriptMismatch } from './review';
+import { transcriptMismatch } from './review';
 import { buildSpeech, computeTiming, type Alignment } from './speech';
 
 const { values: args } = parseArgs({
@@ -106,21 +106,7 @@ async function record(line: VoiceLine): Promise<Take> {
   });
 }
 
-/** Surowy plik → plik gry, plus automatyczna kontrola. */
-function finish(line: VoiceLine, take: Take): Take {
-  const out = outFile(lang, line.id);
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  renderVoice(rawFile(lang, line.id), out, take.effect, take.trim);
-  take.duration = Math.round(audioDuration(out) * 1000) / 1000;
-  take.issues = reviewTake({
-    speech: take.speech,
-    duration: take.duration,
-    meanDb: meanVolume(out),
-    cues: take.cues,
-    subtitles: splitSubtitles(line.text).length,
-  });
-  return take;
-}
+const finish = (line: VoiceLine, take: Take) => finishTake(lang, line, take);
 
 async function recordAll(lines: VoiceLine[]): Promise<void> {
   const todo = lines.filter((l) => args.retake || !isCurrent(l));

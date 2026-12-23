@@ -143,6 +143,20 @@ export interface Alignment {
   character_end_times_seconds: number[];
 }
 
+/** Wtyczka ElevenLabs podaje czasy słów, nie znaków: rozkładamy je równo wewnątrz słowa. */
+export function alignmentFromWords(words: { text: string; start: number; end: number }[]): Alignment {
+  const out: Alignment = { characters: [], character_start_times_seconds: [], character_end_times_seconds: [] };
+  for (const { text, start, end } of words) {
+    const step = (end - start) / Math.max(1, text.length);
+    for (let i = 0; i < text.length; i++) {
+      out.characters.push(text[i]);
+      out.character_start_times_seconds.push(start + i * step);
+      out.character_end_times_seconds.push(start + (i + 1) * step);
+    }
+  }
+  return out;
+}
+
 /**
  * Pozycja każdego znaku `text` w `alignment.characters`. Usługa może oddać tekst
  * z tagami albo bez nich, więc przy różnicy pomijamy tagi. `null`, gdy nic nie pasuje.
