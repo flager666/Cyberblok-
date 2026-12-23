@@ -3,7 +3,8 @@
  *
  *   npx tsx scripts/dubbing/import-flow.ts wynik.json [--match ^act1_] [--retake]
  *
- * `wynik.json` to odpowiedź narzędzia `creative_get_flow_run_status`.
+ * `wynik.json` to odpowiedź narzędzia `creative_get_flow_run_status`. Czasy słów są w niej
+ * tylko dla 20 nagrań z jednego węzła; dla reszty napisy wyznaczamy z pauz w nagraniu.
  * Kwestię rozpoznajemy po głosie i dokładnym tekście. Nic nie generuje i nic nie kosztuje.
  */
 import { execFileSync } from 'node:child_process';
@@ -11,10 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { listVoiceLines } from '../../src/game/voiceLines';
-import { audioDuration } from './audio';
+import { audioDuration, silences } from './audio';
 import { finishTake } from './finish';
 import { effectFor, loadDirections, loadTakes, loadVoices, outFile, rawFile, saveTakes, writeManifest } from './project';
-import { alignmentFromWords, buildSpeech, computeTiming } from './speech';
+import { alignmentFromWords, buildSpeech, computeTiming, timingFromPauses } from './speech';
 
 interface Media {
   generation_id: string;
@@ -37,15 +38,42 @@ const directions = loadDirections(lang);
 const allTakes = loadTakes();
 const takes = (allTakes[lang] ??= {});
 const lines = listVoiceLines(lang).filter((l) => !args.match || new RegExp(args.match).test(l.id));
-const media = positionals.flatMap((f) => (JSON.parse(fs.readFileSync(f, 'utf8')) as { media: Media[] }).media);
+/** Długie teksty w `generations` są obcięte do tylu znaków. */
+const PROMPT_CUT = 200;
+
+interface Result {
+  media: Media[];
+  generations?: { id: string; model_id: string; status: string; prompt?: string; content_url?: string }[];
+}
+
+/** Nagrania z czasami słów, a za nimi pozostałe z listy `generations`. */
+function readMedia(file: string): Media[] {
+  const result = JSON.parse(fs.readFileSync(file, 'utf8')) as Result;
+  const sessionOf = (url: string) => url.split('/content_generation/')[1]?.split('/')[0];
+  const voiceBySession = new Map(result.media.map((m) => [sessionOf(m.url), m.voice]));
+  const known = new Set(result.media.map((m) => m.generation_id));
+  const rest = (result.generations ?? []).flatMap((g) =>
+    g.status === 'completed' && g.prompt && g.content_url && !known.has(g.id)
+      ? [{ generation_id: g.id, url: g.content_url, prompt: g.prompt, voice: voiceBySession.get(sessionOf(g.content_url)) }]
+      : [],
+  );
+  return [...result.media, ...rest];
+}
+
+const media = positionals.flatMap(readMedia);
 
 const used = new Set<string>();
 let added = 0;
 for (const m of media) {
   // Ten sam tekst może wystąpić w kilku kwestiach: jedno nagranie obsługuje wszystkie.
-  const matching = lines.filter(
-    (l) => voices[l.speaker]?.voiceId === m.voice?.voice_id && buildSpeech(l, lang, directions[l.id]).text === m.prompt.trim(),
-  );
+  const prompt = m.prompt.trim();
+  const matching = lines.filter((l) => {
+    if (voices[l.speaker]?.voiceId !== m.voice?.voice_id) return false;
+    const text = buildSpeech(l, lang, directions[l.id]).text;
+    return text === prompt || (!m.words && m.prompt.length >= PROMPT_CUT && text.startsWith(prompt));
+  });
+  // Obcięty tekst pasujący do różnych kwestii nic nie mówi o tym, którą nagrano.
+  if (new Set(matching.map((l) => buildSpeech(l, lang, directions[l.id]).text)).size > 1) continue;
   if (matching.length) used.add(m.generation_id);
   for (const line of matching) {
     const old = takes[line.id];
@@ -56,7 +84,9 @@ for (const m of media) {
     execFileSync('curl', ['-sSf', '--retry', '4', '--retry-all-errors', '-m', '60', '-o', raw, m.master_url ?? m.url]);
     const speech = buildSpeech(line, lang, directions[line.id]);
     const words = (m.words ?? []).filter((w) => w.type === 'word');
-    const timing = computeTiming(speech, alignmentFromWords(words), audioDuration(raw));
+    const timing = words.length
+      ? computeTiming(speech, alignmentFromWords(words), audioDuration(raw))
+      : timingFromPauses(speech, silences(raw), audioDuration(raw));
     const voice = voices[line.speaker]!;
     const take = finishTake(lang, line, {
       textHash: line.textHash,

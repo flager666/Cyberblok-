@@ -6,7 +6,7 @@ import { splitSubtitles } from '../../src/game/subtitles';
 import { listVoiceLines } from '../../src/game/voiceLines';
 import { effectFor, loadDirections, loadSample, loadVoices, MANIFEST, VOICE_DIR } from './project';
 import { reviewTake, transcriptMismatch } from './review';
-import { buildSpeech, computeTiming, toSpeech, type Alignment, alignmentFromWords } from './speech';
+import { alignmentFromWords, buildSpeech, computeTiming, timingFromPauses, toSpeech, type Alignment } from './speech';
 import type { VoiceEntry } from '../../src/game/voice';
 
 const pl = listVoiceLines('pl');
@@ -120,4 +120,12 @@ test('czasy słów z wtyczki dają czasy napisów mimo tagu na początku', () =>
   ];
   const timing = computeTiming(speech, alignmentFromWords(words), 3);
   assert.deepEqual(timing?.cues, [{ start: 0, end: 1.6 }, { start: 1.6, end: 2.7 }]);
+});
+
+test('bez czasów słów granica napisów trafia w pauzę', () => {
+  const speech = { text: 'aaaaaaaaaa bbbbbbbbbb', segments: [{ start: 0, end: 10 }, { start: 11, end: 21 }] };
+  const { trim, cues } = timingFromPauses(speech, [{ start: 0, end: 0.2 }, { start: 2.3, end: 2.8 }], 4);
+  assert.equal(trim.start, 0.12);
+  assert.equal(cues.length, 2);
+  assert.equal(cues[1].start, 2.68);
 });

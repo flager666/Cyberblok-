@@ -125,10 +125,19 @@ export function buildSpeech(line: VoiceLine, lang: 'pl' | 'en', direction: Direc
   let text = direction.tag ? `${direction.tag} ` : '';
   const segments: Speech['segments'] = [];
   const subtitles = splitSubtitles(line.text);
+  // Końce wierszy w tekście złączonym spacjami; napis urwany w środku zdania kropki nie dostaje.
+  const rowEnds = new Set<number>();
+  let rowEnd = -1;
+  for (const row of line.text.split('\n').map((r) => r.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+    rowEnd += row.length + 1;
+    rowEnds.add(rowEnd);
+  }
+  let shown = -1;
   for (const [i, subtitle] of subtitles.entries()) {
+    shown += subtitle.length + 1;
     let spoken = toSpeech(subtitle, lang, line.speaker, direction.say);
     if (startsSentence(subtitle)) spoken = spoken.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
-    if (/[\p{L}\d]$/u.test(spoken) && startsSentence(subtitles[i + 1])) spoken += '.';
+    if (/[\p{L}\d]$/u.test(spoken) && rowEnds.has(shown) && startsSentence(subtitles[i + 1])) spoken += '.';
     const start = text.length;
     text += spoken;
     segments.push({ start, end: text.length });
@@ -228,5 +237,47 @@ export function computeTiming(speech: Speech, alignment: Alignment | null, durat
     start: round(s - start),
     end: round((starts[i + 1] ?? end) - start),
   }));
+  return { trim: { start: round(start), end: round(end) }, cues };
+}
+
+export interface Pause {
+  start: number;
+  end: number;
+}
+
+/** O ile sekund pauza może odbiegać od szacunku, żeby uznać ją za granicę napisów. */
+const PAUSE_REACH = 1.2;
+
+/**
+ * Czasy napisów, gdy usługa nie podała czasów słów: granicę szacujemy z liczby znaków,
+ * a potem przesuwamy na koniec najbliższej pauzy w nagraniu.
+ */
+export function timingFromPauses(speech: Speech, pauses: Pause[], duration: number): Timing {
+  const lead = pauses.find((p) => p.start <= 0.05);
+  const tail = pauses.find((p) => p.end >= duration - 0.05);
+  const first = lead?.end ?? 0;
+  const last = tail && tail !== lead ? tail.start : duration;
+  const hasLeadTag = speech.segments[0].start > 0;
+  const start = hasLeadTag ? 0 : Math.max(0, first - LEAD);
+  const end = Math.min(duration, last + TAIL);
+
+  const inner = pauses.filter((p) => p.start > first && p.end < last);
+  const lengths = speech.segments.map((s) => s.end - s.start);
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const starts = [start];
+  let left = total;
+  for (let i = 1; i < lengths.length; i++) {
+    // Liczymy od ostatniej znalezionej granicy, żeby błąd się nie przenosił.
+    const from = i === 1 ? first : starts[i - 1];
+    const guess = from + ((last - from) * lengths[i - 1]) / left;
+    left -= lengths[i - 1];
+    const near = inner
+      .filter((p) => p.end > starts[i - 1] && Math.abs(p.end - guess) <= PAUSE_REACH)
+      // Długa pauza częściej oddziela zdania niż krótka tuż obok szacunku.
+      .sort((a, b) => Math.abs(a.end - guess) - (a.end - a.start) - (Math.abs(b.end - guess) - (b.end - b.start)))[0];
+    starts.push(Math.max(starts[i - 1], near?.end ?? guess));
+  }
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  const cues = starts.map((s, i) => ({ start: round(s - start), end: round((starts[i + 1] ?? end) - start) }));
   return { trim: { start: round(start), end: round(end) }, cues };
 }

@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-23 — Polski dubbing aktów 1 i 2 (`public/voice/pl/`, `scripts/dubbing/`)
+- Nagrane wszystkie 129 kwestii z aktu 1, aktu 2 i zadania RedPixel: Fagatka, Flager, Kondzio, Sąsiad 4B i Implant. Radio Flagera i hologram Kondzia mają efekty.
+- Wskazówki aktorskie w `directions.json`; alerty Implantu czytane normalnymi słowami (napisy bez zmian).
+- Gdy usługa nie podaje czasów słów, napisy wyznaczane są z pauz w nagraniu.
+- Poprawka: urwany w środku zdania napis nie dostaje już sztucznej kropki w czytanym tekście.
+
 ### 2026-12-23 — Przygotowanie polskiego dubbingu AI (`scripts/dubbing/`, `voiceLines.ts`, `voice.ts`)
 - Narzędzie do nagrań w ElevenLabs: casting głosów z opisu, nagrywanie, efekty postaci (radio Flagera, hologram Kondzia, pogłos WITKA), kontrola jakości i strony do odsłuchu. Samych nagrań jeszcze nie ma. Opis w `docs/dubbing/README.md`.
   - Bez `--go` nic nie jest wysyłane, a `--max-chars` ogranicza koszt jednego przebiegu.

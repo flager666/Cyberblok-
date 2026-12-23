@@ -1,5 +1,5 @@
 /** Obróbka nagrań w ffmpeg: przycięcie, efekt postaci, równa głośność, Opus mono. */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import type { EffectId } from './speech';
 
 const EFFECTS: Record<EffectId, string> = {
@@ -48,4 +48,15 @@ export function meanVolume(file: string): number {
   const cmd = 'ffmpeg -hide_banner -nostats -i "$0" -af volumedetect -f null - 2>&1';
   const out = execFileSync('sh', ['-c', cmd, file]).toString();
   return Number(/mean_volume: (-?[\d.]+)/.exec(out)?.[1] ?? -99);
+}
+
+/** Pauzy w nagraniu (do czasów napisów, gdy brak czasów słów). */
+export function silences(file: string): { start: number; end: number }[] {
+  const log = spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-af', 'silencedetect=noise=-30dB:d=0.12', '-f', 'null', '-'], {
+    encoding: 'utf8',
+  }).stderr;
+  const starts = [...log.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Math.max(0, Number(m[1])));
+  const ends = [...log.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  const total = audioDuration(file);
+  return starts.map((start, i) => ({ start, end: ends[i] ?? total }));
 }

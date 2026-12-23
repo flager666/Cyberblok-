@@ -47,5 +47,9 @@ npx tsx scripts/dubbing/import-flow.ts wynik.json
 npx tsx scripts/dubbing/listen.ts --match ^act1_ --name akt1
 ```
 
+Czasy słów przychodzą tylko dla 20 nagrań z jednego węzła, więc dziel listy po najwyżej 20 tekstów.
+Dla pozostałych `import-flow.ts` wyznacza napisy z pauz; adresy plików daje `creative_get_generations`
+(do wpisania jako `content_url` w `generations`).
+
 Koszt mowy: 0,5 kredytu za znak. Transkrypcja węzła podłączonego prosto do `tts` oddaje tekst wejściowy,
 więc niczego nie sprawdza. Do prawdziwej kontroli trzeba wgrać nagranie jako plik (ok. 330 kredytów za minutę).
