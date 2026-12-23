@@ -1,0 +1,300 @@
+{
+ "pl": {
+  "act1_flager_blik": {
+   "textHash": "dfd6dbb5",
+   "speech": "Jesteś cwelem, ale moim cwelem. Masz tu bliczka na szlugi. Tytuł przelewu: „szlugi i obladzanie”.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "GARbMl4ztGnJ2InAO5cq",
+   "duration": 8.407,
+   "trim": {
+    "start": 0,
+    "end": 8.438
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.36
+    },
+    {
+     "start": 3.36,
+     "end": 5.28
+    },
+    {
+     "start": 5.28,
+     "end": 8.438
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "act2_flager_shock": {
+   "textHash": "b87bcd4c",
+   "speech": "[tense] Ten Kondzio? Twój pierwszy szef od montowania filmów z Twierdzy Krzyżowiec na YouTube?",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "jKq4DRwldgWw1K0BuvKr",
+   "duration": 5.607,
+   "trim": {
+    "start": 0,
+    "end": 5.642
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.6
+    },
+    {
+     "start": 1.6,
+     "end": 5.642
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "act1_intro_2": {
+   "textHash": "f7b859f0",
+   "speech": "[gruff, mocking] Wstawaj, Misio, robota jest. Hajs się sam nie zrobi.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "n0TF8tqf3BRVFb763v74",
+   "duration": 4.507,
+   "trim": {
+    "start": 0,
+    "end": 4.519
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.519
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "act1_flager_haggle_fail": {
+   "textHash": "8b8f0bcf",
+   "speech": "[laughs dryly] Taryfa nocna? Chłopie, ty śpisz w kapsule na mój koszt. Zrób to bez dyskusji, zanim ci podetnę przydział prądu. Główny światłowód leży, bo dron wjebał się w węzeł komunikacyjny.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "pGdmU7yiTMldfmaX6t47",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6
+    },
+    {
+     "start": 6,
+     "end": 9.44
+    },
+    {
+     "start": 9.44,
+     "end": 13.558
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "act1_flager_a": {
+   "textHash": "7d7ca624",
+   "speech": "[sarcastic] Zajebiście. Cieszę się, że u ciebie wszystko stabilnie. Dobra, słuchaj, mamy problem. Główny światłowód w twoim sektorze leży. Jakiś dron transportowy wjebał się prosto w węzeł komunikacyjny.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "qPAWSQaPu9QuboGbBmtl",
+   "duration": 13.707,
+   "trim": {
+    "start": 0,
+    "end": 13.714
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 6.96
+    },
+    {
+     "start": 6.96,
+     "end": 9.68
+    },
+    {
+     "start": 9.68,
+     "end": 13.714
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "act1_fagatka_witek": {
+   "textHash": "1d6b1bf1",
+   "speech": "[groans, irritated] Znowu?! Przysięgam, te drony mają wgrany algorytm Witka. Pamiętasz, jak w 2025 roku Witek rozwalił krzesłem ten kabel z Allegro za 25 zeta?",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "JVWUBHwyDnZAlHKoHUQm",
+   "duration": 11.607,
+   "trim": {
+    "start": 0,
+    "end": 11.651
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.8
+    },
+    {
+     "start": 5.8,
+     "end": 11.651
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "act1_miner_miss": {
+   "textHash": "07d6d7ac",
+   "speech": "Ciemno tu jak w dupie u Witka — sam szum rur. Może jak podbiję cwaniactwo, wyłapię źródło tego brzęczenia.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "ssFJbktE9GupMr8Kf4fL",
+   "duration": 7.107,
+   "trim": {
+    "start": 0,
+    "end": 7.079
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.68
+    },
+    {
+     "start": 3.68,
+     "end": 7.079
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "act2_kondzio_1": {
+   "textHash": "f62a335b",
+   "speech": "[calm, smiling] Cześć, Fagatka. Dawno się nie widzieliśmy. Przejrzałem logi. Twoja dieta wciąż opiera się na bigosie i fajkach — a na korytarzu cisza. Grzeczny dzień, jak na ciebie.",
+   "voiceId": "Y3KiA98ndcpzCKmhj80E",
+   "take": 1,
+   "requestId": "YKrlcf7oM2P0QJFHcemT",
+   "duration": 10.907,
+   "trim": {
+    "start": 0,
+    "end": 10.919
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.32
+    },
+    {
+     "start": 4.32,
+     "end": 9.28
+    },
+    {
+     "start": 9.28,
+     "end": 10.919
+    }
+   ],
+   "effect": "hologram",
+   "issues": []
+  },
+  "act2_fifi_truth_win": {
+   "textHash": "9dc2f36a",
+   "speech": "[cold admiration] Bystry jesteś. Fifi był idealnym łącznikiem — 94 i 2 dziesiąte procent przewidywanego sukcesu relacji. Algorytm potrzebował trzech elementów: kogoś z absolutnym brakiem filtra (Flager), kogoś z obsesją na punkcie struktury (ja) i ciebie — jako katalizatora. Sprawdź zresztą sam w logach.",
+   "voiceId": "Y3KiA98ndcpzCKmhj80E",
+   "take": 1,
+   "requestId": "xeZHMAyzo2Y2Zmu9OqX2",
+   "duration": 21.007,
+   "trim": {
+    "start": 0,
+    "end": 21.002
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.84
+    },
+    {
+     "start": 1.84,
+     "end": 8.52
+    },
+    {
+     "start": 8.52,
+     "end": 14
+    },
+    {
+     "start": 14,
+     "end": 19.08
+    },
+    {
+     "start": 19.08,
+     "end": 21.002
+    }
+   ],
+   "effect": "hologram",
+   "issues": []
+  },
+  "act1_neighbor": {
+   "textHash": "360b1260",
+   "speech": "[dreamy, half asleep] Zrozum swoje wnętrze, a zhakujesz system... Oddech... Harmonia... Sektor Alfa uczy nas spokoju...",
+   "voiceId": "5cEevuxn0MFIbNlUkFH1",
+   "take": 1,
+   "requestId": "Jk2uk1lDpeFMJZ4llCj0",
+   "duration": 10.107,
+   "trim": {
+    "start": 0,
+    "end": 10.109
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.44
+    },
+    {
+     "start": 7.44,
+     "end": 10.109
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "act1_intro_1": {
+   "textHash": "f139d368",
+   "speech": "Zimny, błękitny impuls przebiega przez nerw wzrokowy. Nad głową, wśród plątaniny kabli izolowanych szarą taśmą klejącą, mruga czerwona dioda awaryjna. Otrzymano debuff „Przydziałowe Nuggetsy” (minus 20 procent prędkości, skurcz żołądka).",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "LWSq6Sz7vhDeED6OgXJD",
+   "duration": 18.507,
+   "trim": {
+    "start": 0,
+    "end": 18.442
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.48
+    },
+    {
+     "start": 4.48,
+     "end": 11.84
+    },
+    {
+     "start": 11.84,
+     "end": 18.442
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  }
+ }
+}
