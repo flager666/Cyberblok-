@@ -3411,6 +3411,1962 @@
    ],
    "effect": "hologram",
    "issues": []
+  },
+  "danek_c1_vision": {
+   "textHash": "bace0450",
+   "speech": "[in a trance, whispering] Widzę... puszkę. Transformator na Ulicy. W środku zardzewiały bezpiecznik, rocznik dwa tysiące dwudziesty. Za trzy dni ktoś go wymieni na nowy. Prąd w szopie skoczy, koza się zrestartuje, mleko pójdzie w chmurę, chmura spadnie na Sektor B... i nie ma Sektora B. Wyjmij ten bezpiecznik, zanim ktoś go naprawi.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "0wiLRPav0SRN1EDBCdrV",
+   "duration": 21.407,
+   "trim": {
+    "start": 0,
+    "end": 21.394
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.32
+    },
+    {
+     "start": 4.32,
+     "end": 8.56
+    },
+    {
+     "start": 8.56,
+     "end": 11.04
+    },
+    {
+     "start": 11.04,
+     "end": 14.96
+    },
+    {
+     "start": 14.96,
+     "end": 18.88
+    },
+    {
+     "start": 18.88,
+     "end": 21.394
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_recipe": {
+   "textHash": "22dfca8e",
+   "speech": "[fast, conspiratorial] Po pierwsze: koncentrat z chłodzenia tej koparki, co za ścianą żre prąd z całego bloku. Nie widzisz jej? Idź od skrzynki rozdzielczej w Piwnicy za grubym czarnym kablem, który nie idzie do mieszkań. Po drugie: pył z kondensatorów z dwa tysiące osiemnastego — Rysiek „be-gie-a” ma tego pełne szuflady, tylko nie mów, że dla mnie. Po trzecie katalizator: zmutowany porost zza automatu z nuggetsami na Korytarzu. A jak masz dojścia do mleka od tej kozy z szopy, to jedna kropla też zadziała. Grzałkę u-es-be i słoik mam swoje.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "19k5nkJAAEPpr1vqGQHf",
+   "duration": 28.207,
+   "trim": {
+    "start": 0,
+    "end": 28.186
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.88
+    },
+    {
+     "start": 4.88,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 10.133
+    },
+    {
+     "start": 10.133,
+     "end": 17.067
+    },
+    {
+     "start": 17.067,
+     "end": 21.893
+    },
+    {
+     "start": 21.893,
+     "end": 25.813
+    },
+    {
+     "start": 25.813,
+     "end": 28.186
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_decline": {
+   "textHash": "680e564a",
+   "speech": "[shrugging, resigned] Szanuję. Fatalizm to też jakiś temat. Jak zmienisz zdanie, to wiesz, gdzie mnie szukać. Ja się stąd nie ruszam — dosłownie, nogi mi zdrętwiały w dwa tysiące dwudziestym dziewiątym.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "76Ymh4K0qYFDP0tFJcXA",
+   "duration": 10.807,
+   "trim": {
+    "start": 0,
+    "end": 10.762
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.28
+    },
+    {
+     "start": 3.28,
+     "end": 5.84
+    },
+    {
+     "start": 5.84,
+     "end": 10.762
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_brew_1": {
+   "textHash": "608e07b6",
+   "speech": "[focused, excited] Koncentrat, pył, katalizator. Grzałka na pięć woltów, bo na dziewięciu wychodzi z tego chemia z korpo. Teraz cisza. Jak zacznę gadać od rzeczy, to znaczy, że działa.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "8npzQusLUzYWt3PpMQkg",
+   "duration": 9.707,
+   "trim": {
+    "start": 0,
+    "end": 9.718
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.64
+    },
+    {
+     "start": 2.64,
+     "end": 6.24
+    },
+    {
+     "start": 6.24,
+     "end": 9.718
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_recipe": {
+   "textHash": "48258de0",
+   "speech": "[fast, conspiratorial] Jeden: zgniły bajt. Weź odprysk pękniętej płyty z tej sterty w Piwnicy, tej z zielonym nalotem. Dwa: kurz z wentylatora projektora twojego kumpla z hologramu. Korporacyjne światło, najlepsze. Trzy: kondensat z obudowy kozy w szopie. Gryźć nie gryzie. Kopie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "A9fU6xODmYmVM32R1MiS",
+   "duration": 16.307,
+   "trim": {
+    "start": 0,
+    "end": 16.274
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.92
+    },
+    {
+     "start": 1.92,
+     "end": 6.16
+    },
+    {
+     "start": 6.16,
+     "end": 9.653
+    },
+    {
+     "start": 9.653,
+     "end": 12.027
+    },
+    {
+     "start": 12.027,
+     "end": 16.274
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_vision_reminder": {
+   "textHash": "f24e436f",
+   "speech": "[in a trance, whispering] Bezpiecznik... transformator... Ulica... Tik-tak, młody.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "C00U3AtofRgOgE64QZn7",
+   "duration": 5.807,
+   "trim": {
+    "start": 0,
+    "end": 5.799
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.799
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_reward_1": {
+   "textHash": "29dcb480",
+   "speech": "[relieved, proud] Czujesz to? Nie? No właśnie. Nic się nie stało — i to jest cały sukces mojego wydziału. Świat Uratowany. Na razie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "EzLAC56iFV57fmJasfJX",
+   "duration": 8.807,
+   "trim": {
+    "start": 0,
+    "end": 8.751
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.8
+    },
+    {
+     "start": 2.8,
+     "end": 6.64
+    },
+    {
+     "start": 6.64,
+     "end": 8.751
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_4": {
+   "textHash": "02d73f8c",
+   "speech": "[defensive, agitated] Ten? Ten już nie klepie, młody! Na tym to ja co najwyżej przewidzę, że jutro w automacie znowu zabraknie sosu do nuggetsów. Do wykrywania apokalipsy potrzebuję nowej receptury. Jak przerwę cykl i zasnę normalnie, to mój mózg zresetuje bufory. Wizje znikną, mapy zgasną i za tydzień wszyscy tu wyparujemy. Idziesz szukać składników, czy wolisz koniec świata?",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "GiidkupZCGcbsfTKgAhG",
+   "duration": 20.507,
+   "trim": {
+    "start": 0,
+    "end": 20.506
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.4
+    },
+    {
+     "start": 2.4,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 10.16
+    },
+    {
+     "start": 10.16,
+     "end": 14.12
+    },
+    {
+     "start": 14.12,
+     "end": 17.92
+    },
+    {
+     "start": 17.92,
+     "end": 20.506
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_waiting": {
+   "textHash": "b6fd4d4d",
+   "speech": "[impatient, nervous] Jeszcze nie komplet, młody. Koncentrat z koparki w Piwnicy, pył z kondensatorów od Ryśka albo z worków na Ulicy, porost zza automatu na Korytarzu. Bez wszystkich trzech nie odpalam — wyjdzie mi wizja w sto czterdzieści cztery pe i przewidzę co najwyżej deszcz.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "I3YXUKA2JaAZkdbU9gnr",
+   "duration": 14.007,
+   "trim": {
+    "start": 0,
+    "end": 14.028
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.76
+    },
+    {
+     "start": 1.76,
+     "end": 6.4
+    },
+    {
+     "start": 6.4,
+     "end": 8.427
+    },
+    {
+     "start": 8.427,
+     "end": 14.028
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_2": {
+   "textHash": "2cac76ba",
+   "speech": "[conspiratorial, excited] Słuchaj, Fagatka, nie patrz na mnie jak na ćpuna. Ja tu robię za cały wydział prewencji czasoprzestrzennej. Widzisz te mapy? Każda nitka to potencjalny koniec świata. Dopóki trzymam cykl i mam dobry temat, wyłapuję te anomalie, zanim się zmaterializują. Wystarczy skasować jeden drobny element z przeszłości i cyk — ludzkość kupuje sobie kolejny tydzień.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "I41PGfk4QDX5G8tVGWTV",
+   "duration": 20.807,
+   "trim": {
+    "start": 0,
+    "end": 20.846
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.44
+    },
+    {
+     "start": 3.44,
+     "end": 6.453
+    },
+    {
+     "start": 6.453,
+     "end": 10.213
+    },
+    {
+     "start": 10.213,
+     "end": 15.253
+    },
+    {
+     "start": 15.253,
+     "end": 20.846
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_1": {
+   "textHash": "22ffe9ad",
+   "speech": "[hushed, intense] Widzisz tę czerwoną kropkę? To jest apokalipsa za trzy dni. Ale obraz mi się rozjeżdża, bo ten towar od chłopaków z góry to sama chemia z korpo. Potrzebuję czegoś czystego, mocniejszego, z charakterem. Jak zasnę na trzeźwo, to koniec — wyłączy mi się radar i nikt nie wyłapie anomalii.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "K4xNuv0YIKDlT7gxSegg",
+   "duration": 16.307,
+   "trim": {
+    "start": 0,
+    "end": 16.274
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.84
+    },
+    {
+     "start": 1.84,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 8.427
+    },
+    {
+     "start": 8.427,
+     "end": 11.787
+    },
+    {
+     "start": 11.787,
+     "end": 16.274
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_reward_2": {
+   "textHash": "521ec6f1",
+   "speech": "[worried, confiding] Tylko ten Sektor B mnie martwi. Za często tam miga. Ktoś tam albo robi rewolucję, albo grilla na balkonie. Masz, to Mapa Anomalii. Tam, gdzie czasoprzestrzeń się przetarła, ludzie gubią rzeczy. Kredyty, fanty... Bierz, oni i tak myślą, że im się przyśniło.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "OBYnBJNI6l5krlDma8Bz",
+   "duration": 16.707,
+   "trim": {
+    "start": 0,
+    "end": 16.666
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 7.68
+    },
+    {
+     "start": 7.68,
+     "end": 9.52
+    },
+    {
+     "start": 9.52,
+     "end": 12.693
+    },
+    {
+     "start": 12.693,
+     "end": 16.666
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_rest_sleep": {
+   "textHash": "b21ccdf9",
+   "speech": "[whispering, eyes closed] Ćśś. Trzymam linię. Na razie miasto stoi — kupiliśmy mu tydzień. Nowy temat się jeszcze nie wykluł. Przyjdź, jak świat się przekręci o kolejny akt, to coś zobaczę.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "UdWdZNgbmxwn4poSH8ge",
+   "duration": 10.807,
+   "trim": {
+    "start": 0,
+    "end": 10.762
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.36
+    },
+    {
+     "start": 5.36,
+     "end": 7.2
+    },
+    {
+     "start": 7.2,
+     "end": 10.762
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "act3_feed_danek": {
+   "textHash": "be4960e5",
+   "speech": "[quiet, urgent warning] Widziałem cię w kineskopie, zanim się włączyłeś. Za tobą stał rdzawy człowiek. Nie w kapsule — w kablu. Siedział w kablu i słuchał. Jak zejdziesz pod ziemię, nie patrz mu w oczy, tylko w port. Port nie kłamie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "ZUwiqbKt7JDGxYKtKQwc",
+   "duration": 12.907,
+   "trim": {
+    "start": 0,
+    "end": 12.931
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.8
+    },
+    {
+     "start": 2.8,
+     "end": 6.8
+    },
+    {
+     "start": 6.8,
+     "end": 8.667
+    },
+    {
+     "start": 8.667,
+     "end": 11.92
+    },
+    {
+     "start": 11.92,
+     "end": 12.931
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_milk_drop": {
+   "textHash": "6380fb9a",
+   "speech": "[amazed, hushed] Od kozy? Z de er emem? O, to jest czysty temat. Organiczny, a jednak z licencją. Odłóż do fiolki, nie rozlej.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "fRMJR5Ksbt8FK6r34gSq",
+   "duration": 9.007,
+   "trim": {
+    "start": 0,
+    "end": 8.986
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.72
+    },
+    {
+     "start": 4.72,
+     "end": 7.12
+    },
+    {
+     "start": 7.12,
+     "end": 8.986
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_intro_1": {
+   "textHash": "d9c2ce60",
+   "speech": "[tired but excited] Fagatka! Dobrze, że jesteś. Tamten temat już nie klepie — tolerancja, rozumiesz. Sektor B się rusza, a ja widzę go jak przez zaparowaną szybę. Potrzebuję jeszcze lepszego tematu.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "r3A3g0BHO9vAQssANIB4",
+   "duration": 10.807,
+   "trim": {
+    "start": 0,
+    "end": 10.762
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.48
+    },
+    {
+     "start": 2.48,
+     "end": 5.493
+    },
+    {
+     "start": 5.493,
+     "end": 8.827
+    },
+    {
+     "start": 8.827,
+     "end": 10.762
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_vision": {
+   "textHash": "32b07533",
+   "speech": "[in a trance, whispering] Paczkomat... Skrytka czterysta cztery w Zaułku. Za panelem serwisowym wisi fioletowy kabelek. Za tydzień ktoś go podłączy, paczkomat dostanie aktualizację, aktualizacja otworzy wszystkie skrytki naraz, a w jednej z nich śpi coś, czego nikt nie powinien budzić. Odetnij fiolet. Tylko fiolet.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "6efJP1tAnRoFKQbzUgDZ",
+   "duration": 19.807,
+   "trim": {
+    "start": 0,
+    "end": 19.801
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4
+    },
+    {
+     "start": 4,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 10.76
+    },
+    {
+     "start": 10.76,
+     "end": 17.36
+    },
+    {
+     "start": 17.36,
+     "end": 19.801
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_vision_reminder": {
+   "textHash": "aa935912",
+   "speech": "[in a trance, whispering] Fiolet... Skrytka czterysta cztery... Zaułek... nie zielony, zielony jest od ekspresu.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "8FCe5oVTujyRSxOdlYtJ",
+   "duration": 7.307,
+   "trim": {
+    "start": 0,
+    "end": 7.314
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.68
+    },
+    {
+     "start": 3.68,
+     "end": 7.314
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_recipe": {
+   "textHash": "4fd6e816",
+   "speech": "[intense] Ozon. Skrzynka sieciowa na Ulicy strzela, jak przelatuje dron — złap to do słoika i zakręć, zanim ucieknie. Potem filtr z automatu z nuggetsami na Ulicy, dziesięć lat ulicznych oparów. I kondensat z rur w Zaułku, tych nad skrzynką od hydroponiki. Woda z charakterem.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "E4Kr34wmIAbWCHBCqDHP",
+   "duration": 16.206,
+   "trim": {
+    "start": 0,
+    "end": 16.196
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 0.8
+    },
+    {
+     "start": 0.8,
+     "end": 6.64
+    },
+    {
+     "start": 6.64,
+     "end": 11.12
+    },
+    {
+     "start": 11.12,
+     "end": 14.8
+    },
+    {
+     "start": 14.8,
+     "end": 16.196
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_reward_2": {
+   "textHash": "81ee60e9",
+   "speech": "[sleepy, soft] Ostatnia przepowiednia, gratis. Jak zejdziesz tam, gdzie szumi najgłośniej, nie słuchaj tego, co krzyczy. Słuchaj tego, co milczy. A w szufladzie pod monitorami masz swoją działkę. Nie, nie tę. Tę drugą.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "Eutun3VyWmv4zdxIG7ZQ",
+   "duration": 14.307,
+   "trim": {
+    "start": 0,
+    "end": 14.289
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.12
+    },
+    {
+     "start": 3.12,
+     "end": 7.68
+    },
+    {
+     "start": 7.68,
+     "end": 9.44
+    },
+    {
+     "start": 9.44,
+     "end": 14.289
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_waiting": {
+   "textHash": "481746dc",
+   "speech": "[impatient] Zgniły bajt z Piwnicy, kurz z projektora Kondzia — a jak tego hologramu już nie ma, to wydmuchaj kurz z moich kineskopów — i kondensat z kozy. Ani grama mniej, Fagatka. Na dwóch składnikach to ja zobaczę co najwyżej poniedziałek.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "J8l1CRYOmfdNdlxguOf7",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 8.64
+    },
+    {
+     "start": 8.64,
+     "end": 10.48
+    },
+    {
+     "start": 10.48,
+     "end": 13.558
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_waiting": {
+   "textHash": "c7b5ef24",
+   "speech": "[anxious, hurried] Ozon, filtr, kondensat. Ulica i Zaułek. Szybko, Fagatka — jak pójdzie stream, to po temacie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "LHJMK1bVBf7FXekLaZIB",
+   "duration": 6.307,
+   "trim": {
+    "start": 0,
+    "end": 6.269
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.36
+    },
+    {
+     "start": 3.36,
+     "end": 6.269
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_reward_2": {
+   "textHash": "a7bfd0ec",
+   "speech": "[worried] Ale Sektor B... Sektor B dalej miga. Teraz już wiem, że to nie grill. Grill tak nie miga. Masz, w Zaułku jest skrytka. Ktoś tam zostawił coś w dwa tysiące dwudziestym ósmym i zapomniał, bo czas mu się tam zawinął.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "Na0NpkjQgj0A2O89yrQd",
+   "duration": 14.107,
+   "trim": {
+    "start": 0,
+    "end": 14.106
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.6
+    },
+    {
+     "start": 3.6,
+     "end": 6.72
+    },
+    {
+     "start": 6.72,
+     "end": 8.88
+    },
+    {
+     "start": 8.88,
+     "end": 14.106
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_vision_reminder": {
+   "textHash": "e80944df",
+   "speech": "[humming, mumbling] Budzik... cztery be... „co mi Panie dasz”... budzik.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "PHQ42xRBvpR5ZctHvXsx",
+   "duration": 6.407,
+   "trim": {
+    "start": 0,
+    "end": 6.426
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.426
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_brew_1": {
+   "textHash": "366bc914",
+   "speech": "[delighted, hushed] O. O tak. To jest temat z charakterem. Jakby ktoś zgrał całą dzielnicę na dyskietkę i zalał ją kompotem. Cisza teraz.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "V5btajTG7JsJ2MRwqbK9",
+   "duration": 10.107,
+   "trim": {
+    "start": 0,
+    "end": 10.109
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 9.12
+    },
+    {
+     "start": 9.12,
+     "end": 10.109
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_reward_1": {
+   "textHash": "74fad707",
+   "speech": "[relieved] Skrytki się nie otworzą. To, co w nich śpi, dalej śpi. Kolejny tydzień kupiony, Fagatka. Świat Uratowany. Na razie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "VAyZd6wRWgF7OFGrENZ6",
+   "duration": 8.507,
+   "trim": {
+    "start": 0,
+    "end": 8.516
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.16
+    },
+    {
+     "start": 4.16,
+     "end": 8.516
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_brew_1": {
+   "textHash": "48f5427c",
+   "speech": "[reverent] To jest to. Najlepszy temat na mieście. Jak nie zobaczę na tym końca świata, to znaczy, że go nie ma. Do zobaczenia po drugiej stronie, młody.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "cMTTsNcag1YrEfFAX0KU",
+   "duration": 9.707,
+   "trim": {
+    "start": 0,
+    "end": 9.718
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.92
+    },
+    {
+     "start": 3.92,
+     "end": 7.68
+    },
+    {
+     "start": 7.68,
+     "end": 9.718
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_intro_1": {
+   "textHash": "805358fe",
+   "speech": "[serious, hushed] To ostatni raz, młody. Czuję, że po twoim streamie Ulica się dla nas zamknie, a ja bez Ulicy nie zbiorę tematu. Jedna, ostatnia receptura. Najmocniejsza.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "cgDTKiFAdSGPUaDMQFca",
+   "duration": 10.407,
+   "trim": {
+    "start": 0,
+    "end": 10.449
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2
+    },
+    {
+     "start": 2,
+     "end": 7.2
+    },
+    {
+     "start": 7.2,
+     "end": 10.449
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_reward_1": {
+   "textHash": "5cb17b99",
+   "speech": "[deeply relieved] Cisza. Nigdzie nic nie miga. Nawet Sektor B. Wiesz, co to znaczy? Że przez najbliższy tydzień świat da sobie radę beze mnie. Świat Uratowany. Na razie — ale tym razem to „na razie” jest długie.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "j5UUyFupCexI4PLgcVvV",
+   "duration": 14.507,
+   "trim": {
+    "start": 0,
+    "end": 14.524
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 9.12
+    },
+    {
+     "start": 9.12,
+     "end": 14.524
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing2_crt": {
+   "textHash": "9a82f10a",
+   "speech": "[matter-of-fact, eyes closed] Kondzia już nie ma, ale jego kurz był tylko korporacyjnym światłem na wentylatorze. Moje kineskopy świecą od dwa tysiące dziewiątego. Wydmuchaj kratki z tyłu, wszystko, co spadnie, to twoje.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "msd725HOvYUmneTAGJ82",
+   "duration": 11.107,
+   "trim": {
+    "start": 0,
+    "end": 11.076
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.227
+    },
+    {
+     "start": 5.227,
+     "end": 8.08
+    },
+    {
+     "start": 8.08,
+     "end": 11.076
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_vision": {
+   "textHash": "3f75518e",
+   "speech": "[calm, sober, quiet] Budzik. Sąsiad z cztery be ma budzik z dwa tysiące dziewiętnastego, który dzwoni Bajmem. Jutro zadzwoni o szóstej trzydzieści, sąsiad wstanie lewą nogą, kopnie kabel, kabel pójdzie do serwerowni... i dalej już nie widzę, bo dalej jest tylko szum. Budzik musi zniknąć.",
+   "voiceId": "IxAIoJcfGKSIQAtbolsq",
+   "take": 1,
+   "requestId": "rHxg3CtZmgdUF70fj4eb",
+   "duration": 17.607,
+   "trim": {
+    "start": 0,
+    "end": 17.554
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.32
+    },
+    {
+     "start": 6.32,
+     "end": 11.04
+    },
+    {
+     "start": 11.04,
+     "end": 16.12
+    },
+    {
+     "start": 16.12,
+     "end": 17.554
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing3_goat": {
+   "textHash": "a75baef9",
+   "speech": "Zeskrobujesz z radiatora kozy kilka mętnych kropel do fiolki. Koza obraca łeb, patrzy na ciebie czerwoną diodą i wydaje dźwięk, który brzmi jak „de-er-em lock: offended”.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "0gIr4RKBMDbEPhzIWzK4",
+   "duration": 12.707,
+   "trim": {
+    "start": 0,
+    "end": 12.669
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.32
+    },
+    {
+     "start": 4.32,
+     "end": 12.669
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c2_target_done": {
+   "textHash": "50bc446b",
+   "speech": "Panel gaśnie posłusznie, fioletowy kabelek wychodzi z gniazda bez oporu. Ekran paczkomatu wyświetla na sekundę „aktualizacja anulowana”, a potem reklamę kebaba.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "DUEuyYfgBkDXJCoJKNlh",
+   "duration": 11.407,
+   "trim": {
+    "start": 0,
+    "end": 11.389
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 11.389
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_ing2_ewaste_brute": {
+   "textHash": "516bac6d",
+   "speech": "Wyrywasz kondensatory kombinerkami razem z kawałkiem laminatu. Jeden jeszcze trzymał ładunek i strzela ci w palce. Pył jest, palce jakoś też.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "KtScNupMNy1nQRS87j7V",
+   "duration": 9.907,
+   "trim": {
+    "start": 0,
+    "end": 9.874
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 7.36
+    },
+    {
+     "start": 7.36,
+     "end": 9.874
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c2_target_fail": {
+   "textHash": "1fd1c539",
+   "speech": "Apka serwisowa prosi o login z dwa tysiące dwudziestego szóstego roku. Wpisujesz „admin”. Paczkomat odpowiada syreną i komunikatem „zgłoszono kradzież”. Po minucie milknie, bo nikt nie przyjechał.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "Q0b4LlXfXVOuTjLANvBj",
+   "duration": 14.007,
+   "trim": {
+    "start": 0,
+    "end": 13.949
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.48
+    },
+    {
+     "start": 6.48,
+     "end": 10.96
+    },
+    {
+     "start": 10.96,
+     "end": 13.949
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_miner_tip": {
+   "textHash": "c8b0ebd3",
+   "speech": "Gruby czarny przewód, o którym mówił Danek, rzeczywiście nie idzie do mieszkań. Wije się po ścianie w prawy dolny róg piwnicy i znika za regałem. Za regałem coś buczy i grzeje jak piekarnik.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "QkFWMEUouUHUPtIyk64p",
+   "duration": 14.207,
+   "trim": {
+    "start": 0,
+    "end": 14.211
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.52
+    },
+    {
+     "start": 5.52,
+     "end": 10.64
+    },
+    {
+     "start": 10.64,
+     "end": 14.211
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_ing2_ewaste_win": {
+   "textHash": "c9d5434c",
+   "speech": "Znajdujesz płytę z datą dwa tysiące osiemnaście na laminacie. Grot lutownicy, trzy ruchy i spuchnięte kondensatory wypadają do woreczka. Zgniatasz je w palcach na drobny, szary pył.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "TfDxaGedCjx2c0q25AiV",
+   "duration": 13.807,
+   "trim": {
+    "start": 0,
+    "end": 13.793
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 10.48
+    },
+    {
+     "start": 10.48,
+     "end": 13.793
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c2_target_1": {
+   "textHash": "e2936fff",
+   "speech": "Pod odklejoną naklejką „nie otwierać” jest panel serwisowy. Wiązka kabli: czerwony, czarny, zielony i jeden fioletowy, luźno zwisający, z końcówką owiniętą taśmą.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "U2iquYFhPZ7eBEHruqV1",
+   "duration": 13.707,
+   "trim": {
+    "start": 0,
+    "end": 13.636
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.88
+    },
+    {
+     "start": 4.88,
+     "end": 13.636
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c2_brew_2": {
+   "textHash": "f24de7b1",
+   "speech": "Danek opada na materac. Monitory jeden po drugim robią się czerwone, drukarka igłowa sama z siebie wypluwa kartkę pełną cyfr „czterysta cztery”. Na tablicy pulsuje kropka nad Zaułkiem.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "Ud4aE00ZqybtUjgw7gBm",
+   "duration": 13.807,
+   "trim": {
+    "start": 0,
+    "end": 13.793
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.16
+    },
+    {
+     "start": 2.16,
+     "end": 10.8
+    },
+    {
+     "start": 10.8,
+     "end": 13.793
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_brew_2": {
+   "textHash": "74e567b4",
+   "speech": "Danek wypija łyk prosto ze słoika, opada na materac i nieruchomieje z głową na piersi. Monitory ce-er-te jeden po drugim przechodzą w czerwień. Na tablicy pulsuje kropka podpisana „anomalia krytyczna”.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "UzNHgKW6gGvImKbREiOL",
+   "duration": 15.307,
+   "trim": {
+    "start": 0,
+    "end": 15.308
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.88
+    },
+    {
+     "start": 6.88,
+     "end": 11.2
+    },
+    {
+     "start": 11.2,
+     "end": 15.308
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_ing1_got": {
+   "textHash": "d50bdd79",
+   "speech": "Odkręcasz zawór spustowy i nabierasz do strzykawki gęstego, różowego płynu. Jest ciepły jak herbata i pachnie jak spalona płytka po energetyku. Koparka nawet nie zwalnia — jej to wszystko jedno.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "ViAyaYMHrKAo7Mpl9d4j",
+   "duration": 14.507,
+   "trim": {
+    "start": 0,
+    "end": 14.524
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 10.8
+    },
+    {
+     "start": 10.8,
+     "end": 14.524
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_target_done": {
+   "textHash": "3b1fbe00",
+   "speech": "Bezpiecznik wychodzi z gniazda z cichym chrupnięciem rdzy. Nic nie wybucha, nic nie gaśnie. Gdzieś w oddali Cyber-Koza beczy, jakby straciła wątek.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "nGctu01BBoArRU8i1xzi",
+   "duration": 11.507,
+   "trim": {
+    "start": 0,
+    "end": 11.468
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.16
+    },
+    {
+     "start": 4.16,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 11.468
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_target_1": {
+   "textHash": "1c57b1c9",
+   "speech": "Pod zardzewiałą klapą siedzi rząd bezpieczników. Jeden wygląda na starszy od reszty: rdza, nalepka „dwa tysiące dwadzieścia”, a nad nim kable, które wciąż buczą.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "pzbeOdrcDo8yOAZfUsOy",
+   "duration": 12.407,
+   "trim": {
+    "start": 0,
+    "end": 12.356
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.68
+    },
+    {
+     "start": 3.68,
+     "end": 12.356
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c1_target_fail": {
+   "textHash": "630d1009",
+   "speech": "Gałąź, którą odłączyłeś, nie była tą gałęzią. Prąd przechodzi ci przez łokieć i wraca ze zdziwieniem. Bezpiecznik siedzi dalej.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "xMH7Hxsf7XXlKU2FOjXY",
+   "duration": 9.707,
+   "trim": {
+    "start": 0,
+    "end": 9.718
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.92
+    },
+    {
+     "start": 3.92,
+     "end": 7.76
+    },
+    {
+     "start": 7.76,
+     "end": 9.718
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_cache_3": {
+   "textHash": "b45d64d0",
+   "speech": "Pod luźną płytą chodnika, dokładnie tam, gdzie Danek narysował oko, leży wodoodporny woreczek z kredytami i paragonem z automatu: „sos do nuggetsów — brak”. Data: jutro.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 2,
+   "requestId": "NvFunnH08iq7raQEFHSK",
+   "duration": 13.307,
+   "trim": {
+    "start": 0,
+    "end": 13.244
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.88
+    },
+    {
+     "start": 4.88,
+     "end": 11.76
+    },
+    {
+     "start": 11.76,
+     "end": 13.244
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_target_fled_done": {
+   "textHash": "8eb2ebe5",
+   "speech": "Dioda gaśnie, Bajm urywa się w pół słowa. Za drzwiami cztery be robi się cicho jak w serwerowni po awarii.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "HJOA0vrtbJO7dA3MFMG7",
+   "duration": 8.507,
+   "trim": {
+    "start": 0,
+    "end": 8.438
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.92
+    },
+    {
+     "start": 3.92,
+     "end": 8.438
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_complete_idle": {
+   "textHash": "69952c4d",
+   "speech": "Danek śpi. Normalnie, na trzeźwo, z hełmem na piersi. Monitory pokazują spokojny szum, kropka na tablicy nie pulsuje. Świat — o dziwo — dalej istnieje.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "JHya4iUjHeoYkhjPCZwk",
+   "duration": 12.907,
+   "trim": {
+    "start": 0,
+    "end": 12.931
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 9.92
+    },
+    {
+     "start": 9.92,
+     "end": 12.931
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_target_fled": {
+   "textHash": "9f61e07c",
+   "speech": "Sąsiada nie ma, ale zza drzwi cztery be dobiega tykanie, a co jakiś czas krótki, testowy fragment Bajmu. Budzik stoi za drzwiami, podpięty do smart-gniazdka z diodą widoczną przez szparę.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "LK8FbUxBXIeoSjitfMps",
+   "duration": 13.707,
+   "trim": {
+    "start": 0,
+    "end": 13.714
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 8.4
+    },
+    {
+     "start": 8.4,
+     "end": 13.714
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_cache_4": {
+   "textHash": "f2dbefc7",
+   "speech": "Za obluzowaną cegłą w ścianie Zaułka leży stary pendrive w kształcie kaczki i kredyty spięte gumką recepturką. Na pendrivie jeden plik: „Sektor Be, nie otwierać, kropka te-iks-te”, pusty.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "P8EWIbLRcywmNIc7yyTF",
+   "duration": 15.907,
+   "trim": {
+    "start": 0,
+    "end": 15.882
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 8.72
+    },
+    {
+     "start": 8.72,
+     "end": 15.882
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_cache_5": {
+   "textHash": "ea0b0c58",
+   "speech": "W szufladzie pod monitorami, pod fiolkami „tematu, co już nie klepie”, leży koperta z twoim imieniem i kredytami. W środku kartka: „Dzięki, młody. Widziałem, że przyjdziesz. — D.”",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "SsYyfJIZ05ogZBEn4Srn",
+   "duration": 13.007,
+   "trim": {
+    "start": 0,
+    "end": 13.009
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.44
+    },
+    {
+     "start": 3.44,
+     "end": 7.92
+    },
+    {
+     "start": 7.92,
+     "end": 13.009
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_cache_2": {
+   "textHash": "a522db24",
+   "speech": "W szczelinie za rurą ciepłowniczą tkwi metalowa puszka po herbacie. W środku kredyty i wyblakła przepustka do serwerowni z datą dwa tysiące dwadzieścia siedem i nazwiskiem zamazanym markerem.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "aO13c8ReMi4v9PGd8OZE",
+   "duration": 13.307,
+   "trim": {
+    "start": 0,
+    "end": 13.322
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.72
+    },
+    {
+     "start": 4.72,
+     "end": 13.322
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_target_fled_fail": {
+   "textHash": "bf303c14",
+   "speech": "Gniazdko odrzuca połączenie i na złość odtwarza cały refren. Gdzieś piętro wyżej ktoś wali w kaloryfer.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "iboA15pPRiz7wL9dtLWx",
+   "duration": 8.007,
+   "trim": {
+    "start": 0,
+    "end": 7.967
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 7.967
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_ing3_got": {
+   "textHash": "9b0344f9",
+   "speech": "Podstawiasz butelkę pod najbardziej zardzewiałe kolano rury. Krople spadają wolno, z rytmem, jakby coś po drugiej stronie liczyło do stu.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "mI74PlgRO1l8hThHFmzA",
+   "duration": 10.507,
+   "trim": {
+    "start": 0,
+    "end": 10.449
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.24
+    },
+    {
+     "start": 4.24,
+     "end": 10.449
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_cache_1": {
+   "textHash": "ea88eb87",
+   "speech": "Za luźną kratką wentylacji leży zawinięty w folię aluminiową rulon kredytów i karteczka: „Jeśli to znajdziesz, to znaczy, że Danek miał rację. Nie mów mu. — W.”",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "pOmQwjsW0wJj7vUScRDV",
+   "duration": 12.507,
+   "trim": {
+    "start": 0,
+    "end": 12.513
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.88
+    },
+    {
+     "start": 6.88,
+     "end": 12.513
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_brew_2": {
+   "textHash": "54e3630b",
+   "speech": "Wszystkie monitory naraz robią się czerwone i na moment pokazują twarz Danka — tylko starszą. Kropka na tablicy pulsuje nad Korytarzem, tuż obok drzwi do celi cztery be.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "tUiktg14seqEmv1yxG19",
+   "duration": 12.107,
+   "trim": {
+    "start": 0,
+    "end": 12.121
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.88
+    },
+    {
+     "start": 6.88,
+     "end": 12.121
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c3_ing1_got": {
+   "textHash": "7eee3aab",
+   "speech": "Czekasz z otwartym słoikiem, aż nad głową przeleci dron. Skrzynka strzela niebieską iskrą, a ty zakręcasz wieczko. W środku nic nie widać, ale słoik pachnie burzą.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "xOf4qn91XPaSlFJr7XPD",
+   "duration": 12.607,
+   "trim": {
+    "start": 0,
+    "end": 12.591
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 8.4
+    },
+    {
+     "start": 8.4,
+     "end": 12.591
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "danek_c2_ing1_got_scrap": {
+   "textHash": "b8c7acfb",
+   "speech": "[muttering] Zgniły bajt dla Danka. Dobra, a teraz, co jeszcze tu leży...",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "8HmDapIwL97MoSDLX9qj",
+   "duration": 5.507,
+   "trim": {
+    "start": 0,
+    "end": 5.486
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.486
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_target_brute": {
+   "textHash": "59e0aa35",
+   "speech": "[in pain, annoyed] Auć. Dobra. Ratowanie ludzkości jest przereklamowane, ale mam bezpiecznik.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "A52HJQ24Vpl8H9pmpVnN",
+   "duration": 5.907,
+   "trim": {
+    "start": 0,
+    "end": 5.878
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.16
+    },
+    {
+     "start": 2.16,
+     "end": 5.878
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing2_kondzio_2": {
+   "textHash": "d9e967b3",
+   "speech": "[sarcastic, calm] Serwis. Darmowy. Dla jasnowidza. Nie pytaj, Kondzio, i tak ci się nie zmieści w Excelu.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "EcwQk3ZUODu2n807RZiy",
+   "duration": 6.007,
+   "trim": {
+    "start": 0,
+    "end": 6.034
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.04
+    },
+    {
+     "start": 3.04,
+     "end": 6.034
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing1_got": {
+   "textHash": "95622476",
+   "speech": "[disbelieving] Zgniły bajt. Nie wierzę, że to mówię na głos.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "QbIFsoEpxdZbtFFJZr5C",
+   "duration": 4.007,
+   "trim": {
+    "start": 0,
+    "end": 4.049
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.049
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_target_swap": {
+   "textHash": "ecb82e32",
+   "speech": "[dry] Zamiana uczciwa. Mój też dzwoni. Tylko w innej tonacji.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "SL0R2FM2pdr0daTlOsn2",
+   "duration": 4.707,
+   "trim": {
+    "start": 0,
+    "end": 4.676
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.676
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_ing2_got": {
+   "textHash": "f748e0e7",
+   "speech": "[disgusted, sarcastic] Dziesięć lat oparów z frytury i kwaśnego deszczu. Jeśli Danek to wypije, to sam zadzwonię po karetkę. Albo po egzorcystę.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "Sb7CmqivA47I0dfxXdtw",
+   "duration": 8.007,
+   "trim": {
+    "start": 0,
+    "end": 7.967
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.28
+    },
+    {
+     "start": 3.28,
+     "end": 7.967
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_ing3_lichen": {
+   "textHash": "d81e751f",
+   "speech": "[disgusted] Fuj. Ciepłe i miękkie. Jak to mnie przeżyje, to zgłaszam się do Sanepidu. Najpierw jednak do Danka.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "U5GMKFWmtYm4RiCNGl4k",
+   "duration": 8.007,
+   "trim": {
+    "start": 0,
+    "end": 7.967
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.28
+    },
+    {
+     "start": 3.28,
+     "end": 6.56
+    },
+    {
+     "start": 6.56,
+     "end": 7.967
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing2_crt_got": {
+   "textHash": "b580f878",
+   "speech": "[uneasy] Dobra, tego nie widziałem. Kurz jest. Twarzy Kondzia w kineskopie nie było.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "dN34JHvJ2Wc3pEwdy1Mb",
+   "duration": 5.907,
+   "trim": {
+    "start": 0,
+    "end": 5.878
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.76
+    },
+    {
+     "start": 3.76,
+     "end": 5.878
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_target_brute": {
+   "textHash": "c579099a",
+   "speech": "[deadpan] Nikt nie widział. Nikt nigdy nie widzi. Fiolet jest mój.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "nn0WIxvNCfixHJ7e3V2w",
+   "duration": 4.407,
+   "trim": {
+    "start": 0,
+    "end": 4.441
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.441
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_intro_3": {
+   "textHash": "28c9a4aa",
+   "speech": "[unimpressed] Przecież masz pełną szufladę tego swojego stuffu.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "uzwV6kAIPxdsMXaS6xxJ",
+   "duration": 3.207,
+   "trim": {
+    "start": 0,
+    "end": 3.239
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.239
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c1_ing2_rysiek": {
+   "textHash": "6bdc5662",
+   "speech": "[grumbling] Znowu ten wariat coś gotuje? Weź to, tylko nie mów, że ode mnie.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "qWKrHAxXQTSbRk7gQqz5",
+   "duration": 5.307,
+   "trim": {
+    "start": 0,
+    "end": 5.329
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.96
+    },
+    {
+     "start": 2.96,
+     "end": 5.329
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c2_ing2_kondzio": {
+   "textHash": "43fb491a",
+   "speech": "[outraged, shouting] Ej, ej, ej! Co ty robisz z moim wentylatorem?! To jest sprzęt firmowy, mam na niego leasing!",
+   "voiceId": "Y3KiA98ndcpzCKmhj80E",
+   "take": 1,
+   "requestId": "fLAGs7NZU5sMgJKHT1U3",
+   "duration": 5.707,
+   "trim": {
+    "start": 0,
+    "end": 5.721
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.96
+    },
+    {
+     "start": 2.96,
+     "end": 5.721
+    }
+   ],
+   "effect": "hologram",
+   "issues": []
+  },
+  "danek_c3_target_fail": {
+   "textHash": "00b99e90",
+   "speech": "[suspicious] Backdoor to ty masz w głowie, młody. Kogut zostaje.",
+   "voiceId": "5cEevuxn0MFIbNlUkFH1",
+   "take": 1,
+   "requestId": "60rDL5DZPmIm3XwVoiwi",
+   "duration": 4.507,
+   "trim": {
+    "start": 0,
+    "end": 4.519
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.519
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_target_1": {
+   "textHash": "be64d21d",
+   "speech": "[drowsy, puzzled] Budzik? Mój budzik z dwa tysiące dziewiętnastego? A po co ci budzik, młody? Ten kogut budzi mnie od sześciu lat i ani razu się nie spóźnił. To jest jedyna rzecz w tym bloku, która działa.",
+   "voiceId": "5cEevuxn0MFIbNlUkFH1",
+   "take": 1,
+   "requestId": "ZbyBOmqmXsCr4tdUC9Un",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.4
+    },
+    {
+     "start": 6.4,
+     "end": 10.773
+    },
+    {
+     "start": 10.773,
+     "end": 13.558
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "danek_c3_target_done": {
+   "textHash": "efd9154a",
+   "speech": "[frightened, triumphant] Z Chin?! Wiedziałem. wiedziałem, że on się na mnie patrzy. Zabierz go. Zakop. Od jutra wstaję na wizjer.",
+   "voiceId": "5cEevuxn0MFIbNlUkFH1",
+   "take": 1,
+   "requestId": "oPo1Fo483RiCpnfWYMxS",
+   "duration": 8.107,
+   "trim": {
+    "start": 0,
+    "end": 8.124
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.68
+    },
+    {
+     "start": 5.68,
+     "end": 8.124
+    }
+   ],
+   "effect": "none",
+   "issues": []
   }
  }
 }

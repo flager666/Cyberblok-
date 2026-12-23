@@ -46,7 +46,8 @@
     "name": "CyberBlok Rysiek",
     "description": "Native Polish speaker. Stocky man around sixty, wheezy, nasal, raspy voice. A fast-talking bazaar trader who haggles, flatters and grumbles in one breath. Clean studio recording.",
     "stability": 0.35,
-    "effect": "none"
+    "effect": "none",
+    "voiceId": "OScpfumDDbyOflXXBQnQ"
   },
   "sasiad": {
     "name": "CyberBlok Sasiad",
@@ -59,7 +60,8 @@
     "name": "CyberBlok Danek",
     "description": "Native Polish speaker. Thin man in his mid-thirties, nervous, slightly high and scratchy voice. A conspiratorial street prophet who speaks in hushed, excited bursts and is completely sure he is right. Clean studio recording.",
     "stability": 0.35,
-    "effect": "none"
+    "effect": "none",
+    "voiceId": "IxAIoJcfGKSIQAtbolsq"
   },
   "system": {
     "name": "CyberBlok Implant",

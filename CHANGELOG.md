@@ -6,6 +6,10 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-23 — Polski dubbing zadania Danka (`public/voice/pl/`, `scripts/dubbing/`)
+- Nagrane 71 kwestii ze scen Danka: Danek, Implant, Fagatka, Sąsiad 4B, Rysiek i Kondzio.
+- Nowe głosy Danka i Ryśka w `voices.json`; wskazówki aktorskie i zapis liczb słowami w `directions.json` (napisy bez zmian).
+
 ### 2026-12-23 — Polski dubbing aktów 1 i 2 (`public/voice/pl/`, `scripts/dubbing/`)
 - Nagrane wszystkie 129 kwestii z aktu 1, aktu 2 i zadania RedPixel: Fagatka, Flager, Kondzio, Sąsiad 4B i Implant. Radio Flagera i hologram Kondzia mają efekty.
 - Wskazówki aktorskie w `directions.json`; alerty Implantu czytane normalnymi słowami (napisy bez zmian).
