@@ -30,6 +30,7 @@ import {
   type GlbAnimationMode,
   type GlbTargetSlot,
 } from '../three/customGlbRegistry';
+import { getLocale, t } from '../i18n';
 
 interface DriveModelsModalProps {
   onClose: () => void;
@@ -42,7 +43,7 @@ function formatModifiedDate(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('pl-PL', {
+  return d.toLocaleDateString(getLocale(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -290,7 +291,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Modele 3D z Dysku Google (.glb / .gltf)"
+      aria-label={t('Modele 3D z Dysku Google (.glb / .gltf)')}
       data-testid="drive-models-modal"
       className="fixed inset-0 z-50 bg-black/84 flex items-center justify-center p-3 sm:p-5"
       onMouseDown={(e) => {
@@ -302,10 +303,10 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
         <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-[#070b11] border-b border-slate-800">
           <div className="min-w-0">
             <div className="text-[10px] font-mono tracking-widest text-[#38bdf8] uppercase">
-              GOOGLE DRIVE · LOADER MODELI 3D (.GLB / .GLTF)
+              {t('GOOGLE DRIVE · LOADER MODELI 3D (.GLB / .GLTF)')}
             </div>
             <h2 className="font-display font-bold text-2xl sm:text-3xl text-white tracking-wide leading-tight">
-              MODELE 3D Z DYSKU GOOGLE
+              {t('MODELE 3D Z DYSKU GOOGLE')}
             </h2>
           </div>
 
@@ -313,14 +314,14 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
             {authState.user && authState.hasAccessToken && (
               <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 bg-[#0e1722] border border-slate-700/80 text-xs font-mono text-slate-300">
                 <span className="truncate max-w-[180px]" title={authState.user.email ?? undefined}>
-                  {authState.user.email ?? authState.user.displayName ?? 'Połączono'}
+                  {authState.user.email ?? authState.user.displayName ?? t('Połączono')}
                 </span>
                 <button
                   type="button"
                   onClick={handleSignOut}
                   className="text-slate-400 hover:text-rose-400 underline cursor-pointer"
                 >
-                  Wyloguj
+                  {t('Wyloguj')}
                 </button>
               </div>
             )}
@@ -330,7 +331,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
               onClick={onClose}
               className="px-3 py-1.5 bg-[#121a25] hover:bg-[#1c2838] border border-slate-700 text-slate-200 font-mono text-xs uppercase cursor-pointer"
             >
-              Zamknij [ESC]
+              {t('Zamknij [ESC]')}
             </button>
           </div>
         </div>
@@ -343,7 +344,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                 role="alert"
                 className="px-3 py-2 bg-rose-950/70 border border-rose-500/70 text-rose-200 text-xs font-mono"
               >
-                {errorMsg}
+                {t(errorMsg)}
               </div>
             )}
             {infoMsg && (
@@ -351,7 +352,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                 role="status"
                 className="px-3 py-2 bg-[#0b2130] border border-[#38bdf8]/70 text-[#bae6fd] text-xs font-mono"
               >
-                {infoMsg}
+                {t(infoMsg)}
               </div>
             )}
           </div>
@@ -370,13 +371,11 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
 
               <div className="space-y-2">
                 <h3 className="font-display font-bold text-2xl text-white tracking-wide">
-                  POŁĄCZ DYSK GOOGLE, ABY ZAŁADOWAĆ PLIKI .GLB
+                  {t('POŁĄCZ DYSK GOOGLE, ABY ZAŁADOWAĆ PLIKI .GLB')}
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Po zalogowaniu gra automatycznie wyszuka Twój folder{' '}
-                  <span className="font-mono text-[#7dd3fc]">3d model</span> na Dysku Google i pozwoli
-                  wczytać modele <span className="font-mono text-slate-100">.glb / .gltf</span> prosto
-                  do świata 3D CyberBloku 4 — jako podgląd obok gracza albo zamiennik Fagatki i obiektów.
+                  {t('Po zalogowaniu gra automatycznie wyszuka Twój folder')}{' '}
+                  <span className="font-mono text-[#7dd3fc]">3d model</span> {t('na Dysku Google i pozwoli wczytać modele')} <span className="font-mono text-slate-100">.glb / .gltf</span> {t('prosto do świata 3D CyberBloku 4 — jako podgląd obok gracza albo zamiennik Fagatki i obiektów.')}
                 </p>
               </div>
 
@@ -411,12 +410,12 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
                     />
                   </svg>
-                  <span>{signingIn ? 'Łączenie z Google Drive...' : 'Zaloguj się przez Google'}</span>
+                  <span>{signingIn ? t('Łączenie z Google Drive...') : t('Zaloguj się przez Google')}</span>
                 </button>
               </div>
 
               <div className="text-[11px] font-mono text-slate-500 pt-2">
-                Token sesji przechowywany jest wyłącznie w pamięci przeglądarki (bez zapisu na dysku).
+                {t('Token sesji przechowywany jest wyłącznie w pamięci przeglądarki (bez zapisu na dysku).')}
               </div>
             </div>
           ) : (
@@ -435,7 +434,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                           : 'bg-[#101722] border-slate-700 text-slate-300 hover:bg-[#172130]'
                       }`}
                     >
-                      Folder „{activeFolderObj ? activeFolderObj.name : '3d model'}”
+                      {t('Folder „')}{activeFolderObj ? t(activeFolderObj.name) : '3d model'}”
                     </button>
                     <button
                       type="button"
@@ -446,7 +445,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                           : 'bg-[#101722] border-slate-700 text-slate-300 hover:bg-[#172130]'
                       }`}
                     >
-                      Cały Dysk (.glb/.gltf)
+                      {t('Cały Dysk (.glb/.gltf)')}
                     </button>
                   </div>
 
@@ -456,7 +455,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                     disabled={loadingFiles}
                     className="px-2.5 py-1.5 bg-[#101824] hover:bg-[#192638] disabled:opacity-50 border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer"
                   >
-                    {loadingFiles ? 'Ładowanie...' : 'Odśwież'}
+                    {loadingFiles ? t('Ładowanie...') : t('Odśwież')}
                   </button>
                 </div>
 
@@ -464,7 +463,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                 {browseScope === 'folder' && folders.length > 1 && (
                   <div className="flex items-center gap-2 text-xs font-mono">
                     <label htmlFor="drive-folder-select" className="text-slate-400 shrink-0">
-                      Folder:
+                      {t('Folder:')}
                     </label>
                     <select
                       id="drive-folder-select"
@@ -493,14 +492,14 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filtruj po nazwie (np. cyber, rysiek, auto)..."
+                    placeholder={t('Filtruj po nazwie (np. cyber, rysiek, auto)...')}
                     className="flex-1 bg-[#0d141f] border border-slate-700 focus:border-[#38bdf8] px-3 py-1.5 text-xs font-mono text-slate-100 placeholder:text-slate-500 select-text outline-none"
                   />
                   <button
                     type="submit"
                     className="px-3 py-1.5 bg-[#152233] hover:bg-[#1f324a] border border-slate-700 text-xs font-mono text-[#7dd3fc] cursor-pointer"
                   >
-                    Szukaj
+                    {t('Szukaj')}
                   </button>
                 </form>
 
@@ -508,14 +507,14 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                 <div className="border border-slate-800 bg-[#070b10] min-h-[240px] max-h-[380px] overflow-y-auto divide-y divide-slate-800/80">
                   {loadingFiles ? (
                     <div className="p-6 text-center text-xs font-mono text-slate-400">
-                      Pobieranie listy plików .glb / .gltf z Dysku Google...
+                      {t('Pobieranie listy plików .glb / .gltf z Dysku Google...')}
                     </div>
                   ) : files.length === 0 ? (
                     <div className="p-6 text-center space-y-2">
                       <div className="text-xs font-mono text-slate-300">
                         {browseScope === 'folder'
-                          ? 'Brak plików .glb / .gltf w wybranym folderze.'
-                          : 'Nie znaleziono plików .glb / .gltf pasujących do filtra.'}
+                          ? t('Brak plików .glb / .gltf w wybranym folderze.')
+                          : t('Nie znaleziono plików .glb / .gltf pasujących do filtra.')}
                       </div>
                       {browseScope === 'folder' && (
                         <button
@@ -523,7 +522,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                           onClick={() => handleScopeChange('all')}
                           className="px-3 py-1.5 bg-[#112233] hover:bg-[#183149] border border-[#38bdf8]/60 text-xs font-mono text-[#7dd3fc] cursor-pointer"
                         >
-                          Przeszukaj cały Dysk Google
+                          {t('Przeszukaj cały Dysk Google')}
                         </button>
                       )}
                     </div>
@@ -558,7 +557,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                             onClick={() => handleLoadModel(file)}
                             className="shrink-0 px-3 py-1.5 bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-50 text-[#051018] font-mono text-xs font-bold uppercase cursor-pointer"
                           >
-                            {isBusy ? 'Ładowanie...' : 'Załaduj'}
+                            {isBusy ? t('Ładowanie...') : t('Załaduj')}
                           </button>
                         </div>
                       );
@@ -571,7 +570,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
               <div className="lg:col-span-5 flex flex-col gap-3">
                 <div className="p-3.5 bg-[#0e1520] border border-slate-800 space-y-3">
                   <div className="text-[11px] font-mono text-[#38bdf8] tracking-wider uppercase">
-                    USTAWIENIA DOCELOWE W SCENIE 3D
+                    {t('USTAWIENIA DOCELOWE W SCENIE 3D')}
                   </div>
 
                   {/* Target slot */}
@@ -580,7 +579,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       htmlFor="glb-target-slot"
                       className="block text-xs font-mono text-slate-300"
                     >
-                      Gdzie wstawić model:
+                      {t('Gdzie wstawić model:')}
                     </label>
                     <select
                       id="glb-target-slot"
@@ -590,19 +589,19 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                     >
                       {GLB_TARGET_SLOTS.map((s) => (
                         <option key={s.slot} value={s.slot}>
-                          {s.label}
+                          {t(s.label)}
                         </option>
                       ))}
                     </select>
                     <div className="text-[11px] text-slate-400">
-                      {getSlotDescriptor(targetSlot).locationHint}
+                      {t(getSlotDescriptor(targetSlot).locationHint)}
                     </div>
                   </div>
 
                   {/* Scale */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-slate-300">Skala modelu</span>
+                      <span className="text-slate-300">{t('Skala modelu')}</span>
                       <span className="text-[#7dd3fc] tabular-nums">{scale.toFixed(2)}×</span>
                     </div>
                     <input
@@ -622,7 +621,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
 
                   {/* Rotation */}
                   <div className="space-y-1">
-                    <div className="text-xs font-mono text-slate-300">Obrót (oś Y):</div>
+                    <div className="text-xs font-mono text-slate-300">{t('Obrót (oś Y):')}</div>
                     <div className="grid grid-cols-4 gap-1.5">
                       {[0, 90, 180, 270].map((deg) => (
                         <button
@@ -656,7 +655,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       }}
                       className="w-4 h-4 accent-[#38bdf8] cursor-pointer"
                     />
-                    <span>Dopasuj styl komiksowy (Cel-Shading)</span>
+                    <span>{t('Dopasuj styl komiksowy (Cel-Shading)')}</span>
                   </label>
 
                   {/* Root-motion In-Place lock */}
@@ -671,7 +670,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       }}
                       className="w-4 h-4 accent-[#38bdf8] cursor-pointer"
                     />
-                    <span>Blokuj uciekanie z miejsca (In-Place)</span>
+                    <span>{t('Blokuj uciekanie z miejsca (In-Place)')}</span>
                   </label>
 
                   {/* Animation playback mode */}
@@ -680,7 +679,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       htmlFor="glb-anim-mode"
                       className="block text-xs font-mono text-slate-300"
                     >
-                      Tryb animacji:
+                      {t('Tryb animacji:')}
                     </label>
                     <select
                       id="glb-anim-mode"
@@ -692,9 +691,9 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                       }}
                       className="w-full bg-[#070b11] border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-slate-100"
                     >
-                      <option value="auto">Auto (tylko podczas ruchu / Idle↔Walk)</option>
-                      <option value="loop">Odtwarzaj w pętli</option>
-                      <option value="paused">Zatrzymana (poza bazowa)</option>
+                      <option value="auto">{t('Auto (tylko podczas ruchu / Idle↔Walk)')}</option>
+                      <option value="loop">{t('Odtwarzaj w pętli')}</option>
+                      <option value="paused">{t('Zatrzymana (poza bazowa)')}</option>
                     </select>
                   </div>
                 </div>
@@ -703,7 +702,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                 <div className="p-3.5 bg-[#0e1520] border border-slate-800 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-mono text-amber-300 tracking-wider uppercase">
-                      AKTYWNE MODELE ({activeModels.length})
+                      {t('AKTYWNE MODELE (')}{activeModels.length})
                     </span>
                     {activeModels.length > 0 && (
                       <button
@@ -711,16 +710,16 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                         onClick={handleClearAll}
                         className="text-[11px] font-mono text-rose-300 hover:text-rose-200 underline cursor-pointer"
                       >
-                        Przywróć wszystkie
+                        {t('Przywróć wszystkie')}
                       </button>
                     )}
                   </div>
 
                   {activeModels.length === 0 ? (
                     <div className="text-xs text-slate-400 leading-relaxed">
-                      Brak załadowanych modeli z Dysku. Wybierz plik{' '}
-                      <span className="font-mono text-slate-200">.glb</span> z listy po lewej i kliknij{' '}
-                      <span className="font-mono text-[#7dd3fc]">Załaduj</span>.
+                      {t('Brak załadowanych modeli z Dysku. Wybierz plik')}{' '}
+                      <span className="font-mono text-slate-200">.glb</span> {t('z listy po lewej i kliknij')}{' '}
+                      <span className="font-mono text-[#7dd3fc]">{t('Załaduj')}</span>.
                     </div>
                   ) : (
                     <div className="space-y-2 max-h-44 overflow-y-auto pr-0.5">
@@ -733,7 +732,7 @@ export function DriveModelsModal({ onClose, onModelApplied }: DriveModelsModalPr
                           >
                             <div className="min-w-0">
                               <div className="text-xs font-mono text-[#7dd3fc] truncate">
-                                {desc.label}
+                                {t(desc.label)}
                               </div>
                               <div className="text-[11px] text-slate-300 truncate" title={item.fileName}>
                                 {item.fileName} · {item.scale.toFixed(2)}× · {item.rotationYDeg}°

@@ -151,6 +151,7 @@ import {
 } from './game/cinematics';
 import { CinematicOverlay } from './components/CinematicOverlay';
 import { CinematicTransition } from './components/CinematicTransition';
+import { t, useLang } from './i18n';
 
 const VALID_DIALOGUE_IDS: ReadonlySet<string> = new Set(Object.keys(DIALOGUES));
 
@@ -190,6 +191,8 @@ function readKartofelChargedParam(): boolean {
 
 
 export default function App() {
+  // Zmiana języka przerysowuje całe UI.
+  useLang();
   useEffect(() => {
     void preloadBundledGlbModels();
   }, []);
@@ -2268,7 +2271,7 @@ export default function App() {
               className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-sky-400/35 animate-shock-flash"
             >
               <div className="border-2 border-sky-300 bg-[#040c16]/90 px-5 py-2.5 font-mono text-xs sm:text-sm tracking-[0.2em] text-sky-200 shadow-[0_0_32px_rgba(56,189,248,0.85)]">
-                ESD_DISCHARGE // PORAŻENIE ELEKTROSTATYCZNE
+                {t('ESD_DISCHARGE // PORAŻENIE ELEKTROSTATYCZNE')}
               </div>
             </div>
           )}
@@ -2279,7 +2282,7 @@ export default function App() {
               className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-[#03050a] animate-bio-fade"
             >
               <div className="border border-emerald-400/70 bg-black/90 px-6 py-3 font-mono text-xs sm:text-sm tracking-[0.22em] text-emerald-300 text-center">
-                RESET BIOLOGICZNY · NANOBOTY MEDYCZNE AKTYWNE
+                {t('RESET BIOLOGICZNY · NANOBOTY MEDYCZNE AKTYWNE')}
               </div>
             </div>
           )}

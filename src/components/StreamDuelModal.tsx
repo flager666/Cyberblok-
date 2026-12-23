@@ -32,6 +32,7 @@ import type {
   StreamCallerOutcome,
 } from '../game/types';
 import { sound } from '../game/audio';
+import { getLocale, t } from '../i18n';
 
 interface StreamDuelModalProps {
   act?: ActNumber;
@@ -63,11 +64,12 @@ const PIONIZE_THRESHOLD = 25;
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+const HOST_PREFIX = /^(FLGR|KNDZ):\s*/;
+
 /** Studio notes are written as „FLGR: …” or „KNDZ: …”: show them as that host's line. */
 const hostEntry = (note: string): TranscriptEntry => {
-  const m = /^(FLGR|KNDZ):\s*/.exec(note);
-  const speaker = m?.[1] === 'KNDZ' ? 'KNDZ' : 'FLGR';
-  return { speaker, label: speaker === 'KNDZ' ? 'KONDZIO' : 'FLAGER', text: m ? note.slice(m[0].length) : note };
+  const speaker = HOST_PREFIX.exec(note)?.[1] === 'KNDZ' ? 'KNDZ' : 'FLGR';
+  return { speaker, label: speaker === 'KNDZ' ? 'KONDZIO' : 'FLAGER', text: note };
 };
 
 const chanceTone = (chance: number) =>
@@ -337,21 +339,21 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
   const header = (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-red-500/40 bg-red-950/30 px-4 py-2.5 phone-land:py-1.5">
       <span className="inline-flex items-center gap-1.5 bg-red-600 px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-white uppercase animate-pulse">
-        <Radio className="h-3.5 w-3.5" /> NA ŻYWO
+        <Radio className="h-3.5 w-3.5" /> {t('NA ŻYWO')}
       </span>
       <h2 className="font-display text-lg leading-none font-bold tracking-wide text-slate-100 uppercase">
-        Pionizacja · audyt na żywo
+        {t('Pionizacja · audyt na żywo')}
       </h2>
 
       {/* the four calls: waiting, live, won, lost */}
-      <div className="flex items-center gap-1.5" aria-label="Kolejka rozmów">
+      <div className="flex items-center gap-1.5" aria-label={t('Kolejka rozmów')}>
         {STREAM_CALLERS.map((caller, idx) => {
           const done = outcomes.find((o) => o.callerId === caller.id);
           const live = !showSummary && idx === callerIdx && !done;
           return (
             <span
               key={caller.id}
-              title={`#${idx + 1} ${caller.handle} — ${done ? (done.pionized ? 'spionizowany' : 'porażka') : live ? 'na żywo' : 'czeka'}`}
+              title={`#${idx + 1} ${t(caller.handle)} — ${done ? (done.pionized ? t('spionizowany') : t('porażka')) : live ? t('na żywo') : t('czeka')}`}
               className={`flex h-6 min-w-6 items-center justify-center gap-0.5 border px-1 font-mono text-[11px] font-bold ${
                 done
                   ? done.pionized
@@ -378,10 +380,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
 
       <div className="ml-auto flex items-center gap-3">
         <span className="hidden items-center gap-1.5 font-mono text-xs text-red-300 sm:inline-flex">
-          <Users className="h-4 w-4 text-red-400" /> 15 mln widzów
+          <Users className="h-4 w-4 text-red-400" /> {t('15 mln widzów')}
         </span>
-        <div className="flex items-center gap-2 font-mono text-xs text-cyan-200" title="Zaangażowanie widowni wpływa na premię za transmisję">
-          <span className="text-slate-300">Zaangażowanie</span>
+        <div className="flex items-center gap-2 font-mono text-xs text-cyan-200" title={t('Zaangażowanie widowni wpływa na premię za transmisję')}>
+          <span className="text-slate-300">{t('Zaangażowanie')}</span>
           <span className="relative h-2 w-16 overflow-hidden bg-slate-800">
             <span
               className="absolute inset-y-0 left-0 bg-cyan-400 transition-all duration-500"
@@ -394,7 +396,7 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
           type="button"
           onClick={() => setShowHelp((v) => !v)}
           aria-expanded={showHelp}
-          aria-label="Zasady audytu"
+          aria-label={t('Zasady audytu')}
           className={`flex h-7 w-7 items-center justify-center border transition ${
             showHelp ? 'border-cyan-300 bg-cyan-500/20 text-cyan-100' : 'border-slate-600 text-slate-300 hover:border-cyan-400'
           }`}
@@ -406,16 +408,14 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
       {showHelp && (
         <ul className="w-full space-y-0.5 border-t border-red-500/20 pt-2 text-[13px] leading-snug text-slate-200">
           <li>
-            <span className="font-bold text-emerald-300">Cel:</span> zbij <b>opór widza</b> do{' '}
-            {PIONIZE_THRESHOLD}% lub mniej, a widz zostaje spionizowany i wpłaca pulę.
+            <span className="font-bold text-emerald-300">{t('Cel:')}</span> {t('zbij')} <b>{t('opór widza')}</b> {t('do')}{' '}
+            {PIONIZE_THRESHOLD}{t('% lub mniej, a widz zostaje spionizowany i wpłaca pulę.')}
           </li>
           <li>
-            <span className="font-bold text-red-300">Porażka:</span> opór 100% albo kompromitująca rada
-            — widz się rozłącza i pula przepada.
+            <span className="font-bold text-red-300">{t('Porażka:')}</span> {t('opór 100% albo kompromitująca rada — widz się rozłącza i pula przepada.')}
           </li>
           <li>
-            <span className="font-bold text-cyan-300">Zaangażowanie</span> rośnie przy dobrych odpowiedziach i
-            podbija premię. Odpowiedzi z testem 2k6 to ryzyko z podaną szansą.
+            <span className="font-bold text-cyan-300">{t('Zaangażowanie')}</span> {t('rośnie przy dobrych odpowiedziach i podbija premię. Odpowiedzi z testem 2k6 to ryzyko z podaną szansą.')}
           </li>
         </ul>
       )}
@@ -429,23 +429,23 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     <div className="shrink-0 border-b border-slate-800 bg-slate-950/80 px-4 py-3 phone-land:px-3 phone-land:py-2">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-amber-400/60 bg-amber-950/50 font-mono text-xs font-bold text-amber-200 phone-land:h-8 phone-land:w-8">
-          {currentCaller.avatarBadge}
+          {t(currentCaller.avatarBadge)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <PhoneIncoming className="h-4 w-4 shrink-0 text-amber-400" />
-            <span className="font-mono text-sm font-bold text-white">{currentCaller.handle}</span>
+            <span className="font-mono text-sm font-bold text-white">{t(currentCaller.handle)}</span>
             <span className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
-              {currentCaller.sector}
+              {t(currentCaller.sector)}
             </span>
             <span className="ml-auto font-mono text-[11px] text-slate-300">
-              Rozmowa {callerIdx + 1}/{STREAM_CALLERS.length} · Etap {Math.min(turnIdx + 1, currentCaller.turns.length)}/
-              {currentCaller.turns.length} · Pula{' '}
+              {t('Rozmowa')} {callerIdx + 1}/{STREAM_CALLERS.length} {t('· Etap')} {Math.min(turnIdx + 1, currentCaller.turns.length)}/
+              {currentCaller.turns.length} {t('· Pula')}{' '}
               <b className="text-emerald-300">{currentCaller.baseReward} K</b>
             </span>
           </div>
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-amber-100/90 phone-land:line-clamp-1" title={currentCaller.topic}>
-            {currentCaller.topic}
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-amber-100/90 phone-land:line-clamp-1" title={t(currentCaller.topic)}>
+            {t(currentCaller.topic)}
           </p>
         </div>
       </div>
@@ -453,14 +453,14 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
       {/* resistance: the number to drive down */}
       <div className="mt-2.5 phone-land:mt-1.5">
         <div className="mb-1 flex items-center justify-between font-mono text-[11px]">
-          <span className="font-bold tracking-wide text-amber-200 uppercase">Opór widza (Julkizacja)</span>
+          <span className="font-bold tracking-wide text-amber-200 uppercase">{t('Opór widza (Julkizacja)')}</span>
           <span className="flex items-center gap-2">
             {lastEffect && (
               <span
                 key={`${callerIdx}-${turnIdx}-${callerPhase}`}
                 className={`font-bold ${lastEffect.julkDelta <= 0 ? 'text-emerald-300' : 'text-red-300'}`}
               >
-                {signed(lastEffect.julkDelta)}% po odpowiedzi
+                {signed(lastEffect.julkDelta)}{t('% po odpowiedzi')}
               </span>
             )}
             <span className="text-sm font-bold text-white">{callerJulkizacja}%</span>
@@ -476,9 +476,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
         </div>
         <div className="relative mt-0.5 h-3.5 font-mono text-[10px] text-slate-400">
           <span className="absolute -translate-x-1/2 text-emerald-300" style={{ left: `${PIONIZE_THRESHOLD}%` }}>
-            ▲ cel ≤{PIONIZE_THRESHOLD}%
+            {t('▲ cel ≤')}{PIONIZE_THRESHOLD}%
           </span>
-          <span className="absolute right-0 text-red-300">100% = rozłącza się</span>
+          <span className="absolute right-0 text-red-300">{t('100% = rozłącza się')}</span>
         </div>
       </div>
     </div>
@@ -492,24 +492,24 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
         {r && meta && (
           <span className={`inline-flex items-center gap-1.5 font-bold ${r.success ? 'text-emerald-300' : 'text-red-300'}`}>
             <Dices className="h-3.5 w-3.5" />
-            <span style={{ color: meta.colorHex }}>{meta.label}</span>
+            <span style={{ color: meta.colorHex }}>{t(meta.label)}</span>
             <span className="font-normal text-slate-300">
               {r.d1}+{r.d2} + {r.statValue}
               {r.modifierTotal !== 0 ? ` ${signed(r.modifierTotal)}` : ''} = <b className="text-white">{r.total}</b> vs DC{' '}
               {r.difficulty}
             </span>
-            {r.success ? 'SUKCES' : 'PORAŻKA'}
+            {r.success ? t('SUKCES') : t('PORAŻKA')}
           </span>
         )}
         <span className={fx.julkDelta <= 0 ? 'text-emerald-300' : 'text-red-300'}>
-          Opór {signed(fx.julkDelta)}%
+          {t('Opór')} {signed(fx.julkDelta)}%
         </span>
         <span className={fx.engDelta >= 0 ? 'text-cyan-300' : 'text-red-300'}>
-          Zaangażowanie {signed(fx.engDelta)}%
+          {t('Zaangażowanie')} {signed(fx.engDelta)}%
         </span>
         {fx.instantFail && (
           <span className="inline-flex items-center gap-1 font-bold text-red-300">
-            <AlertTriangle className="h-3.5 w-3.5" /> rozmowa zerwana
+            <AlertTriangle className="h-3.5 w-3.5" /> {t('rozmowa zerwana')}
           </span>
         )}
       </div>
@@ -522,9 +522,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
         return (
           <div className="mr-8 max-w-prose border-l-4 border-amber-400 bg-amber-950/25 px-3 py-2">
             <div className="mb-0.5 font-mono text-[11px] font-bold tracking-wide text-amber-300 uppercase">
-              {item.label}
+              {t(item.label)}
             </div>
-            <p className="text-[15px] leading-relaxed text-slate-50">{item.text}</p>
+            <p className="text-[15px] leading-relaxed text-slate-50">{t(item.text)}</p>
           </div>
         );
       case 'FAGATKA':
@@ -532,9 +532,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
           <div className="ml-8 flex justify-end">
           <div className="max-w-prose border-r-4 border-emerald-400 bg-emerald-950/30 px-3 py-2 text-right">
             <div className="mb-0.5 font-mono text-[11px] font-bold tracking-wide text-emerald-300 uppercase">
-              Fagatka · na żywo
+              {t('Fagatka · na żywo')}
             </div>
-            <p className="text-left text-[15px] leading-relaxed text-slate-50">{item.text}</p>
+            <p className="text-left text-[15px] leading-relaxed text-slate-50">{t(item.text)}</p>
           </div>
           </div>
         );
@@ -547,9 +547,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${flager ? 'text-red-400' : 'text-cyan-400'}`} />
             <p className="text-[14px] leading-relaxed text-slate-200">
               <span className={`mr-1.5 font-mono text-[11px] font-bold uppercase ${flager ? 'text-red-300' : 'text-cyan-300'}`}>
-                Studio · {item.label}
+                Studio · {t(item.label)}
               </span>
-              {item.text}
+              {t(item.text).replace(HOST_PREFIX, '')}
             </p>
           </div>
         );
@@ -563,9 +563,9 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
             <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" style={{ color: item.colorHex }} />
             <p className="text-[14px] leading-relaxed text-slate-200">
               <span className="mr-1.5 font-mono text-[11px] font-bold uppercase" style={{ color: item.colorHex }}>
-                Podpowiedź · {item.label}
+                {t('Podpowiedź ·')} {t(item.label)}
               </span>
-              {item.text}
+              {t(item.text)}
             </p>
           </div>
         );
@@ -582,8 +582,8 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                 : 'border-slate-700 bg-slate-900/60 text-slate-300';
         return (
           <div className={`mx-auto max-w-[36rem] border px-3 py-1.5 text-center text-[13px] leading-snug ${tone}`}>
-            <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wide uppercase opacity-90">{item.label}:</span>
-            {item.text}
+            <span className="mr-1.5 font-mono text-[11px] font-bold tracking-wide uppercase opacity-90">{t(item.label)}:</span>
+            {t(item.text)}
           </div>
         );
       }
@@ -612,8 +612,8 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
     callerPhase === 'talking' ? (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] text-slate-300 uppercase">
-          <span className="font-bold text-slate-200">Twoja odpowiedź na żywo</span>
-          <span className="hidden text-slate-400 normal-case sm:inline">Klawisze 1–{currentTurn.options.length}</span>
+          <span className="font-bold text-slate-200">{t('Twoja odpowiedź na żywo')}</span>
+          <span className="hidden text-slate-400 normal-case sm:inline">{t('Klawisze 1–')}{currentTurn.options.length}</span>
         </div>
         {currentTurn.options.map((opt, idx) => {
           const sc = opt.skillCheck;
@@ -644,12 +644,12 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                       className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-bold uppercase"
                       style={{ borderColor: meta.colorHex, color: meta.colorHex }}
                     >
-                      <Dices className="h-3 w-3" /> Test 2k6: {meta.label}
+                      <Dices className="h-3 w-3" /> {t('Test 2k6:')} {t(meta.label)}
                     </span>
                     <span className="text-slate-300">
-                      {getDifficultyLabel(sc.difficulty)} · DC {sc.difficulty}
+                      {t(getDifficultyLabel(sc.difficulty))} · DC {sc.difficulty}
                     </span>
-                    <span className={`font-bold ${chanceTone(chance ?? 0)}`}>Szansa {chance}%</span>
+                    <span className={`font-bold ${chanceTone(chance ?? 0)}`}>{t('Szansa')} {chance}%</span>
                     {hasGoldenSilicon && (
                       <span className="border border-emerald-500/40 bg-emerald-950/50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
                         +1 GTX 1080 Ti
@@ -658,7 +658,7 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                   </span>
                 )}
                 <span className="block text-[15px] leading-snug text-slate-100 group-hover:text-white phone-land:text-[14px]">
-                  {opt.text}
+                  {t(opt.text)}
                 </span>
               </span>
             </button>
@@ -684,10 +684,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                   currentOutcome.pionized ? 'text-emerald-200' : 'text-red-200'
                 }`}
               >
-                {currentOutcome.pionized ? 'Spionizowany' : 'Porażka rozmowy'}: {currentOutcome.callerHandle}
+                {currentOutcome.pionized ? t('Spionizowany') : t('Porażka rozmowy')}: {t(currentOutcome.callerHandle)}
               </div>
               <div className="text-[13px] text-slate-200">
-                {currentOutcome.summaryNote} · końcowy opór {currentOutcome.finalJulkizacja}%
+                {t(currentOutcome.summaryNote)} {t('· końcowy opór')} {currentOutcome.finalJulkizacja}%
               </div>
             </div>
           </div>
@@ -700,8 +700,8 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
             className="border-2 border-cyan-400 bg-cyan-500/20 px-4 py-2.5 font-mono text-xs font-bold tracking-wider text-cyan-100 uppercase transition hover:bg-cyan-500/30"
           >
             {callerIdx + 1 < STREAM_CALLERS.length
-              ? `Następny dzwoniący (${callerIdx + 2}/${STREAM_CALLERS.length}) →`
-              : 'Podsumowanie i wypłata →'}
+              ? t('Następny dzwoniący ({0}/{1}) →', callerIdx + 2, STREAM_CALLERS.length)
+              : t('Podsumowanie i wypłata →')}
             <span className="ml-2 hidden font-normal text-cyan-300/80 normal-case sm:inline">[Enter]</span>
           </button>
         </div>
@@ -723,15 +723,15 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
               <div className="mx-auto max-w-3xl space-y-4">
                 <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 pb-3">
                   <div>
-                    <div className="font-mono text-xs tracking-widest text-cyan-300 uppercase">Raport końcowy transmisji</div>
+                    <div className="font-mono text-xs tracking-widest text-cyan-300 uppercase">{t('Raport końcowy transmisji')}</div>
                     <h3 className="font-display text-2xl font-bold text-white uppercase">
-                      Spionizowani widzowie: {auditSummary.pionizedCount} / {auditSummary.totalCallers}
+                      {t('Spionizowani widzowie:')} {auditSummary.pionizedCount} / {auditSummary.totalCallers}
                     </h3>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-[11px] text-slate-300 uppercase">Łączna wypłata z bliczków</div>
+                    <div className="font-mono text-[11px] text-slate-300 uppercase">{t('Łączna wypłata z bliczków')}</div>
                     <div className="font-display text-3xl font-bold text-emerald-300">
-                      +{auditSummary.totalPayout.toLocaleString('pl-PL')} K
+                      +{auditSummary.totalPayout.toLocaleString(getLocale())} K
                     </div>
                   </div>
                 </div>
@@ -752,10 +752,10 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                         )}
                         <div className="min-w-0">
                           <div className="text-[14px] font-bold text-slate-100">
-                            #{idx + 1} {item.callerHandle}{' '}
-                            <span className="font-normal text-slate-300">({item.callerSector})</span>
+                            #{idx + 1} {t(item.callerHandle)}{' '}
+                            <span className="font-normal text-slate-300">({t(item.callerSector)})</span>
                           </div>
-                          <div className="text-[13px] text-slate-300">{item.summaryNote}</div>
+                          <div className="text-[13px] text-slate-300">{t(item.summaryNote)}</div>
                         </div>
                       </div>
                       <div className={`shrink-0 font-mono text-sm font-bold ${item.pionized ? 'text-emerald-300' : 'text-red-300'}`}>
@@ -786,8 +786,8 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                     },
                   ].map((tile) => (
                     <div key={tile.label} className="border border-slate-800 bg-slate-950/70 p-2.5">
-                      <div className="font-mono text-[10px] text-slate-300 uppercase">{tile.label}</div>
-                      <div className={`mt-0.5 text-sm font-bold ${tile.cls}`}>{tile.value}</div>
+                      <div className="font-mono text-[10px] text-slate-300 uppercase">{t(tile.label)}</div>
+                      <div className={`mt-0.5 text-sm font-bold ${tile.cls}`}>{t(tile.value)}</div>
                     </div>
                   ))}
                 </div>
@@ -801,7 +801,7 @@ export const StreamDuelModal: React.FC<StreamDuelModalProps> = ({
                 autoFocus
                 className="mx-auto block w-full max-w-3xl border-2 border-emerald-400 bg-emerald-500/20 py-3 font-mono text-sm font-bold tracking-wider text-emerald-100 uppercase transition hover:bg-emerald-500/30"
               >
-                Zakończ transmisję i odbierz przelew (+{auditSummary.totalPayout.toLocaleString('pl-PL')} K)
+                {t('Zakończ transmisję i odbierz przelew (+')}{auditSummary.totalPayout.toLocaleString(getLocale())} K)
               </button>
             </div>
           </>

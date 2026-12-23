@@ -8,6 +8,7 @@ import {
 } from '../game/epilogue';
 import { narrator, type NarratorSnapshot } from '../game/narrator';
 import { EpilogueSceneController } from '../three/epilogueScene';
+import { t } from '../i18n';
 
 interface EpilogueCutsceneProps {
   narratorEnabled: boolean;
@@ -168,10 +169,10 @@ export function EpilogueCutscene({
     // Prefetch upcoming beat immediately to keep pacing seamless
     const nextBeat = EPILOGUE_BEATS[beatIndex + 1];
     if (nextBeat) {
-      narrator.prefetch(nextBeat.text, nextBeat.speaker);
+      narrator.prefetch(t(nextBeat.text), nextBeat.speaker);
     }
 
-    narrator.speak(beatKey, beat.text, beat.speaker).then(() => {
+    narrator.speak(beatKey, t(beat.text), beat.speaker).then(() => {
       if (cancelled) return;
       if (pausedRef.current) {
         narrator.pause();
@@ -300,7 +301,7 @@ export function EpilogueCutscene({
       data-testid="epilogue-cutscene"
       data-act-id={beat.act}
       data-beat-index={beatIndex}
-      aria-label="Epilog 3D: Martwa Strefa 2036"
+      aria-label={t('Epilog 3D: Martwa Strefa 2036')}
       className="fixed inset-0 z-40 overflow-hidden bg-[#06080c] select-none"
     >
       {/* Full-Viewport Real-Time Three.js 3D Canvas */}
@@ -320,7 +321,7 @@ export function EpilogueCutscene({
           data-testid="epilogue-act-label"
           className="font-mono text-[11px] md:text-xs tracking-widest text-amber-200/90 truncate"
         >
-          {getEpilogueActLabel(beat.act)}
+          {t(getEpilogueActLabel(beat.act))}
         </div>
 
         <div className="flex items-center gap-4 shrink-0">
@@ -336,7 +337,7 @@ export function EpilogueCutscene({
             onClick={finishEpilogue}
             className="px-3 py-1 bg-[#121720] hover:bg-[#1c2432] border border-slate-700 text-slate-200 text-xs font-mono uppercase tracking-wider cursor-pointer transition-colors"
           >
-            Pomiń epilog [Esc]
+            {t('Pomiń epilog [Esc]')}
           </button>
         </div>
       </header>
@@ -346,13 +347,13 @@ export function EpilogueCutscene({
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
           <div className="pointer-events-auto max-w-2xl px-8 py-7 bg-[#06080c]/80 border border-slate-700/80">
             <div className="font-mono text-xs tracking-[0.28em] text-amber-400/90 uppercase">
-              CYBERBLOK 4 · MARTWA STREFA 2036
+              {t('CYBERBLOK 4 · MARTWA STREFA 2036')}
             </div>
             <h1
               data-testid="epilogue-finale-title"
               className="mt-3 font-display font-bold text-4xl sm:text-6xl text-slate-100 tracking-wide"
             >
-              {beat.text}
+              {t(beat.text)}
             </h1>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
@@ -361,7 +362,7 @@ export function EpilogueCutscene({
                 onClick={finishEpilogue}
                 className="px-6 py-2.5 bg-amber-400 hover:bg-amber-300 text-[#090b0f] font-display font-bold text-lg tracking-wider uppercase cursor-pointer transition-colors"
               >
-                Przejdź do podsumowania
+                {t('Przejdź do podsumowania')}
               </button>
               <button
                 type="button"
@@ -369,7 +370,7 @@ export function EpilogueCutscene({
                 onClick={restartFromStart}
                 className="px-5 py-2.5 bg-[#121720] hover:bg-[#1c2432] border border-slate-700 text-slate-200 font-mono text-xs uppercase tracking-wider cursor-pointer transition-colors"
               >
-                Obejrzyj od początku
+                {t('Obejrzyj od początku')}
               </button>
             </div>
           </div>
@@ -394,11 +395,11 @@ export function EpilogueCutscene({
                   data-testid="epilogue-speaker"
                   className={`font-display font-bold text-lg md:text-xl tracking-wider uppercase ${speakerColor}`}
                 >
-                  {beat.speakerLabel}
+                  {t(beat.speakerLabel)}
                 </div>
                 {narratorStatusLabel && (
                   <span className="font-mono text-[11px] text-slate-400 tracking-wider uppercase">
-                    {narratorStatusLabel}
+                    {t(narratorStatusLabel)}
                   </span>
                 )}
               </div>
@@ -406,7 +407,7 @@ export function EpilogueCutscene({
                 data-testid="epilogue-subtitle"
                 className="text-slate-100 text-sm sm:text-base md:text-[17px] leading-relaxed"
               >
-                {beat.text}
+                {t(beat.text)}
               </p>
             </div>
           )}
@@ -421,7 +422,7 @@ export function EpilogueCutscene({
                 onClick={goPrev}
                 className="px-3 py-1.5 bg-[#121720] hover:bg-[#1c2432] disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-slate-200 font-mono text-xs cursor-pointer transition-colors"
               >
-                ← Poprzednia
+                {t('← Poprzednia')}
               </button>
               <button
                 type="button"
@@ -430,7 +431,7 @@ export function EpilogueCutscene({
                 onClick={togglePaused}
                 className="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-[#090b0f] font-mono text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
               >
-                {paused ? 'Wznów' : 'Pauza'}
+                {paused ? t('Wznów') : t('Pauza')}
               </button>
               <button
                 type="button"
@@ -438,7 +439,7 @@ export function EpilogueCutscene({
                 onClick={goNext}
                 className="px-3 py-1.5 bg-[#121720] hover:bg-[#1c2432] border border-slate-700 text-slate-200 font-mono text-xs cursor-pointer transition-colors"
               >
-                {isLastBeat ? 'Zakończ →' : 'Następna →'}
+                {isLastBeat ? t('Zakończ →') : t('Następna →')}
               </button>
             </div>
 
@@ -457,7 +458,7 @@ export function EpilogueCutscene({
                     : 'bg-[#121720] border-slate-700 text-slate-400'
                 }`}
               >
-                Auto: {autoPlay ? 'WŁ' : 'WYŁ'}
+                Auto: {autoPlay ? t('WŁ') : t('WYŁ')}
               </button>
 
               <button
@@ -471,7 +472,7 @@ export function EpilogueCutscene({
                     : 'bg-[#121720] border-slate-700 text-slate-400'
                 }`}
               >
-                Lektor AI: {narratorEnabled ? 'WŁ' : 'WYŁ'}
+                {t('Lektor AI:')} {narratorEnabled ? t('WŁ') : t('WYŁ')}
               </button>
 
               <button
@@ -485,7 +486,7 @@ export function EpilogueCutscene({
                     : 'bg-[#121720] border-slate-700 text-slate-200'
                 }`}
               >
-                {muted ? 'Wyciszono' : 'Dźwięk: WŁ'}
+                {muted ? t('Wyciszono') : t('Dźwięk: WŁ')}
               </button>
             </div>
           </div>

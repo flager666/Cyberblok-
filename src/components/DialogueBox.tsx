@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPEAKERS, type SpeakerId } from '../assets/portraits';
 import { sound } from '../game/audio';
-import { GestureDirector } from '../game/dialogueGestures';
+import { GestureDirector, matchLinesToCues } from '../game/dialogueGestures';
 import { CINEMATICS } from '../game/cinematics';
 import { dialogueStage } from '../game/dialogueStage';
 import { pollGamepadState, triggerGamepadRumble } from '../game/gamepad';
@@ -34,6 +34,7 @@ import type {
   StoryFlags,
 } from '../game/types';
 import { findRecordedVoice, loadVoiceManifest, type VoiceCueDef } from '../game/voice';
+import { t, useLang } from '../i18n';
 
 interface DialogueBoxProps {
   node: DialogueNode;
@@ -133,8 +134,8 @@ function IconButton({
     <button
       type="button"
       data-testid={testId}
-      title={title}
-      aria-label={title}
+      title={t(title)}
+      aria-label={t(title)}
       aria-pressed={active}
       disabled={disabled}
       onClick={(e) => {
@@ -150,7 +151,7 @@ function IconButton({
       }`}
     >
       {children}
-      {label}
+      {t(label)}
     </button>
   );
 }
@@ -198,7 +199,9 @@ export function DialogueBox({
   });
 
   const presentation = useMemo(() => resolveDialoguePresentation(node, flags, stats), [node, flags, stats]);
-  const fullText = presentation.text;
+  useLang();
+  /** Napisy, historia i lektor w wybranym języku; gesty dalej czytają polski oryginał. */
+  const fullText = t(presentation.text);
   const stageNote = presentation.stageNote;
   const relationship = presentation.relationship;
 
@@ -210,6 +213,10 @@ export function DialogueBox({
   const passiveVoices = useMemo(() => evaluatePassiveChecks(node, stats), [node, stats]);
 
   const lines = useMemo(() => splitSubtitles(fullText), [fullText]);
+  const gestureLines = useMemo(
+    () => matchLinesToCues(splitSubtitles(presentation.text), lines.length),
+    [presentation.text, lines.length]
+  );
 
   const timeline = useMemo<SubtitleCue[]>(
     () => buildCueTimeline(lines, audioDuration, explicitCues),
@@ -251,9 +258,9 @@ export function DialogueBox({
     if (lines.length === 0 || gestureKeyRef.current === key) return;
     gestureKeyRef.current = key;
     dialogueStage.publishGestures(
-      gestureDirectorRef.current!.lineStarted({ node, stageNote, lines, lineIdx: cueIdx, nowMs: performance.now() })
+      gestureDirectorRef.current!.lineStarted({ node, stageNote, lines: gestureLines, lineIdx: cueIdx, nowMs: performance.now() })
     );
-  }, [node, fullText, stageNote, lines, cueIdx]);
+  }, [node, fullText, stageNote, lines, gestureLines, cueIdx]);
 
   const clearRollTimers = useCallback(() => {
     if (rollIntervalRef.current !== null) {
@@ -745,7 +752,7 @@ export function DialogueBox({
           style={{ color: speaker.accentHex }}
           data-testid="dialogue-speaker"
         >
-          {speaker.name}
+          {t(speaker.name)}
         </span>
         {relationship && (
           <span
@@ -753,15 +760,15 @@ export function DialogueBox({
             className="font-mono text-[10px] tracking-wider uppercase"
             style={{ color: relationship.colorHex }}
           >
-            · {relationship.label}
+            · {t(relationship.label)}
           </span>
         )}
-        {julkizacja && <span className="font-mono text-[10px] text-red-400">· JULKIZACJA</span>}
+        {julkizacja && <span className="font-mono text-[10px] text-red-400">{t('· JULKIZACJA')}</span>}
       </div>
 
       {stageNote && cueIdx === 0 && !finished && !compact && (
         <div className="mx-auto mb-1 max-w-[40rem] text-[11px] leading-snug text-slate-400 italic sm:text-xs">
-          {stageNote}
+          {t(stageNote)}
         </div>
       )}
 
@@ -804,12 +811,12 @@ export function DialogueBox({
           >
             {finished ? (
               <span className={autoAdvance ? '' : 'animate-pulse motion-reduce:animate-none'}>
-                {autoAdvance ? 'auto ▸' : node.nextNodeId ? '▸ dalej' : '▸ zamknij'}
+                {autoAdvance ? t('auto ▸') : node.nextNodeId ? t('▸ dalej') : t('▸ zamknij')}
                 <span className="touch:hidden"> [E]</span>
               </span>
             ) : (
               <>
-                pomiń<span className="touch:hidden"> [spacja]</span>
+                {t('pomiń')}<span className="touch:hidden"> {t('[spacja]')}</span>
               </>
             )}
           </button>
@@ -828,7 +835,7 @@ export function DialogueBox({
       <button
         type="button"
         onClick={() => setPassiveDismissed(true)}
-        title="Ukryj myśl"
+        title={t('Ukryj myśl')}
         className="animate-subtitle-in block w-full cursor-pointer space-y-1.5 border border-slate-700/70 bg-[#05080c]/85 px-3 py-2 text-left shadow-lg backdrop-blur-sm"
       >
         {passiveVoices.map((pv) => {
@@ -836,12 +843,12 @@ export function DialogueBox({
           return (
             <div key={pv.id} data-testid={`passive-voice-${pv.id}`} className="border-l-2 pl-2" style={{ borderColor: meta.colorHex }}>
               <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-wider uppercase">
-                <span style={{ color: meta.colorHex }}>{meta.label}</span>
-                <span className="font-normal text-slate-500">myśl · {getDifficultyLabel(pv.difficulty)}</span>
+                <span style={{ color: meta.colorHex }}>{t(meta.label)}</span>
+                <span className="font-normal text-slate-500">{t('myśl ·')} {t(getDifficultyLabel(pv.difficulty))}</span>
                 {pv.xpReward && <span className="ml-auto text-amber-400">+{pv.xpReward} XP</span>}
               </div>
               <p className="text-[12.5px] leading-snug text-slate-200 italic phone-land:text-[11.5px] phone-land:line-clamp-3">
-                {pv.text}
+                {t(pv.text)}
               </p>
             </div>
           );
@@ -880,13 +887,13 @@ export function DialogueBox({
               onClick={() => expandedChoiceIdx !== null && pressChoice(expandedChoiceIdx)}
               className={`block w-full text-left ${expStatus.allowed ? 'cursor-pointer text-white' : 'cursor-default text-slate-500'}`}
             >
-              <span className="block text-[13.5px] leading-snug">{resolveChoiceLabel(exp, relationship)}</span>
+              <span className="block text-[13.5px] leading-snug">{t(resolveChoiceLabel(exp, relationship))}</span>
               {expMeta.length > 0 && (
-                <span className="mt-0.5 block font-mono text-[10px] leading-snug text-slate-400">{expMeta.join(' · ')}</span>
+                <span className="mt-0.5 block font-mono text-[10px] leading-snug text-slate-400">{t(expMeta.join(' · '))}</span>
               )}
               {expStatus.allowed && (
                 <span data-testid="choice-confirm-hint" className="mt-0.5 block font-mono text-[10px] tracking-wider text-[#7dd3fc] uppercase">
-                  dotknij ponownie, aby wybrać
+                  {t('dotknij ponownie, aby wybrać')}
                 </span>
               )}
             </button>
@@ -897,7 +904,7 @@ export function DialogueBox({
                 onClick={() => onKartofelBypass(exp)}
                 className="mt-1 min-h-[32px] cursor-pointer font-mono text-[10px] text-emerald-300"
               >
-                ↳ KARTOFEL-BANK: ciche hakowanie (100% sukces)
+                {t('↳ KARTOFEL-BANK: ciche hakowanie (100% sukces)')}
               </button>
             )}
           </div>
@@ -929,7 +936,7 @@ export function DialogueBox({
                         : 'cursor-pointer border-transparent text-slate-200'
                   }`}
                 >
-                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{resolveChoiceLabel(ch, relationship)}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]">{t(resolveChoiceLabel(ch, relationship))}</span>
                   {sc && scMeta && chance !== null && (
                     <span className="shrink-0 font-mono text-[10px] tabular-nums">
                       {sc.kind === 'red' && <span className="mr-0.5 text-rose-400">●</span>}
@@ -962,10 +969,10 @@ export function DialogueBox({
       })()}
       <div className="min-w-[10rem] text-left font-mono text-[11px]">
         <div style={{ color: CORE_STATS_META[activeRoll.result.stat].colorHex }} className="font-bold tracking-wider">
-          {activeRoll.result.kind === 'red' ? 'CZERWONY' : 'BIAŁY'} TEST · {CORE_STATS_META[activeRoll.result.stat].label}
+          {activeRoll.result.kind === 'red' ? t('CZERWONY') : t('BIAŁY')} {t('TEST ·')} {t(CORE_STATS_META[activeRoll.result.stat].label)}
         </div>
         {!activeRoll.settled ? (
-          <div className="text-[#38bdf8]">Rzut 2k6…</div>
+          <div className="text-[#38bdf8]">{t('Rzut 2k6…')}</div>
         ) : (
           <>
             <div
@@ -975,19 +982,19 @@ export function DialogueBox({
               }`}
             >
               {activeRoll.result.isCritSuccess
-                ? 'KRYTYCZNY SUKCES (6+6)!'
+                ? t('KRYTYCZNY SUKCES (6+6)!')
                 : activeRoll.result.isCritFail
-                  ? 'KRYTYCZNY PECH (1+1)!'
+                  ? t('KRYTYCZNY PECH (1+1)!')
                   : activeRoll.result.success
-                    ? 'TEST ZDANY'
-                    : 'TEST NIEZDANY'}
+                    ? t('TEST ZDANY')
+                    : t('TEST NIEZDANY')}
             </div>
             <div className="text-slate-400 tabular-nums">
-              {activeRoll.result.d1 + activeRoll.result.d2} + {CORE_STATS_META[activeRoll.result.stat].short}{' '}
+              {activeRoll.result.d1 + activeRoll.result.d2} + {t(CORE_STATS_META[activeRoll.result.stat].short)}{' '}
               {activeRoll.result.statValue}
               {activeRoll.result.modifierTotal !== 0 &&
                 ` ${activeRoll.result.modifierTotal > 0 ? '+' : ''}${activeRoll.result.modifierTotal}`}{' '}
-              = <strong className="text-white">{activeRoll.result.total}</strong> vs ST {activeRoll.result.difficulty}
+              = <strong className="text-white">{activeRoll.result.total}</strong> {t('vs ST')} {activeRoll.result.difficulty}
             </div>
           </>
         )}
@@ -999,7 +1006,7 @@ export function DialogueBox({
           onClick={confirmSettledRoll}
           className="cursor-pointer bg-[#38bdf8] px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider text-[#051018] uppercase hover:bg-[#7dd3fc] touch:min-h-[44px] touch:px-5"
         >
-          Dalej
+          {t('Dalej')}
         </button>
       )}
     </div>
@@ -1062,26 +1069,26 @@ export function DialogueBox({
                   <span
                     className={`min-w-0 flex-1 text-[14px] leading-snug sm:text-[15px] ${isExpanded ? '' : 'truncate'}`}
                   >
-                    {resolveChoiceLabel(ch, relationship)}
+                    {t(resolveChoiceLabel(ch, relationship))}
                   </span>
                   {sc && scMeta && chance !== null && (
                     <span className="shrink-0 font-mono text-[11px] whitespace-nowrap tabular-nums">
                       {sc.kind === 'red' && <span className="mr-1 text-rose-400">●</span>}
-                      <span style={{ color: status.allowed ? scMeta.colorHex : undefined }}>{scMeta.short}</span>{' '}
+                      <span style={{ color: status.allowed ? scMeta.colorHex : undefined }}>{t(scMeta.short)}</span>{' '}
                       <span className={status.allowed ? chanceClass(chance) : ''}>{chance}%</span>
                     </span>
                   )}
                   {!sc && !status.allowed && !isExpanded && (
-                    <span className="shrink-0 font-mono text-[10px] text-slate-600">zablokowane</span>
+                    <span className="shrink-0 font-mono text-[10px] text-slate-600">{t('zablokowane')}</span>
                   )}
                 </span>
                 {isExpanded && (meta.length > 0 || (mods && mods.labels.length > 0)) && (
                   <span className="mt-0.5 block font-mono text-[10px] leading-snug text-slate-500 touch:text-[11px]">
-                    {meta.join(' · ')}
+                    {t(meta.join(' · '))}
                     {mods && mods.labels.length > 0 && status.allowed && (
                       <span className="text-emerald-400">
                         {meta.length > 0 ? ' · ' : ''}
-                        {mods.labels.join(' · ')}
+                        {t(mods.labels.join(' · '))}
                       </span>
                     )}
                   </span>
@@ -1091,8 +1098,8 @@ export function DialogueBox({
                     data-testid="choice-confirm-hint"
                     className="mt-1 block font-mono text-[10px] tracking-wider text-[#7dd3fc] uppercase"
                   >
-                    <span className="touch:hidden">kliknij ponownie lub [Enter], aby wybrać</span>
-                    <span className="hidden touch:inline">dotknij ponownie, aby wybrać</span>
+                    <span className="touch:hidden">{t('kliknij ponownie lub [Enter], aby wybrać')}</span>
+                    <span className="hidden touch:inline">{t('dotknij ponownie, aby wybrać')}</span>
                   </span>
                 )}
               </span>
@@ -1104,7 +1111,7 @@ export function DialogueBox({
                 onClick={() => onKartofelBypass(ch)}
                 className="ml-8 cursor-pointer px-2 py-0.5 text-left font-mono text-[10px] text-emerald-300 hover:text-emerald-100 touch:min-h-[36px] touch:ml-3"
               >
-                ↳ KARTOFEL-BANK: ciche hakowanie (100% sukces, rozładowuje pendrive)
+                {t('↳ KARTOFEL-BANK: ciche hakowanie (100% sukces, rozładowuje pendrive)')}
               </button>
             )}
           </li>
@@ -1116,7 +1123,7 @@ export function DialogueBox({
   return (
     <div
       role="dialog"
-      aria-label={`Dialog: ${speaker.name}`}
+      aria-label={t('Dialog: {0}', speaker.name)}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center"
       style={{
         paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))',
@@ -1135,7 +1142,7 @@ export function DialogueBox({
         <div className="pointer-events-auto flex items-center gap-1 self-end bg-black/30 phone-land:absolute phone-land:right-0 phone-land:bottom-full phone-land:mb-1">
           <IconButton
             label="AUTO"
-            title={autoAdvance ? 'Auto-dalej włączone (kwestie przechodzą same)' : 'Włącz auto-dalej'}
+            title={autoAdvance ? t('Auto-dalej włączone (kwestie przechodzą same)') : t('Włącz auto-dalej')}
             active={autoAdvance}
             onClick={toggleAuto}
             testId="dialogue-auto-btn"
@@ -1143,32 +1150,32 @@ export function DialogueBox({
           <IconButton
             label={
               voiceStatus === 'muted'
-                ? 'WYCISZ.'
+                ? t('WYCISZ.')
                 : voiceStatus === 'loading'
-                  ? 'GŁOS…'
+                  ? t('GŁOS…')
                   : voiceStatus === 'playing'
                     ? 'STOP'
                     : voiceStatus === 'off'
-                      ? 'GŁOS WYŁ'
-                      : 'GŁOS'
+                      ? t('GŁOS WYŁ')
+                      : t('GŁOS')
             }
             title={
               voiceError
-                ? `Głos niedostępny: ${voiceError}`
+                ? t('Głos niedostępny: {0}', voiceError)
                 : muted
-                ? 'Dźwięk wyciszony [M]'
+                ? t('Dźwięk wyciszony [M]')
                 : isNarratingThisNode
-                  ? 'Zatrzymaj głos'
+                  ? t('Zatrzymaj głos')
                   : narratorEnabled
-                    ? 'Odsłuchaj kwestię ponownie'
-                    : 'Włącz głos [N]'
+                    ? t('Odsłuchaj kwestię ponownie')
+                    : t('Włącz głos [N]')
             }
             active={voiceStatus === 'playing' || voiceStatus === 'loading' || voiceStatus === 'idle'}
             disabled={muted}
             onClick={handleNarratorButtonClick}
             testId="dialogue-narrator-btn"
           >
-            {voiceError && <span data-testid="dialogue-narrator-error" className="sr-only">{voiceError}</span>}
+            {voiceError && <span data-testid="dialogue-narrator-error" className="sr-only">{t(voiceError)}</span>}
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 shrink-0 ${
@@ -1185,8 +1192,8 @@ export function DialogueBox({
             />
           </IconButton>
           <IconButton
-            label="HISTORIA"
-            title="Historia rozmowy [H]"
+            label={t('HISTORIA')}
+            title={t('Historia rozmowy [H]')}
             active={historyOpen}
             onClick={() => setHistoryOpen((o) => !o)}
             testId="dialogue-history-btn"
@@ -1209,29 +1216,29 @@ export function DialogueBox({
         >
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
             <span className="font-display text-sm font-bold tracking-[0.14em] text-slate-200 uppercase">
-              Historia rozmowy
+              {t('Historia rozmowy')}
             </span>
             <button
               type="button"
               onClick={() => setHistoryOpen(false)}
               className="cursor-pointer px-2 py-1 font-mono text-[11px] text-slate-400 hover:text-white touch:min-h-[40px]"
             >
-              zamknij <span className="touch:hidden">[H]</span>
+              {t('zamknij')} <span className="touch:hidden">[H]</span>
             </button>
           </div>
           <div ref={historyScrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3">
-            {history.length === 0 && <p className="text-sm text-slate-500">Jeszcze nic nie padło.</p>}
+            {history.length === 0 && <p className="text-sm text-slate-500">{t('Jeszcze nic nie padło.')}</p>}
             {history.map((h) => (
               <div key={h.id} className={h.kind === 'choice' ? 'border-l-2 border-slate-600 pl-2' : ''}>
                 <div className="font-mono text-[10px] font-bold tracking-wider uppercase" style={{ color: h.colorHex }}>
-                  {h.kind === 'choice' ? '▸ Ty' : h.who}
+                  {h.kind === 'choice' ? t('▸ Ty') : t(h.who)}
                 </div>
                 <p
                   className={`text-[13px] leading-snug ${
                     h.kind === 'passive' ? 'text-slate-300 italic' : h.kind === 'choice' ? 'text-slate-400' : 'text-slate-100'
                   }`}
                 >
-                  {h.text}
+                  {t(h.text)}
                 </p>
               </div>
             ))}

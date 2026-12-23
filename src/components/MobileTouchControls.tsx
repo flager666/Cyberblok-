@@ -6,6 +6,7 @@ import {
   markTouchActionExecuted,
   triggerTouchHaptic,
 } from '../game/touchControls';
+import { t } from '../i18n';
 
 interface MobileTouchControlsProps {
   /** 'physical' = 3D exploration (Action + Sprint + Camera); 'cyberspace' = Act IV shooter (EMP Bomb) */
@@ -290,7 +291,7 @@ export function MobileTouchControls({
           ref={padRef}
           data-testid="touch-joystick"
           role="application"
-          aria-label="Wirtualny joystick ruchu"
+          aria-label={t('Wirtualny joystick ruchu')}
           onPointerDown={handleJoystickDown}
           onPointerMove={handleJoystickMove}
           onPointerUp={handleJoystickUp}
@@ -336,7 +337,7 @@ export function MobileTouchControls({
           </div>
         </div>
         <span className="pointer-events-none text-[9px] sm:text-[10px] font-mono tracking-widest text-slate-300/80 uppercase">
-          RUCH
+          {t('RUCH')}
         </span>
       </div>
 
@@ -347,7 +348,7 @@ export function MobileTouchControls({
             data-testid="touch-action-hint"
             className="pointer-events-none max-w-[200px] sm:max-w-[240px] line-clamp-2 phone-land:line-clamp-1 break-words px-2 py-1 sm:px-2.5 bg-[#070d14]/88 border border-[#38bdf8]/60 text-[11px] sm:text-xs leading-snug font-mono text-slate-100 text-right"
           >
-            {actionHint}
+            {t(actionHint)}
           </div>
         )}
 
@@ -356,7 +357,7 @@ export function MobileTouchControls({
             <button
               type="button"
               data-testid="touch-camera-btn"
-              aria-label="Przełącz widok kamery"
+              aria-label={t('Przełącz widok kamery')}
               onPointerDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -385,7 +386,7 @@ export function MobileTouchControls({
             <button
               type="button"
               data-testid="touch-sprint-btn"
-              aria-label="Przytrzymaj, aby biec"
+              aria-label={t('Przytrzymaj, aby biec')}
               aria-pressed={sprintHeld}
               onPointerDown={handleSprintPointerDown}
               onPointerUp={handleSprintPointerUp}
@@ -410,7 +411,7 @@ export function MobileTouchControls({
                 <path d="M5 18h14" />
               </svg>
               <span className="text-[9px] font-mono font-bold tracking-wider leading-none mt-0.5">
-                BIEG
+                {t('BIEG')}
               </span>
             </button>
           )}
@@ -420,7 +421,7 @@ export function MobileTouchControls({
             type="button"
             data-testid="touch-action-btn"
             data-haptic-pulse={hapticPulse ? 'true' : 'false'}
-            aria-label={isCyber ? 'Użyj bomby EMP' : actionHint ? `Interakcja: ${actionHint}` : 'Przycisk akcji'}
+            aria-label={isCyber ? t('Użyj bomby EMP') : actionHint ? t('Interakcja: {0}', actionHint) : t('Przycisk akcji')}
             onPointerDown={handlePrimaryPointerDown}
             onPointerUp={handlePrimaryPointerUp}
             onPointerCancel={handlePrimaryPointerCancel}
@@ -477,7 +478,7 @@ export function MobileTouchControls({
                   <circle cx="12" cy="12" r="3" />
                 </svg>
                 <span className="text-[10px] font-mono font-bold tracking-widest mt-0.5">
-                  AKCJA
+                  {t('AKCJA')}
                 </span>
               </>
             )}

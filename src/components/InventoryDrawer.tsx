@@ -9,6 +9,7 @@ import {
   getXpRank,
 } from '../game/rules';
 import type { CoreStatKey, GameState } from '../game/types';
+import { getLocale, t } from '../i18n';
 
 interface InventoryDrawerProps {
   state: GameState;
@@ -176,7 +177,7 @@ export function InventoryDrawer({
     <div
       role="dialog"
       data-testid="inventory-drawer"
-      aria-label="Karta Postaci, Ekwipunek i Dziennik"
+      aria-label={t('Karta Postaci, Ekwipunek i Dziennik')}
       className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 touch:p-0"
     >
       <div
@@ -185,24 +186,24 @@ export function InventoryDrawer({
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-800 touch:pb-2 phone-land:pb-1.5">
           <div className="min-w-0">
             <div className="text-xs font-mono text-[#38bdf8] truncate touch:text-[11px] phone-land:hidden">
-              IMPLANT FAGATKI <span aria-hidden="true">·</span> AKT {state.act}{' '}
-              <span aria-hidden="true">·</span> {archetypeLabel.toUpperCase()}
+              {t('IMPLANT FAGATKI')} <span aria-hidden="true">·</span> {t('AKT')} {state.act}{' '}
+              <span aria-hidden="true">·</span> {t(archetypeLabel).toUpperCase()}
             </div>
             <h2 className="font-display font-bold text-3xl text-white tracking-wide touch:text-xl touch:leading-tight">
-              <span className="touch:hidden">KARTA POSTACI I ARCHIWUM</span>
-              <span className="hidden touch:inline">IMPLANT · ARCHIWUM</span>
+              <span className="touch:hidden">{t('KARTA POSTACI I ARCHIWUM')}</span>
+              <span className="hidden touch:inline">{t('IMPLANT · ARCHIWUM')}</span>
               <span className="hidden phone-land:inline text-xs font-mono font-normal text-[#38bdf8] tracking-normal ml-2">
-                AKT {state.act} · {archetypeLabel.toUpperCase()}
+                {t('AKT')} {state.act} · {t(archetypeLabel).toUpperCase()}
               </span>
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij kartę postaci"
+            aria-label={t('Zamknij kartę postaci')}
             className="px-3.5 py-2 bg-[#161e29] hover:bg-[#202c3c] border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer shrink-0 touch:w-11 touch:h-11 touch:p-0 touch:flex touch:items-center touch:justify-center touch:text-lg"
           >
-            <span className="touch:hidden">Zamknij [I]</span>
+            <span className="touch:hidden">{t('Zamknij [I]')}</span>
             <span className="hidden touch:inline" aria-hidden="true">✕</span>
           </button>
         </div>
@@ -218,30 +219,30 @@ export function InventoryDrawer({
               { id: 'items', long: 'Ekwipunek', short: 'Ekwipunek', count: state.inventory.length, accent: false },
               { id: 'journal', long: 'Dziennik', short: 'Dziennik', count: state.journal.length, accent: false },
             ] as const
-          ).map((t) => (
+          ).map((tb) => (
             <button
-              key={t.id}
+              key={tb.id}
               type="button"
               role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              aria-selected={tab === tb.id}
+              onClick={() => setTab(tb.id)}
               className={`flex-1 min-w-0 py-2 px-1 text-xs font-mono uppercase cursor-pointer transition-colors flex items-center justify-center gap-1.5 touch:min-h-[44px] phone-land:min-h-[38px] phone-land:py-1 ${
-                tab === t.id
+                tab === tb.id
                   ? 'bg-[#192638] text-[#38bdf8] font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <span className="truncate touch:hidden">{t.long}</span>
-              <span className="truncate hidden touch:inline">{t.short}</span>
-              {(t.count > 0 || !t.accent) && (
+              <span className="truncate touch:hidden">{t(tb.long)}</span>
+              <span className="truncate hidden touch:inline">{t(tb.short)}</span>
+              {(tb.count > 0 || !tb.accent) && (
                 <span
                   className={`shrink-0 px-1.5 min-w-[1.25rem] text-[10px] leading-4 tabular-nums border ${
-                    t.accent
+                    tb.accent
                       ? 'bg-amber-500/20 border-amber-400/80 text-amber-300'
                       : 'bg-[#0e1520] border-slate-700 text-slate-300'
                   }`}
                 >
-                  {t.accent ? `+${t.count}` : t.count}
+                  {tb.accent ? `+${tb.count}` : tb.count}
                 </span>
               )}
             </button>
@@ -257,10 +258,10 @@ export function InventoryDrawer({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 text-xs font-mono">
                     <div className="text-slate-200 font-semibold leading-snug">
-                      POZIOM {xpProgress.level} · <span className="text-[#38bdf8]">{xpRank.title}</span>
+                      {t('POZIOM')} {xpProgress.level} · <span className="text-[#38bdf8]">{t(xpRank.title)}</span>
                     </div>
                     <div className="text-slate-400 leading-snug">
-                      SYGNATURA: <span style={{ color: sigMeta.colorHex }}>{sigMeta.label}</span>
+                      {t('SYGNATURA:')} <span style={{ color: sigMeta.colorHex }}>{t(sigMeta.label)}</span>
                     </div>
                   </div>
                   <div
@@ -270,7 +271,7 @@ export function InventoryDrawer({
                         : 'border-slate-800 bg-transparent'
                     }`}
                   >
-                    <div className="text-[10px] text-slate-400 leading-tight">PUNKTY ROZWOJU</div>
+                    <div className="text-[10px] text-slate-400 leading-tight">{t('PUNKTY ROZWOJU')}</div>
                     <div
                       data-testid="drawer-skill-points"
                       className={`text-xl font-bold tabular-nums leading-tight ${
@@ -286,7 +287,7 @@ export function InventoryDrawer({
                   <div className="flex justify-between text-[11px] font-mono mb-1">
                     <span className="text-slate-500">XP</span>
                     <span data-testid="drawer-xp-readout" className="text-slate-400 tabular-nums">
-                      {xpProgress.xpInLevel} / {xpProgress.xpForNextLevel} XP (Łącznie {xpProgress.totalXp})
+                      {xpProgress.xpInLevel} / {xpProgress.xpForNextLevel} {t('XP (Łącznie')} {xpProgress.totalXp})
                     </span>
                   </div>
                   <div className="h-2 w-full bg-[#070b10] border border-slate-800 overflow-hidden">
@@ -301,14 +302,14 @@ export function InventoryDrawer({
                 <div className="grid grid-cols-4 gap-1.5 font-mono">
                   {[
                     { label: 'PING', value: `${state.stats.ping} ms`, color: state.stats.ping >= 120 ? '#f87171' : '#38bdf8' },
-                    { label: 'KREDYTY', value: `${state.stats.kredyty.toLocaleString('pl-PL')} K`, color: '#fbbf24' },
+                    { label: 'KREDYTY', value: `${state.stats.kredyty.toLocaleString(getLocale())} K`, color: '#fbbf24' },
                     { label: 'AUTONOMIA', value: String(state.stats.autonomia), color: '#34d399' },
                     { label: 'HEP', value: `${hepPercent}%`, color: hepPercent < 60 ? '#f87171' : '#a5f3fc' },
                   ].map((r) => (
                     <div key={r.label} className="px-2 py-1.5 bg-[#0a1018] border border-slate-800 min-w-0">
-                      <div className="text-[9px] text-slate-500 tracking-wider truncate">{r.label}</div>
+                      <div className="text-[9px] text-slate-500 tracking-wider truncate">{t(r.label)}</div>
                       <div className="text-sm font-bold tabular-nums truncate" style={{ color: r.color }}>
-                        {r.value}
+                        {t(r.value)}
                       </div>
                     </div>
                   ))}
@@ -317,7 +318,7 @@ export function InventoryDrawer({
 
               {upgradeNote && (
                 <div className="px-3.5 py-2 bg-[#101c26] border border-[#38bdf8]/60 text-xs font-mono text-[#7dd3fc]">
-                  {upgradeNote}
+                  {t(upgradeNote)}
                 </div>
               )}
 
@@ -344,19 +345,19 @@ export function InventoryDrawer({
                               className="font-display font-bold text-lg tracking-wide"
                               style={{ color: meta.colorHex }}
                             >
-                              {meta.label}
+                              {t(meta.label)}
                             </span>
                             <span className="text-[11px] font-mono text-slate-400">
-                              {meta.domain}
-                              {state.signatureStat === key ? ' · SYGNATURA' : ''}
+                              {t(meta.domain)}
+                              {state.signatureStat === key ? t(' · SYGNATURA') : ''}
                             </span>
                           </div>
                           <div className="text-xs text-slate-400 mt-0.5 touch:text-[11px] touch:leading-snug">
-                            {meta.description}
+                            {t(meta.description)}
                           </div>
                           {lockedWhites > 0 && (
                             <div className="text-[11px] font-mono text-amber-400 mt-1">
-                              Podniesienie tej cechy odblokuje {lockedWhites} nieudany Biały Test.
+                              {t('Podniesienie tej cechy odblokuje')} {lockedWhites} {t('nieudany Biały Test.')}
                             </div>
                           )}
                         </div>
@@ -381,7 +382,7 @@ export function InventoryDrawer({
                                 }`
                               );
                             }}
-                            aria-label={`Podnieś ${meta.label} o 1`}
+                            aria-label={t('Podnieś {0} o 1', meta.label)}
                             className={`px-3 py-1.5 text-xs font-mono uppercase border transition-colors touch:w-11 touch:h-11 touch:p-0 touch:text-sm ${
                               canUpgrade
                                 ? 'bg-amber-500/20 hover:bg-amber-500/35 border-amber-400 text-amber-300 cursor-pointer'
@@ -419,8 +420,8 @@ export function InventoryDrawer({
               {worldEvents.length > 0 && (
                 <div className="p-3.5 bg-[#0d131b] border border-slate-800">
                   <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
-                    STAN CYBERBLOKU 4
-                    <span className="touch:hidden"> (LOKALNE KONSEKWENCJE 3D)</span>
+                    {t('STAN CYBERBLOKU 4')}
+                    <span className="touch:hidden"> {t('(LOKALNE KONSEKWENCJE 3D)')}</span>
                   </div>
                   <div className="space-y-1.5">
                     {worldEvents.map((ev) => (
@@ -428,8 +429,8 @@ export function InventoryDrawer({
                         key={ev.label}
                         className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0 text-xs font-mono touch:flex-col touch:items-start"
                       >
-                        <span className="text-slate-300">{ev.label}</span>
-                        <span className={ev.accent}>{ev.status}</span>
+                        <span className="text-slate-300">{t(ev.label)}</span>
+                        <span className={ev.accent}>{t(ev.status)}</span>
                       </div>
                     ))}
                   </div>
@@ -441,7 +442,7 @@ export function InventoryDrawer({
           {tab === 'items' && (
             <div className="space-y-2.5 phone-land:space-y-0 phone-land:grid phone-land:grid-cols-2 phone-land:gap-2">
               {state.inventory.length === 0 ? (
-                <p className="text-sm text-slate-400">Brak przedmiotów w ekwipunku.</p>
+                <p className="text-sm text-slate-400">{t('Brak przedmiotów w ekwipunku.')}</p>
               ) : (
                 state.inventory.map((item) => {
                   const canChargeHere =
@@ -460,7 +461,7 @@ export function InventoryDrawer({
                           {!brokenIcons[item.id] ? (
                             <img
                               src={item.icon}
-                              alt={item.name}
+                              alt={t(item.name)}
                               data-testid={`item-icon-${item.id}`}
                               referrerPolicy="no-referrer"
                               onError={() =>
@@ -480,11 +481,11 @@ export function InventoryDrawer({
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-slate-100">{item.name}</div>
-                        <div className="text-xs text-slate-400 mt-0.5">{item.description}</div>
+                        <div className="text-sm font-semibold text-slate-100">{t(item.name)}</div>
+                        <div className="text-xs text-slate-400 mt-0.5">{t(item.description)}</div>
                         {item.id === 'kartofel_bank_charged' && (
                           <div className="text-[11px] font-mono text-emerald-400 mt-1">
-                            ZASILANIE ORGANICZNE 100% · Ciche hakowanie 2k6 (SKRYPTY/LUTOWNICA) lub Powerbank [Q] w walce z bossem
+                            {t('ZASILANIE ORGANICZNE 100% · Ciche hakowanie 2k6 (SKRYPTY/LUTOWNICA) lub Powerbank [Q] w walce z bossem')}
                           </div>
                         )}
                       </div>
@@ -496,7 +497,7 @@ export function InventoryDrawer({
                             onClick={onConsumeCyberMilk}
                             className="min-h-[40px] px-3.5 py-2 bg-[#0c273b] hover:bg-[#133b57] border border-[#38bdf8] text-xs font-mono font-semibold text-[#7dd3fc] uppercase tracking-wider cursor-pointer transition-colors"
                           >
-                            Wypij
+                            {t('Wypij')}
                           </button>
                         )}
                         {canChargeHere && (
@@ -510,7 +511,7 @@ export function InventoryDrawer({
                             onClick={onChargeKartofelBank}
                             className="min-h-[40px] px-3.5 py-2 bg-emerald-950/80 hover:bg-emerald-900/80 border border-emerald-400 text-xs font-mono font-semibold text-emerald-200 uppercase tracking-wider cursor-pointer transition-colors"
                           >
-                            Naładuj ziemniakiem
+                            {t('Naładuj ziemniakiem')}
                           </button>
                         )}
                         <span className="font-mono text-xs text-amber-400 tabular-nums">
@@ -529,10 +530,10 @@ export function InventoryDrawer({
               {state.journal.map((entry) => (
                 <div key={entry.id} className="p-3.5 bg-[#10161f] border border-slate-800">
                   <div className="flex items-center justify-between gap-2 text-xs font-mono text-slate-400">
-                    <span className="text-[#38bdf8] font-semibold">{entry.title}</span>
-                    <span>AKT {entry.act}</span>
+                    <span className="text-[#38bdf8] font-semibold">{t(entry.title)}</span>
+                    <span>{t('AKT')} {entry.act}</span>
                   </div>
-                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{entry.body}</p>
+                  <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{t(entry.body)}</p>
                 </div>
               ))}
             </div>

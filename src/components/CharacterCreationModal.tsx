@@ -10,6 +10,7 @@ import {
   STARTING_STAT_POOL,
 } from '../game/rules';
 import type { ArchetypeId, CharacterBuild, CoreStatKey } from '../game/types';
+import { t } from '../i18n';
 
 interface CharacterCreationModalProps {
   onConfirm: (build: CharacterBuild) => void;
@@ -60,7 +61,7 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
     <div
       data-testid="character-creation"
       role="dialog"
-      aria-label="Kreator Postaci Fagatki — Kalibracja Implantu"
+      aria-label={t('Kreator Postaci Fagatki — Kalibracja Implantu')}
       className="fixed inset-0 z-50 bg-[#070a0e] text-slate-100 overflow-y-auto flex items-center justify-center p-3 sm:p-6"
     >
       <div className="w-full max-w-5xl bg-[#0b1016] border border-slate-700/90 shadow-2xl">
@@ -71,15 +72,15 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
         <div className="px-5 py-4 sm:px-7 sm:py-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-mono text-[#38bdf8] tracking-widest uppercase">
-              CYBERBLOK 4 · POZIOM -2 · KALIBRACJA IMPLANTU
+              {t('CYBERBLOK 4 · POZIOM -2 · KALIBRACJA IMPLANTU')}
             </div>
             <h1 className="font-display font-bold text-3xl sm:text-4xl text-white tracking-wide mt-0.5">
-              PROFIL PSYCHOTECHNICZNY FAGATKI
+              {t('PROFIL PSYCHOTECHNICZNY FAGATKI')}
             </h1>
           </div>
           <div className="text-right font-mono">
             <div className="text-[11px] text-slate-400 uppercase tracking-wider">
-              PULA DO ROZDANIA
+              {t('PULA DO ROZDANIA')}
             </div>
             <div
               data-testid="remaining-points"
@@ -101,35 +102,35 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                 {fagatka.image && !imgError ? (
                   <img
                     src={fagatka.image}
-                    alt={fagatka.name}
+                    alt={t(fagatka.name)}
                     referrerPolicy="no-referrer"
                     onError={() => setImgError(true)}
                     className="w-full h-full object-cover"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center font-mono text-xs text-[#38bdf8]">
-                    FAGATKA
+                    {t('FAGATKA')}
                   </div>
                 )}
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-mono text-slate-400">
-                  OBIEKT: <span className="text-slate-100">FAGATKA (POZ. 1)</span>
+                  {t('OBIEKT:')} <span className="text-slate-100">{t('FAGATKA (POZ. 1)')}</span>
                 </div>
                 <div className="text-sm font-semibold text-[#38bdf8] mt-0.5">
-                  {activeArchetype ? activeArchetype.name : 'Własna konfiguracja'}
+                  {activeArchetype ? t(activeArchetype.name) : t('Własna konfiguracja')}
                 </div>
                 <p className="text-xs text-slate-400 mt-1 leading-relaxed">
                   {activeArchetype
-                    ? activeArchetype.flavor
-                    : 'Ręcznie skalibrowany układ nerwowy. Każda z 5 cech otwiera unikalne głosy w dialogach, testy 2k6 i fizyczne akcje w lokacjach 3D.'}
+                    ? t(activeArchetype.flavor)
+                    : t('Ręcznie skalibrowany układ nerwowy. Każda z 5 cech otwiera unikalne głosy w dialogach, testy 2k6 i fizyczne akcje w lokacjach 3D.')}
                 </p>
               </div>
             </div>
 
             <div>
               <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
-                GOTOWE ARCHETYPY (KLIKNIJ, BY WGRYWAĆ PROFIL)
+                {t('GOTOWE ARCHETYPY (KLIKNIJ, BY WGRYWAĆ PROFIL)')}
               </div>
               <div className="space-y-2.5">
                 {ARCHETYPES.map((arch) => {
@@ -149,24 +150,24 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                     >
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="font-display font-bold text-lg tracking-wide">
-                          {arch.name}
+                          {t(arch.name)}
                         </span>
                         <span
                           className="text-[11px] font-mono uppercase shrink-0"
                           style={{ color: sigMeta.colorHex }}
                         >
-                          SYGNATURA: {sigMeta.short}
+                          {t('SYGNATURA:')} {t(sigMeta.short)}
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                        {arch.subtitle}
+                        {t(arch.subtitle)}
                       </div>
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-slate-300 tabular-nums">
                         {CORE_STATS_ORDER.map((k) => {
                           const bonus = arch.signatureStat === k ? 1 : 0;
                           return (
                             <span key={k}>
-                              {CORE_STATS_META[k].short}{' '}
+                              {t(CORE_STATS_META[k].short)}{' '}
                               <strong style={{ color: CORE_STATS_META[k].colorHex }}>
                                 {arch.coreStats[k] + bonus}
                               </strong>
@@ -181,10 +182,7 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
             </div>
 
             <div className="p-3 bg-[#0d1218] border border-slate-800 text-xs text-slate-400 leading-relaxed">
-              <span className="font-mono text-slate-200">MECHANIKA 2k6:</span> Testy w dialogach
-              rzucają dwiema kośćmi (<span className="font-mono text-slate-200">2k6 + Cecha + Modyfikatory</span>).
-              Wysokie cechy automatycznie odzywają się w rozmowach jako pasywne głosy i ujawniają
-              ukryte obiekty 3D w pokojach.
+              <span className="font-mono text-slate-200">{t('MECHANIKA 2k6:')}</span> {t('Testy w dialogach rzucają dwiema kośćmi (')}<span className="font-mono text-slate-200">{t('2k6 + Cecha + Modyfikatory')}</span>{t('). Wysokie cechy automatycznie odzywają się w rozmowach jako pasywne głosy i ujawniają ukryte obiekty 3D w pokojach.')}
             </div>
           </div>
 
@@ -193,11 +191,11 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
             <div>
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-                  5 GŁÓWNYCH STATYSTYK (ZAKRES 1–5 + SYGNATURA +1)
+                  {t('5 GŁÓWNYCH STATYSTYK (ZAKRES 1–5 + SYGNATURA +1)')}
                 </div>
                 <span className="text-[11px] font-mono text-slate-400">
-                  Sygnatura: <strong style={{ color: CORE_STATS_META[signatureStat].colorHex }}>
-                    {CORE_STATS_META[signatureStat].label} (+1, limit {SIGNATURE_STAT_CAP})
+                  {t('Sygnatura:')} <strong style={{ color: CORE_STATS_META[signatureStat].colorHex }}>
+                    {t(CORE_STATS_META[signatureStat].label)} {t('(+1, limit')} {SIGNATURE_STAT_CAP})
                   </strong>
                 </span>
               </div>
@@ -226,14 +224,14 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                               className="font-display font-bold text-lg tracking-wide"
                               style={{ color: meta.colorHex }}
                             >
-                              {meta.label}
+                              {t(meta.label)}
                             </span>
                             <span className="text-[11px] font-mono text-slate-400">
-                              {meta.domain}
+                              {t(meta.domain)}
                             </span>
                           </div>
                           <p className="text-xs text-slate-400 mt-0.5 leading-snug">
-                            {meta.description}
+                            {t(meta.description)}
                           </p>
                         </div>
 
@@ -249,13 +247,13 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                                 : 'bg-[#0b1016] hover:bg-[#151e2a] border-slate-700 text-slate-400 hover:text-slate-200'
                             }`}
                           >
-                            {isSig ? 'SYGNATURA (+1)' : 'Ustaw Sygnaturę'}
+                            {isSig ? t('SYGNATURA (+1)') : t('Ustaw Sygnaturę')}
                           </button>
 
                           <div className="flex items-center border border-slate-700 bg-[#080c11]">
                             <button
                               type="button"
-                              aria-label={`Zmniejsz ${meta.label}`}
+                              aria-label={t('Zmniejsz {0}', meta.label)}
                               data-testid={`stat-dec-${key}`}
                               disabled={baseVal <= MIN_START_STAT}
                               onClick={() => adjustStat(key, -1)}
@@ -272,7 +270,7 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                             </div>
                             <button
                               type="button"
-                              aria-label={`Zwiększ ${meta.label}`}
+                              aria-label={t('Zwiększ {0}', meta.label)}
                               data-testid={`stat-inc-${key}`}
                               disabled={baseVal >= MAX_START_STAT || remainingPoints <= 0}
                               onClick={() => adjustStat(key, 1)}
@@ -319,13 +317,13 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                 onClick={onCancel}
                 className="px-4 py-2.5 bg-[#121822] hover:bg-[#1b2433] border border-slate-700 text-xs font-mono uppercase tracking-wider text-slate-300 cursor-pointer"
               >
-                Wróć do menu
+                {t('Wróć do menu')}
               </button>
 
               <div className="flex items-center gap-3">
                 {remainingPoints > 0 && (
                   <span className="text-xs font-mono text-amber-400">
-                    Rozdaj jeszcze {remainingPoints} pkt
+                    {t('Rozdaj jeszcze')} {remainingPoints} {t('pkt')}
                   </span>
                 )}
                 <button
@@ -335,7 +333,7 @@ export function CharacterCreationModal({ onConfirm, onCancel }: CharacterCreatio
                   onClick={handleConfirm}
                   className="px-6 py-3 bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:bg-slate-800 disabled:text-slate-500 text-[#051018] font-display font-bold text-xl tracking-wider uppercase transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
-                  Zatwierdź profil i wejdź do Kapsuły
+                  {t('Zatwierdź profil i wejdź do Kapsuły')}
                 </button>
               </div>
             </div>

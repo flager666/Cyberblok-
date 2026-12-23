@@ -6,6 +6,17 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-23 — Angielska wersja gry i wybór języka (`src/i18n/`, `LanguageSwitch.tsx`)
+- Cała gra ma wersję angielską: dialogi, epilog, zadania, ekwipunek, dziennik, transmisja, sklep, zapisy i komunikaty.
+  - Imiona i nazwy własne zostają polskie (Fagatka, Flager, Kondzio, Nowa Warszawa), slang ma angielskie odpowiedniki.
+  - Szyldy i ekrany w świecie 3D zostają po polsku.
+- Wybór języka: przełącznik `PL | EN` na ekranie tytułowym, wiersz „Język / Language” w pauzie i w menu HUD na telefonie. Zmiana działa od razu, także w środku rozmowy.
+- Pierwszy start: polskie urządzenie → polski, każde inne → angielski. Potem gra pamięta wybór (`cyberblok.lang`).
+- Kluczem tłumaczenia jest polski tekst, a `t()` tłumaczy dopiero przy wyświetlaniu. Zapisy trzymają polski oryginał, więc stary zapis też pokaże się po angielsku.
+  - Nowy polski tekst wymaga wpisu w `src/i18n/en/`. Pilnuje tego `src/i18n/i18n.test.ts`; w trybie DEV braki zbiera `window.__i18nMissing`, a język wymusza `?lang=en`.
+- Lektor AI dostaje język kwestii. Nagrania z manifestu są polskie, więc po angielsku czyta lektor AI.
+- Poprawka: jedna kwestia Fagatki w queście Danka miała formę żeńską.
+
 ### 2026-12-20 — Cutscenki w silniku gry w 8 kluczowych momentach (`cinematics.ts`, `cinematicFx.ts`, `CinematicOverlay.tsx`, `CinematicTransition.tsx`)
 - Wspólny system cutscenek: rejestr ujęć kamery w `cinematics.ts`, osobno od scenariusza, jak gesty. Napisy i lektor zostają z dialogu.
   - Kamera przejmuje kadr na czas węzłów z wpisem i płynnie wraca za plecy Fagatki po pierwszym węźle bez wpisu.

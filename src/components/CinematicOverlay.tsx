@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CinematicCue } from '../game/cinematics';
 import { dialogueStage } from '../game/dialogueStage';
 import { DIALOGUES } from '../game/script';
+import { getLocale, t } from '../i18n';
 
 /**
  * DOM layer of the in-engine cutscenes: cinema bars, the stream's REC badge and split screen,
@@ -33,7 +34,7 @@ function ViewerCounter() {
     }, 420);
     return () => window.clearInterval(id);
   }, []);
-  return <span className="tabular-nums">{viewers.toLocaleString('pl-PL')}</span>;
+  return <span className="tabular-nums">{viewers.toLocaleString(getLocale())}</span>;
 }
 
 function RecBadge() {
@@ -44,9 +45,9 @@ function RecBadge() {
     >
       <span className="h-2.5 w-2.5 animate-rec-blink rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]" />
       <span>REC</span>
-      <span className="text-red-300/90">NA ŻYWO · 20:00</span>
+      <span className="text-red-300/90">{t('NA ŻYWO · 20:00')}</span>
       <span className="text-slate-300/80">
-        · <ViewerCounter /> widzów
+        · <ViewerCounter /> {t('widzów')}
       </span>
     </div>
   );
@@ -101,7 +102,7 @@ function StreamSplit({ speaker }: { speaker: string | undefined }) {
       >
         <div className="absolute top-2 left-2 flex items-center gap-2 bg-black/55 px-2 py-1 font-mono text-[10px] font-bold tracking-widest text-white/90">
           <span className="h-2 w-2 animate-rec-blink rounded-full bg-red-500" />
-          KAM 1 · FAGATKA · POZIOM -2
+          {t('KAM 1 · FAGATKA · POZIOM -2')}
         </div>
       </div>
       <div className="absolute top-[calc(var(--cine-bar)+2.5vh)] bottom-[34vh] left-[2.5vw] flex w-[26.5vw] flex-col gap-[1.6vh] phone-land:bottom-[38vh]">
@@ -116,20 +117,20 @@ function StreamSplit({ speaker }: { speaker: string | undefined }) {
           <div className="absolute bottom-0 left-1/2 h-[46%] w-[46%] -translate-x-1/2 rounded-t-[50%] bg-[#1e1036]/90" />
           <div className="absolute bottom-[40%] left-1/2 aspect-square h-[30%] -translate-x-1/2 rounded-full bg-[#1e1036]/90" />
           <div className="absolute top-1.5 left-2 font-mono text-[10px] font-bold tracking-widest text-violet-100/90">
-            KONDZIO · SEKTOR ALFA
+            {t('KONDZIO · SEKTOR ALFA')}
           </div>
-          <div className="absolute right-2 bottom-1.5 font-mono text-[9px] text-violet-200/80">♪ cyfrowa harmonia</div>
+          <div className="absolute right-2 bottom-1.5 font-mono text-[9px] text-violet-200/80">{t('♪ cyfrowa harmonia')}</div>
         </div>
         <div className={`relative flex-1 overflow-hidden border-2 bg-[#0b0803] ${ring('flager')} transition-[border-color,box-shadow] duration-300`}>
           <Oscilloscope />
           <div className="absolute top-1.5 left-2 font-mono text-[10px] font-bold tracking-widest text-amber-300/90">
-            FLAGER · WIZJER · AUDIO
+            {t('FLAGER · WIZJER · AUDIO')}
           </div>
         </div>
       </div>
       <div className="absolute top-[calc(var(--cine-bar)+0.4vh)] right-[2.5vw] left-[2.5vw] flex items-center justify-between">
         <span className="font-mono text-[11px] font-bold tracking-[0.3em] text-violet-200/90 phone-land:text-[9px]">
-          PROGRAM PIONIZACJA · LIVE
+          {t('PROGRAM PIONIZACJA · LIVE')}
         </span>
         <RecBadge />
       </div>

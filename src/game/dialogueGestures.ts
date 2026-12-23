@@ -88,6 +88,20 @@ export interface LineStart {
   nowMs: number;
 }
 
+/**
+ * Gesty liczymy z polskich zdań, a na ekranie bywa tłumaczenie z inną liczbą napisów.
+ * Rozkłada zdania równo na `cueCount` napisów: każde trafia dokładnie raz, w kolejności.
+ */
+export function matchLinesToCues(lines: readonly string[], cueCount: number): string[] {
+  if (cueCount === lines.length) return [...lines];
+  const out = Array.from({ length: cueCount }, () => '');
+  lines.forEach((line, i) => {
+    const at = Math.floor((i * cueCount) / lines.length);
+    out[at] = out[at] ? `${out[at]} ${line}` : line;
+  });
+  return out;
+}
+
 /** One per conversation: remembers who spoke before and when each character last moved. */
 export class GestureDirector {
   private lastNodeId: string | null = null;

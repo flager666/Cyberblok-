@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sound } from '../game/audio';
 import { TRANSITION_COVER_DELAY, TRANSITION_DURATION, type TransitionId } from '../game/cinematics';
+import { t } from '../i18n';
 
 /** Frames the screen stays covered after the switch, so the new scene has drawn before it shows. */
 const FRAMES_AFTER_SWITCH = 8;
@@ -73,12 +74,12 @@ export function CinematicTransition({ id, onDone }: { id: TransitionId; onDone: 
         <div className="absolute inset-0 bg-black animate-elevator-shake">
           <div className="absolute inset-0 animate-elevator-bands opacity-70" />
           <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3">
-            <div className="font-mono text-[11px] font-bold tracking-[0.4em] text-amber-400/80">WINDA SERWISOWA</div>
+            <div className="font-mono text-[11px] font-bold tracking-[0.4em] text-amber-400/80">{t('WINDA SERWISOWA')}</div>
             <div className="border border-amber-500/50 bg-black/70 px-6 py-2 font-mono text-5xl font-bold tabular-nums text-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.35)]">
               {floor}
             </div>
             <div className="font-mono text-[10px] tracking-[0.3em] text-slate-400">
-              {floor === -1 ? 'POZIOM MIESZKALNY' : 'SERWEROWNIA · BRAK W SPISIE PIĘTER'}
+              {floor === -1 ? t('POZIOM MIESZKALNY') : t('SERWEROWNIA · BRAK W SPISIE PIĘTER')}
             </div>
           </div>
         </div>
@@ -88,7 +89,7 @@ export function CinematicTransition({ id, onDone }: { id: TransitionId; onDone: 
           <div className="absolute inset-0 animate-jack-grid" />
           <div className="absolute inset-0 animate-jack-flash bg-white" />
           <div className="absolute bottom-[18vh] left-1/2 -translate-x-1/2 font-mono text-[11px] font-bold tracking-[0.35em] text-cyan-300">
-            SYNCHRONIZACJA SYNAPS · PORT RDZENIA OTWARTY
+            {t('SYNCHRONIZACJA SYNAPS · PORT RDZENIA OTWARTY')}
           </div>
         </div>
       )}
@@ -98,7 +99,7 @@ export function CinematicTransition({ id, onDone }: { id: TransitionId; onDone: 
             <div className="absolute inset-0 animate-rust-noise" />
           </div>
           <div className="absolute bottom-[18vh] left-1/2 -translate-x-1/2 font-mono text-[11px] font-bold tracking-[0.35em] text-red-400/90">
-            ODŁĄCZONO · KABEL WYRWANY Z PORTU
+            {t('ODŁĄCZONO · KABEL WYRWANY Z PORTU')}
           </div>
         </div>
       )}

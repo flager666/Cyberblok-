@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { sound } from '../game/audio';
 import { evaluateRouterConnections } from '../game/rules';
+import { t } from '../i18n';
 
 interface RouterMinigameProps {
   lutownica: number;
@@ -74,7 +75,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
   return (
     <div
       role="dialog"
-      aria-label="Minigra: Przepięcie Światłowodu"
+      aria-label={t('Minigra: Przepięcie Światłowodu')}
       className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4 phone-land:p-2"
     >
       <div
@@ -85,10 +86,10 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
           <div>
             <div className="text-xs font-mono text-amber-400">
-              PIWNICA CYBERBLOKU 4 <span aria-hidden="true">·</span> LUTOWNICA {lutownica}
+              {t('PIWNICA CYBERBLOKU 4')} <span aria-hidden="true">·</span> {t('LUTOWNICA')} {lutownica}
             </div>
             <h2 className="font-display font-bold text-3xl text-white tracking-wide mt-0.5">
-              PRZEPIĘCIE ŚWIATŁOWODU
+              {t('PRZEPIĘCIE ŚWIATŁOWODU')}
             </h2>
           </div>
           <button
@@ -96,16 +97,16 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
             onClick={onCancel}
             className="px-3 py-1.5 touch:min-h-[44px] bg-[#151c26] hover:bg-[#1e2938] border border-slate-700 text-xs font-mono text-slate-300 cursor-pointer"
           >
-            Anuluj
+            {t('Anuluj')}
           </button>
         </div>
 
-        <p className="text-sm text-slate-300 mt-4 mb-5">{statusMsg}</p>
+        <p className="text-sm text-slate-300 mt-4 mb-5">{t(statusMsg)}</p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           {/* Left Pins */}
           <div className="space-y-2.5">
-            <div className="text-xs font-mono text-slate-400">WEJŚCIE Z DRONA / WĘZŁA</div>
+            <div className="text-xs font-mono text-slate-400">{t('WEJŚCIE Z DRONA / WĘZŁA')}</div>
             {LEFT_PINS.map((pin) => {
               const linkedTo = connections[pin.id];
               const isSelected = selectedLeft === pin.id;
@@ -130,10 +131,10 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
                       className="w-3 h-3 inline-block shrink-0"
                       style={{ backgroundColor: pin.color }}
                     />
-                    {pin.label}
+                    {t(pin.label)}
                   </span>
                   <span className="text-xs font-mono text-slate-400">
-                    {linkedTo ? `→ ${linkedTo}` : isSelected ? 'WYBRANO' : 'WYBIERZ'}
+                    {linkedTo ? `→ ${t(linkedTo)}` : isSelected ? t('WYBRANO') : t('WYBIERZ')}
                   </span>
                 </button>
               );
@@ -142,7 +143,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
 
           {/* Right Pins */}
           <div className="space-y-2.5">
-            <div className="text-xs font-mono text-slate-400">STARY ROUTER — STYKI OBEJŚCIA</div>
+            <div className="text-xs font-mono text-slate-400">{t('STARY ROUTER — STYKI OBEJŚCIA')}</div>
             {RIGHT_PINS.map((pin) => {
               const isMatched = Object.values(connections).includes(pin.id);
               const isDanger = pin.id === 'RED';
@@ -164,10 +165,10 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
                       className="w-3 h-3 inline-block shrink-0"
                       style={{ backgroundColor: pin.color }}
                     />
-                    {pin.label}
+                    {t(pin.label)}
                   </span>
                   <span className="text-xs font-mono">
-                    {isDanger ? 'ZWORNE!' : isMatched ? 'PODPIĘTO' : 'POŁĄCZ'}
+                    {isDanger ? t('ZWORNE!') : isMatched ? t('PODPIĘTO') : t('POŁĄCZ')}
                   </span>
                 </button>
               );
@@ -177,10 +178,10 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
 
         <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between gap-4">
           <div className="text-xs font-mono text-slate-400 tabular-nums">
-            ZESTAWIONE PARY: {evalState.matchedCount} / 3
+            {t('ZESTAWIONE PARY:')} {evalState.matchedCount} / 3
             <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
             <span className={shortCount === 0 ? 'text-emerald-400' : 'text-amber-400'}>
-              {shortCount === 0 ? 'BEZ ZWARĆ (+25 XP)' : `ZWARCIA: ${shortCount}`}
+              {shortCount === 0 ? t('BEZ ZWARĆ (+25 XP)') : t('ZWARCIA: {0}', shortCount)}
             </span>
           </div>
           <button
@@ -193,7 +194,7 @@ export function RouterMinigame({ lutownica, onSuccess, onCancel, onShock }: Rout
                 : 'bg-slate-800 text-slate-500 cursor-not-allowed'
             }`}
           >
-            Przełącz obejście
+            {t('Przełącz obejście')}
           </button>
         </div>
       </div>

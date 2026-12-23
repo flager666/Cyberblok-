@@ -11,6 +11,8 @@ import {
   isJulkizacjaActive,
 } from '../game/rules';
 import type { GameState } from '../game/types';
+import { getLocale, t } from '../i18n';
+import { LanguageSwitch } from './LanguageSwitch';
 
 interface HudOverlayProps {
   state: GameState;
@@ -63,7 +65,11 @@ export function HudOverlay({
   // On touch the compact objective card would sit under dialogues and full-screen modals.
   const touchHudHidden = Boolean(state.activeDialogueId || state.activeModal);
   // The header already names the place, so the collapsed card shows only the task after „Miejsce — …”.
-  const objectiveTask = objective.includes(' — ') ? objective.slice(objective.indexOf(' — ') + 3) : objective;
+  // The English lines use „Place: …” instead.
+  const objectiveText = t(objective);
+  const objectiveTask = objective.includes(' — ')
+    ? objectiveText.replace(/^.*?(?: — |: )/, '')
+    : objectiveText;
   const julkizacja = isJulkizacjaActive(state.stats, state.flags);
   const hepPercent = getHepPercent(state.act, state.flags);
   const xpProgress = getXpProgress(state.xp);
@@ -115,10 +121,10 @@ export function HudOverlay({
           } flex-1 min-w-0 bg-[#0b0f15]/90 border border-slate-700/80 px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 shadow-lg cursor-pointer md:cursor-default`}
         >
           <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] font-mono text-[#38bdf8] tracking-wider truncate">
-            <span className="shrink-0">{ACT_TITLES[state.act]}</span>
+            <span className="shrink-0">{t(ACT_TITLES[state.act])}</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-slate-300 truncate">
-              {state.mode === 'cyberspace' ? 'CYBERPRZESTRZEŃ · RDZEŃ' : mapDef.title}
+              {state.mode === 'cyberspace' ? t('CYBERPRZESTRZEŃ · RDZEŃ') : t(mapDef.title)}
             </span>
             {gamepad.connected && (
               <>
@@ -126,7 +132,7 @@ export function HudOverlay({
                 <span
                   data-testid="gamepad-status-badge"
                   className="text-emerald-400 font-bold shrink-0"
-                  title={`Podłączony kontroler: ${gamepad.shortName}`}
+                  title={t('Podłączony kontroler: {0}', gamepad.shortName)}
                 >
                   PAD: {gamepad.shortName}
                 </span>
@@ -143,13 +149,13 @@ export function HudOverlay({
                   : 'line-clamp-2 md:line-clamp-none'
             }`}
           >
-            {touchControlsEnabled && !objectiveExpanded ? objectiveTask : objective}
+            {touchControlsEnabled && !objectiveExpanded ? objectiveTask : objectiveText}
           </div>
           <div className={`mt-1 flex ${touchControlsEnabled ? '' : 'md:hidden'} items-center flex-wrap gap-x-2 gap-y-0.5 text-[10px] font-mono tabular-nums`}>
-            <span className="text-[#38bdf8] font-semibold">POZ {xpProgress.level}</span>
+            <span className="text-[#38bdf8] font-semibold">{t('POZ')} {xpProgress.level}</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="text-amber-400 font-semibold">
-              {state.stats.kredyty.toLocaleString('pl-PL')} K
+              {state.stats.kredyty.toLocaleString(getLocale())} K
             </span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span
@@ -168,7 +174,7 @@ export function HudOverlay({
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 {CORE_STATS_ORDER.map((k) => (
                   <span key={k} style={{ color: CORE_STATS_META[k].colorHex }}>
-                    {CORE_STATS_META[k].short} {state.stats[k]}
+                    {t(CORE_STATS_META[k].short)} {state.stats[k]}
                   </span>
                 ))}
               </>
@@ -178,7 +184,7 @@ export function HudOverlay({
           <div
             data-testid="hud-xp-bar-mobile"
             className={`mt-1 ${touchControlsEnabled ? '' : 'md:hidden'}`}
-            title={`Poziom ${xpProgress.level}: ${xpProgress.xpInLevel} / ${xpProgress.xpForNextLevel} XP`}
+            title={t('Poziom {0}: {1} / {2} XP', xpProgress.level, xpProgress.xpInLevel, xpProgress.xpForNextLevel)}
           >
             <div className="h-1 w-full bg-slate-900 overflow-hidden">
               <div
@@ -197,44 +203,44 @@ export function HudOverlay({
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] sm:text-[11px] font-mono">
               {state.flags.nuggetsyDebuff && (
                 <span className="text-amber-400">
-                  <span className="md:hidden">NUGGETSY (-20%)</span>
-                  <span className="hidden md:inline">DEBUFF: Przydziałowe Nuggetsy (-20% ruchu)</span>
+                  <span className="md:hidden">{t('NUGGETSY (-20%)')}</span>
+                  <span className="hidden md:inline">{t('DEBUFF: Przydziałowe Nuggetsy (-20% ruchu)')}</span>
                 </span>
               )}
               {julkizacja && (
                 <span className="text-red-400">
-                  <span className="md:hidden">JULKIZACJA</span>
-                  <span className="hidden md:inline">DEBUFF: Julkizacja</span>
+                  <span className="md:hidden">{t('JULKIZACJA')}</span>
+                  <span className="hidden md:inline">{t('DEBUFF: Julkizacja')}</span>
                 </span>
               )}
               {state.flags.hepDamage > 0 && (
                 <span data-testid="debuff-hep-damage" className="text-sky-300">
                   <span className="md:hidden">-{state.flags.hepDamage}% HEP</span>
-                  <span className="hidden md:inline">URAZ / PORAŻENIE (-{state.flags.hepDamage}% HEP)</span>
+                  <span className="hidden md:inline">{t('URAZ / PORAŻENIE (-')}{state.flags.hepDamage}% HEP)</span>
                 </span>
               )}
               {state.flags.biologicalReset && (
                 <span data-testid="perk-biological-reset" className="text-fuchsia-300">
-                  <span className="md:hidden">RESET BIO (+15%)</span>
-                  <span className="hidden md:inline">PERK: Reset Biologiczny (+15% HEP · +1 Tarcza)</span>
+                  <span className="md:hidden">{t('RESET BIO (+15%)')}</span>
+                  <span className="hidden md:inline">{t('PERK: Reset Biologiczny (+15% HEP · +1 Tarcza)')}</span>
                 </span>
               )}
               {state.flags.melciSlapped && !state.flags.biologicalReset && (
                 <span data-testid="debuff-melci-slap" className="text-rose-400">
-                  <span className="md:hidden">LIŚĆ (-15% HEP)</span>
-                  <span className="hidden md:inline">TRAUMA: Liść pod latarnią (-15% HEP)</span>
+                  <span className="md:hidden">{t('LIŚĆ (-15% HEP)')}</span>
+                  <span className="hidden md:inline">{t('TRAUMA: Liść pod latarnią (-15% HEP)')}</span>
                 </span>
               )}
               {state.flags.pionizedFlager && (
                 <span className="text-emerald-400">
-                  <span className="md:hidden">PIONIZACJA</span>
-                  <span className="hidden md:inline">PERK: Uczeń Przerósł Mistrza</span>
+                  <span className="md:hidden">{t('PIONIZACJA')}</span>
+                  <span className="hidden md:inline">{t('PERK: Uczeń Przerósł Mistrza')}</span>
                 </span>
               )}
               {state.flags.serverCooled && (
                 <span className="text-cyan-300">
-                  <span className="md:hidden">KRIO-SERWER</span>
-                  <span className="hidden md:inline">SERWER: Krio-Chłodzenie</span>
+                  <span className="md:hidden">{t('KRIO-SERWER')}</span>
+                  <span className="hidden md:inline">{t('SERWER: Krio-Chłodzenie')}</span>
                 </span>
               )}
             </div>
@@ -248,10 +254,10 @@ export function HudOverlay({
               <div className="flex items-center gap-3.5">
                 <div>
                   <div className="text-[10px] font-mono text-slate-400 tracking-wider">
-                    POZ {xpProgress.level} · KREDYTY
+                    {t('POZ')} {xpProgress.level} {t('· KREDYTY')}
                   </div>
                   <div className="font-display font-bold text-2xl leading-none text-amber-400 tabular-nums">
-                    {state.stats.kredyty.toLocaleString('pl-PL')} K
+                    {state.stats.kredyty.toLocaleString(getLocale())} K
                   </div>
                 </div>
                 <div className="h-7 w-px bg-slate-800" aria-hidden="true" />
@@ -260,9 +266,9 @@ export function HudOverlay({
                     const meta = CORE_STATS_META[k];
                     const isLowAnty = k === 'antyJulek' && julkizacja;
                     return (
-                      <div key={k} title={`${meta.label} (${meta.domain})`}>
+                      <div key={k} title={`${t(meta.label)} (${t(meta.domain)})`}>
                         <div className="text-[10px] font-mono" style={{ color: meta.colorHex }}>
-                          {meta.short}
+                          {t(meta.short)}
                         </div>
                         <div
                           className={`font-mono text-sm font-semibold tabular-nums ${
@@ -301,7 +307,7 @@ export function HudOverlay({
                   />
                 </div>
                 <span className="text-[10px] font-mono text-slate-400 tabular-nums whitespace-nowrap">
-                  POZ {xpProgress.level + 1}
+                  {t('POZ')} {xpProgress.level + 1}
                 </span>
               </div>
             </div>
@@ -317,7 +323,7 @@ export function HudOverlay({
               }}
               className={`${touchControlsEnabled ? 'hidden' : 'hidden md:block'} h-9 sm:h-10 px-2 sm:px-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 font-mono text-[11px] sm:text-xs font-bold tabular-nums cursor-pointer whitespace-nowrap`}
             >
-              +{state.skillPoints} PKT
+              +{state.skillPoints} {t('PKT')}
             </button>
           )}
 
@@ -328,7 +334,7 @@ export function HudOverlay({
                 type="button"
                 tabIndex={-1}
                 data-testid="hud-inventory-btn-touch"
-                aria-label="Ekwipunek, karta postaci i dziennik"
+                aria-label={t('Ekwipunek, karta postaci i dziennik')}
                 onClick={(e) => {
                   e.currentTarget.blur();
                   setMobileMenuOpen(false);
@@ -352,7 +358,7 @@ export function HudOverlay({
               tabIndex={-1}
               data-testid="hud-mobile-menu-btn"
               aria-expanded={mobileMenuOpen}
-              aria-label="Więcej opcji HUD"
+              aria-label={t('Więcej opcji HUD')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 setMobileMenuOpen((prev) => !prev);
@@ -380,13 +386,13 @@ export function HudOverlay({
               aria-pressed={touchControlsEnabled}
               aria-label={
                 touchControlsEnabled
-                  ? 'Wyłącz sterowanie dotykowe (smartfon)'
-                  : 'Włącz sterowanie dotykowe (smartfon)'
+                  ? t('Wyłącz sterowanie dotykowe (smartfon)')
+                  : t('Włącz sterowanie dotykowe (smartfon)')
               }
               title={
                 touchControlsEnabled
-                  ? 'Sterowanie dotykowe: WŁĄCZONE (kliknij, aby wyłączyć)'
-                  : 'Sterowanie dotykowe: WYŁĄCZONE (kliknij, aby włączyć)'
+                  ? t('Sterowanie dotykowe: WŁĄCZONE (kliknij, aby wyłączyć)')
+                  : t('Sterowanie dotykowe: WYŁĄCZONE (kliknij, aby włączyć)')
               }
               onClick={(e) => {
                 e.currentTarget.blur();
@@ -407,8 +413,8 @@ export function HudOverlay({
               type="button"
               tabIndex={-1}
               data-testid="hud-inventory-btn"
-              aria-label="Karta Postaci, Ekwipunek i Dziennik [I]"
-              title="Karta Postaci, Ekwipunek i Dziennik [I]"
+              aria-label={t('Karta Postaci, Ekwipunek i Dziennik [I]')}
+              title={t('Karta Postaci, Ekwipunek i Dziennik [I]')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 onToggleInventory();
@@ -424,8 +430,8 @@ export function HudOverlay({
               type="button"
               tabIndex={-1}
               data-testid="hud-save-slots-btn"
-              aria-label="Zapisz lub wczytaj grę (F5 Szybki zapis · F9 Wczytaj)"
-              title="Zapisz / Wczytaj grę · F5 Szybki zapis · F9 Wczytaj"
+              aria-label={t('Zapisz lub wczytaj grę (F5 Szybki zapis · F9 Wczytaj)')}
+              title={t('Zapisz / Wczytaj grę · F5 Szybki zapis · F9 Wczytaj')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 onOpenSaveSlots();
@@ -442,8 +448,8 @@ export function HudOverlay({
               type="button"
               tabIndex={-1}
               data-testid="hud-drive-models-btn"
-              aria-label="Modele 3D z Dysku Google (.glb / .gltf)"
-              title="Modele 3D z Dysku Google (.glb / .gltf)"
+              aria-label={t('Modele 3D z Dysku Google (.glb / .gltf)')}
+              title={t('Modele 3D z Dysku Google (.glb / .gltf)')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 onOpenDriveModels();
@@ -462,13 +468,13 @@ export function HudOverlay({
               aria-pressed={narratorEnabled}
               aria-label={
                 narratorEnabled
-                  ? 'Wyłącz Lektora AI (czytanie dialogów) [N]'
-                  : 'Włącz Lektora AI (czytanie dialogów) [N]'
+                  ? t('Wyłącz Lektora AI (czytanie dialogów) [N]')
+                  : t('Włącz Lektora AI (czytanie dialogów) [N]')
               }
               title={
                 narratorEnabled
-                  ? 'Lektor AI: WŁĄCZONY [N]'
-                  : 'Lektor AI: WYŁĄCZONY [N]'
+                  ? t('Lektor AI: WŁĄCZONY [N]')
+                  : t('Lektor AI: WYŁĄCZONY [N]')
               }
               onClick={(e) => {
                 e.currentTarget.blur();
@@ -490,8 +496,8 @@ export function HudOverlay({
             <button
               type="button"
               tabIndex={-1}
-              aria-label={state.muted ? 'Włącz dźwięk [M]' : 'Wycisz dźwięk [M]'}
-              title={state.muted ? 'Włącz dźwięk [M]' : 'Wycisz dźwięk [M]'}
+              aria-label={state.muted ? t('Włącz dźwięk [M]') : t('Wycisz dźwięk [M]')}
+              title={state.muted ? t('Włącz dźwięk [M]') : t('Wycisz dźwięk [M]')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 onToggleMute();
@@ -513,8 +519,8 @@ export function HudOverlay({
             <button
               type="button"
               tabIndex={-1}
-              aria-label="Pauza [P]"
-              title="Pauza [P]"
+              aria-label={t('Pauza [P]')}
+              title={t('Pauza [P]')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 onPause();
@@ -550,12 +556,12 @@ export function HudOverlay({
             <div className={`${touchControlsEnabled ? '' : 'md:hidden'} mt-1 w-60 phone-land:w-[min(30rem,62vw)] phone-land:grid phone-land:grid-cols-2 max-h-[calc(100dvh-5rem)] overflow-y-auto bg-[#0b0f15]/96 border border-slate-700/90 shadow-xl p-1.5 flex flex-col gap-1 text-xs font-mono`}>
               <div className={`${touchControlsEnabled ? 'hidden' : ''} px-2.5 py-1.5 border-b border-slate-800 text-[11px]`}>
                 <div className="text-[#38bdf8] truncate">
-                  {ACT_TITLES[state.act]} · {state.mode === 'cyberspace' ? 'CYBERPRZESTRZEŃ' : mapDef.title}
+                  {t(ACT_TITLES[state.act])} · {state.mode === 'cyberspace' ? t('CYBERPRZESTRZEŃ') : t(mapDef.title)}
                 </div>
-                <div className="text-slate-100 mt-0.5 leading-snug">{objective}</div>
+                <div className="text-slate-100 mt-0.5 leading-snug">{t(objective)}</div>
                 <div className="mt-1 flex flex-wrap gap-x-2 tabular-nums">
-                  <span className="text-[#38bdf8]">POZ {xpProgress.level}</span>
-                  <span className="text-amber-400">{state.stats.kredyty.toLocaleString('pl-PL')} K</span>
+                  <span className="text-[#38bdf8]">{t('POZ')} {xpProgress.level}</span>
+                  <span className="text-amber-400">{state.stats.kredyty.toLocaleString(getLocale())} K</span>
                   <span className="text-emerald-400">HEP {hepPercent}%</span>
                   <span className="text-slate-400">XP {xpProgress.xpInLevel}/{xpProgress.xpForNextLevel}</span>
                 </div>
@@ -569,19 +575,19 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Ekwipunek / Postać</span>
+                <span>{t('Ekwipunek / Postać')}</span>
                 <span className={state.skillPoints > 0 ? 'text-amber-300' : 'text-slate-500'}>
-                  {state.skillPoints > 0 ? `+${state.skillPoints} PKT` : touchControlsEnabled ? '' : 'I'}
+                  {state.skillPoints > 0 ? t('+{0} PKT', state.skillPoints) : touchControlsEnabled ? '' : 'I'}
                 </span>
               </button>
               <div className="px-2.5 py-2 text-slate-200" data-testid="hud-brightness">
                 <div className="flex items-center justify-between mb-1">
-                  <span>Jasność</span>
+                  <span>{t('Jasność')}</span>
                   <span className="text-slate-400 tabular-nums">{Math.round(brightness * 100)}%</span>
                 </div>
                 <input
                   type="range"
-                  aria-label="Jasność obrazu"
+                  aria-label={t('Jasność obrazu')}
                   min={BRIGHTNESS_MIN}
                   max={BRIGHTNESS_MAX}
                   step={0.05}
@@ -589,6 +595,10 @@ export function HudOverlay({
                   onChange={(e) => setBrightness(parseFloat(e.target.value))}
                   className="w-full accent-sky-400"
                 />
+              </div>
+              <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-slate-200">
+                <span>{t('Język')}</span>
+                <LanguageSwitch testId="hud-lang" compact />
               </div>
               <button
                 type="button"
@@ -598,7 +608,7 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Pauza</span>
+                <span>{t('Pauza')}</span>
                 {!touchControlsEnabled && <span className="text-slate-500">P</span>}
               </button>
               <button
@@ -609,7 +619,7 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Zapisz / Wczytaj</span>
+                <span>{t('Zapisz / Wczytaj')}</span>
                 {!touchControlsEnabled && <span className="text-slate-500">F5</span>}
               </button>
               <button
@@ -620,7 +630,7 @@ export function HudOverlay({
                 }}
                 className="touch:hidden w-full px-2.5 py-2 touch:min-h-[44px] text-left text-[#7dd3fc] active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Modele 3D (.glb)</span>
+                <span>{t('Modele 3D (.glb)')}</span>
                 <span className="text-sky-400">3D</span>
               </button>
               <button
@@ -631,9 +641,9 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Sterowanie dotyk.</span>
+                <span>{t('Sterowanie dotyk.')}</span>
                 <span className={touchControlsEnabled ? 'text-emerald-400' : 'text-slate-500'}>
-                  {touchControlsEnabled ? 'WŁ' : 'WYŁ'}
+                  {touchControlsEnabled ? t('WŁ') : t('WYŁ')}
                 </span>
               </button>
               <button
@@ -644,9 +654,9 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Lektor AI</span>
+                <span>{t('Lektor AI')}</span>
                 <span className={narratorEnabled ? 'text-emerald-400' : 'text-slate-500'}>
-                  {narratorEnabled ? 'WŁ' : 'WYŁ'}
+                  {narratorEnabled ? t('WŁ') : t('WYŁ')}
                 </span>
               </button>
               <button
@@ -657,9 +667,9 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>Dźwięk</span>
+                <span>{t('Dźwięk')}</span>
                 <span className={state.muted ? 'text-rose-400' : 'text-emerald-400'}>
-                  {state.muted ? 'CISZA' : 'WŁ'}
+                  {state.muted ? t('CISZA') : t('WŁ')}
                 </span>
               </button>
               <button
@@ -670,7 +680,7 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-rose-300 active:bg-[#2a1218] border-t border-slate-800 mt-0.5 pt-2 flex items-center justify-between"
               >
-                <span>Restart gry</span>
+                <span>{t('Restart gry')}</span>
                 <span className="text-rose-500">↺</span>
               </button>
             </div>
@@ -691,12 +701,12 @@ export function HudOverlay({
             >
               <span className="font-bold">+{state.lastXpEvent.amount} XP</span>
               <span aria-hidden="true" className="mx-1.5 text-slate-500">·</span>
-              <span className="text-slate-200">{state.lastXpEvent.label}</span>
+              <span className="text-slate-200">{t(state.lastXpEvent.label)}</span>
               {state.lastXpEvent.leveledUp && (
                 <>
                   <span aria-hidden="true" className="mx-1.5 text-amber-500">·</span>
                   <span className="text-amber-300 font-bold">
-                    AWANS POZ {state.lastXpEvent.newLevel}
+                    {t('AWANS POZ')} {state.lastXpEvent.newLevel}
                   </span>
                 </>
               )}
@@ -717,7 +727,7 @@ export function HudOverlay({
                 STATUS
               </span>
               <span className="text-[10px] font-mono text-[#38bdf8]">
-                {statusFloorLabel}
+                {t(statusFloorLabel)}
               </span>
             </div>
             <div className="flex items-center gap-2.5">
@@ -828,7 +838,7 @@ export function HudOverlay({
                     : 'bg-[#0b1118]/95 border-[#38bdf8]/70 text-[#7dd3fc]'
               }`}
             >
-              {state.toast.text}
+              {t(state.toast.text)}
             </div>
           </div>
         )}

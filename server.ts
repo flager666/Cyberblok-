@@ -19,10 +19,14 @@ type AllowedSpeaker =
   | 'ghost88'
   | 'system';
 
+type TtsLang = 'pl' | 'en';
+const LANGUAGE_NAMES: Record<TtsLang, string> = { pl: 'Polish', en: 'English' };
+
 type VoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
 
 interface VoiceProfile {
   voiceName: VoiceName;
+  /** `{language}` jest podmieniane na język kwestii. */
   style: string;
 }
 
@@ -30,47 +34,47 @@ const SPEAKER_VOICE_PROFILES: Record<AllowedSpeaker, VoiceProfile> = {
   fagatka: {
     voiceName: 'Puck',
     style:
-      'Speak naturally in Polish as a cynical, dry, gritty young cyberpunk netrunner. Deadpan, street-smart, slightly tired tone.',
+      'Speak naturally in {language} as a cynical, dry, gritty young cyberpunk netrunner. Deadpan, street-smart, slightly tired tone.',
   },
   flager: {
     voiceName: 'Charon',
     style:
-      'Speak naturally in Polish as a gruff, raspy, world-weary veteran mentor talking over an implant radio channel. Assertive and sarcastic.',
+      'Speak naturally in {language} as a gruff, raspy, world-weary veteran mentor talking over an implant radio channel. Assertive and sarcastic.',
   },
   kondzio: {
     voiceName: 'Fenrir',
     style:
-      'Speak naturally in Polish as an energetic, boastful, fast-talking tech-bro hologram with ironic enthusiasm.',
+      'Speak naturally in {language} as an energetic, boastful, fast-talking tech-bro hologram with ironic enthusiasm.',
   },
   witek: {
     voiceName: 'Charon',
     style:
-      'Speak naturally in Polish as a cold, heavy, menacing rogue AI core anomaly. Slow, resonant, ominous cadence.',
+      'Speak naturally in {language} as a cold, heavy, menacing rogue AI core anomaly. Slow, resonant, ominous cadence.',
   },
   melci: {
     voiceName: 'Kore',
     style:
-      'Speak naturally in Polish as a sharp, confident, slightly sarcastic street-smart young woman in a rainy neon city.',
+      'Speak naturally in {language} as a sharp, confident, slightly sarcastic street-smart young woman in a rainy neon city.',
   },
   rysiek: {
     voiceName: 'Fenrir',
     style:
-      'Speak naturally in Polish as a crafty, fast-talking, slightly wheezy back-alley electronics scrap dealer haggling over vintage PC hardware.',
+      'Speak naturally in {language} as a crafty, fast-talking, slightly wheezy back-alley electronics scrap dealer haggling over vintage PC hardware.',
   },
   sasiad: {
     voiceName: 'Zephyr',
     style:
-      'Speak naturally in Polish as a drowsy, zoned-out apartment neighbor half-lost in a podcast trance.',
+      'Speak naturally in {language} as a drowsy, zoned-out apartment neighbor half-lost in a podcast trance.',
   },
   ghost88: {
     voiceName: 'Puck',
     style:
-      'Speak naturally in Polish as a nervous, excited late-night livestream caller with slightly rushed delivery.',
+      'Speak naturally in {language} as a nervous, excited late-night livestream caller with slightly rushed delivery.',
   },
   system: {
     voiceName: 'Zephyr',
     style:
-      'Speak naturally in Polish as an atmospheric cyberpunk RPG narrator and neural implant system voice. Clear, calm, immersive storytelling pace.',
+      'Speak naturally in {language} as an atmospheric cyberpunk RPG narrator and neural implant system voice. Clear, calm, immersive storytelling pace.',
   },
 };
 
@@ -129,7 +133,11 @@ function extractStatusCode(err: unknown): number | undefined {
   return undefined;
 }
 
-async function synthesizeSpeechWav(text: string, speaker: AllowedSpeaker): Promise<Buffer> {
+async function synthesizeSpeechWav(
+  text: string,
+  speaker: AllowedSpeaker,
+  lang: TtsLang
+): Promise<Buffer> {
   const ai = getGeminiClient();
   if (!ai) {
     const err = new Error('Brak skonfigurowanego klucza GEMINI_API_KEY po stronie serwera.');
@@ -151,7 +159,7 @@ async function synthesizeSpeechWav(text: string, speaker: AllowedSpeaker): Promi
               {
                 text,
                 speechMetadata: {
-                  style: profile.style,
+                  style: profile.style.replace('{language}', LANGUAGE_NAMES[lang]),
                 },
               } as Record<string, unknown>,
             ],
@@ -213,10 +221,12 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/tts', async (req, res) => {
+    const lang: TtsLang = req.body?.lang === 'en' ? 'en' : 'pl';
+    const say = (pl: string, en: string): string => (lang === 'en' ? en : pl);
     try {
       const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
       if (!rawText) {
-        res.status(400).json({ error: 'Brak tekstu do odczytania.' });
+        res.status(400).json({ error: say('Brak tekstu do odczytania.', 'There is no text to read.') });
         return;
       }
 
@@ -225,7 +235,7 @@ async function startServer(): Promise<void> {
         ? req.body.speaker
         : 'system';
 
-      const cacheKey = `${speaker}:${clippedText}`;
+      const cacheKey = `${lang}:${speaker}:${clippedText}`;
       const cached = ttsAudioCache.get(cacheKey);
       if (cached) {
         // Refresh LRU position
@@ -238,7 +248,7 @@ async function startServer(): Promise<void> {
         return;
       }
 
-      const wavBuffer = await synthesizeSpeechWav(clippedText, speaker);
+      const wavBuffer = await synthesizeSpeechWav(clippedText, speaker, lang);
       putInCache(cacheKey, wavBuffer);
 
       res.setHeader('Content-Type', 'audio/wav');
@@ -258,33 +268,46 @@ async function startServer(): Promise<void> {
 
       if (isKeyError) {
         res.status(status && status >= 400 && status < 500 ? status : 403).json({
-          error:
+          error: say(
             'Klucz API Gemini został odrzucony. Sprawdź konfigurację w panelu Settings > Secrets.',
+            'The Gemini API key was rejected. Check the configuration in Settings > Secrets.'
+          ),
         });
         return;
       }
       if (status === 400) {
         res.status(400).json({
-          error: `Błędne żądanie do usługi lektora AI (${message.slice(0, 180)}).`,
+          error: say(
+            `Błędne żądanie do usługi lektora AI (${message.slice(0, 180)}).`,
+            `Bad request to the AI narrator service (${message.slice(0, 180)}).`
+          ),
         });
         return;
       }
       if (status === 429) {
         res.status(429).json({
-          error:
+          error: say(
             'Przekroczono chwilowy limit zapytań lektora AI. Spróbuj ponownie za moment.',
+            'The AI narrator hit its request limit. Try again in a moment.'
+          ),
         });
         return;
       }
       if (status === 503) {
         res.status(503).json({
-          error: 'Lektor AI wymaga aktywnego klucza GEMINI_API_KEY po stronie serwera.',
+          error: say(
+            'Lektor AI wymaga aktywnego klucza GEMINI_API_KEY po stronie serwera.',
+            'The AI narrator needs an active GEMINI_API_KEY on the server.'
+          ),
         });
         return;
       }
 
       res.status(500).json({
-        error: 'Nie udało się wygenerować głosu lektora AI.',
+        error: say(
+          'Nie udało się wygenerować głosu lektora AI.',
+          'Could not generate the AI narrator voice.'
+        ),
       });
     }
   });

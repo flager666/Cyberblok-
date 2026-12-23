@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sound } from '../game/audio';
+import { t } from '../i18n';
 
 interface PredictiveLogsModalProps {
   onComplete: () => void;
@@ -47,7 +48,7 @@ export function PredictiveLogsModal({ onComplete }: PredictiveLogsModalProps) {
   return (
     <div
       role="dialog"
-      aria-label="Arkusz Logów Predykcyjnych Kondzia"
+      aria-label={t('Arkusz Logów Predykcyjnych Kondzia')}
       className="fixed inset-0 z-40 bg-black/85 flex items-center justify-center p-2 sm:p-4"
       style={{
         paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
@@ -59,10 +60,10 @@ export function PredictiveLogsModal({ onComplete }: PredictiveLogsModalProps) {
       <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden bg-[#0b0d16] border border-violet-500/70 shadow-2xl p-3.5 sm:p-5">
         <div className="shrink-0 pb-2.5 sm:pb-3 border-b border-violet-900/50">
           <div className="text-[11px] font-mono text-violet-400">
-            HOLOGRAM KONDZIA <span aria-hidden="true">·</span> ARCHIWUM PREDYKCYJNE
+            {t('HOLOGRAM KONDZIA')} <span aria-hidden="true">·</span> {t('ARCHIWUM PREDYKCYJNE')}
           </div>
           <h2 className="font-display font-bold text-xl sm:text-2xl text-white tracking-wide mt-0.5 leading-tight">
-            KLIKNIJ 3 PODŚWIETLONE WPISY W LOGACH
+            {t('KLIKNIJ 3 PODŚWIETLONE WPISY W LOGACH')}
           </h2>
         </div>
 
@@ -82,16 +83,16 @@ export function PredictiveLogsModal({ onComplete }: PredictiveLogsModalProps) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono">
                   <span className="text-violet-300">
-                    {entry.date} <span aria-hidden="true">·</span> {entry.code}
+                    {t(entry.date)} <span aria-hidden="true">·</span> {t(entry.code)}
                   </span>
                   <span className={isRead ? 'text-emerald-400' : 'text-amber-400'}>
-                    {isRead ? 'ODCZYTANO' : 'KLIKNIJ ABY ODSZYFROWAĆ'}
+                    {isRead ? t('ODCZYTANO') : t('KLIKNIJ ABY ODSZYFROWAĆ')}
                   </span>
                 </div>
-                <div className="text-xs sm:text-sm font-semibold text-white mt-1">{entry.status}</div>
+                <div className="text-xs sm:text-sm font-semibold text-white mt-1">{t(entry.status)}</div>
                 {isRead && (
                   <p className="text-[11px] sm:text-xs text-slate-300 mt-1.5 leading-relaxed pt-1.5 border-t border-violet-900/50">
-                    {entry.detail}
+                    {t(entry.detail)}
                   </p>
                 )}
               </button>
@@ -101,7 +102,7 @@ export function PredictiveLogsModal({ onComplete }: PredictiveLogsModalProps) {
 
         <div className="shrink-0 mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-mono text-slate-400 tabular-nums">
-            ZBADANE REKORDY: {opened.length} / {LOG_ENTRIES.length}
+            {t('ZBADANE REKORDY:')} {opened.length} / {LOG_ENTRIES.length}
           </div>
           <button
             type="button"
@@ -113,7 +114,7 @@ export function PredictiveLogsModal({ onComplete }: PredictiveLogsModalProps) {
                 : 'bg-slate-800 text-slate-500 cursor-not-allowed'
             }`}
           >
-            Zamknij logi i odpowiedz
+            {t('Zamknij logi i odpowiedz')}
           </button>
         </div>
       </div>

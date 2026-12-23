@@ -6,6 +6,7 @@ import {
   type PrologueCue,
   type PrologueProgressSnapshot,
 } from '../three/prologueScene';
+import { t } from '../i18n';
 
 interface PrologueCutsceneProps {
   muted: boolean;
@@ -126,7 +127,7 @@ export function PrologueCutscene({ muted, onComplete }: PrologueCutsceneProps) {
         }}
       >
         <span className="font-mono text-[10px] sm:text-xs tracking-[0.22em] text-slate-400 uppercase">
-          PROLOG · 06:30
+          {t('PROLOG · 06:30')}
         </span>
         <button
           type="button"
@@ -137,7 +138,7 @@ export function PrologueCutscene({ muted, onComplete }: PrologueCutsceneProps) {
           }}
           className="pointer-events-auto px-3 py-1 border border-slate-700 hover:border-[#38bdf8] bg-[#0b1118]/90 text-[11px] font-mono uppercase tracking-wider text-slate-200 hover:text-[#7dd3fc] cursor-pointer transition-colors"
         >
-          Pomiń
+          {t('Pomiń')}
         </button>
       </div>
 
@@ -149,7 +150,7 @@ export function PrologueCutscene({ muted, onComplete }: PrologueCutsceneProps) {
         }`}
       >
         <div className="font-mono text-[10px] sm:text-xs tracking-[0.35em] text-[#7dd3fc]/90 uppercase">
-          NOWA WARSZAWA 2031 · POZIOM -2
+          {t('NOWA WARSZAWA 2031 · POZIOM -2')}
         </div>
         <div className="font-display font-bold text-2xl sm:text-4xl tracking-[0.18em] text-white/95 mt-0.5 uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
           CYBERBLOK 4 · 06:30

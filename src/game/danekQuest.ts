@@ -784,7 +784,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
     id: 'danek_c3_ing2_got',
     speaker: 'fagatka',
     stageNote: 'Wysuwasz z boku automatu tłusty, czarny filtr powietrza.',
-    text: 'Dziesięć lat oparów z frytury i kwaśnego deszczu. Jeśli Danek to wypije, to sama zadzwonię po karetkę. Albo po egzorcystę.',
+    text: 'Dziesięć lat oparów z frytury i kwaśnego deszczu. Jeśli Danek to wypije, to sam zadzwonię po karetkę. Albo po egzorcystę.',
   },
   danek_c3_ing3_got: {
     id: 'danek_c3_ing3_got',

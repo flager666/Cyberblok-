@@ -77,6 +77,7 @@ import {
 } from '../three/witekChoreography';
 import { createPuffTexture, createScreenFlash } from '../three/witekFx';
 import { WitekLaserFx, type LaserFrame } from '../three/witekLaser';
+import { getLocale, t } from '../i18n';
 
 interface Cyberspace3DViewportProps {
   skrypty: number;
@@ -1924,9 +1925,9 @@ export function Cyberspace3DViewport({
               <div
                 className="flex items-center gap-1"
                 role="img"
-                aria-label={`Statki: ${hud.lives} z ${hud.maxLives}`}
+                aria-label={t('Statki: {0} z {1}', hud.lives, hud.maxLives)}
               >
-                <span className="w-[48px] text-slate-400 tracking-wider">STATKI</span>
+                <span className="w-[48px] text-slate-400 tracking-wider">{t('STATKI')}</span>
                 {Array.from({ length: hud.maxLives }).map((_, idx) => (
                   <svg
                     key={idx}
@@ -1942,9 +1943,9 @@ export function Cyberspace3DViewport({
               <div
                 className="flex items-center gap-1"
                 role="img"
-                aria-label={`Tarcza: ${hud.shield} z ${hud.maxShield}`}
+                aria-label={t('Tarcza: {0} z {1}', hud.shield, hud.maxShield)}
               >
-                <span className="w-[48px] text-slate-400 tracking-wider">TARCZA</span>
+                <span className="w-[48px] text-slate-400 tracking-wider">{t('TARCZA')}</span>
                 {Array.from({ length: hud.maxShield }).map((_, idx) => (
                   <span
                     key={idx}
@@ -1956,18 +1957,18 @@ export function Cyberspace3DViewport({
               </div>
               {hud.speedBoost && (
                 <div className="flex items-center gap-1" data-testid="speed-boost">
-                  <span className="w-[48px] text-slate-400 tracking-wider">NAPĘD</span>
+                  <span className="w-[48px] text-slate-400 tracking-wider">{t('NAPĘD')}</span>
                   <span className="text-slate-100 font-bold tracking-wider">»» +15%</span>
                 </div>
               )}
               {!hud.bossActive && (
                 <div className="flex items-center gap-1" data-testid="score">
-                  <span className="w-[48px] text-slate-400 tracking-wider">WYNIK</span>
-                  <span className="text-slate-100 tabular-nums">{hud.score.toLocaleString('pl-PL')}</span>
+                  <span className="w-[48px] text-slate-400 tracking-wider">{t('WYNIK')}</span>
+                  <span className="text-slate-100 tabular-nums">{hud.score.toLocaleString(getLocale())}</span>
                 </div>
               )}
               {!hud.bossActive && hud.combo >= 2 && (
-                <div data-testid="combo" aria-label={`Combo ${hud.combo}, mnożnik ${hud.comboMultiplier}`}>
+                <div data-testid="combo" aria-label={t('Combo {0}, mnożnik {1}', hud.combo, hud.comboMultiplier)}>
                   <div className="flex items-center gap-1">
                     <span className="w-[48px] text-amber-300 tracking-wider font-bold">COMBO</span>
                     <span className="text-amber-100 tabular-nums">{hud.combo}</span>
@@ -1980,7 +1981,7 @@ export function Cyberspace3DViewport({
                             : 'text-slate-200'
                       }`}
                     >
-                      ×{hud.comboMultiplier.toLocaleString('pl-PL')}
+                      ×{hud.comboMultiplier.toLocaleString(getLocale())}
                     </span>
                   </div>
                   <div className="mt-0.5 h-[3px] w-full bg-slate-800">
@@ -2008,7 +2009,7 @@ export function Cyberspace3DViewport({
                       : 'border-[#ff5522]/90'
                 }`}
                 role="img"
-                aria-label={`WITEK-OMEGA: ${Math.round((hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100)}% rdzenia, faza ${hud.bossPhase} z 3`}
+                aria-label={t('WITEK-OMEGA: {0}% rdzenia, faza {1} z 3', Math.round((hud.bossHp / Math.max(1, hud.bossMaxHp)) * 100), hud.bossPhase)}
               >
                 <div className="flex items-center justify-between gap-2 text-[10px] font-mono leading-none mb-1">
                   <span
@@ -2020,9 +2021,9 @@ export function Cyberspace3DViewport({
                           : 'text-[#ff5522]'
                     }`}
                   >
-                    WITEK-OMEGA
+                    {t('WITEK-OMEGA')}
                   </span>
-                  <span className="shrink-0 text-slate-400 tabular-nums">FAZA {hud.bossPhase}/3</span>
+                  <span className="shrink-0 text-slate-400 tabular-nums">{t('FAZA')} {hud.bossPhase}/3</span>
                 </div>
                 <div className="relative h-2.5 w-full bg-slate-950 border border-orange-500/45 overflow-hidden">
                   <div
@@ -2053,8 +2054,8 @@ export function Cyberspace3DViewport({
               tabIndex={-1}
               data-testid="cyber-hud-toggle"
               aria-pressed={hudHidden}
-              aria-label={hudHidden ? 'Pokaż HUD [H]' : 'Schowaj HUD [H]'}
-              title={hudHidden ? 'Pokaż HUD [H]' : 'Schowaj HUD [H]'}
+              aria-label={hudHidden ? t('Pokaż HUD [H]') : t('Schowaj HUD [H]')}
+              title={hudHidden ? t('Pokaż HUD [H]') : t('Schowaj HUD [H]')}
               onClick={(e) => {
                 e.currentTarget.blur();
                 toggleHudHidden();
@@ -2076,8 +2077,8 @@ export function Cyberspace3DViewport({
                 type="button"
                 tabIndex={-1}
                 data-testid="cyber-hud-pause"
-                aria-label="Pauza [P]"
-                title="Pauza [P]"
+                aria-label={t('Pauza [P]')}
+                title={t('Pauza [P]')}
                 onClick={(e) => {
                   e.currentTarget.blur();
                   onPause();
@@ -2101,8 +2102,8 @@ export function Cyberspace3DViewport({
           type="button"
           tabIndex={-1}
           data-testid="cyberspace-kartofel-btn"
-          aria-label="Kartofel-Bank: 100% tarcz i EMP [Q]"
-          title="Kartofel-Bank: 100% tarcz i EMP [Q]"
+          aria-label={t('Kartofel-Bank: 100% tarcz i EMP [Q]')}
+          title={t('Kartofel-Bank: 100% tarcz i EMP [Q]')}
           onClick={(e) => {
             e.currentTarget.blur();
             handleKartofelPowerbank();

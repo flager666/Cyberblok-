@@ -16,6 +16,7 @@ const CLOSING_QUOTES = '”»")’\'';
 const TERMINATORS = '.!?…';
 const ABBREVIATIONS = new Set([
   'np', 'tzw', 'tj', 'dr', 'ul', 'nr', 'wg', 'św', 'godz', 'ok', 'tzn', 'prof', 'inż', 'mgr', 'pt',
+  'vs', 'etc', 'eg', 'ie', 'approx',
 ]);
 
 function normalizeWhitespace(text: string): string {

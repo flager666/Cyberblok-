@@ -1,4 +1,5 @@
 import type { SpeakerId } from '../assets/portraits';
+import { getLang, type Lang } from '../i18n';
 
 export type NarratorStatus = 'idle' | 'loading' | 'playing' | 'error';
 
@@ -48,8 +49,8 @@ export function prepareDialogueSpeechText(rawText: string): string {
     .trim();
 }
 
-export function buildSpeechCacheKey(speaker: SpeakerId, text: string): string {
-  return `${speaker}:${prepareDialogueSpeechText(text)}`;
+export function buildSpeechCacheKey(speaker: SpeakerId, text: string, lang: Lang = getLang()): string {
+  return `${lang}:${speaker}:${prepareDialogueSpeechText(text)}`;
 }
 
 type NarratorListener = (snapshot: NarratorSnapshot) => void;
@@ -108,7 +109,8 @@ class DialogueNarratorController {
   prefetch(rawText: string, speaker: SpeakerId): void {
     const cleanText = prepareDialogueSpeechText(rawText);
     if (!cleanText || typeof fetch === 'undefined') return;
-    const cacheKey = `${speaker}:${cleanText}`;
+    const lang = getLang();
+    const cacheKey = buildSpeechCacheKey(speaker, cleanText, lang);
     if (this.cache.has(cacheKey) || this.inFlightPrefetches.has(cacheKey)) {
       return;
     }
@@ -116,7 +118,7 @@ class DialogueNarratorController {
     const task = fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleanText, speaker }),
+      body: JSON.stringify({ text: cleanText, speaker, lang }),
     })
       .then(async (res) => {
         if (!res.ok) return null;
@@ -212,7 +214,8 @@ class DialogueNarratorController {
 
     this.stop();
     const seq = this.requestSeq;
-    const cacheKey = `${speaker}:${cleanText}`;
+    const lang = getLang();
+    const cacheKey = buildSpeechCacheKey(speaker, cleanText, lang);
 
     const cachedUrl = this.cache.get(cacheKey);
     if (cachedUrl) {
@@ -239,7 +242,7 @@ class DialogueNarratorController {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText, speaker }),
+        body: JSON.stringify({ text: cleanText, speaker, lang }),
         signal: controller.signal,
       });
 

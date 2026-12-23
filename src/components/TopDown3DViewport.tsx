@@ -68,6 +68,7 @@ import {
 import { BASE_MOVE_SPEED, getPlayerMoveSpeed } from '../game/rules';
 import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
 import type { ActNumber, MapId, MapInteractable, PlayerStats, StoryFlags } from '../game/types';
+import { t } from '../i18n';
 
 interface TopDown3DViewportProps {
   mapId: MapId;
@@ -1491,16 +1492,16 @@ export function TopDown3DViewport({
               triggerTouchHaptic(HAPTIC_PATTERNS.interact);
               onInteract(nearest);
             }}
-            title={nearest.hint ? `${nearest.label} — ${nearest.hint}` : nearest.label}
+            title={nearest.hint ? `${t(nearest.label)} — ${t(nearest.hint)}` : t(nearest.label)}
             className="pointer-events-auto flex h-9 max-w-[34rem] min-w-0 items-center gap-2.5 border border-slate-600/80 bg-[#070d14]/88 pr-2 pl-0 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-[#38bdf8] touch:h-8"
           >
             <span className="h-full w-1 shrink-0" style={{ background: nearest.accent ?? '#38bdf8' }} aria-hidden="true" />
-            <span className="shrink-0 truncate text-[13px] font-semibold text-white touch:text-xs">{nearest.label}</span>
+            <span className="shrink-0 truncate text-[13px] font-semibold text-white touch:text-xs">{t(nearest.label)}</span>
             {nearest.hint && (
-              <span className="min-w-0 truncate text-xs text-slate-400 touch:hidden sm:touch:inline">· {nearest.hint}</span>
+              <span className="min-w-0 truncate text-xs text-slate-400 touch:hidden sm:touch:inline">· {t(nearest.hint)}</span>
             )}
             <span className="ml-auto shrink-0 border border-[#38bdf8]/60 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#38bdf8]">
-              {touchControlsEnabled ? 'AKCJA' : gamepadStatus.connected ? 'A' : 'E'}
+              {touchControlsEnabled ? t('AKCJA') : gamepadStatus.connected ? 'A' : 'E'}
             </span>
           </button>
         </div>
@@ -1521,7 +1522,7 @@ export function TopDown3DViewport({
               <span className="text-[11px] font-bold tracking-widest text-slate-100">
                 TERMINAL
               </span>
-              <span className="text-[10px] text-[#38bdf8]">{floorLevelTag}</span>
+              <span className="text-[10px] text-[#38bdf8]">{t(floorLevelTag)}</span>
             </div>
             <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5 font-mono text-[11px]">
               <div className="flex items-center justify-between text-cyan-300/90 px-1 py-0.5">
@@ -1541,7 +1542,7 @@ export function TopDown3DViewport({
                         : 'text-slate-300 hover:text-[#38bdf8] hover:bg-slate-800/40'
                     }`}
                   >
-                    <span className="truncate">« {item.label.toUpperCase()}</span>
+                    <span className="truncate">« {t(item.label).toUpperCase()}</span>
                     {isNear && (
                       <span className="text-[9px] text-[#38bdf8] font-bold shrink-0 ml-1">
                         [E]
@@ -1560,17 +1561,17 @@ export function TopDown3DViewport({
                 onClick={() => setCameraMode((m) => (m === 'tpp' ? 'iso' : 'tpp'))}
                 className="pointer-events-auto text-xs font-mono text-[#38bdf8] hover:text-white bg-[#0b0f15]/90 border border-slate-700 hover:border-[#38bdf8] px-2.5 py-1.5 transition-colors cursor-pointer"
               >
-                [V / Pad X] Kamera: {cameraMode === 'tpp' ? 'TPP (Za plecami)' : 'Izometryczna 3/4'}
+                {t('[V / Pad X] Kamera:')} {cameraMode === 'tpp' ? t('TPP (Za plecami)') : t('Izometryczna 3/4')}
               </button>
               <div className="pointer-events-none hidden md:block text-xs font-mono text-slate-400 bg-[#0b0f15]/90 border border-slate-800 px-3 py-1.5">
                 {gamepadStatus.connected ? (
                   <>
                     <span className="text-emerald-400 font-semibold">{gamepadStatus.shortName}</span>{' '}
-                    <span aria-hidden="true">·</span> Analog Ruch <span aria-hidden="true">·</span> B Bieg <span aria-hidden="true">·</span> A Interakcja
+                    <span aria-hidden="true">·</span> {t('Analog Ruch')} <span aria-hidden="true">·</span> {t('B Bieg')} <span aria-hidden="true">·</span> {t('A Interakcja')}
                   </>
                 ) : (
                   <>
-                    WASD Ruch <span aria-hidden="true">·</span> Shift Bieg <span aria-hidden="true">·</span> E Interakcja
+                    {t('WASD Ruch')} <span aria-hidden="true">·</span> {t('Shift Bieg')} <span aria-hidden="true">·</span> {t('E Interakcja')}
                   </>
                 )}
               </div>
