@@ -5367,6 +5367,2818 @@
    ],
    "effect": "none",
    "issues": []
+  },
+  "shed_door_tech_win": {
+   "textHash": "72192cec",
+   "speech": "Dioda przy zamku gaśnie, a elektromagnes puszcza miękkim kliknięciem. Drzwi z falistej blachy stoją otworem — ze środka bije gęsta mieszanka mokrej sierści, ozonu i starego smaru.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "2tEUT78dnHLwzZ4kUyeO",
+   "duration": 13.407,
+   "trim": {
+    "start": 0,
+    "end": 13.401
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.36
+    },
+    {
+     "start": 5.36,
+     "end": 13.401
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_feed_win": {
+   "textHash": "45a6633b",
+   "speech": "Cyber-Koza łapczywie wciąga przekąskę i zaczyna ją miarowo przeżuwać. Czerwony skaner łagodnieje do ciepłego bursztynowego światła, drżenie miedzianych radiatorów ustaje, a blokada mechaniczna na chromowanym zaworze puszcza bez oporu. Napełniasz słoik gęstym, niebieskawym Cyber-Mlekiem.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "5o0Qmg6v1vP41E2kWK9v",
+   "duration": 21.007,
+   "trim": {
+    "start": 0,
+    "end": 21.002
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.28
+    },
+    {
+     "start": 5.28,
+     "end": 12.4
+    },
+    {
+     "start": 12.4,
+     "end": 16.96
+    },
+    {
+     "start": 16.96,
+     "end": 21.002
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_hack_fail": {
+   "textHash": "7e0ec0f9",
+   "speech": "Klucz korporacyjny odrzucił wstrzyknięty pakiet. Cyber-Koza weszła w tryb alarmowy, ryknęła przesterowanym beczeniem i wyrżnęła kopytem z wyładowaniem elektrostatycznym (minus 10 procent hep). Możesz spróbować innej taktyki albo wrócić po podniesieniu skryptów.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "64kAUBlCQImz0xb0P8gx",
+   "duration": 17.707,
+   "trim": {
+    "start": 0,
+    "end": 17.711
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.44
+    },
+    {
+     "start": 3.44,
+     "end": 6
+    },
+    {
+     "start": 6,
+     "end": 13.28
+    },
+    {
+     "start": 13.28,
+     "end": 17.711
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_hack_win": {
+   "textHash": "5e9d9996",
+   "speech": "Korporacyjny klucz de-er-em pęka z cichym piskiem terminala. Dioda na wymieniu i skaner optyczny przechodzą w spokojną zieleń, rozgrzane wentylatory zwalniają do cichego pomruku, a gęsty, lekko fosforyzujący na niebiesko płyn spływa czysto prosto do brudnego słoika.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "GBB2wikQnwRL0BaNMehj",
+   "duration": 19.707,
+   "trim": {
+    "start": 0,
+    "end": 19.722
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.12
+    },
+    {
+     "start": 5.12,
+     "end": 9.52
+    },
+    {
+     "start": 9.52,
+     "end": 12.96
+    },
+    {
+     "start": 12.96,
+     "end": 19.722
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_lamp_inspect": {
+   "textHash": "4fc46638",
+   "speech": "Stara, przekrzywiona latarnia z wygiętym wysięgnikiem. Jej świetlówka nieprzyjemnie bzyczy i co kilka sekund przygasa, rzucając na popękany asfalt nierówny, zimny krąg światła.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "KH1qLFeIUfXI0Mx7vfse",
+   "duration": 13.007,
+   "trim": {
+    "start": 0,
+    "end": 13.009
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4
+    },
+    {
+     "start": 4,
+     "end": 8.56
+    },
+    {
+     "start": 8.56,
+     "end": 13.009
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_junction_inspect": {
+   "textHash": "b3a38cae",
+   "speech": "Obudowa skrzynki wgnieciona jest na wylot — klasyczny podpis ciężkich dronów transportowych, których czerwone światła pozycyjne właśnie przecinają smog nad ulicą. W środku trzaskają drobne wyładowania.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "NrFiEesKnMNMrfP5hEAc",
+   "duration": 14.007,
+   "trim": {
+    "start": 0,
+    "end": 13.949
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.44
+    },
+    {
+     "start": 6.44,
+     "end": 11.2
+    },
+    {
+     "start": 11.2,
+     "end": 13.949
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_transformer_inspect": {
+   "textHash": "17280715",
+   "speech": "Przeżarta rdzą obudowa transformatora brzęczy w kwaśnej mżawce. Z bocznej puszki ktoś wyprowadził gruby kabel na krótko wprost do zamka elektromagnetycznego w krzywej szopie obok — a dalej przez szczelinę w blasze do jakiegoś akumulatora w środku.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "OKlSt5sGVQdmjVCLKiEJ",
+   "duration": 17.307,
+   "trim": {
+    "start": 0,
+    "end": 17.319
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 8.72
+    },
+    {
+     "start": 8.72,
+     "end": 12.96
+    },
+    {
+     "start": 12.96,
+     "end": 17.319
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_vending_inspect": {
+   "textHash": "a75522cf",
+   "speech": "Porysowany automat buczy ochryple w kwaśnej mżawce. Na mokrym wyświetlaczu miga napis „promocja: nuggetsy białkowe dwa tysiące trzydzieści jeden — bez kolejki”. Żołądek Fagatki reaguje natychmiastowym protestem.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "PzbGnZiF9hjOeW59vLgm",
+   "duration": 15.807,
+   "trim": {
+    "start": 0,
+    "end": 15.804
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.24
+    },
+    {
+     "start": 4.24,
+     "end": 12.16
+    },
+    {
+     "start": 12.16,
+     "end": 15.804
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_door_force_open": {
+   "textHash": "d6b0fe65",
+   "speech": "Zardzewiałe zawiasy puszczają z ogłuszającym łoskotem, który niesie się echem po całej ulicy. W ciasnym wnętrzu rozlega się głośne, przesterowane beczenie — cokolwiek siedzi w kącie, właśnie weszło na wysokie obroty.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "RQICaQbI2QBxPdqgNOqa",
+   "duration": 15.707,
+   "trim": {
+    "start": 0,
+    "end": 15.647
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 11.44
+    },
+    {
+     "start": 11.44,
+     "end": 15.647
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_melci_success_2": {
+   "textHash": "e90e8e68",
+   "speech": "Nanoboty medyczne wycofały wypowiedzenie. Pierwszy raz od tygodni oddychasz pełną piersią, a w głowie nie szumi ci żaden algorytm.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "hTg3oBMsDLywRkNkUhu0",
+   "duration": 9.007,
+   "trim": {
+    "start": 0,
+    "end": 8.986
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.96
+    },
+    {
+     "start": 2.96,
+     "end": 8.986
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_ewaste_inspect": {
+   "textHash": "360594bb",
+   "speech": "Czarne worki wypchane pękniętymi płytami głównymi, wygiętymi radiatorami i spalonymi zasilaczami. Z wyższych pięter bloku dobiega przez beton przytłumiony bas.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "iZPTReukW0mqqR5dgZzv",
+   "duration": 11.707,
+   "trim": {
+    "start": 0,
+    "end": 11.651
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.44
+    },
+    {
+     "start": 7.44,
+     "end": 11.651
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_cables_pickup": {
+   "textHash": "a8b816c0",
+   "speech": "Pod ścianą leży zwinięta wiązka miedzianych kabli i starej skrętki sieciowej ze startą izolacją. Idealna przekąska do przeżuwania dla przegrzanej Cyber-Kozy.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "kI6e2BOBEqEFzDCVk1aL",
+   "duration": 10.907,
+   "trim": {
+    "start": 0,
+    "end": 10.919
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.8
+    },
+    {
+     "start": 6.8,
+     "end": 10.919
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_door_locked": {
+   "textHash": "d32e1458",
+   "speech": "Między betonową ścianą CyberBloku 4 a stacją transformatorową stoi krzywa szopa zbita z falistej blachy. Z wnętrza dobiega ciche, metaliczne beczenie przerywane szumem zużytego wentylatora. Drzwi trzyma stary zamek elektromagnetyczny podpięty na krótko do pobliskiej latarni.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "kJXybm86MYBgAv6Z4luf",
+   "duration": 20.607,
+   "trim": {
+    "start": 0,
+    "end": 20.611
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 8.72
+    },
+    {
+     "start": 8.72,
+     "end": 14.8
+    },
+    {
+     "start": 14.8,
+     "end": 20.611
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_force_win": {
+   "textHash": "026655cf",
+   "speech": "Łapiesz kozę twardo za rogi i zapierasz się w wilgotny beton. Uszkodzona izolacja sypie po rękach drobnymi iskrami (minus 5 procent hep), ale zawór awaryjny w końcu ustępuje z głośnym sykiem — w słoiku ląduje pełna porcja fosforyzującego Cyber-Mleka.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "ma8LsBsxKciwTNEVgPak",
+   "duration": 18.107,
+   "trim": {
+    "start": 0,
+    "end": 18.051
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.48
+    },
+    {
+     "start": 4.48,
+     "end": 10.04
+    },
+    {
+     "start": 10.04,
+     "end": 13.68
+    },
+    {
+     "start": 13.68,
+     "end": 18.051
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_grass_pickup": {
+   "textHash": "13ad341c",
+   "speech": "W wilgotnym kącie przy drzwiach stoi pęknięta doniczka z kępą syntetycznej, jaskrawozielonej trawy — resztka po starej wystawie reklamowej. Pachnie tanim polimerem i ozonem, ale Cyber-Koza może to uznać za delikates.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "wXmumZzB4kJgkZPSJvzh",
+   "duration": 15.707,
+   "trim": {
+    "start": 0,
+    "end": 15.726
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.08
+    },
+    {
+     "start": 5.08,
+     "end": 9.6
+    },
+    {
+     "start": 9.6,
+     "end": 15.726
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_intro": {
+   "textHash": "634c0176",
+   "speech": "W kącie szopy stoi Cyber-Koza: z sierści wystają miedziane radiatory, jedno oko to tani czerwony skaner, a pod brzuchem świeci zawór dozownika z diodą „de-er-em lock: milk denied”. Nerwowo żuje kawałek skrętki i drży od przegrzania.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "wgvp7yviC7xNaQ38axPo",
+   "duration": 17.507,
+   "trim": {
+    "start": 0,
+    "end": 17.476
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.96
+    },
+    {
+     "start": 7.96,
+     "end": 13.88
+    },
+    {
+     "start": 13.88,
+     "end": 17.476
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_opened_kartofel": {
+   "textHash": "1fcc9b01",
+   "speech": "Podpinasz Naładowany Kartofel-Bank do luźnego portu u-es-be ce. Zielona dioda mruga w ciszy radiowej, zamek odskakuje natychmiast bez ani jednego pakietu w sieci miejskiej. W środku leży owinięty w folię antystatyczną, stary, fizyczny dysk es-es-de sata z naklejką z Clash Royale oraz karteczką: „Nie podpinaj tego do neta. Odpal offline.” Wróć do Kapsuły Sypialnej i odpal go offline na terminalu.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "68aHI8xfVnjSlpDCpw0Q",
+   "duration": 28.507,
+   "trim": {
+    "start": 0,
+    "end": 28.526
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 12.08
+    },
+    {
+     "start": 12.08,
+     "end": 15.8
+    },
+    {
+     "start": 15.8,
+     "end": 24.56
+    },
+    {
+     "start": 24.56,
+     "end": 28.526
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_inspect": {
+   "textHash": "053820ca",
+   "speech": "Stoisz przed zardzewiałym wrakiem Paczkomatu „InPost 2026”. Skrytka numer czterysta cztery na samym dole nie ma zasilania z miejskiej sieci, ale po lekkim poruszeniu klawiatury i luźnego portu u-es-be ce zamek reaguje na awaryjne podpięcie. Jak chcesz otworzyć Skrytkę czterysta cztery?",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "7A8oJ0ee7uny1LZEoyvk",
+   "duration": 20.907,
+   "trim": {
+    "start": 0,
+    "end": 20.924
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.6
+    },
+    {
+     "start": 5.6,
+     "end": 10.92
+    },
+    {
+     "start": 10.92,
+     "end": 18.08
+    },
+    {
+     "start": 18.08,
+     "end": 20.924
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_opened_deduction": {
+   "textHash": "89aa465b",
+   "speech": "Wpisujesz dwadzieścia, dwadzieścia, zero cztery. Zamek klika cicho i drzwiczki Skrytki czterysta cztery uchylają się bez żadnego alarmu. W środku leży owinięty w folię antystatyczną, stary, fizyczny dysk es-es-de na złączu sata z podrapaną naklejką z Clash Royale oraz przyklejoną żółtą karteczką: „Nie podpinaj tego do neta. Odpal offline.” Wróć do Kapsuły Sypialnej i podepnij dysk do lokalnego terminala.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "DMU1kK9IixVluzWLh5du",
+   "duration": 30.107,
+   "trim": {
+    "start": 0,
+    "end": 30.119
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.16
+    },
+    {
+     "start": 4.16,
+     "end": 10.48
+    },
+    {
+     "start": 10.48,
+     "end": 14.32
+    },
+    {
+     "start": 14.32,
+     "end": 22.32
+    },
+    {
+     "start": 22.32,
+     "end": 25.84
+    },
+    {
+     "start": 25.84,
+     "end": 30.119
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_milk_acquired": {
+   "textHash": "86207a58",
+   "speech": "Trzymasz w dłoni brudny słoik wypełniony gęstym, lekko fosforyzującym na niebiesko płynem. Śmierdzi miedzią i miętą, ale według odczytów implantu potrafi natychmiast zresetować cały układ biologiczny. Wypijesz go teraz czy schowasz na później?",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "FQmj5KsIrIYBowXpNXoY",
+   "duration": 17.307,
+   "trim": {
+    "start": 0,
+    "end": 17.319
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.72
+    },
+    {
+     "start": 6.72,
+     "end": 14.48
+    },
+    {
+     "start": 14.48,
+     "end": 17.319
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "paulina_crate_inspect": {
+   "textHash": "33ca483a",
+   "speech": "W wilgotnym cieniu pod kapiącymi rurami kondensacyjnymi Zaułka leży porzucona, zakurzona skrzynka z wyblakłym markerem „Hydroponika – wersja beta” — dawny eksperyment Pauliny. Przez zmatowiałe wieko widać w ciemnej ziemi jednego, lekko podwiędłego, ale stuprocentowo organicznego ziemniaka. Pokrywę trzyma zardzewiała kłódka.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "IDQix9B6Yd08ipaDvVNK",
+   "duration": 24.207,
+   "trim": {
+    "start": 0,
+    "end": 24.189
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.96
+    },
+    {
+     "start": 5.96,
+     "end": 13.44
+    },
+    {
+     "start": 13.44,
+     "end": 17.2
+    },
+    {
+     "start": 17.2,
+     "end": 21.68
+    },
+    {
+     "start": 21.68,
+     "end": 24.189
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_opened_force": {
+   "textHash": "a107a318",
+   "speech": "Zardzewiałe drzwiczki puszczają z głośnym trzaskiem wyginanej blachy. W środku leży nietknięty, owinięty w folię antystatyczną stary dysk es-es-de sata z naklejką z Clash Royale oraz przyklejoną karteczką: „Nie podpinaj tego do neta. Odpal offline.” Wróć do Kapsuły Sypialnej i podepnij go do lokalnego terminala.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "L3p8BO8YGbE6Qbx97aY3",
+   "duration": 21.907,
+   "trim": {
+    "start": 0,
+    "end": 21.891
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 6.48
+    },
+    {
+     "start": 6.48,
+     "end": 14.32
+    },
+    {
+     "start": 14.32,
+     "end": 17.68
+    },
+    {
+     "start": 17.68,
+     "end": 21.891
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "paulina_crate_empty": {
+   "textHash": "21f0b539",
+   "speech": "Pusta skrzynka po eksperymencie Pauliny. W środku została już tylko garść wilgotnego podłoża i wyblakła karteczka: „Bez sieci wszystko rośnie wolniej, ale nikt ci tego nie wyłączy zdalnie”.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "OPfel8JbEPxuTM6D2FG1",
+   "duration": 14.407,
+   "trim": {
+    "start": 0,
+    "end": 14.367
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.2
+    },
+    {
+     "start": 3.2,
+     "end": 8.88
+    },
+    {
+     "start": 8.88,
+     "end": 14.367
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_opened_tech": {
+   "textHash": "f7f66abf",
+   "speech": "Łączysz się z portem u-es-be ce i posyłasz ręczny impuls dwunastu woltów na cewkę zamka. Rygiel puszcza z głuchym stuknięciem. W środku leży owinięty w folię antystatyczną, stary, fizyczny dysk es-es-de sata z naklejką z Clash Royale oraz karteczką: „Nie podpinaj tego do neta. Odpal offline.” Wróć do Kapsuły Sypialnej i podepnij dysk do lokalnego terminala.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "PxWuw7iZIAo55HiRX3Jh",
+   "duration": 26.807,
+   "trim": {
+    "start": 0,
+    "end": 26.749
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 9.68
+    },
+    {
+     "start": 9.68,
+     "end": 13.28
+    },
+    {
+     "start": 13.28,
+     "end": 22.32
+    },
+    {
+     "start": 22.32,
+     "end": 26.749
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "kartofel_scrap_inspect": {
+   "textHash": "9cc6533a",
+   "speech": "Wśród spalonych płyt głównych i połamanych radiatorów znajdujesz odręczny schemat oraz dziwaczny gadżet: stary, porysowany pendrive owinięty czarną taśmą izolacyjną, z którego tyłu sterczą dwie ostro zakończone elektrody — miedziana i cynkowa. Mała dioda miga słabo na czerwono: battery: 0 procent, need organic electrolyte.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "RSXnZQpaMuDpFMo433QQ",
+   "duration": 25.507,
+   "trim": {
+    "start": 0,
+    "end": 25.469
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.76
+    },
+    {
+     "start": 3.76,
+     "end": 8.28
+    },
+    {
+     "start": 8.28,
+     "end": 12.28
+    },
+    {
+     "start": 12.28,
+     "end": 18.32
+    },
+    {
+     "start": 18.32,
+     "end": 25.469
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "kartofel_recharge_scene": {
+   "textHash": "493d85b1",
+   "speech": "Wbijasz miedzianą i cynkową elektrodę w świeżą bulwę. Z cichym skwierczeniem i zapachem pieczonych frytek dioda na Kartofel-Banku znów rozbłyska na zielono. Zasilanie organiczne aktywne — gadżet gotowy do cichego hakowania lub awaryjnego wsparcia w Cyberprzestrzeni.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "XfD6Fra0EO1K5U17N7nH",
+   "duration": 18.307,
+   "trim": {
+    "start": 0,
+    "end": 18.286
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4
+    },
+    {
+     "start": 4,
+     "end": 10.8
+    },
+    {
+     "start": 10.8,
+     "end": 18.286
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "kartofel_nugget_fail": {
+   "textHash": "cf8a852e",
+   "speech": "Wbijasz miedzianą i cynkową elektrodę prosto w przydziałowego nuggetsa. Syntetyczna masa natychmiast zaczyna skwierczeć, dymić i śmierdzieć spalonym plastikiem. Dioda na pendrive’ie mruga wściekle na czerwono: error: 98 procent polymers detected. Małe zwarcie kopie Cię po palcach (minus 5 procent hep). Z tego korporacyjnego kleju prądu nie będzie — trzeba znaleźć prawdziwego, organicznego ziemniaka.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "Y7x3jUeUpJePhzIBdCnB",
+   "duration": 28.707,
+   "trim": {
+    "start": 0,
+    "end": 28.682
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.96
+    },
+    {
+     "start": 4.96,
+     "end": 10.88
+    },
+    {
+     "start": 10.88,
+     "end": 17.92
+    },
+    {
+     "start": 17.92,
+     "end": 22.32
+    },
+    {
+     "start": 22.32,
+     "end": 28.682
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "kartofel_charge_scene_1": {
+   "textHash": "ce059761",
+   "speech": "Elektrody wchodzą w organiczną bulwę z cichym, satysfakcjonującym chrupnięciem. Ziemniak zaczyna lekko skwierczeć, w powietrzu unosi się wyraźny zapach pieczonych frytek, a dioda statusu na Kartofel-Banku przeskakuje z czerwieni na czystą zieleń. Zasilanie organiczne aktywne. System predykcyjny oślepiony. 0 procent śladu w sieci — skrypt odszyfrowuje się w pełnej ciszy radiowej.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "cVxnhueyfbQIulhUqNGw",
+   "duration": 26.807,
+   "trim": {
+    "start": 0,
+    "end": 26.749
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.6
+    },
+    {
+     "start": 5.6,
+     "end": 11.6
+    },
+    {
+     "start": 11.6,
+     "end": 16.72
+    },
+    {
+     "start": 16.72,
+     "end": 18.96
+    },
+    {
+     "start": 18.96,
+     "end": 21.36
+    },
+    {
+     "start": 21.36,
+     "end": 26.749
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_before_act2": {
+   "textHash": "3243044a",
+   "speech": "Żółto-czarna obudowa pokryta graffiti i wypalona kwaśnym deszczem. Większość skrytek dawno wyłamano, ale na samym dole skrytka numer czterysta cztery ma wciąż zablokowany, choć pęknięty zamek elektroniczny, a ze zbitego ekranu zwisa luźny port serwisowy u-es-be ce. Na razie nie masz żadnego tropu ani kodu do tej skrytki — ktoś musiałby ci najpierw powiedzieć, czego tu w ogóle szukać.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "gYqiJOCCICfV5oKNk9Pw",
+   "duration": 27.707,
+   "trim": {
+    "start": 0,
+    "end": 27.638
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.88
+    },
+    {
+     "start": 4.88,
+     "end": 12.28
+    },
+    {
+     "start": 12.28,
+     "end": 20
+    },
+    {
+     "start": 20,
+     "end": 23.84
+    },
+    {
+     "start": 23.84,
+     "end": 27.638
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "shed_goat_done": {
+   "textHash": "dc5223dd",
+   "speech": "Cyber-Koza stoi spokojnie w kącie szopy i przeżuwa resztkę niebieskiej skrętki sieciowej. Jej wentylatory pracują równo, a chromowany moduł dozujący pokazuje pusty zbiornik w trybie regeneracji.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "mqwovA2ou52GTO9K3yM6",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.32
+    },
+    {
+     "start": 6.32,
+     "end": 13.558
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_wrong_code": {
+   "textHash": "d3e5edf8",
+   "speech": "Zamek pika krótko błędem — to nie ta data. Podpowiedź tkwi w logach z pierwszego meczu Clash Royale (kwiecień dwa tysiące dwadzieścia). Możesz spróbować ponownie albo użyć innej metody.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "uQpWjVtiOgH4VsxzoaMy",
+   "duration": 12.907,
+   "trim": {
+    "start": 0,
+    "end": 12.931
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.52
+    },
+    {
+     "start": 3.52,
+     "end": 9.36
+    },
+    {
+     "start": 9.36,
+     "end": 12.931
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_keypad": {
+   "textHash": "aa01e7b6",
+   "speech": "Wciśnięcie awaryjnego podtrzymania budzi na moment bladą klawiaturę numeryczną. Jaka data widniała w logach Kondzia przy wpisie „Clash Royale match zero jeden, fifi bridge”?",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "wSdgVoSrcb53NnPUJKmA",
+   "duration": 12.307,
+   "trim": {
+    "start": 0,
+    "end": 12.278
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.84
+    },
+    {
+     "start": 5.84,
+     "end": 12.278
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "fifi_decrypt_1": {
+   "textHash": "ee3c1f21",
+   "speech": "Wyciągasz kabel sieciowy z terminala i wpinasz dysk Fifiego przez przejściówkę sata. Na czarnym ekranie otwiera się pojedynczy plik tekstowo-dźwiękowy: Fifi backup dwa tysiące dwadzieścia siedem, kropka log. „Elo Fagatka. Jeśli to czytasz, to znaczy, że Kondzio już do ciebie przyszedł ze swoją gadką o wielkim planie i tabelkach w Excelu. Nie wierz mu w ani jedno słowo. To nie system nas poznał w dwa tysiące dwudziestym. System nas tylko wykrył, jak już zaczęliśmy robić za duży szum.”",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "20rEQkQ7nNcvsIxbIkdJ",
+   "duration": 32.807,
+   "trim": {
+    "start": 0,
+    "end": 32.758
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 14.8
+    },
+    {
+     "start": 14.8,
+     "end": 17.64
+    },
+    {
+     "start": 17.64,
+     "end": 23.28
+    },
+    {
+     "start": 23.28,
+     "end": 30.32
+    },
+    {
+     "start": 30.32,
+     "end": 32.758
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_rysiek_closed": {
+   "textHash": "6ab3ad9f",
+   "speech": "Kram „be-gie-a” zniknął bez śladu. Po twoim lewym potwierdzeniu bliczka z Kartofel-Banku Rysiek zwinął stolik w trzy minuty i więcej się w tym sektorze nie pokaże.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "5TATLo3IZFfriUExTiaU",
+   "duration": 11.107,
+   "trim": {
+    "start": 0,
+    "end": 11.076
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.36
+    },
+    {
+     "start": 3.36,
+     "end": 7.2
+    },
+    {
+     "start": 7.2,
+     "end": 11.076
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "fifi_decrypt_2": {
+   "textHash": "20289aa2",
+   "speech": "„Zorientowałem się w dwa tysiące dwudziestym siódmym, kiedy w logach mojego routera pojawiły się wpisy z przyszłości. Chcieli z nas zrobić zamknięty obieg — Kondzio miał zbierać zasięgi, Flager miał trzymać wszystkich za mordę, a ty miałeś być twarzą buntu, który nigdzie nie prowadzi. Wypisałem się z tego przed Pauliną. Zostawiam ci stary token dostępowy do nieoznakowanych węzłów serwisowych. Nie ma go na żadnej mapie. Jak wszystko jebnie — szukaj stref bez zasięgu. Trzymaj ping nisko, mordo.”",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "Dz2IiABbpgKIEqfPAYCa",
+   "duration": 32.106,
+   "trim": {
+    "start": 0,
+    "end": 32.026
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.92
+    },
+    {
+     "start": 2.92,
+     "end": 9.6
+    },
+    {
+     "start": 9.6,
+     "end": 16.12
+    },
+    {
+     "start": 16.12,
+     "end": 21.6
+    },
+    {
+     "start": 21.6,
+     "end": 28.16
+    },
+    {
+     "start": 28.16,
+     "end": 32.026
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "den_jar_inspect": {
+   "textHash": "1c06fa6d",
+   "speech": "Słoik po ogórkach z miedzianą spiralą, kablem u-es-be i strzykawką przyklejoną taśmą do boku. Na wieczku flamastrem: „temat — nie pić (chyba że Danek)”.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "IlqyoMvUlNltCvRWRnxU",
+   "duration": 12.207,
+   "trim": {
+    "start": 0,
+    "end": 12.199
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 7.44
+    },
+    {
+     "start": 7.44,
+     "end": 12.199
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_rysiek_kartofel_win": {
+   "textHash": "9c8cddca",
+   "speech": "Wpinasz Naładowany Kartofel-Bank na ułamek sekundy w złącze serwisowe terminala Ryśka. Ekranik mruga na zielono, handlarz uśmiecha się zadowolony i wręcza ci ciężką gie-te-iks tysiąc osiemdziesiąt ti-aj. Zanim zorientuje się, że przelew nigdy nie istniał w miejskiej sieci, znikasz za rogiem — a Rysiek zwija swój kram z zaułka na dobre. Wróć do terminala w Kapsule Sypialnej.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "URRz2Qh8dhz3oAJD5ZEQ",
+   "duration": 25.807,
+   "trim": {
+    "start": 0,
+    "end": 25.809
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 14.48
+    },
+    {
+     "start": 14.48,
+     "end": 18.48
+    },
+    {
+     "start": 18.48,
+     "end": 23.2
+    },
+    {
+     "start": 23.2,
+     "end": 25.809
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "street_inpost_done": {
+   "textHash": "3e35334c",
+   "speech": "Skrytka czterysta cztery stoi już otworem — na dnie została tylko podarta folia antystatyczna i zapach ozonu po kwaśnym deszczu.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "fJqtc1TV3tLZfdoHMK2X",
+   "duration": 9.407,
+   "trim": {
+    "start": 0,
+    "end": 9.404
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.36
+    },
+    {
+     "start": 3.36,
+     "end": 9.404
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "gpu_capsule_blind_service": {
+   "textHash": "357220b1",
+   "speech": "Kładziesz kupioną w ciemno gie-te-iks tysiąc osiemdziesiąt ti-aj na biurku obok pustych puszek i podajesz napięcie rozruchowe. Wentylatory natychmiast wchodzą na sto procent obrotów, a z radiatora bucha gorący zapach spalonej pasty termoprzewodzącej! Jeśli zostawisz ją w tym stanie, w Akcie trzeci podczas transmisji na żywo wywoła spięcie i zadławi sygnał. Co robisz?",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "hBcdMOEKz8TTGr4HcCNv",
+   "duration": 24.507,
+   "trim": {
+    "start": 0,
+    "end": 24.451
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 8.72
+    },
+    {
+     "start": 8.72,
+     "end": 12.2
+    },
+    {
+     "start": 12.2,
+     "end": 16.64
+    },
+    {
+     "start": 16.64,
+     "end": 23.6
+    },
+    {
+     "start": 23.6,
+     "end": 24.451
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "den_crt_inspect": {
+   "textHash": "f2ea0bcb",
+   "speech": "Sześć monitorów kineskopowych na stalowym regale, każdy pokazuje inny szum. Danek twierdzi, że to kamery z przyszłości. Z tyłu wszystkie są podpięte do jednej listwy z dwa tysiące dziewiątego roku.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "hOfHGHIZk5s2AYj0LVnw",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.6
+    },
+    {
+     "start": 5.6,
+     "end": 8.64
+    },
+    {
+     "start": 8.64,
+     "end": 13.558
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "gpu_capsule_clean_service": {
+   "textHash": "f91af9c6",
+   "speech": "Kładziesz masywną gie-te-iks tysiąc osiemdziesiąt ti-aj na biurku. Ponieważ od razu wiedziałeś, czego szukać, szybkie czyszczenie radiatora, poprawa termopadów i lekki undervolting (żeby nie wywaliła bezpieczników na całym Poziomie minus 2) przywracają jej pełną sprawność z dwa tysiące siedemnastego roku.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "i5IwOxYQASmAQl93dfCh",
+   "duration": 19.807,
+   "trim": {
+    "start": 0,
+    "end": 19.801
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.12
+    },
+    {
+     "start": 5.12,
+     "end": 9.36
+    },
+    {
+     "start": 9.36,
+     "end": 14
+    },
+    {
+     "start": 14,
+     "end": 19.801
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "gpu_capsule_decision": {
+   "textHash": "e06b86e6",
+   "speech": "Trzy wentylatory Pascala wirują równo na testowym zasilaczu. Zanim przykręcisz ją na stałe, zdecyduj, co zrobić z tym reliktem z dwa tysiące siedemnastego roku:",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "r6jzAwtPJWuqmU3a0YUZ",
+   "duration": 11.207,
+   "trim": {
+    "start": 0,
+    "end": 11.154
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 11.154
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "gpu_capsule_service_win": {
+   "textHash": "5f08ea10",
+   "speech": "Rozkręcasz masywny radiator, oczyszczasz rdzeń gie-pe sto dwa i zbijasz napięcie robocze, żeby nie wywaliła bezpieczników na całym Poziomie minus 2. Trzy wentylatory schodzą do cichego, równego pomruku — temperatura spada poniżej sześćdziesięciu stopni.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 1,
+   "requestId": "rvsF2LzKDbUhjcV6ugq4",
+   "duration": 17.307,
+   "trim": {
+    "start": 0,
+    "end": 17.241
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.4
+    },
+    {
+     "start": 6.4,
+     "end": 10.36
+    },
+    {
+     "start": 10.36,
+     "end": 17.241
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "den_board_inspect": {
+   "textHash": "b55bd14a",
+   "speech": "Mapa dzielnicy przypięta do płyty pilśniowej, przeszyta czerwonymi kablami ze skrętki. Każdy kabel łączy pinezkę z wydrukiem: „Sektor B — znak zapytania”, „automat — es-o-es”, „koza —!!!”. W rogu długopisem: „jak to czytasz, to znaczy, że żyjemy”.",
+   "voiceId": "Gtj9k1Sa5S0TMQaJw9r0",
+   "take": 2,
+   "requestId": "tbNnt82SEaBxdVGhi5LN",
+   "duration": 19.107,
+   "trim": {
+    "start": 0,
+    "end": 19.069
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.76
+    },
+    {
+     "start": 5.76,
+     "end": 14.64
+    },
+    {
+     "start": 14.64,
+     "end": 19.069
+    }
+   ],
+   "effect": "implant",
+   "issues": []
+  },
+  "gpu_outcome_mount": {
+   "textHash": "07a6073d",
+   "speech": "[satisfied] Piękna sprawa. Jedenaście giga czystego krzemu bez korporacyjnego kagańca. W końcu wyglądasz jak profesjonalista, młody.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "5IRvtpBEICtalj1DJVxN",
+   "duration": 9.107,
+   "trim": {
+    "start": 0,
+    "end": 9.091
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 6.24
+    },
+    {
+     "start": 6.24,
+     "end": 9.091
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_capsule_monologue_2": {
+   "textHash": "4cfc19aa",
+   "speech": "[bitter, passionate] Wiesz, dlaczego dzisiaj w dwa tysiące trzydziestym pierwszym roku ten kawałek krzemu z dwa tysiące siedemnastego jest wart więcej niż połowa tego sektora? Bo to była ostatnia prawdziwa karta z surową mocą. Ostatnia generacja, zanim korporacje wmówiły ludziom, że nie potrzebują wydajności, bo wszystko im „domaluje” jakiś pieprzony Neural Rendering. Fałszywe klatki, halucynacje z sieci neuronowych, mydło skalowane przez algorytmy z chmury... Cały ten współczesny sprzęt to jedna wielka proteza dla Julków, którzy nawet nie widzą, że połowa obrazu na ich monitorze jest zmyślona przez system predykcyjny.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "6Q36zDYWBFfz6KrnoVit",
+   "duration": 37.507,
+   "trim": {
+    "start": 0,
+    "end": 37.486
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 8.8
+    },
+    {
+     "start": 8.8,
+     "end": 12.48
+    },
+    {
+     "start": 12.48,
+     "end": 17.64
+    },
+    {
+     "start": 17.64,
+     "end": 21.44
+    },
+    {
+     "start": 21.44,
+     "end": 27.52
+    },
+    {
+     "start": 27.52,
+     "end": 32.96
+    },
+    {
+     "start": 32.96,
+     "end": 37.486
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_alert_flager_replay": {
+   "textHash": "fe5b85bf",
+   "speech": "[urgent] Młody, rusz dupę. Ta karta powstała przed erą korporacyjnych blokad sprzętowych. Zero telemetrii, zero zaszytego de-er-em, czysta moc obliczeniowa. Tylko patrz mu na ręce, bo Rysiek z zaułka potrafi sprzedać cegłę owiniętą w radiator. Kram stoi w Zaułku za CyberBlokiem 4.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "CFBVFe0SVYXqj1AGbvAV",
+   "duration": 18.407,
+   "trim": {
+    "start": 0,
+    "end": 18.364
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.76
+    },
+    {
+     "start": 1.76,
+     "end": 5.48
+    },
+    {
+     "start": 5.48,
+     "end": 10.2
+    },
+    {
+     "start": 10.2,
+     "end": 15.64
+    },
+    {
+     "start": 15.64,
+     "end": 18.364
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_capsule_monologue_sarcasm": {
+   "textHash": "e82e457c",
+   "speech": "[snorts] Bo karta nie płacze na czacie, jak jej kabel przetną. Lutuj i nie gadaj.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "CW5lejN0JKuXjdDcOl0r",
+   "duration": 5.707,
+   "trim": {
+    "start": 0,
+    "end": 5.721
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.721
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "kartofel_flager_briefing_2": {
+   "textHash": "7b519b35",
+   "speech": "[low, serious] Potrzebujemy zasilania, które dla algorytmu jest „Biological Glitchem” — dokładnie tak, jak organiczne uprawy, które nie mają adresu mak. Zdobądź prawdziwego, organicznego ziemniaka z Neo-Vinted albo poszukaj starej skrzynki od hydroponiki w Zaułku za blokiem, wschodnim przejściem z Ulicy, a potem wbij w niego elektrody w Ekwipunku.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "EwkE4C3hyYe9WIhJmXoC",
+   "duration": 22.707,
+   "trim": {
+    "start": 0,
+    "end": 22.674
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.96
+    },
+    {
+     "start": 4.96,
+     "end": 9.76
+    },
+    {
+     "start": 9.76,
+     "end": 14.16
+    },
+    {
+     "start": 14.16,
+     "end": 17.68
+    },
+    {
+     "start": 17.68,
+     "end": 22.674
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_capsule_monologue_3": {
+   "textHash": "ba5bc5a7",
+   "speech": "[passionate] A tysiąc osiemdziesiąt ti-aj? Ona nie zgaduje. Ona nie ma rdzeni Tensor, nie ma zaszytej telemetrii, nie pyta serwera w Sektorze Alfa o pozwolenie na wyrenderowanie piksela. Jak jej każesz policzyć geometrię albo przepchnąć pakiet, to bierze to na klatę czystą, brutalną rasteryzacją. Surowy krzem, zero ściemy. Wpinaj ją w układ, zrób lekki undervolting, żeby nie wyjebało korków na całym Poziomie minus 2, i pokażmy tym korporacyjnym algorytmom, jak wygląda prawdziwa moc obliczeniowa.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "I0b8iL0sKXUIQHjFnC03",
+   "duration": 31.607,
+   "trim": {
+    "start": 0,
+    "end": 31.556
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.76
+    },
+    {
+     "start": 3.76,
+     "end": 7.2
+    },
+    {
+     "start": 7.2,
+     "end": 11.44
+    },
+    {
+     "start": 11.44,
+     "end": 18.32
+    },
+    {
+     "start": 18.32,
+     "end": 20.56
+    },
+    {
+     "start": 20.56,
+     "end": 26.04
+    },
+    {
+     "start": 26.04,
+     "end": 31.556
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_outcome_sell": {
+   "textHash": "6c240fea",
+   "speech": "[disappointed, dry] Szkoda takiego sprzętu, ale marża ładna. Tylko nie przepal tego w jeden wieczór jak Julek.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "MOqttG2ckCkJmGOCZej2",
+   "duration": 6.907,
+   "trim": {
+    "start": 0,
+    "end": 6.922
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 6.922
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "street_melci_slap_flager": {
+   "textHash": "2c441fe9",
+   "speech": "[dry chuckle] Widziałem w logach biometrycznych. Peszek, młody.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "Ok9rtmZrpr7GcybKBnI0",
+   "duration": 4.807,
+   "trim": {
+    "start": 0,
+    "end": 4.754
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.754
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_alert_flager": {
+   "textHash": "ca8429b8",
+   "speech": "[urgent] Młody, rusz dupę. Ta karta powstała przed erą korporacyjnych blokad sprzętowych. Zero telemetrii, zero zaszytego de-er-em, czysta moc obliczeniowa. Jak ją wstawimy w układ, nasz system nawet nie pierdnie przy transmisji. Tylko patrz mu na ręce, bo Rysiek z zaułka potrafi sprzedać cegłę owiniętą w radiator.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "SMieFEGxDWhRKelOgKDt",
+   "duration": 19.707,
+   "trim": {
+    "start": 0,
+    "end": 19.722
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.6
+    },
+    {
+     "start": 1.6,
+     "end": 5.28
+    },
+    {
+     "start": 5.28,
+     "end": 10.16
+    },
+    {
+     "start": 10.16,
+     "end": 14.36
+    },
+    {
+     "start": 14.36,
+     "end": 19.722
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "kartofel_charge_flager_reward": {
+   "textHash": "4c87ee8e",
+   "speech": "[amused] Działa. Mamy czysty zrzut danych na ziemniaku. Jak to kiedyś wycieknie do logów, to korporacje spalą całą tę dzielnicę ze wstydu. Masz tu bliczka, młody.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "bPXE29sTEgw4NJViY7Yt",
+   "duration": 10.907,
+   "trim": {
+    "start": 0,
+    "end": 10.919
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.08
+    },
+    {
+     "start": 4.08,
+     "end": 9.52
+    },
+    {
+     "start": 9.52,
+     "end": 10.919
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "kartofel_flager_briefing": {
+   "textHash": "3cab0af4",
+   "speech": "[low, serious] O, wygrzebałeś mój stary Kartofel-Bank! Słuchaj uważnie, młody: muszę odszyfrować wrażliwy pakiet danych, ale każde wpięcie sprzętu do gniazdka w CyberBloku 4 od razu wystawia nas systemowi predykcyjnemu i procesowi Witek-Omega.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "cig2exoJ1kltvBl0O4Oy",
+   "duration": 15.607,
+   "trim": {
+    "start": 0,
+    "end": 15.569
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.6
+    },
+    {
+     "start": 3.6,
+     "end": 7.84
+    },
+    {
+     "start": 7.84,
+     "end": 11.64
+    },
+    {
+     "start": 11.64,
+     "end": 15.569
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_capsule_monologue_1": {
+   "textHash": "96dde870",
+   "speech": "[reverent, low] Patrz na to, młody. Dotykasz historii. Prawdziwy, nieokrojony Pascal. Rdzeń gie-pe sto dwa, trzy tysiące pięćset osiemdziesiąt cztery jednostki Cuda i jedenaście gigabajtów pamięci gie-de-de-er pięć iks na szerokiej, trzysta pięćdziesięciodwubitowej szynie. Prawie pięćset gigabajtów na sekundę czystej przepustowości. Zero plastikowych bajerów, dwieście pięćdziesiąt watów uczciwego poboru prądu, który idzie prosto w obliczenia, a nie w korporacyjne bajki.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "fF9WN1JTCVFi6BWtRlvM",
+   "duration": 30.307,
+   "trim": {
+    "start": 0,
+    "end": 30.276
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.68
+    },
+    {
+     "start": 3.68,
+     "end": 6.64
+    },
+    {
+     "start": 6.64,
+     "end": 10.96
+    },
+    {
+     "start": 10.96,
+     "end": 15.76
+    },
+    {
+     "start": 15.76,
+     "end": 18.16
+    },
+    {
+     "start": 18.16,
+     "end": 22.08
+    },
+    {
+     "start": 22.08,
+     "end": 26.48
+    },
+    {
+     "start": 26.48,
+     "end": 30.276
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "gpu_outcome_flager": {
+   "textHash": "0657d141",
+   "speech": "[stunned, touched] Kurwa, młody... serio oddajesz mi swojego Pascala? Wiesz co, wstawię ją prosto w główny węzeł stabilizacji. Jak wejdziesz do rdzenia Witek-Omegi w Akcie czwarty, ta bestia weźmie pierwsze uderzenie roju na swoją klatę. Masz moje słowo.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "kkCcG4dJzsa2cFRjVlNY",
+   "duration": 16.907,
+   "trim": {
+    "start": 0,
+    "end": 16.927
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 9.04
+    },
+    {
+     "start": 9.04,
+     "end": 15.6
+    },
+    {
+     "start": 15.6,
+     "end": 16.927
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "shed_flager_hint": {
+   "textHash": "6075a889",
+   "speech": "[gruff] Słychać cię aż tutaj, Fagatka — charczysz jak spalony zasilacz. Jak cię skręca od tych przydziałowych śmieci albo oberwałeś na rewirze, zajrzyj do tej krzywej szopy przy stacji transformatorowej po prawej. Jakiś wariat trzyma tam zhakowaną Cyber-Kozę z modułem detoksykacji.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "o2UT7AWaxh7UDPOzbSGY",
+   "duration": 18.007,
+   "trim": {
+    "start": 0,
+    "end": 18.051
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.12
+    },
+    {
+     "start": 5.12,
+     "end": 9.6
+    },
+    {
+     "start": 9.6,
+     "end": 13.6
+    },
+    {
+     "start": 13.6,
+     "end": 18.051
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "fifi_impulse_2": {
+   "textHash": "a5f1211f",
+   "speech": "[impatient, sarcastic] Młody, jak chcesz grzebać w starych śmieciach z dwa tysiące dwudziestego, to rób to szybko. O dwudziestej wchodzimy na wizję, a ja nie będę sam niańczył piętnastu milionów Julków.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "oOT1Cf5wZn7VBiuU4JOr",
+   "duration": 10.807,
+   "trim": {
+    "start": 0,
+    "end": 10.841
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.84
+    },
+    {
+     "start": 5.84,
+     "end": 10.841
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "shed_flager_milk_comment": {
+   "textHash": "5aba8cd4",
+   "speech": "[disgusted, dry] Serio właśnie wydoiłeś zhakowaną kozę w blaszaku? Nie chcę wiedzieć, co w tym jest, ale przynajmniej przestaniesz stękać na łączu.",
+   "voiceId": "v0Dsos4fvkz0RD7wKfYY",
+   "take": 1,
+   "requestId": "ogj1LswZKVDg5M2V03pr",
+   "duration": 9.207,
+   "trim": {
+    "start": 0,
+    "end": 9.169
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.24
+    },
+    {
+     "start": 4.24,
+     "end": 9.169
+    }
+   ],
+   "effect": "radio",
+   "issues": []
+  },
+  "fifi_decrypt_3": {
+   "textHash": "40aacd1a",
+   "speech": "[quiet, thoughtful] Więc to tak... Kondzio myśli, że pociąga za sznurki, a sam jest tylko trybikiem w cudzej tabelce. Z tym Kluczem Anomalii od Fifiego dużo trudniej będzie mu mną manipulować — a jeśli wszystko faktycznie runie, mamy adresy poza mapą.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "1pgoDiTRqgCYjWSUyji6",
+   "duration": 14.807,
+   "trim": {
+    "start": 0,
+    "end": 14.759
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.68
+    },
+    {
+     "start": 1.68,
+     "end": 7.2
+    },
+    {
+     "start": 7.2,
+     "end": 11.36
+    },
+    {
+     "start": 11.36,
+     "end": 14.759
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "kartofel_scrap_done": {
+   "textHash": "196e290d",
+   "speech": "[deadpan] Z całej tej sterty spalonego krzemu przydatny był tylko Kartofel-Bank. Reszta nadaje się co najwyżej na podkładki pod krzywe łóżko.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "5NVfIqMfQXsPUhVBRnUD",
+   "duration": 7.907,
+   "trim": {
+    "start": 0,
+    "end": 7.889
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.8
+    },
+    {
+     "start": 4.8,
+     "end": 7.889
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "paulina_crate_win": {
+   "textHash": "e27ebe23",
+   "speech": "[pleased] Jest! Lekko pomarszczony, brudny od prawdziwego torfu i zupełnie analogowy ziemniak Pauliny. Zero kodu kreskowego, zero adresu mak. Wystarczy otworzyć Ekwipunek i wbić w niego elektrody Kartofel-Banku.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "8kyq82pYymuQJL4TiyC5",
+   "duration": 13.407,
+   "trim": {
+    "start": 0,
+    "end": 13.401
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 1.12
+    },
+    {
+     "start": 1.12,
+     "end": 6.88
+    },
+    {
+     "start": 6.88,
+     "end": 9.653
+    },
+    {
+     "start": 9.653,
+     "end": 13.401
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "shed_door_tech_fail": {
+   "textHash": "a4390001",
+   "speech": "[startled, annoyed] Ałł, cholera! Ktoś pociągnął tu fazę bez żadnego bezpiecznika. Zamek nadal trzyma — mogę spróbować drugą metodą albo po prostu wyważyć te przeżarte zawiasy.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "BeR7hqtd7tz2PMj8cdFy",
+   "duration": 10.607,
+   "trim": {
+    "start": 0,
+    "end": 10.606
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.8
+    },
+    {
+     "start": 4.8,
+     "end": 10.606
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_inpost_tech_fail": {
+   "textHash": "d1b86c7f",
+   "speech": "[pained, annoyed] Ałć, szlag by to... Zamek zaiskrzył prosto po palcach. Skorodowane styki robią zwarcie — mogę wpisać kod z logów, spróbować siłowo albo wrócić tu z Naładowanym Kartofel-Bankiem.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "CKWbgWjYw995DEj5Jljr",
+   "duration": 12.407,
+   "trim": {
+    "start": 0,
+    "end": 12.434
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.72
+    },
+    {
+     "start": 4.72,
+     "end": 8.48
+    },
+    {
+     "start": 8.48,
+     "end": 12.434
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_inpost_force_fail": {
+   "textHash": "4256a721",
+   "speech": "[in pain, angry] Kurwa mać, rozciąłem dłoń o tę blachę! Ale dobrze — zamek już puścił do połowy. Za drugim szarpnięciem wyleci razem z zawiasami.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "X7jWXlU0H3OCV8yeBi8u",
+   "duration": 8.907,
+   "trim": {
+    "start": 0,
+    "end": 8.908
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.44
+    },
+    {
+     "start": 3.44,
+     "end": 6.32
+    },
+    {
+     "start": 6.32,
+     "end": 8.908
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "gpu_capsule_service_fail": {
+   "textHash": "b010e4df",
+   "speech": "[frustrated] Cholera, stara pasta skamieniała na wiór — bez świeżej tubki em-iks trzydzieści jeden z Neo-Vinted (za dwadzieścia pięć kredytów) albo pewniejszej ręki z lutownicą nie ruszę tego termopadu. Zawsze mogę też zaryzykować bez serwisu...",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "ZFhUSr9lw8K3ojBwAYIn",
+   "duration": 14.007,
+   "trim": {
+    "start": 0,
+    "end": 14.028
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.28
+    },
+    {
+     "start": 3.28,
+     "end": 11.6
+    },
+    {
+     "start": 11.6,
+     "end": 14.028
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "paulina_crate_fail": {
+   "textHash": "c853cf78",
+   "speech": "[annoyed] Zardzewiała na amen od tej kwaśnej mżawki. Chwilowo nie puszcza — mogę spróbować drugim sposobem, wrócić po rozwinięciu cechy albo sprawdzić czarny rynek na Neo-Vinted.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "fjb0vEXjKZi78w8BRRek",
+   "duration": 10.607,
+   "trim": {
+    "start": 0,
+    "end": 10.606
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.04
+    },
+    {
+     "start": 3.04,
+     "end": 6.32
+    },
+    {
+     "start": 6.32,
+     "end": 10.606
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "shed_goat_shock": {
+   "textHash": "05703220",
+   "speech": "[startled, in pain] Trzask! Zaledwie musnąłeś chromowany zawór, a moduł „de-er-em lock: Milk denied” sypnął ładunkiem prosto po palcach, dokładając kopniaka z kopyta. Muszę ją obejść sprytem, kodem albo złapać porządnie za rogi.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "mNm2t1qtr58z0AR8rHBe",
+   "duration": 14.207,
+   "trim": {
+    "start": 0,
+    "end": 14.211
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.92
+    },
+    {
+     "start": 4.92,
+     "end": 10.16
+    },
+    {
+     "start": 10.16,
+     "end": 14.211
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "fifi_impulse_1": {
+   "textHash": "64f57782",
+   "speech": "[serious, unsettled] Pierdolenie. Fifi nie był żadnym botem z korporacyjnego Excela. Zanim zniknął z sieci cztery lata temu, zostawił mi cynk o skrytce na zewnątrz — w starym paczkomacie w Zaułku za blokiem. Mówił, żebym tam zajrzał, dopiero jak „system zacznie się powtarzać”. Chyba właśnie nadszedł ten moment.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "xApCviwMCajuQ2cA6dhT",
+   "duration": 17.307,
+   "trim": {
+    "start": 0,
+    "end": 17.319
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.64
+    },
+    {
+     "start": 4.64,
+     "end": 8.9
+    },
+    {
+     "start": 8.9,
+     "end": 11.28
+    },
+    {
+     "start": 11.28,
+     "end": 15.48
+    },
+    {
+     "start": 15.48,
+     "end": 17.319
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "shed_goat_force_fail": {
+   "textHash": "3a5a58a5",
+   "speech": "[screams, then in pain] Aaaach! Wyrwała mnie z butów razem z kawałkiem blachy! Leżę na mokrym chodniku przed szopą, a w żebrach dzwoni po kopniaku. Następnym razem lepiej ją najpierw nakarmić albo zhakować.",
+   "voiceId": "8iNotdTfxottoY6VpeM8",
+   "take": 1,
+   "requestId": "zIKz6dBGiAZXn58mJ2n4",
+   "duration": 13.207,
+   "trim": {
+    "start": 0,
+    "end": 13.166
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.36
+    },
+    {
+     "start": 5.36,
+     "end": 9.52
+    },
+    {
+     "start": 9.52,
+     "end": 13.166
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_done": {
+   "textHash": "0ebc0846",
+   "speech": "[sly, hushed] O, kierownik od Pascala! Więcej takich perełek z dwa tysiące siedemnastego już nie mam, same spalone zasilacze i kable sata. Jak ci się ta tysiąc osiemdziesiąt ti-aj dobrze sprawuje, to nie gadaj nikomu skąd ją masz, bo mi drony ze skupu wjadą na kram.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "0OAQz7OUxFBrFsNOJoKD",
+   "duration": 15.207,
+   "trim": {
+    "start": 0,
+    "end": 15.229
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.48
+    },
+    {
+     "start": 2.48,
+     "end": 8.32
+    },
+    {
+     "start": 8.32,
+     "end": 15.229
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_before_act2": {
+   "textHash": "ee19f924",
+   "speech": "[fast, grumbling] Jeszcze moment, młody — dopiero wykładam skrzynki na matę i czekam na cynk z giełdy. Jak się na dole u was uspokoi ten dziwny szum z Sektora Alfa, to zajrzyj z powrotem. Będę miał na stoliku prawdziwą perełkę z dwa tysiące siedemnastego roku.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "AQy8xOWj46JcCOWq5h1F",
+   "duration": 13.707,
+   "trim": {
+    "start": 0,
+    "end": 13.714
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.88
+    },
+    {
+     "start": 4.88,
+     "end": 9.72
+    },
+    {
+     "start": 9.72,
+     "end": 13.714
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_intro_v1": {
+   "textHash": "bf2bf22b",
+   "speech": "[suspicious, grumpy] A, to znowu ty, spryciarzu od fałszywego skanera. Stawka bez zmian — sto osiemdziesiąt kredytów na stół albo zawijaj się z zaułka, bo mi klientów płoszysz.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "BT234RPY7Ob0SYqmVOIO",
+   "duration": 10.507,
+   "trim": {
+    "start": 0,
+    "end": 10.527
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.48
+    },
+    {
+     "start": 4.48,
+     "end": 10.527
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_intro": {
+   "textHash": "15ed72ea",
+   "speech": "[fast, haggling] Sto pięćdziesiąt kredytów, panie kierowniku. Prawdziwa tysiąc osiemdziesiąt ti-aj z dwa tysiące siedemnastego roku — niekopana, tylko pasjans w niedzielę i archiwum rodzinnych zdjęć. Bierz pan, bo za pięć minut wlatuje dron ze skupu e-odpadów i ją przetopią na kondensatory.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "D4L3uXPEXmyCVsbpr0op",
+   "duration": 14.307,
+   "trim": {
+    "start": 0,
+    "end": 14.289
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.16
+    },
+    {
+     "start": 2.16,
+     "end": 9.52
+    },
+    {
+     "start": 9.52,
+     "end": 14.289
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_buy_success": {
+   "textHash": "c75ec095",
+   "speech": "[grudging respect] Twardy z ciebie zawodnik, młody. Zadbaj o nią w tej swojej kapsule — zrób jej dobry undervolting, bo inaczej wywali korki na całym Poziomie minus 2. Powodzenia!",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "DBeUC8ER21R4MWOapF5R",
+   "duration": 10.007,
+   "trim": {
+    "start": 0,
+    "end": 10.031
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.48
+    },
+    {
+     "start": 2.48,
+     "end": 9.24
+    },
+    {
+     "start": 9.24,
+     "end": 10.031
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_inspect_fail": {
+   "textHash": "bafcc487",
+   "speech": "[wheezy laugh, smug] I co, fachowcu? Lśni jak nowa, co nie? Żadnych wad nie ma, to nie jakiś plastik z dwa tysiące trzydziestego. Cena bez zmian — sto pięćdziesiąt kredytów na stół albo szukaj sobie dalej w śmietnikach.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "IjbWqQMSIpvfnVZtUMnI",
+   "duration": 14.007,
+   "trim": {
+    "start": 0,
+    "end": 14.028
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 9.12
+    },
+    {
+     "start": 9.12,
+     "end": 14.028
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_bluff_discount": {
+   "textHash": "90ce5b43",
+   "speech": "[scared, hushed] Kurwa, skaner z Sektora Alfa?! Już tu lecą?! Bierz tę kartę za siedemdziesiąt kredytów, tylko szybko, daj mi się zwinąć zanim mi naliczą domiar za nielegalny obrót krzemem!",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "VgAJSo0HCYxGpZ3ZdmZf",
+   "duration": 10.007,
+   "trim": {
+    "start": 0,
+    "end": 9.953
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.76
+    },
+    {
+     "start": 3.76,
+     "end": 6.48
+    },
+    {
+     "start": 6.48,
+     "end": 9.953
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_done_v1": {
+   "textHash": "d54fa7f2",
+   "speech": "[cheerful, greedy] O, mój ulubiony klient! Jak tam karta, nie grzeje za mocno w kapsule? Pamiętaj, gwarancja była do bramy — ale jak będziesz chciał kiedyś stary zasilacz bez naklejki, wpadaj śmiało!",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "WNvKdm99ZRTbKUPuIjEm",
+   "duration": 11.207,
+   "trim": {
+    "start": 0,
+    "end": 11.233
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.96
+    },
+    {
+     "start": 4.96,
+     "end": 11.233
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_done_v2": {
+   "textHash": "85d715c3",
+   "speech": "[respectful] Jak leci, kolego po fachu? Tej tysiąc osiemdziesiąt ti-aj nikt by lepiej nie ogarnął. Jak mi wpadnie w łapy coś jeszcze ze złotej ery krzemu, to odłożę pod stolik specjalnie dla ciebie.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "Y545xm89P64P2mMfOggI",
+   "duration": 11.307,
+   "trim": {
+    "start": 0,
+    "end": 11.311
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.16
+    },
+    {
+     "start": 2.16,
+     "end": 5.84
+    },
+    {
+     "start": 5.84,
+     "end": 11.311
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_buy_blind": {
+   "textHash": "0c44134f",
+   "speech": "[quick, conspiratorial] No, z takim klientem to ja lubię robić interesy! Tylko pamiętaj — gwarancja do bramy, a potem się nie znamy. Z fartem, kierowniku!",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "dYliYX76gQrhAcuJikIJ",
+   "duration": 8.207,
+   "trim": {
+    "start": 0,
+    "end": 8.202
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.36
+    },
+    {
+     "start": 3.36,
+     "end": 6.96
+    },
+    {
+     "start": 6.96,
+     "end": 8.202
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_miner_discount": {
+   "textHash": "cab4f9fe",
+   "speech": "[caught, resigned] O kurde... trafiony, zatopiony. Dobra, młody, widać że znasz się na koparkach z tego bloku. Faktycznie tyrała pod sufitem na lewym prądzie, łożysko wyje, a termopady poszły z dymem. Ale rdzeń gie-pe sto dwa jest zdrowy jak dzwon! Bierz ją za pięćdziesiąt kredytów i zapomnijmy o sprawie.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "iuHaTlwlQNy4zlh8ll4S",
+   "duration": 18.307,
+   "trim": {
+    "start": 0,
+    "end": 18.286
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.68
+    },
+    {
+     "start": 3.68,
+     "end": 7.04
+    },
+    {
+     "start": 7.04,
+     "end": 12.4
+    },
+    {
+     "start": 12.4,
+     "end": 15.44
+    },
+    {
+     "start": 15.44,
+     "end": 18.286
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_bluff_fail": {
+   "textHash": "9a58f9cc",
+   "speech": "[scornful] Myślisz, że ja od wczoraj w tym zaułku stoję, Julku?! Taki tani szum z implantu to mój stary oscyloskop robi na jałowym biegu. Za próbę robienia ze mnie wała stawka idzie w górę: sto osiemdziesiąt kredytów i ani grosza mniej!",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "lXFM9ExIhgPBHSeFBdoN",
+   "duration": 13.607,
+   "trim": {
+    "start": 0,
+    "end": 13.558
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.28
+    },
+    {
+     "start": 3.28,
+     "end": 7.76
+    },
+    {
+     "start": 7.76,
+     "end": 13.558
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_intro_v2": {
+   "textHash": "8e15c6a8",
+   "speech": "[warm, flattering] O, kierownik od tych kości de-de-er cztery! Dla stałego gościa trzymam spod lady prawdziwą tysiąc osiemdziesiąt ti-aj z dwa tysiące siedemnastego. Sto pięćdziesiąt wywoławczo — jak na moje oko prawie nówka, tylko pasjans w niedzielę… no chyba że chcesz sam rzucić okiem.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "vTJBup48agH0HDLvOuGE",
+   "duration": 16.907,
+   "trim": {
+    "start": 0,
+    "end": 16.927
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.92
+    },
+    {
+     "start": 3.92,
+     "end": 9.92
+    },
+    {
+     "start": 9.92,
+     "end": 13.173
+    },
+    {
+     "start": 13.173,
+     "end": 16.927
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_rysiek_tech_discount": {
+   "textHash": "3397e86a",
+   "speech": "[irritated, haggling] Dobra, dobra, nie drzyj się na cały zaułek! Środkowy wentylator rzęzi, a na pamięciach gie-de-de-er pięć iks trzeba dorzucić termopady, bo chodziła w koparce. Ale sam układ gie-pe sto dwa to żyleta. Zrobię ci promocję po znajomości: sześćdziesiąt kredytów albo stara skrzynka pamięci de-de-er cztery z kapsuły i dobijamy targu.",
+   "voiceId": "OScpfumDDbyOflXXBQnQ",
+   "take": 1,
+   "requestId": "yZ0tMtzSJbPFzqazhMKG",
+   "duration": 20.507,
+   "trim": {
+    "start": 0,
+    "end": 20.506
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.2
+    },
+    {
+     "start": 3.2,
+     "end": 10.16
+    },
+    {
+     "start": 10.16,
+     "end": 13.12
+    },
+    {
+     "start": 13.12,
+     "end": 20.506
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_slap_1": {
+   "textHash": "9faf7b6f",
+   "speech": "[angry, cold] Spadaj do swojej kapsuły, Julku. I lepiej odpal sobie jakiś poradnik w sieci, zanim następnym razem do kogoś zagadasz.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "Cr86TcbZvNUCWtE2veeN",
+   "duration": 6.807,
+   "trim": {
+    "start": 0,
+    "end": 6.844
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.32
+    },
+    {
+     "start": 2.32,
+     "end": 6.844
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_1_v2": {
+   "textHash": "059d2cd3",
+   "speech": "[curious, dry] No proszę — ktoś z tego bloku w końcu wychodzi na ulicę z podniesioną głową. Szukasz tu konkretu czy tylko łapiesz oddech od piwnicznego ozonu?",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "NiVaLXW4kSSoMTPg9bv2",
+   "duration": 9.707,
+   "trim": {
+    "start": 0,
+    "end": 9.718
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.44
+    },
+    {
+     "start": 5.44,
+     "end": 9.718
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_success_1": {
+   "textHash": "1950f108",
+   "speech": "[pleased, teasing] Prawdziwe fajki i ciepło bez bzyczenia tej cholernej świetlówki? Pierwszy konkret, jaki słyszałam dziś w tym sektorze. Prowadź, techniku.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "P2i8OlADPO4FmDHVITiN",
+   "duration": 8.607,
+   "trim": {
+    "start": 0,
+    "end": 8.594
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.4
+    },
+    {
+     "start": 4.4,
+     "end": 8.594
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_1": {
+   "textHash": "a7cb959c",
+   "speech": "[bored, sarcastic] No proszę, ktoś w końcu wylazł z tej piwnicy. Szukasz czegoś konkretnego, czy tylko stoisz i patrzysz, jakby ci ping skoczył do tysiąca?",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "Q4ZpsRKDDjrqx37V9hXD",
+   "duration": 9.407,
+   "trim": {
+    "start": 0,
+    "end": 9.404
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.16
+    },
+    {
+     "start": 4.16,
+     "end": 9.404
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_dismissed": {
+   "textHash": "664bd185",
+   "speech": "[laughs under her breath] Serio? Następny milioner z piwnicy z wielkim planem na jutro. Leć nagrywać swoje miliony subskrypcji, a mnie zostaw w spokoju z tym deszczem.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "TJUhY5kmm8RHvbnq4AyT",
+   "duration": 10.007,
+   "trim": {
+    "start": 0,
+    "end": 9.953
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.44
+    },
+    {
+     "start": 5.44,
+     "end": 9.953
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_2_pos": {
+   "textHash": "5efdc0c9",
+   "speech": "[intrigued] O proszę, technik z wyższej półki. Większość typów z tego bloku potrafi tylko płakać na czacie i przepalać kredyty w jeden wieczór. Czym się właściwie zajmujesz, poza paleniem?",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "a836a3ZLcj6NAaOZq6xY",
+   "duration": 11.807,
+   "trim": {
+    "start": 0,
+    "end": 11.807
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.44
+    },
+    {
+     "start": 3.44,
+     "end": 9.04
+    },
+    {
+     "start": 9.04,
+     "end": 11.807
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_1_v1": {
+   "textHash": "b857eb2a",
+   "speech": "[annoyed, rolling her eyes] O nie, tylko nie następny skwaszony Julek z Poziomu minus 2... Jak przyszedłeś ponarzekać na deszcz i system, to oszczędź mi czasu i wracaj na dół.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "flldGhjrF2yU8ymEIzBi",
+   "duration": 10.007,
+   "trim": {
+    "start": 0,
+    "end": 9.953
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 5.04
+    },
+    {
+     "start": 5.04,
+     "end": 9.953
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_after_dismissed": {
+   "textHash": "7db59130",
+   "speech": "[mocking, lazy] Już pogadaliśmy, gwiazdo podziemia. Zmykaj na dół, zanim cię kwaśna mżawka całkiem rozpuści.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "hDkDpOLmAktZjNDDVioT",
+   "duration": 6.507,
+   "trim": {
+    "start": 0,
+    "end": 6.531
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 2.96
+    },
+    {
+     "start": 2.96,
+     "end": 6.531
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_2_warn": {
+   "textHash": "ab9fc805",
+   "speech": "[exasperated] Jezu, kolejny męczennik z Poziomu minus 2... Większość typów z tego bloku potrafi tylko płakać na czacie i przepalać kredyty w jeden wieczór. Czym się właściwie zajmujesz, poza narzekaniem na nuggetsy?",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "oVIaVc0wYjoqHgG6SMyh",
+   "duration": 12.107,
+   "trim": {
+    "start": 0,
+    "end": 12.121
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 3.92
+    },
+    {
+     "start": 3.92,
+     "end": 9.093
+    },
+    {
+     "start": 9.093,
+     "end": 12.121
+    }
+   ],
+   "effect": "none",
+   "issues": []
+  },
+  "street_melci_after_slap": {
+   "textHash": "3f380cc0",
+   "speech": "[cold, warning] Powiedziałam chyba wyraźnie: spadaj do swojej kapsuły, Julku. Drugi raz nie będzie tylko liścia.",
+   "voiceId": "VarGiQD4QOdo8V1zVX7N",
+   "take": 1,
+   "requestId": "trwQvt34QbG6S1RwDOe1",
+   "duration": 6.407,
+   "trim": {
+    "start": 0,
+    "end": 6.348
+   },
+   "cues": [
+    {
+     "start": 0,
+     "end": 4.32
+    },
+    {
+     "start": 4.32,
+     "end": 6.348
+    }
+   ],
+   "effect": "none",
+   "issues": []
   }
  }
 }

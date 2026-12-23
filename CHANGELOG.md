@@ -6,6 +6,10 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-23 — Polski dubbing wątków pobocznych aktów I i II (`public/voice/pl/`, `scripts/dubbing/`)
+- Nagrane 95 kwestii: szopa i Cyber-Koza, kram Ryśka, Melcia, paczkomat i dysk Fifiego, karta graficzna, Kartofel-Bank, skrzynka Pauliny, oględziny ulicy i dziupli Danka. Akty I i II mają komplet nagrań.
+- Nowy głos Melci w `voices.json`; wskazówki aktorskie i zapis liczb oraz skrótów słowami w `directions.json` (napisy bez zmian).
+
 ### 2026-12-23 — Polski dubbing zadania Danka (`public/voice/pl/`, `scripts/dubbing/`)
 - Nagrane 71 kwestii ze scen Danka: Danek, Implant, Fagatka, Sąsiad 4B, Rysiek i Kondzio.
 - Nowe głosy Danka i Ryśka w `voices.json`; wskazówki aktorskie i zapis liczb słowami w `directions.json` (napisy bez zmian).

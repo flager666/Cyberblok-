@@ -38,6 +38,7 @@
   },
   "melci": {
     "name": "CyberBlok Melci",
+    "voiceId": "VarGiQD4QOdo8V1zVX7N",
     "description": "Native Polish speaker. Woman in her late twenties, slightly husky alto. Sharp, bored, sarcastic and self-assured, with a lazy big-city drawl. Clean studio recording.",
     "stability": 0.45,
     "effect": "none"
