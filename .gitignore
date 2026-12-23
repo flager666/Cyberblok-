@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Surowe nagrania dubbingu i podglądy
+.dubbing/

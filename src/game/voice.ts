@@ -1,9 +1,9 @@
 /**
- * Kanał głosu dla dialogów, przygotowany pod dubbing.
+ * Kanał głosu dla dialogów i epilogu.
  *
  * Kolejność źródeł dla kwestii:
- * 1. nagranie aktora z `public/voice/manifest.json` (gdy skrót tekstu pasuje),
- * 2. lektor AI (`/api/tts`),
+ * 1. nagranie z `public/voice/manifest.json` (gdy skrót tekstu pasuje),
+ * 2. lektor AI na żywo (`/api/tts`; w aplikacji na telefon go nie ma),
  * 3. brak głosu — napisy na tempie czytania.
  *
  * Format manifestu:
@@ -16,7 +16,8 @@
  * jeśli liczbą pasują do napisów, wyznaczają ich czas co do klatki.
  */
 
-import { prepareDialogueSpeechText } from './narrator';
+import type { SpeakerId } from '../assets/portraits';
+import { narrator, prepareDialogueSpeechText } from './narrator';
 
 export interface VoiceCueDef {
   start: number;
@@ -47,7 +48,7 @@ export interface RecordedVoice {
   cues?: VoiceCueDef[];
 }
 
-/** Nagranie aktora dla kwestii albo null, gdy go nie ma lub tekst się zmienił. */
+/** Nagranie kwestii albo null, gdy go nie ma lub tekst się zmienił. */
 export function findRecordedVoice(
   manifest: VoiceManifest | null,
   nodeId: string,
@@ -90,4 +91,35 @@ export function loadVoiceManifest(): Promise<VoiceManifest> {
 /** Manifest, jeśli już wczytany (synchronicznie). */
 export function getLoadedVoiceManifest(): VoiceManifest | null {
   return manifestCache;
+}
+
+export interface VoiceLineRequest {
+  /** Klucz odtwarzania w `narrator` (po nim widok poznaje swoją kwestię). */
+  key: string;
+  /** Id węzła dialogu albo kwestii epilogu w manifeście. */
+  lineId: string;
+  /** Tekst w języku gry. */
+  text: string;
+  speaker: SpeakerId;
+  isCancelled: () => boolean;
+  /** Czasy napisów z nagrania; `undefined`, gdy czyta lektor na żywo. */
+  onCues?: (cues: VoiceCueDef[] | undefined) => void;
+}
+
+/** Czyta kwestię najlepszym dostępnym głosem; kończy się, gdy głos ruszył albo go nie ma. */
+export async function playVoiceLine({ key, lineId, text, speaker, isCancelled, onCues }: VoiceLineRequest): Promise<void> {
+  const manifest = await loadVoiceManifest();
+  if (isCancelled()) return;
+  const recorded = findRecordedVoice(manifest, lineId, text);
+  if (recorded) {
+    onCues?.(recorded.cues);
+    if ((await narrator.playUrl(key, recorded.url)) || isCancelled()) return;
+  }
+  onCues?.(undefined);
+  await narrator.speak(key, text, speaker);
+}
+
+/** Przygotowuje głos następnej kwestii. Nagrania są lokalne, więc dotyczy to tylko lektora na żywo. */
+export async function prefetchVoiceLine(lineId: string, text: string, speaker: SpeakerId): Promise<void> {
+  if (!findRecordedVoice(await loadVoiceManifest(), lineId, text)) narrator.prefetch(text, speaker);
 }

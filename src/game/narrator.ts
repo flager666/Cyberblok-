@@ -53,6 +53,13 @@ export function buildSpeechCacheKey(speaker: SpeakerId, text: string, lang: Lang
   return `${lang}:${speaker}:${prepareDialogueSpeechText(text)}`;
 }
 
+/** Lektor na żywo wymaga serwera gry; w aplikacji na telefon go nie ma. */
+export function isLiveNarratorAvailable(): boolean {
+  if (typeof window === 'undefined') return false;
+  const native = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return !native?.isNativePlatform?.();
+}
+
 type NarratorListener = (snapshot: NarratorSnapshot) => void;
 
 class DialogueNarratorController {
@@ -108,7 +115,7 @@ class DialogueNarratorController {
    */
   prefetch(rawText: string, speaker: SpeakerId): void {
     const cleanText = prepareDialogueSpeechText(rawText);
-    if (!cleanText || typeof fetch === 'undefined') return;
+    if (!cleanText || typeof fetch === 'undefined' || !isLiveNarratorAvailable()) return;
     const lang = getLang();
     const cacheKey = buildSpeechCacheKey(speaker, cleanText, lang);
     if (this.cache.has(cacheKey) || this.inFlightPrefetches.has(cacheKey)) {
@@ -197,17 +204,20 @@ class DialogueNarratorController {
     }
   }
 
-  /** Odtwarza gotowe nagranie (np. dubbing aktora z `public/voice/`). */
-  async playUrl(key: string, url: string): Promise<void> {
+  /**
+   * Odtwarza gotowe nagranie z `public/voice/`. `false`, gdy pliku nie da się
+   * odtworzyć i trzeba sięgnąć po inny głos.
+   */
+  async playUrl(key: string, url: string): Promise<boolean> {
     this.stop();
     const seq = this.requestSeq;
     this.emit({ status: 'loading', activeKey: key, error: null, endedKey: null });
-    await this.playObjectUrl(url, key, seq);
+    return this.startAudio(url, key, seq);
   }
 
   async speak(key: string, rawText: string, speaker: SpeakerId): Promise<void> {
     const cleanText = prepareDialogueSpeechText(rawText);
-    if (!cleanText) {
+    if (!cleanText || !isLiveNarratorAvailable()) {
       this.stop();
       return;
     }
@@ -249,7 +259,7 @@ class DialogueNarratorController {
       if (seq !== this.requestSeq) return;
 
       if (!res.ok) {
-        let errMessage = 'Lektor AI chwilowo niedostępny.';
+        let errMessage = 'Głos postaci chwilowo niedostępny.';
         try {
           const errJson = (await res.json()) as { error?: string };
           if (errJson?.error) errMessage = errJson.error;
@@ -274,7 +284,7 @@ class DialogueNarratorController {
       this.emit({
         status: 'error',
         activeKey: key,
-        error: 'Brak połączenia z usługą lektora AI.',
+        error: 'Brak połączenia z usługą głosu.',
         endedKey: null,
       });
     } finally {
@@ -285,7 +295,18 @@ class DialogueNarratorController {
   }
 
   private async playObjectUrl(url: string, key: string, seq: number): Promise<void> {
-    if (seq !== this.requestSeq) return;
+    const ok = await this.startAudio(url, key, seq);
+    if (!ok) this.emitPlaybackError(key);
+  }
+
+  private emitPlaybackError(key: string): void {
+    this.emit({ status: 'error', activeKey: key, error: 'Nie udało się odtworzyć nagrania.', endedKey: null });
+  }
+
+  /** `false` tylko wtedy, gdy plik jest zły; przerwanie i blokada autoodtwarzania to nie błąd pliku. */
+  private async startAudio(url: string, key: string, seq: number): Promise<boolean> {
+    if (seq !== this.requestSeq) return true;
+    let started = false;
     const audio = new Audio(url);
     audio.volume = 0.92;
     this.audio = audio;
@@ -297,24 +318,24 @@ class DialogueNarratorController {
     };
 
     audio.onerror = () => {
-      if (seq !== this.requestSeq) return;
+      // Błąd przed startem odrzuca `play()` i obsługuje go `catch` niżej.
+      if (seq !== this.requestSeq || !started) return;
       this.audio = null;
-      this.emit({
-        status: 'error',
-        activeKey: key,
-        error: 'Nie udało się odtworzyć nagrania lektora.',
-        endedKey: null,
-      });
+      this.emitPlaybackError(key);
     };
 
     try {
       this.emit({ status: 'playing', activeKey: key, error: null, endedKey: null });
       await audio.play();
-    } catch {
-      if (seq !== this.requestSeq) return;
-      // Browser autoplay policy may block before user gesture; let caller handle fallback
+      started = true;
+      return true;
+    } catch (err) {
+      if (seq !== this.requestSeq) return true;
       this.audio = null;
+      if (err instanceof DOMException && err.name === 'NotSupportedError') return false;
+      // Browser autoplay policy may block before user gesture; let caller handle fallback
       this.emit({ status: 'idle', activeKey: null, error: null, endedKey: null });
+      return true;
     }
   }
 }

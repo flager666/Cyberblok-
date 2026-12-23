@@ -883,8 +883,8 @@ export default function App() {
         toast: {
           id: Date.now(),
           text: next
-            ? 'Lektor AI włączony (czytanie dialogów postaci)'
-            : 'Lektor AI wyłączony',
+            ? 'Głos postaci włączony'
+            : 'Głos postaci wyłączony',
           tone: 'info',
         },
       }));

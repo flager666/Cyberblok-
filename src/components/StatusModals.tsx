@@ -102,7 +102,7 @@ export function PauseModal({
             }`}
           >
             <span>
-              {t('Lektor AI (czytanie dialogów')}<span className="touch:hidden"> [N]</span>)
+              {t('Głos postaci')}<span className="touch:hidden"> [N]</span>
             </span>
             <span
               className={`font-mono text-xs font-bold ${

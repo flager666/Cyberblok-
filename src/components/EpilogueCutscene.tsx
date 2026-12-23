@@ -7,6 +7,7 @@ import {
   type EpilogueActId,
 } from '../game/epilogue';
 import { narrator, type NarratorSnapshot } from '../game/narrator';
+import { playVoiceLine, prefetchVoiceLine } from '../game/voice';
 import { EpilogueSceneController } from '../three/epilogueScene';
 import { t } from '../i18n';
 
@@ -154,7 +155,7 @@ export function EpilogueCutscene({
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
-  // Trigger AI Narrator + next-beat TTS prefetch for current beat
+  // Głos kwestii: nagranie → lektor AI na żywo → licznik czasu czytania
   useEffect(() => {
     setFallbackModeForKey(null);
     setBeatProgress(0);
@@ -169,10 +170,16 @@ export function EpilogueCutscene({
     // Prefetch upcoming beat immediately to keep pacing seamless
     const nextBeat = EPILOGUE_BEATS[beatIndex + 1];
     if (nextBeat) {
-      narrator.prefetch(t(nextBeat.text), nextBeat.speaker);
+      void prefetchVoiceLine(nextBeat.id, t(nextBeat.text), nextBeat.speaker);
     }
 
-    narrator.speak(beatKey, t(beat.text), beat.speaker).then(() => {
+    void playVoiceLine({
+      key: beatKey,
+      lineId: beat.id,
+      text: t(beat.text),
+      speaker: beat.speaker,
+      isCancelled: () => cancelled,
+    }).then(() => {
       if (cancelled) return;
       if (pausedRef.current) {
         narrator.pause();
@@ -187,7 +194,7 @@ export function EpilogueCutscene({
     return () => {
       cancelled = true;
     };
-  }, [beatIndex, beat.text, beat.speaker, beatKey, narratorEnabled, muted]);
+  }, [beatIndex, beat.id, beat.text, beat.speaker, beatKey, narratorEnabled, muted]);
 
   // Auto-advance when AI Narrator finishes speaking naturally
   useEffect(() => {
@@ -239,7 +246,7 @@ export function EpilogueCutscene({
     return () => window.cancelAnimationFrame(raf);
   }, [autoPlay, paused, usingFallbackTimer, beat, isLastBeat, finishEpilogue]);
 
-  // Subtle indeterminate progress pulse while AI Narrator is actively playing
+  // Pasek postępu idzie za nagraniem; gdy długość nie jest znana, za szacunkiem czytania
   useEffect(() => {
     if (usingFallbackTimer || paused) return;
     if (narratorSnap.status !== 'playing' || narratorSnap.activeKey !== beatKey) return;
@@ -249,7 +256,11 @@ export function EpilogueCutscene({
     let raf = 0;
 
     const step = (now: number) => {
-      const ratio = Math.min(0.96, (now - startTime) / estMs);
+      const playback = narrator.getPlayback();
+      const ratio = Math.min(
+        0.96,
+        playback?.duration ? playback.currentTime / playback.duration : (now - startTime) / estMs
+      );
       setBeatProgress(ratio);
       raf = window.requestAnimationFrame(step);
     };
@@ -290,9 +301,9 @@ export function EpilogueCutscene({
   const narratorStatusLabel =
     narratorEnabled && !muted
       ? narratorSnap.status === 'loading' && narratorSnap.activeKey === beatKey
-        ? 'Synteza głosu…'
+        ? 'Ładowanie głosu…'
         : narratorSnap.status === 'playing' && narratorSnap.activeKey === beatKey
-          ? 'Lektor AI'
+          ? 'Głos postaci'
           : null
       : null;
 
@@ -472,7 +483,7 @@ export function EpilogueCutscene({
                     : 'bg-[#121720] border-slate-700 text-slate-400'
                 }`}
               >
-                {t('Lektor AI:')} {narratorEnabled ? t('WŁ') : t('WYŁ')}
+                {t('Głos postaci:')} {narratorEnabled ? t('WŁ') : t('WYŁ')}
               </button>
 
               <button

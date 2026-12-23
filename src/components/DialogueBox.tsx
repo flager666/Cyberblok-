@@ -33,7 +33,7 @@ import type {
   SkillRollResult,
   StoryFlags,
 } from '../game/types';
-import { findRecordedVoice, loadVoiceManifest, type VoiceCueDef } from '../game/voice';
+import { playVoiceLine, type VoiceCueDef } from '../game/voice';
 import { t, useLang } from '../i18n';
 
 interface DialogueBoxProps {
@@ -308,21 +308,18 @@ export function DialogueBox({
 
   useEffect(() => narrator.subscribe(setNarratorState), []);
 
-  /** Głos kwestii: nagranie aktora → lektor AI. */
+  /** Głos kwestii: nagranie → lektor AI na żywo → same napisy. */
   const startVoice = useCallback(() => {
     let cancelled = false;
     clockRef.current = { base: 0, anchor: historyOpenRef.current ? null : performance.now(), loadingSince: null };
     setElapsed(0);
-    void loadVoiceManifest().then((manifest) => {
-      if (cancelled) return;
-      const recorded = findRecordedVoice(manifest, node.id, fullText);
-      if (recorded) {
-        setExplicitCues(recorded.cues);
-        void narrator.playUrl(node.id, recorded.url);
-      } else {
-        setExplicitCues(undefined);
-        void narrator.speak(node.id, fullText, node.speaker);
-      }
+    void playVoiceLine({
+      key: node.id,
+      lineId: node.id,
+      text: fullText,
+      speaker: node.speaker,
+      isCancelled: () => cancelled,
+      onCues: setExplicitCues,
     });
     return () => {
       cancelled = true;

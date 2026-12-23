@@ -256,10 +256,10 @@ export const ui: Dictionary = {
     'No models loaded from Drive. Pick a',
   'z listy po lewej i kliknij':
     'file from the list on the left and click',
-  'Synteza głosu…':
-    'Synthesizing voice…',
-  'Lektor AI':
-    'AI Narrator',
+  'Ładowanie głosu…':
+    'Loading voice…',
+  'Głos postaci':
+    'Character voices',
   'Epilog 3D: Martwa Strefa 2036':
     '3D Epilogue: Dead Zone 2036',
   'Pomiń epilog [Esc]':
@@ -284,8 +284,8 @@ export const ui: Dictionary = {
     'ON',
   'WYŁ':
     'OFF',
-  'Lektor AI:':
-    'AI Narrator:',
+  'Głos postaci:':
+    'Character voices:',
   'Wyciszono':
     'Muted',
   'Dźwięk: WŁ':
@@ -356,14 +356,14 @@ export const ui: Dictionary = {
     'Save or load the game (F5 Quick save · F9 Load)',
   'Zapisz / Wczytaj grę · F5 Szybki zapis · F9 Wczytaj':
     'Save / Load game · F5 Quick save · F9 Load',
-  'Wyłącz Lektora AI (czytanie dialogów) [N]':
-    'Turn off the AI Narrator (reads dialogues) [N]',
-  'Włącz Lektora AI (czytanie dialogów) [N]':
-    'Turn on the AI Narrator (reads dialogues) [N]',
-  'Lektor AI: WŁĄCZONY [N]':
-    'AI Narrator: ON [N]',
-  'Lektor AI: WYŁĄCZONY [N]':
-    'AI Narrator: OFF [N]',
+  'Wyłącz głos postaci [N]':
+    'Turn off character voices [N]',
+  'Włącz głos postaci [N]':
+    'Turn on character voices [N]',
+  'Głos postaci: WŁĄCZONY [N]':
+    'Character voices: ON [N]',
+  'Głos postaci: WYŁĄCZONY [N]':
+    'Character voices: OFF [N]',
   'Włącz dźwięk [M]':
     'Turn sound on [M]',
   'Wycisz dźwięk [M]':
@@ -790,8 +790,6 @@ export const ui: Dictionary = {
     '3D Models from Google Drive',
   'Pobierz wszystkie pliki projektu':
     'Download all project files',
-  'Lektor AI (czytanie dialogów':
-    'AI Narrator (reads dialogues',
   'WŁĄCZONY':
     'ON',
   'WYŁĄCZONY':
@@ -1054,10 +1052,10 @@ export const ui: Dictionary = {
     'Quick save failed.',
   'Brak szybkiego zapisu [F9] — najpierw zapisz grę klawiszem F5.':
     'No quick save [F9]. Save the game with F5 first.',
-  'Lektor AI włączony (czytanie dialogów postaci)':
-    'AI Narrator on (reads character dialogue)',
-  'Lektor AI wyłączony':
-    'AI Narrator off',
+  'Głos postaci włączony':
+    'Character voices on',
+  'Głos postaci wyłączony':
+    'Character voices off',
   'Sterowanie dotykowe włączone (wirtualny joystick + przycisk akcji)':
     'Touch controls on (virtual joystick + action button)',
   'Sterowanie dotykowe wyłączone':
@@ -1228,12 +1226,12 @@ export const ui: Dictionary = {
     'FINALE · NIGHT · THE NOWA WARSZAWA HORIZON',
   'EPILOG · MARTWA STREFA 2036':
     'EPILOGUE · DEAD ZONE 2036',
-  'Lektor AI chwilowo niedostępny.':
-    'The AI narrator is temporarily unavailable.',
-  'Brak połączenia z usługą lektora AI.':
-    'No connection to the AI narrator service.',
-  'Nie udało się odtworzyć nagrania lektora.':
-    'Couldn\'t play the narrator recording.',
+  'Głos postaci chwilowo niedostępny.':
+    'Character voices are temporarily unavailable.',
+  'Brak połączenia z usługą głosu.':
+    'No connection to the voice service.',
+  'Nie udało się odtworzyć nagrania.':
+    'Couldn\'t play the recording.',
   'NEUTRALNIE':
     'NEUTRAL',
   'WROGO':

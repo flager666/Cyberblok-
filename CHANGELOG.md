@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-23 — Przygotowanie polskiego dubbingu AI (`scripts/dubbing/`, `voiceLines.ts`, `voice.ts`)
+- Narzędzie do nagrań w ElevenLabs: casting głosów z opisu, nagrywanie, efekty postaci (radio Flagera, hologram Kondzia, pogłos WITKA), kontrola jakości i strony do odsłuchu. Samych nagrań jeszcze nie ma. Opis w `docs/dubbing/README.md`.
+  - Bez `--go` nic nie jest wysyłane, a `--max-chars` ogranicza koszt jednego przebiegu.
+  - Czasy napisów pochodzą z czasów znaków w nagraniu, więc napis zmienia się razem z głosem.
+  - Zapis do czytania powstaje osobno („Poziom -2” → „Poziom minus 2”). Napis na ekranie się nie zmienia.
+- Epilog też gra nagrania z manifestu, a pasek postępu idzie za ich długością.
+- Gdy pliku nagrania brakuje, gra przechodzi na lektora na żywo, a potem na same napisy. Aplikacja na telefon nie woła już `/api/tts`, którego tam nie ma.
+- Przełącznik „Lektor AI” nazywa się teraz „Głos postaci”.
+- Scenariusz w `docs/dubbing/` obejmuje epilog i ma nazwy plików z podziałem na języki.
+
 ### 2026-12-23 — Angielska wersja gry i wybór języka (`src/i18n/`, `LanguageSwitch.tsx`)
 - Cała gra ma wersję angielską: dialogi, epilog, zadania, ekwipunek, dziennik, transmisja, sklep, zapisy i komunikaty.
   - Imiona i nazwy własne zostają polskie (Fagatka, Flager, Kondzio, Nowa Warszawa), slang ma angielskie odpowiedniki.

@@ -1,20 +1,17 @@
 /**
- * Eksport scenariusza do nagrań dubbingu.
+ * Eksport scenariusza dubbingu do czytania.
  *
  *   npx tsx scripts/export-dubbing.ts
  *
- * Zapisuje docs/dubbing/scenariusz.csv (arkusz dla studia) i scenariusz.md
- * (czytelna wersja). Każda kwestia ma swój `textHash` — wpisz go do
- * public/voice/manifest.json razem z nazwą pliku nagrania. Po zmianie tekstu
- * skrót przestaje pasować i gra wraca do lektora AI, aż kwestia zostanie
- * nagrana ponownie.
+ * Zapisuje docs/dubbing/scenariusz.csv i scenariusz.md: dialogi z wariantami
+ * tonu i epilog. Same nagrania robi `scripts/dubbing/generate.ts`. Po zmianie
+ * tekstu jego `textHash` przestaje pasować i gra pomija stare nagranie.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { SPEAKERS } from '../src/assets/portraits';
-import { DIALOGUES } from '../src/game/script';
 import { splitSubtitles } from '../src/game/subtitles';
-import { hashDialogueText } from '../src/game/voice';
+import { listVoiceLines } from '../src/game/voiceLines';
 
 interface Row {
   nodeId: string;
@@ -29,43 +26,33 @@ interface Row {
 
 const rows: Row[] = [];
 const sections: string[] = [];
+const voiceLines = listVoiceLines('pl');
 
-for (const [nodeId, node] of Object.entries(DIALOGUES)) {
-  const speaker = SPEAKERS[node.speaker]?.name ?? node.speaker;
-  const variants = [
-    { label: '', text: node.text, note: node.stageNote ?? '' },
-    ...(node.toneVariants ?? []).map((v, i) => ({
-      label: `wariant ${i + 1}${v.tiers ? ` (${v.tiers.join('/')})` : ''}${v.julkizacja ? ' (julkizacja)' : ''}`,
-      text: v.text,
-      note: v.stageNote ?? node.stageNote ?? '',
-    })),
-  ];
-  for (const [vi, v] of variants.entries()) {
-    const hash = hashDialogueText(v.text);
-    const file = `${nodeId}${vi > 0 ? `_v${vi}` : ''}.ogg`;
-    const lines = splitSubtitles(v.text);
-    lines.forEach((text, i) =>
-      rows.push({
-        nodeId,
-        variant: v.label,
-        speaker,
-        line: i + 1,
-        text,
-        note: i === 0 ? v.note : '',
-        textHash: hash,
-        suggestedFile: file,
-      })
-    );
-    sections.push(
-      [
-        `### ${nodeId}${v.label ? ` — ${v.label}` : ''}`,
-        `**${speaker}** · plik \`${file}\` · skrót \`${hash}\`${v.note ? `  \n_${v.note}_` : ''}`,
-        '',
-        ...lines.map((l, i) => `${i + 1}. ${l}`),
-        '',
-      ].join('\n')
-    );
-  }
+for (const v of voiceLines) {
+  const speaker = SPEAKERS[v.speaker]?.name ?? v.speaker;
+  const file = `pl/${v.id}.ogg`;
+  const lines = splitSubtitles(v.text);
+  lines.forEach((text, i) =>
+    rows.push({
+      nodeId: v.key,
+      variant: v.variant,
+      speaker,
+      line: i + 1,
+      text,
+      note: i === 0 ? v.note : '',
+      textHash: v.textHash,
+      suggestedFile: file,
+    })
+  );
+  sections.push(
+    [
+      `### ${v.key}${v.variant ? ` — ${v.variant}` : ''}`,
+      `**${speaker}** · plik \`${file}\` · skrót \`${v.textHash}\`${v.note ? `  \n_${v.note}_` : ''}`,
+      '',
+      ...lines.map((l, i) => `${i + 1}. ${l}`),
+      '',
+    ].join('\n')
+  );
 }
 
 const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
@@ -76,21 +63,22 @@ const outDir = path.resolve(import.meta.dirname, '../docs/dubbing');
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'scenariusz.csv'), `\uFEFF${csv}\n`);
 
-const kwestie = new Set(rows.map((r) => `${r.nodeId}|${r.suggestedFile}`)).size;
 const md = [
   '# Scenariusz dubbingu — CyberBlok 4',
   '',
   'Wygenerowane przez `npx tsx scripts/export-dubbing.ts` — nie edytuj ręcznie.',
   '',
-  `Kwestii do nagrania: **${kwestie}**, napisów: **${rows.length}**.`,
+  `Kwestii do nagrania: **${voiceLines.length}**, napisów: **${rows.length}**.`,
   '',
-  '## Jak dodać nagranie',
-  '1. Nagraj kwestię jako jeden plik (np. OGG/MP3) i wrzuć do `public/voice/`.',
+  'Nagrania AI robi `scripts/dubbing/generate.ts` (opis w `docs/dubbing/README.md`).',
+  '',
+  '## Jak dodać nagranie ręcznie',
+  '1. Nagraj kwestię jako jeden plik (OGG/MP3) i wrzuć do `public/voice/pl/`.',
   '2. Dopisz wpis do `public/voice/manifest.json`:',
   '   ```json',
-  '   { "act1_intro_1": { "file": "act1_intro_1.ogg", "textHash": "…" } }',
+  '   { "act1_intro_1": [{ "file": "pl/act1_intro_1.ogg", "textHash": "…" }] }',
   '   ```',
-  '   Kwestie z wariantami tonu: tablica wpisów pod tym samym kluczem.',
+  '   Warianty tonu i inne języki: kolejne wpisy w tej samej tablicy.',
   '3. Opcjonalnie `cues`: `[{ "start": 0.0, "end": 2.3 }, …]` w sekundach, po jednym na napis z listy poniżej.',
   '   Bez nich napisy dzielą czas nagrania proporcjonalnie do długości zdań.',
   '',
@@ -100,4 +88,4 @@ const md = [
 ].join('\n');
 fs.writeFileSync(path.join(outDir, 'scenariusz.md'), md);
 
-console.log(`Zapisano ${kwestie} kwestii (${rows.length} napisów) do ${path.relative(process.cwd(), outDir)}/`);
+console.log(`Zapisano ${voiceLines.length} kwestii (${rows.length} napisów) do ${path.relative(process.cwd(), outDir)}/`);

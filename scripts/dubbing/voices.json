@@ -1,0 +1,62 @@
+{
+  "fagatka": {
+    "name": "CyberBlok Fagatka",
+    "description": "Native Polish speaker. Young man, mid-twenties, slightly hoarse mid-range voice. Dry, tired, cynical and street-smart, with deadpan humour. Talks casually like a friend from a Warsaw housing block. Natural conversational acting, close microphone, clean studio recording.",
+    "stability": 0.4,
+    "effect": "none"
+  },
+  "flager": {
+    "name": "CyberBlok Flager",
+    "description": "Native Polish speaker. Man in his late forties, deep gravelly chain-smoker's voice, rough and blunt. A gruff mentor who insults you because he cares. Dry sarcasm, short sentences, unhurried authority. Close microphone, clean studio recording.",
+    "stability": 0.4,
+    "effect": "radio",
+    "inPersonEffect": "none",
+    "inPerson": ["act4_", "act5_", "ep_"]
+  },
+  "kondzio": {
+    "name": "CyberBlok Kondzio",
+    "description": "Native Polish speaker. Man in his mid-thirties, smooth, bright, confident baritone. A polished tech visionary and media salesman: calm, persuasive, quick, slightly condescending, always smiling. Clean studio recording.",
+    "stability": 0.5,
+    "effect": "hologram",
+    "inPersonEffect": "none",
+    "inPerson": ["ep_"]
+  },
+  "witek": {
+    "name": "CyberBlok Witek",
+    "description": "Native Polish speaker. Very low, cold, resonant male voice of unclear age. Slow, precise and emotionless, with quiet menace and a hint of old hurt underneath. Long pauses. Clean studio recording without effects.",
+    "stability": 0.65,
+    "effect": "witek"
+  },
+  "melci": {
+    "name": "CyberBlok Melci",
+    "description": "Native Polish speaker. Woman in her late twenties, slightly husky alto. Sharp, bored, sarcastic and self-assured, with a lazy big-city drawl. Clean studio recording.",
+    "stability": 0.45,
+    "effect": "none"
+  },
+  "rysiek": {
+    "name": "CyberBlok Rysiek",
+    "description": "Native Polish speaker. Stocky man around sixty, wheezy, nasal, raspy voice. A fast-talking bazaar trader who haggles, flatters and grumbles in one breath. Clean studio recording.",
+    "stability": 0.35,
+    "effect": "none"
+  },
+  "sasiad": {
+    "name": "CyberBlok Sasiad",
+    "description": "Native Polish speaker. Man around forty, soft, drowsy, breathy tenor. Absent-minded, as if half asleep in guided meditation, easily startled. Clean studio recording.",
+    "stability": 0.4,
+    "effect": "none"
+  },
+  "danek": {
+    "name": "CyberBlok Danek",
+    "description": "Native Polish speaker. Thin man in his mid-thirties, nervous, slightly high and scratchy voice. A conspiratorial street prophet who speaks in hushed, excited bursts and is completely sure he is right. Clean studio recording.",
+    "stability": 0.35,
+    "effect": "none"
+  },
+  "system": {
+    "name": "CyberBlok Implant",
+    "description": "Native Polish speaker. Calm, clear, neutral female voice in her forties. An atmospheric narrator that could also be the voice of a machine: measured, precise, quietly ironic. Audiobook quality, clean studio recording.",
+    "stability": 0.6,
+    "effect": "implant",
+    "inPersonEffect": "none",
+    "inPerson": ["ep_"]
+  }
+}

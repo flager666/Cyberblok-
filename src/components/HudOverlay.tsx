@@ -468,13 +468,13 @@ export function HudOverlay({
               aria-pressed={narratorEnabled}
               aria-label={
                 narratorEnabled
-                  ? t('Wyłącz Lektora AI (czytanie dialogów) [N]')
-                  : t('Włącz Lektora AI (czytanie dialogów) [N]')
+                  ? t('Wyłącz głos postaci [N]')
+                  : t('Włącz głos postaci [N]')
               }
               title={
                 narratorEnabled
-                  ? t('Lektor AI: WŁĄCZONY [N]')
-                  : t('Lektor AI: WYŁĄCZONY [N]')
+                  ? t('Głos postaci: WŁĄCZONY [N]')
+                  : t('Głos postaci: WYŁĄCZONY [N]')
               }
               onClick={(e) => {
                 e.currentTarget.blur();
@@ -654,7 +654,7 @@ export function HudOverlay({
                 }}
                 className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
               >
-                <span>{t('Lektor AI')}</span>
+                <span>{t('Głos postaci')}</span>
                 <span className={narratorEnabled ? 'text-emerald-400' : 'text-slate-500'}>
                   {narratorEnabled ? t('WŁ') : t('WYŁ')}
                 </span>
