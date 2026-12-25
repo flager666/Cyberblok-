@@ -95,10 +95,10 @@ function wordedGesture(line: string, last: DialogueGestureId | null): DialogueGe
 
 const STRONG_GESTURES: ReadonlySet<DialogueGestureId> = new Set<DialogueGestureId>(['cry', 'angry', 'frustrated']);
 
-/** A line worth a close-up: a shout, tears, an outburst, or a gesture somebody placed by hand. */
+/** A line worth a close-up: a shout, tears, an outburst. Other gestures need the hands in frame. */
 export function isStrongLine({ node, stageNote, lines, lineIdx }: Omit<LineStart, 'nowMs'>): boolean {
   const line = lines[lineIdx] ?? '';
-  if ((node.gestures ?? []).some((c) => (c.actor ?? node.speaker) === node.speaker && c.gesture !== 'nod' && cueLineIndex(c, lines) === lineIdx)) {
+  if ((node.gestures ?? []).some((c) => (c.actor ?? node.speaker) === node.speaker && STRONG_GESTURES.has(c.gesture) && cueLineIndex(c, lines) === lineIdx)) {
     return true;
   }
   if (node.speaker === 'system') return false;

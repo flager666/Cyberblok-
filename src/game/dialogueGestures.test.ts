@@ -214,11 +214,12 @@ test('słuchający kiwa głową co kilka zdań, a na krzyk zakłada ręce', () =
   assert.ok(reactions.some((c) => c.actor === 'fagatka' && c.gesture === 'fold_arms'));
 });
 
-test('mocna kwestia: krzyk, płacz i gest wstawiony ręcznie, ale nie zwykłe zdanie', () => {
+test('mocna kwestia: krzyk, płacz i emocja wstawiona ręcznie; gest rąk potrzebuje szerszego kadru', () => {
   const line = (text: string, extra: Partial<DialogueNode> = {}) =>
     isStrongLine({ node: { id: 'x', speaker: 'sasiad', ...extra }, stageNote: extra.stageNote, lines: [text], lineIdx: 0 });
   assert.equal(line('Stoję i patrzę.'), false);
   assert.equal(line('Kurwa, znowu to samo!'), true);
   assert.equal(line('Stoję i patrzę.', { stageNote: 'Płacze w rękaw' }), true);
-  assert.equal(line('Stoję i patrzę.', { gestures: [{ gesture: 'point' }] }), true);
+  assert.equal(line('Stoję i patrzę.', { gestures: [{ gesture: 'frustrated' }] }), true);
+  assert.equal(line('Stoję i patrzę.', { gestures: [{ gesture: 'point' }] }), false);
 });

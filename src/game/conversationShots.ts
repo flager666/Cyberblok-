@@ -64,7 +64,7 @@ export interface ConversationLine {
   nodeId: string;
   lineIdx: number;
   speaker: SpeakerId;
-  /** A shout, tears, a hand-placed gesture: worth a close-up. */
+  /** A shout, tears, an outburst: worth a close-up. */
   strong?: boolean;
 }
 
