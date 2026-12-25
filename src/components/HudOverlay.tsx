@@ -1,4 +1,13 @@
-import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, getBrightness, setBrightness, subscribeBrightness } from '../game/display';
+import {
+  BRIGHTNESS_MAX,
+  BRIGHTNESS_MIN,
+  getBrightness,
+  getConversationShots,
+  setBrightness,
+  setConversationShots,
+  subscribeBrightness,
+  subscribeConversationShots,
+} from '../game/display';
 import { useEffect, useState } from 'react';
 import { useGamepadStatus } from '../game/gamepad';
 import { MAPS } from '../game/maps';
@@ -56,6 +65,8 @@ export function HudOverlay({
   const [objectiveExpanded, setObjectiveExpanded] = useState(false);
   const [brightness, setBrightnessState] = useState(getBrightness);
   useEffect(() => subscribeBrightness(setBrightnessState), []);
+  const [shotsOn, setShotsOn] = useState(getConversationShots);
+  useEffect(() => subscribeConversationShots(setShotsOn), []);
   const gamepad = useGamepadStatus();
   const objective =
     state.mode === 'cyberspace'
@@ -596,6 +607,16 @@ export function HudOverlay({
                   className="w-full accent-sky-400"
                 />
               </div>
+              <button
+                type="button"
+                data-testid="hud-conversation-shots"
+                aria-pressed={shotsOn}
+                onClick={() => setConversationShots(!shotsOn)}
+                className="w-full px-2.5 py-2 touch:min-h-[44px] text-left text-slate-200 active:bg-[#17212e] border border-transparent hover:border-slate-700 flex items-center justify-between"
+              >
+                <span>{t('Ujęcia w rozmowach')}</span>
+                <span className={shotsOn ? 'text-sky-300' : 'text-slate-500'}>{shotsOn ? t('WŁ') : t('WYŁ')}</span>
+              </button>
               <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-slate-200">
                 <span>{t('Język')}</span>
                 <LanguageSwitch testId="hud-lang" compact />

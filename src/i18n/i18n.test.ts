@@ -83,6 +83,8 @@ test('komunikaty sklejane w logice gry tłumaczą się bez braków', () => {
       .readFileSync(file, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '')
+      // Kotwice gestów to fragmenty polskich kwestii do dopasowania, nie teksty na ekran.
+      .replace(/onText: '[^'\n]*'/g, '')
       .replace(/\s\/\/ .*$/gm, '');
     for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)+)'|`((?:[^`\\]|\\.)+)`/g)) {
       const raw = (m[1] ?? m[2]).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');

@@ -39,6 +39,9 @@ import { MobileTouchControls } from './MobileTouchControls';
 import { sound } from '../game/audio';
 import type { GestureCommand } from '../game/dialogueGestures';
 import { dialogueStage } from '../game/dialogueStage';
+import { getConversationShots } from '../game/display';
+import { widenForNarrowScreen } from '../game/conversationShots';
+import { ConversationStage } from '../three/conversationStage';
 import {
   fxDueBetween,
   offsetToWorld,
@@ -151,8 +154,19 @@ export function TopDown3DViewport({
   touchControlsEnabled = false,
   activeVisualFx = null,
   onPlayerMoveSync,
-  onInteract,
+  onInteract: onUseObject,
 }: TopDown3DViewportProps) {
+  /** What the player used last: the conversation that starts right after is about it. */
+  const lastUsedRef = useRef<{ id: string; at: number } | null>(null);
+  if (import.meta.env.DEV && lastUsedRef.current === null) {
+    // ?talk=...&used=<objectId>: the preview opens a conversation nobody walked up to.
+    const used = new URLSearchParams(window.location.search).get('used');
+    if (used) lastUsedRef.current = { id: used, at: Infinity };
+  }
+  const onInteract = (obj: MapInteractable) => {
+    lastUsedRef.current = { id: obj.id, at: performance.now() };
+    onUseObject(obj);
+  };
   const mountRef = useRef<HTMLDivElement | null>(null);
   const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const touchSprintRef = useRef(false);
@@ -469,8 +483,22 @@ export function TopDown3DViewport({
       },
       tint: isSoftwareGl ? undefined : (gradingPass.uniforms.uFxTint.value as THREE.Vector3),
     });
+    // Ordinary conversations: who faces whom, and shots for the lines without a cutscene cue.
+    const conversation = new ConversationStage({
+      world: () => builtWorld,
+      objects: () => visibleObjs,
+      map: () => MAPS[propsRef.current.mapId],
+      flags: () => propsRef.current.flags,
+      player: () => playerRef.current,
+      playerHead: findHead,
+      lastUsed: () => lastUsedRef.current,
+      shotsOn: getConversationShots,
+    });
     const cineState = {
-      pending: null as { nodeId: string | null; cue: CinematicCue | null } | null,
+      /** The hand-made cutscene cue of the node on screen; the conversation camera waits for it. */
+      wanted: null as { nodeId: string; cue: CinematicCue } | null,
+      /** The current cue comes from the conversation camera, not from a cutscene. */
+      talk: false,
       nodeId: null as string | null,
       cue: null as CinematicCue | null,
       start: 0,
@@ -524,6 +552,8 @@ export function TopDown3DViewport({
         fov = THREE.MathUtils.lerp(fov, sample.previous.fov, sample.previousWeight);
         roll = THREE.MathUtils.lerp(roll, sample.previous.roll, sample.previousWeight);
       }
+      // A phone held upright is too narrow for a picture framed for a landscape screen.
+      if (cineState.talk) fov = widenForNarrowScreen(fov, camera.aspect);
       if (cineState.blendDur > 0 && t < cineState.blendDur) {
         const w = 1 - THREE.MathUtils.smoothstep(t / cineState.blendDur, 0, 1);
         cinePos.lerp(cineState.blendFromPos, w);
@@ -568,22 +598,24 @@ export function TopDown3DViewport({
         cineState.mapId = curMap;
         cineFx?.reset();
       }
-      const ev = cineState.pending;
-      if (ev) {
-        cineState.pending = null;
+      const talkCue = conversation.update(performance.now(), Boolean(cineState.wanted));
+      const ev = cineState.wanted ?? { nodeId: null, cue: talkCue };
+      {
         if (ev.nodeId !== cineState.nodeId || ev.cue !== cineState.cue) {
-          const wasActive = Boolean(cineState.cue);
+          const wasTalk = cineState.talk;
+          const wasActive = Boolean(cineState.cue) && !wasTalk;
+          cineState.talk = Boolean(ev.cue) && !cineState.wanted;
           const pl = playerRef.current;
           if (ev.cue) {
             cineState.blendFromPos.copy(camera.position);
-            cineState.blendFromLook.copy(wasActive ? cineState.look : camTarget);
+            cineState.blendFromLook.copy(wasActive || wasTalk ? cineState.look : camTarget);
             cineState.blendFromFov = camera.fov;
             cineState.blendDur = ev.cue.blendIn ?? 0.6;
             cineState.start = elapsed;
             cineState.prevT = -1;
-            cineState.faceYaw = ev.cue.face ? yawToward(ev.cue.face) : wasActive ? cineState.faceYaw : null;
+            cineState.faceYaw = ev.cue.face ? yawToward(ev.cue.face) : wasActive && !cineState.talk ? cineState.faceYaw : null;
             if (!wasActive || ev.cue.face) cineState.frameYaw = cineState.faceYaw ?? pl.yaw;
-          } else if (wasActive) {
+          } else if (wasActive || wasTalk) {
             // Back to the chase camera from where the cutscene left it (its damping blends).
             camTarget.copy(cineState.look);
             pl.camYaw = normalizeAngle(pl.yaw + Math.PI);
@@ -595,9 +627,10 @@ export function TopDown3DViewport({
           cineState.cue = ev.cue;
         }
       }
-      if (cineState.cue && cineState.faceYaw !== null) {
+      const faceYaw = cineState.wanted ? (cineState.cue ? cineState.faceYaw : null) : conversation.playerFaceYaw();
+      if (faceYaw !== null) {
         const pl = playerRef.current;
-        pl.yaw = stepYawTowards(pl.yaw, cineState.faceYaw, 4.2, dt);
+        pl.yaw = stepYawTowards(pl.yaw, faceYaw, 4.2, dt);
       }
       cineFx?.update(dt);
     };
@@ -797,24 +830,32 @@ export function TopDown3DViewport({
 
     // Conversation gestures (DialogueBox -> dialogueStage), played at the start of each line.
     const pendingGestures: GestureCommand[] = [];
+    /** Fagatka's hand is at her head until then: her head stays where the hand expects it. */
+    let headBusyUntil = 0;
     let castSlots = new Set<string>();
     const unsubscribeStage = dialogueStage.subscribe((ev) => {
+      conversation.handle(ev);
       if (ev.type === 'gestures') pendingGestures.push(...ev.commands);
-      else if (ev.type === 'cinematic') cineState.pending = { nodeId: ev.nodeId, cue: ev.cue };
-      else castSlots = new Set(ev.speakers.map((sp) => SPEAKER_GLB_SLOTS[sp]).filter((x): x is NonNullable<typeof x> => Boolean(x)));
+      else if (ev.type === 'cinematic') cineState.wanted = ev.nodeId && ev.cue ? { nodeId: ev.nodeId, cue: ev.cue } : null;
+      else if (ev.type === 'cast') castSlots = new Set(ev.speakers.map((sp) => SPEAKER_GLB_SLOTS[sp]).filter((x): x is NonNullable<typeof x> => Boolean(x)));
     });
     const playPendingGestures = (flagsNow: StoryFlags) => {
       while (pendingGestures.length > 0) {
         const cmd = pendingGestures.shift()!;
         let played = false;
         const slot = SPEAKER_GLB_SLOTS[cmd.actor];
-        if (cmd.actor === 'fagatka') {
+        if (cmd.gesture === 'nod') {
+          played = conversation.playNod(cmd.actor);
+        } else if (cmd.actor === 'fagatka') {
           played = Boolean(playerRig.isCustomGlb) && playDialogueGesture(playerRig.animator, cmd.gesture, false);
         } else if (slot && builtWorld?.animators && !(slot === 'jasnowidz' && /_vision$/.test(flagsNow.danekStage))) {
           // (Danek in a vision trance stays slumped.)
           const animator = builtWorld.animators.find((a) => a.slot === slot);
           played = playDialogueGesture(animator, cmd.gesture, SEATED_GLB_SLOTS.has(slot));
+        } else if (!slot) {
+          played = conversation.playFigureGesture(cmd.actor, cmd.gesture);
         }
+        if (played && cmd.actor === 'fagatka' && /^(radio_|implant_|think)/.test(cmd.gesture)) headBusyUntil = elapsed + 1.8;
         if (import.meta.env.DEV) {
           (window.__dialogueGesturesPlayed ??= []).push({ ...cmd, played, at: Date.now() });
         }
@@ -1031,6 +1072,7 @@ export function TopDown3DViewport({
       playerRig.bodyPivot.rotation.y = pl.yaw;
       playerRig.bodyPivot.rotation.z = pl.bankAngle;
       playPendingGestures(curFlags);
+      conversation.beforeAnimation();
       if (playerRig.isCustomGlb) {
         if (playerRig.animator) {
           // No idle breakers (looking around) while a conversation, menu or modal holds the game.
@@ -1238,6 +1280,8 @@ export function TopDown3DViewport({
           }
         });
 
+        conversation.afterAnimation(dt, elapsed < headBusyUntil);
+
         // Spin wall-mounted exhaust fans (e.g., worn fan inside the corrugated shed)
         if (builtWorld.wallRotors) {
           for (const rotor of builtWorld.wallRotors) {
@@ -1378,13 +1422,14 @@ export function TopDown3DViewport({
       }
 
       // TPP-only room closure / street facades and dimmer light cones; ISO keeps the diorama look
-      if (builtWorld && builtWorld.root.userData.tppApplied !== isTpp) {
-        builtWorld.root.userData.tppApplied = isTpp;
-        for (const o of builtWorld.tppOnly) o.visible = isTpp;
-        for (const b of builtWorld.lightBeams) b.material.opacity = b.baseOpacity * (isTpp ? 0.22 : 1);
+      const closedRoom = isTpp || (cinematicFramed && cineState.talk);
+      if (builtWorld && builtWorld.root.userData.tppApplied !== closedRoom) {
+        builtWorld.root.userData.tppApplied = closedRoom;
+        for (const o of builtWorld.tppOnly) o.visible = closedRoom;
+        for (const b of builtWorld.lightBeams) b.material.opacity = b.baseOpacity * (closedRoom ? 0.22 : 1);
       }
       // hide props the chase camera has clipped into (passage posts, NPCs, machines)
-      updateCameraProximity(cameraProximityTargets, camera.position, isTpp);
+      updateCameraProximity(cameraProximityTargets, camera.position, closedRoom, cineState.talk ? conversation.partnerGroup() : null);
 
       // Halfway between the heroine and what the camera looks at: the lights the player notices.
       lightFocus.set(

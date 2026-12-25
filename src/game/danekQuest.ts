@@ -273,6 +273,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   // ---------------------------------------------------------------- Wprowadzenie (Akt I)
   danek_intro_1: {
     id: 'danek_intro_1',
+    gestures: [{ gesture: 'point', onText: 'czerwoną kropkę' }],
     speaker: 'danek',
     stageNote: DEN_NOTE,
     text: 'Widzisz tę czerwoną kropkę? To jest apokalipsa za trzy dni. Ale obraz mi się rozjeżdża, bo ten towar od chłopaków z góry to sama chemia z korpo. Potrzebuję czegoś czystego, mocniejszego, z charakterem. Jak zasnę na trzeźwo, to koniec — wyłączy mi się radar i nikt nie wyłapie anomalii.',
@@ -280,7 +281,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_intro_2: {
     id: 'danek_intro_2',
-    gestures: [{ gesture: 'look_around' }],
+    gestures: [{ gesture: 'look_around' }, { gesture: 'point', onText: 'Widzisz te mapy' }],
     speaker: 'danek',
     stageNote: 'Wskazuje na tablicę: mapę dzielnicy przeszytą czerwonymi kablami ze skrętki. Obraz na monitorach drga jak stream w 144p.',
     text: 'Słuchaj, Fagatka, nie patrz na mnie jak na ćpuna. Ja tu robię za cały wydział prewencji czasoprzestrzennej. Widzisz te mapy? Każda nitka to potencjalny koniec świata. Dopóki trzymam cykl i mam dobry temat, wyłapuję te anomalie, zanim się zmaterializują. Wystarczy skasować jeden drobny element z przeszłości i cyk — ludzkość kupuje sobie kolejny tydzień.',
@@ -295,6 +296,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_intro_4: {
     id: 'danek_intro_4',
+    gestures: [{ gesture: 'deny', onText: 'Ten już nie klepie' }, { gesture: 'question', onText: 'koniec świata?' }],
     speaker: 'danek',
     stageNote: 'Zatrzaskuje szufladę kolanem, nie wstając z materaca.',
     text: 'Ten? Ten już nie klepie, młody! Na tym to ja co najwyżej przewidzę, że jutro w automacie znowu zabraknie sosu do nuggetsów. Do wykrywania apokalipsy potrzebuję nowej receptury. Jak przerwę cykl i zasnę normalnie, to mój mózg zresetuje bufory. Wizje znikną, mapy zgasną i za tydzień wszyscy tu wyparujemy. Idziesz szukać składników, czy wolisz koniec świata?',
@@ -337,6 +339,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
 
   danek_rest_sleep: {
     id: 'danek_rest_sleep',
+    autoGestures: false,
     speaker: 'danek',
     stageNote: 'Siedzi z zamkniętymi oczami, palce na kolanach. Monitory pokazują spokojny, zielony szum.',
     text: 'Ćśś. Trzymam linię. Na razie miasto stoi — kupiliśmy mu tydzień. Nowy temat się jeszcze nie wykluł. Przyjdź, jak świat się przekręci o kolejny akt, to coś zobaczę.',
@@ -345,6 +348,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   // ---------------------------------------------------------------- Cykl 1
   danek_c1_waiting: {
     id: 'danek_c1_waiting',
+    gestures: [{ gesture: 'deny', onText: 'Jeszcze nie komplet' }],
     speaker: 'danek',
     stageNote: 'Bębni palcami w słoik z grzałką USB.',
     text: 'Jeszcze nie komplet, młody. Koncentrat z koparki w Piwnicy, pył z kondensatorów od Ryśka albo z worków na Ulicy, porost zza automatu na Korytarzu. Bez wszystkich trzech nie odpalam — wyjdzie mi wizja w 144p i przewidzę co najwyżej deszcz.',
@@ -368,6 +372,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c1_milk_drop: {
     id: 'danek_c1_milk_drop',
+    gestures: [{ gesture: 'think', onText: 'Od kozy' }],
     speaker: 'danek',
     stageNote: 'Patrzy na kroplę pod światło gołej żarówki, jakby to był diament.',
     text: 'Od kozy? Z DRM-em? O, to jest czysty temat. Organiczny, a jednak z licencją. Odłóż do fiolki, nie rozlej.',
@@ -492,6 +497,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c1_reward_1: {
     id: 'danek_c1_reward_1',
+    gestures: [{ gesture: 'open_hands', onText: 'Świat Uratowany' }],
     speaker: 'danek',
     stageNote: 'Otwiera oczy. Monitory wracają do zieleni, kropka na tablicy gaśnie.',
     text: 'Czujesz to? Nie? No właśnie. Nic się nie stało — i to jest cały sukces mojego wydziału. Świat Uratowany. Na razie.',
@@ -511,6 +517,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c1_reward_2: {
     id: 'danek_c1_reward_2',
+    gestures: [{ gesture: 'think', onText: 'Sektor B mnie martwi' }],
     speaker: 'danek',
     stageNote: 'Podaje ci wydruk z mapą, na którym zakreślił długopisem kilka miejsc.',
     text: 'Tylko ten Sektor B mnie martwi. Za często tam miga. Ktoś tam albo robi rewolucję, albo grilla na balkonie. Masz, to Mapa Anomalii. Tam, gdzie czasoprzestrzeń się przetarła, ludzie gubią rzeczy. Kredyty, fanty... Bierz, oni i tak myślą, że im się przyśniło.',
@@ -519,6 +526,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   // ---------------------------------------------------------------- Cykl 2 (Akt II+)
   danek_c2_intro_1: {
     id: 'danek_c2_intro_1',
+    gestures: [{ gesture: 'greet', onText: 'Dobrze, że jesteś' }],
     speaker: 'danek',
     stageNote: 'Siedzi wyprostowany, oczy podkrążone. Na tablicy przybyło czerwonych nitek.',
     text: 'Fagatka! Dobrze, że jesteś. Tamten temat już nie klepie — tolerancja, rozumiesz. Sektor B się rusza, a ja widzę go jak przez zaparowaną szybę. Potrzebuję jeszcze lepszego tematu.',
@@ -543,6 +551,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c2_recipe: {
     id: 'danek_c2_recipe',
+    gestures: [{ gesture: 'explain', onText: 'zgniły bajt' }],
     speaker: 'danek',
     stageNote: 'Liczy na palcach, każdy palec owinięty taśmą miedzianą.',
     text: 'Jeden: zgniły bajt. Weź odprysk pękniętej płyty z tej sterty w Piwnicy, tej z zielonym nalotem. Dwa: kurz z wentylatora projektora twojego kumpla z hologramu. Korporacyjne światło, najlepsze. Trzy: kondensat z obudowy kozy w szopie. Gryźć nie gryzie. Kopie.',
@@ -713,6 +722,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c2_reward_1: {
     id: 'danek_c2_reward_1',
+    gestures: [{ gesture: 'open_hands', onText: 'Świat Uratowany' }],
     speaker: 'danek',
     stageNote: 'Budzi się z westchnieniem ulgi. Czerwone nitki na tablicy zwijają się w kłębek.',
     text: 'Skrytki się nie otworzą. To, co w nich śpi, dalej śpi. Kolejny tydzień kupiony, Fagatka. Świat Uratowany. Na razie.',
@@ -732,6 +742,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c2_reward_2: {
     id: 'danek_c2_reward_2',
+    gestures: [{ gesture: 'deny', onText: 'to nie grill' }],
     speaker: 'danek',
     stageNote: 'Dorysowuje długopisem kółko na twojej mapie.',
     text: 'Ale Sektor B... Sektor B dalej miga. Teraz już wiem, że to nie grill. Grill tak nie miga. Masz, w Zaułku jest skrytka. Ktoś tam zostawił coś w 2028 i zapomniał, bo czas mu się tam zawinął.',
@@ -740,6 +751,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   // ---------------------------------------------------------------- Cykl 3 (Akt III, przed streamem)
   danek_c3_intro_1: {
     id: 'danek_c3_intro_1',
+    gestures: [{ gesture: 'deny', onText: 'ostatni raz' }],
     speaker: 'danek',
     stageNote: 'Hełm z folii miedzianej ma nowe łaty. Danek nie mruga od dłuższej chwili.',
     text: 'To ostatni raz, młody. Czuję, że po twoim streamie Ulica się dla nas zamknie, a ja bez Ulicy nie zbiorę tematu. Jedna, ostatnia receptura. Najmocniejsza.',
@@ -794,6 +806,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c3_brew_1: {
     id: 'danek_c3_brew_1',
+    gestures: [{ gesture: 'agree', onText: 'To jest to' }],
     speaker: 'danek',
     stageNote: 'Wieczko słoika z ozonem otwiera z namaszczeniem. Płyn w słoiku z grzałką zaczyna świecić sam z siebie.',
     text: 'To jest to. Najlepszy temat na mieście. Jak nie zobaczę na tym końca świata, to znaczy, że go nie ma. Do zobaczenia po drugiej stronie, młody.',
@@ -863,6 +876,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c3_target_fail: {
     id: 'danek_c3_target_fail',
+    gestures: [{ gesture: 'deny', onText: 'Backdoor' }],
     speaker: 'sasiad',
     stageNote: 'Mruży oczy za czerwonym wizjerem.',
     text: 'Backdoor to ty masz w głowie, młody. Kogut zostaje.',
@@ -925,6 +939,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c3_reward_1: {
     id: 'danek_c3_reward_1',
+    gestures: [{ gesture: 'question', onText: 'co to znaczy' }],
     speaker: 'danek',
     stageNote: 'Zdejmuje hełm z folii miedzianej. Pierwszy raz widzisz jego czoło: czerwone ślady po elektrodach.',
     text: 'Cisza. Nigdzie nic nie miga. Nawet Sektor B. Wiesz, co to znaczy? Że przez najbliższy tydzień świat da sobie radę beze mnie. Świat Uratowany. Na razie — ale tym razem to „na razie” jest długie.',
@@ -944,6 +959,7 @@ export const DANEK_DIALOGUES: Record<string, DialogueNode> = {
   },
   danek_c3_reward_2: {
     id: 'danek_c3_reward_2',
+    gestures: [{ gesture: 'point', onText: 'A w szufladzie' }],
     speaker: 'danek',
     stageNote: 'Kładzie się na materacu i mówi już z zamkniętymi oczami.',
     text: 'Ostatnia przepowiednia, gratis. Jak zejdziesz tam, gdzie szumi najgłośniej, nie słuchaj tego, co krzyczy. Słuchaj tego, co milczy. A w szufladzie pod monitorami masz swoją działkę. Nie, nie tę. Tę drugą.',

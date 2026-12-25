@@ -374,6 +374,8 @@ export const ui: Dictionary = {
     'Inventory / Character',
   'Jasność':
     'Brightness',
+  'Ujęcia w rozmowach':
+    'Conversation camera',
   'Jasność obrazu':
     'Screen brightness',
   'Zapisz / Wczytaj':

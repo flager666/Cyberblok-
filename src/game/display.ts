@@ -40,3 +40,36 @@ export function subscribeBrightness(l: (v: number) => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }
+
+/** „Ujęcia w rozmowach”: kamera filmowa w dialogach (domyślnie włączona), trwałe w localStorage. */
+const SHOTS_KEY = 'cyberblok.conversationShots';
+
+function loadShots(): boolean {
+  try {
+    return typeof localStorage === 'undefined' || localStorage.getItem(SHOTS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+let shotsOn = loadShots();
+const shotListeners = new Set<(on: boolean) => void>();
+
+export function getConversationShots(): boolean {
+  return shotsOn;
+}
+
+export function setConversationShots(on: boolean): void {
+  shotsOn = on;
+  try {
+    localStorage.setItem(SHOTS_KEY, on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+  shotListeners.forEach((l) => l(on));
+}
+
+export function subscribeConversationShots(l: (on: boolean) => void): () => void {
+  shotListeners.add(l);
+  return () => shotListeners.delete(l);
+}

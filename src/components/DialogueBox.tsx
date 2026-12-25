@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SPEAKERS, type SpeakerId } from '../assets/portraits';
 import { sound } from '../game/audio';
-import { GestureDirector, matchLinesToCues } from '../game/dialogueGestures';
+import { GestureDirector, isStrongLine, matchLinesToCues } from '../game/dialogueGestures';
 import { CINEMATICS } from '../game/cinematics';
 import { dialogueStage } from '../game/dialogueStage';
 import { pollGamepadState, triggerGamepadRumble } from '../game/gamepad';
@@ -257,10 +257,13 @@ export function DialogueBox({
     const key = `${node.id}|${fullText}|${cueIdx}`;
     if (lines.length === 0 || gestureKeyRef.current === key) return;
     gestureKeyRef.current = key;
-    dialogueStage.publishGestures(
-      gestureDirectorRef.current!.lineStarted({ node, stageNote, lines: gestureLines, lineIdx: cueIdx, nowMs: performance.now() })
-    );
+    const start = { node, stageNote, lines: gestureLines, lineIdx: cueIdx, nowMs: performance.now() };
+    dialogueStage.publishLine({ nodeId: node.id, lineIdx: cueIdx, speaker: node.speaker, strong: isStrongLine(start) });
+    dialogueStage.publishGestures(gestureDirectorRef.current!.lineStarted(start));
   }, [node, fullText, stageNote, lines, gestureLines, cueIdx]);
+  useEffect(() => {
+    if (showChoices) dialogueStage.publishChoices();
+  }, [showChoices, node.id]);
 
   const clearRollTimers = useCallback(() => {
     if (rollIntervalRef.current !== null) {

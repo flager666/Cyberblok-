@@ -363,7 +363,18 @@ export type DialogueGestureId =
   | 'look_around'
   | 'greet'
   | 'cry'
-  | 'clap';
+  | 'clap'
+  // Talking hands, baked for every character (dialogueGestureClips.ts).
+  | 'explain'
+  | 'explain_left'
+  | 'open_hands'
+  | 'question'
+  | 'shrug'
+  | 'point'
+  | 'deny'
+  | 'think'
+  /** A small nod of somebody listening. */
+  | 'nod';
 
 /** A hand-placed gesture in the script: fires when the subtitle line containing `onText` starts. */
 export interface DialogueGestureCue {

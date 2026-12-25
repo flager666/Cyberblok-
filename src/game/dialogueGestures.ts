@@ -11,8 +11,12 @@ import type { DialogueGestureCue, DialogueGestureId, DialogueNode } from './type
  *    in that conversation (`radio_talk`);
  * 3. the stage note on a node's first line ("kiwa głową" -> `agree`), plus `implant_touch` for
  *    implant notifications;
- * 4. a few cautious cues in the line itself (greetings, "Dobra," ...).
+ * 4. a few cautious cues in the line itself (greetings, "Dobra," ...);
+ * 5. talking hands: a gesture that fits the words (a question, "nie", "tam", counting on fingers)
+ *    or a plain one, on about every second line and never the same one twice in a row. Whoever
+ *    listens nods now and then.
  * Automatic gestures are rate-limited per character so fast clicking never makes anyone twitch.
+ * Nothing is random: the same conversation always plays the same way.
  */
 
 export interface GestureCommand {
@@ -29,6 +33,9 @@ const NEUTRAL_SPEAKERS: ReadonlySet<SpeakerId> = new Set<SpeakerId>(['fagatka', 
 
 export const RADIO_GESTURE_GAP_MS = 1200;
 export const CONTENT_GESTURE_GAP_MS = 4000;
+/** A listener reacts at most this often, and not before this many lines of the other one. */
+export const LISTENER_GAP_MS = 7000;
+export const LISTENER_LINES = 3;
 
 const STAGE_NOTE_RULES: ReadonlyArray<readonly [RegExp, DialogueGestureId]> = [
   [/płacz|płacze|łz[aąy]|szloch/i, 'cry'],
@@ -38,6 +45,8 @@ const STAGE_NOTE_RULES: ReadonlyArray<readonly [RegExp, DialogueGestureId]> = [
   [/krzyk|krzycz|wrzeszcz|wrzask|wściek|uderza pięścią|warczy/i, 'angry'],
   // Not "westchnienie ulgi" (relief) and not "przekrzywiony" (a tilted lamp post).
   [/^(?!.*ulg[iaą]).*(?:westchn|wzdycha|(?:^|\s)krzywi|zirytowan|irytacj|przewraca oczami)/i, 'frustrated'],
+  [/wzrusza ramionami/i, 'shrug'],
+  [/^wskazuje/i, 'point'],
   [/rozgląda|zerka|podejrzliwie|lustruje/i, 'look_around'],
   [/macha|wita się|pozdrawia|salutuje/i, 'greet'],
 ];
@@ -53,6 +62,50 @@ const GREETING_RULE = new RegExp(
 );
 const AGREE_RULE = new RegExp(`${OPENING}(?:no dobra|tak|dobra|jasne|spoko|okej|ok|zgoda)(?=[,.!…])`, 'i');
 const SWEAR_RULE = /kurw|pierdol|jeb|chuj/i;
+
+const word = (alternatives: string) => new RegExp(`(?<![\\p{L}])(?:${alternatives})(?![\\p{L}])`, 'iu');
+
+/** Talking hands by the words of a line, tried in order; each rule has a second choice. */
+const TALK_RULES: ReadonlyArray<readonly [RegExp, DialogueGestureId, DialogueGestureId]> = [
+  [word('nie wiem|kto wie|nieważne|trudno|wszystko jedno|jakoś|peszek|może|chyba|ładna próba|w sumie'), 'shrug', 'open_hands'],
+  [word('czekaj|zaraz|hmm+|pamiętam|pamiętasz|dziwne|ciekawe|zastanów'), 'think', 'question'],
+  [new RegExp(`${OPENING}(?:o )?nie${WORD_END}|(?<![\\p{L}])(?:żadn\\p{L}*|nigdy|ani)(?![\\p{L}])`, 'iu'), 'deny', 'explain_left'],
+  [word('po pierwsze|po drugie|po trzecie|jeden:|dwa:|trzy:|dlatego|czyli|bo|żeby|algorytm|procent'), 'explain', 'explain_left'],
+  [/\?/, 'question', 'open_hands'],
+  [word('tam|patrz|zobacz|widzisz|widzicie|bierz|weź|łap|idź|spadaj|zmykaj|przyjdź|tę|tamtą'), 'point', 'explain'],
+  [word('wszyscy|wszystko|wszystkie|milion\\p{L}*|cał\\p{L}+|zero|koniec|nikt|ludzie|ludzi|świat'), 'open_hands', 'explain'],
+];
+const TALK_FILLERS: readonly DialogueGestureId[] = ['explain', 'open_hands', 'explain_left'];
+
+/** The talking gesture for a line; `last` is never repeated, `turn` rotates the plain ones. */
+export function talkingGesture(line: string, last: DialogueGestureId | null, turn: number): DialogueGestureId {
+  const worded = wordedGesture(line, last);
+  if (worded) return worded;
+  const at = turn % TALK_FILLERS.length;
+  return TALK_FILLERS[at] === last ? TALK_FILLERS[(at + 1) % TALK_FILLERS.length] : TALK_FILLERS[at];
+}
+
+/** Only a gesture the words ask for, or null. */
+function wordedGesture(line: string, last: DialogueGestureId | null): DialogueGestureId | null {
+  for (const [rule, first, second] of TALK_RULES) {
+    if (rule.test(line)) return first === last ? second : first;
+  }
+  return null;
+}
+
+const STRONG_GESTURES: ReadonlySet<DialogueGestureId> = new Set<DialogueGestureId>(['cry', 'angry', 'frustrated']);
+
+/** A line worth a close-up: a shout, tears, an outburst, or a gesture somebody placed by hand. */
+export function isStrongLine({ node, stageNote, lines, lineIdx }: Omit<LineStart, 'nowMs'>): boolean {
+  const line = lines[lineIdx] ?? '';
+  if ((node.gestures ?? []).some((c) => (c.actor ?? node.speaker) === node.speaker && c.gesture !== 'nod' && cueLineIndex(c, lines) === lineIdx)) {
+    return true;
+  }
+  if (node.speaker === 'system') return false;
+  const note = lineIdx === 0 ? gestureFromStageNote(stageNote) : null;
+  if (note && STRONG_GESTURES.has(note)) return true;
+  return /[?!]!|!\?/.test(line) || (line.includes('!') && SWEAR_RULE.test(line));
+}
 
 /** The stage-note gesture for a speaker who is in the room, or null. */
 export function gestureFromStageNote(stageNote: string | undefined): DialogueGestureId | null {
@@ -108,6 +161,14 @@ export class GestureDirector {
   private radio = false;
   private lastRadioAt = new Map<SpeakerId, number>();
   private lastContentAt = new Map<SpeakerId, number>();
+  /** The character in the room Fagatka talks to (`null` = nobody so far). */
+  private present: SpeakerId | null = null;
+  private lastGesture = new Map<SpeakerId, DialogueGestureId>();
+  /** Lines each character has said since their hands last moved. */
+  private quietLines = new Map<SpeakerId, number>();
+  private talkTurn = 0;
+  private heardLines = 0;
+  private lastReactionAt = -Infinity;
 
   /** True while the conversation runs over the implant link. */
   get inRadioConversation(): boolean {
@@ -118,7 +179,10 @@ export class GestureDirector {
     if (node.id !== this.lastNodeId) {
       this.lastNodeId = node.id;
       if (REMOTE_SPEAKERS.has(node.speaker)) this.radio = true;
-      else if (!NEUTRAL_SPEAKERS.has(node.speaker)) this.radio = false;
+      else if (!NEUTRAL_SPEAKERS.has(node.speaker)) {
+        this.radio = false;
+        this.present = node.speaker;
+      }
     }
 
     const out: GestureCommand[] = [];
@@ -129,7 +193,7 @@ export class GestureDirector {
       if (busy.has(actor)) continue;
       busy.add(actor);
       out.push({ actor, gesture: cue.gesture });
-      this.lastContentAt.set(actor, nowMs);
+      this.moved(actor, cue.gesture, nowMs);
     }
     if (node.autoGestures === false) return out;
 
@@ -146,30 +210,70 @@ export class GestureDirector {
       }
     }
 
-    // 3. + 4. Stage note and the words of the line (speakers with a body only).
-    let auto: GestureCommand | null = null;
+    // 3. - 5. Stage note, the words of the line, talking hands (speakers with a body only).
     if (speaker === 'system') {
-      if (lineIdx === 0 && (IMPLANT_RULE.test(stageNote ?? '') || IMPLANT_RULE.test(line))) {
-        auto = { actor: 'fagatka', gesture: 'implant_touch' };
+      if (lineIdx === 0 && (IMPLANT_RULE.test(stageNote ?? '') || IMPLANT_RULE.test(line)) && !busy.has('fagatka')) {
+        this.play(out, 'fagatka', 'implant_touch', nowMs);
       }
-    } else if (!REMOTE_SPEAKERS.has(speaker)) {
-      const fromNote = lineIdx === 0 ? gestureFromStageNote(stageNote) : null;
-      const gesture = fromNote ?? gestureFromLine(line);
-      if (gesture) auto = { actor: speaker, gesture };
+      return out;
     }
-    if (auto && !busy.has(auto.actor)) {
-      const last = this.lastContentAt.get(auto.actor);
-      if (last === undefined || nowMs - last >= CONTENT_GESTURE_GAP_MS) {
-        out.push(auto);
-        this.lastContentAt.set(auto.actor, nowMs);
+    if (REMOTE_SPEAKERS.has(speaker)) return out;
+    const quiet = this.quietLines.get(speaker) ?? 1;
+    this.quietLines.set(speaker, quiet + 1);
+    if (!busy.has(speaker)) {
+      const fromNote = lineIdx === 0 ? gestureFromStageNote(stageNote) : null;
+      const cued = fromNote ?? gestureFromLine(line);
+      if (cued) this.play(out, speaker, cued, nowMs);
+      else if (quiet >= 1 && line) {
+        const last = this.lastGesture.get(speaker) ?? null;
+        // Alone with her thoughts she has nobody to explain anything to.
+        const thinking = speaker === 'fagatka' && !this.present;
+        const talk = thinking ? wordedGesture(line, last) : talkingGesture(line, last, this.talkTurn);
+        if (talk && this.play(out, speaker, talk, nowMs)) this.talkTurn++;
+      }
+    }
+
+    // The other one listens: a nod every few lines, crossed arms at a shout.
+    const listener: SpeakerId | null = speaker === 'fagatka' ? this.present : 'fagatka';
+    if (listener && !busy.has(listener) && !(this.radio && listener === 'fagatka')) {
+      this.heardLines++;
+      if (this.heardLines >= LISTENER_LINES && nowMs - this.lastReactionAt >= LISTENER_GAP_MS) {
+        const shouted = out.some((c) => c.actor === speaker && c.gesture === 'angry');
+        if (this.play(out, listener, shouted ? 'fold_arms' : 'nod', nowMs)) {
+          this.heardLines = 0;
+          this.lastReactionAt = nowMs;
+        }
       }
     }
     return out;
   }
 
-  /** The player picked an answer: over the link she presses the earpiece to talk. */
+  private moved(actor: SpeakerId, gesture: DialogueGestureId, nowMs: number): void {
+    this.lastContentAt.set(actor, nowMs);
+    this.lastGesture.set(actor, gesture);
+    this.quietLines.set(actor, 0);
+  }
+
+  /** Adds the gesture unless this character's hands moved a moment ago. */
+  private play(out: GestureCommand[], actor: SpeakerId, gesture: DialogueGestureId, nowMs: number): boolean {
+    const last = this.lastContentAt.get(actor);
+    if (last !== undefined && nowMs - last < CONTENT_GESTURE_GAP_MS) return false;
+    out.push({ actor, gesture });
+    // A nod is only the head: the hands stay free for this character's own next line.
+    if (gesture !== 'nod') this.moved(actor, gesture, nowMs);
+    return true;
+  }
+
+  /** The player picked an answer: over the link she presses the earpiece, face to face she talks. */
   choiceMade(nowMs: number): GestureCommand[] {
-    if (!this.radio) return [];
+    if (!this.radio) {
+      const out: GestureCommand[] = [];
+      if (this.present) {
+        const talk = talkingGesture('', this.lastGesture.get('fagatka') ?? null, this.talkTurn);
+        if (this.play(out, 'fagatka', talk, nowMs)) this.talkTurn++;
+      }
+      return out;
+    }
     const last = this.lastRadioAt.get('fagatka');
     if (last !== undefined && nowMs - last < RADIO_GESTURE_GAP_MS) return [];
     this.lastRadioAt.set('fagatka', nowMs);

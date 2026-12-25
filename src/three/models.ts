@@ -456,6 +456,8 @@ export interface BuiltProp {
     rotors?: THREE.Object3D[];
     npcHead?: THREE.Object3D;
     npcTorso?: THREE.Object3D;
+    /** Arms of a character without a skeleton (Rysiek), moved by his talking gestures. */
+    npcArms?: { left: THREE.Object3D; right: THREE.Object3D };
     steamGroup?: THREE.Group;
     animator?: CustomGlbAnimator;
   };
@@ -4139,6 +4141,7 @@ export function buildPropModel(
       rArm.position.set(0.31, 0.04, 0.12);
       rArm.rotation.x = -0.65;
       rTorsoGroup.add(rArm);
+      animatedParts.npcArms = { left: lArm, right: rArm };
 
       const screwdriverHandle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.017, 0.017, 0.095, 8),

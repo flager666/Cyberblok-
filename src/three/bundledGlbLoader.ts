@@ -1,4 +1,4 @@
-import { BAKED_GESTURE_CLIPS, type BakedGestureClip } from './dialogueGestureClips';
+import { BAKED_GESTURE_CLIPS, TALK_GESTURE_CLIPS, type BakedGestureClip } from './dialogueGestureClips';
 import { LIVING_IDLE_CLIP } from './livingIdle';
 import {
   addBakedGestureClips,
@@ -26,13 +26,16 @@ export interface BundledGlbAsset {
   /** Gestures re-composed over a seated base loop after grafting (`look_around` -> `sit_look_around`). */
   seatedGestures?: { basePose: string; clips: readonly string[] };
   /** Conversation gestures baked over an idle clip after grafting (see dialogueGestureClips.ts). */
-  bakedGestures?: { basePose: string; clips: readonly BakedGestureClip[] };
+  bakedGestures?: ReadonlyArray<{ basePose: string; clips: readonly BakedGestureClip[]; prefix?: string }>;
   /** Living stand (`idle_live`: breathing, wandering gaze) baked over this idle (see livingIdle.ts). */
   livingIdleOver?: string;
 }
 
-/** Fagatka's conversation gestures: touching the implant earpiece and the temple. */
-const FAGATKA_GESTURES = { basePose: 'wait', clips: BAKED_GESTURE_CLIPS } as const;
+/** Fagatka's conversation gestures: touching the implant earpiece and the temple, talking hands. */
+const FAGATKA_GESTURES = [{ basePose: 'wait', clips: BAKED_GESTURE_CLIPS }] as const;
+
+/** Kondzio's mocap gestures Fagatka's file lacks; copied once his model is in (he loads later). */
+const KONDZIO_CLIPS_FOR_FAGATKA = ['agree', 'fold_arms', 'frustrated_02', 'clap'] as const;
 
 /**
  * Bundled 3D .glb assets imported from public/models/ so they load offline
@@ -129,6 +132,8 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       lockRootMotion: true,
       animationMode: 'loop',
     },
+    graftClips: [{ from: 'player', clips: ['greet_03', 'angry_01'] }],
+    bakedGestures: [{ basePose: 'idle', clips: TALK_GESTURE_CLIPS }],
   },
   {
     slot: 'door',
@@ -153,6 +158,11 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       lockRootMotion: true,
       animationMode: 'loop',
     },
+    graftClips: [
+      { from: 'player', clips: ['greet_03'] },
+      { from: 'hologram', clips: ['look_around', 'fold_arms', 'clap'] },
+    ],
+    bakedGestures: [{ basePose: 'wait', clips: TALK_GESTURE_CLIPS }],
   },
   {
     slot: 'vending',
@@ -201,6 +211,12 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       lockRootMotion: true,
       animationMode: 'loop',
     },
+    graftClips: [
+      { from: 'hologram', clips: ['idle', 'agree', 'look_around', 'frustrated_02'] },
+      { from: 'player', clips: ['greet_03'] },
+    ],
+    // Her own stand has crossed arms: the talking hands come out of a plain one.
+    bakedGestures: [{ basePose: 'idle', clips: TALK_GESTURE_CLIPS }],
   },
   {
     slot: 'streetlamp',
@@ -281,12 +297,13 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
         from: 'hologram',
         clips: ['idle', 'look_around', 'fold_arms', 'agree', 'clap', 'frustrated_02', 'run'],
       },
-      { from: 'player', clips: ['greet_03', 'walk'] },
+      { from: 'player', clips: ['greet_03', 'angry_01', 'walk'] },
     ],
     seatedGestures: {
       basePose: 'sit_cross',
-      clips: ['look_around', 'fold_arms', 'agree', 'frustrated_02', 'clap'],
+      clips: ['look_around', 'fold_arms', 'agree', 'frustrated_02', 'clap', 'greet_03', 'angry_01'],
     },
+    bakedGestures: [{ basePose: 'sit_cross', clips: TALK_GESTURE_CLIPS, prefix: 'sit_' }],
   },
   {
     slot: 'cyber_goat',
@@ -465,6 +482,11 @@ export function preloadBundledGlbModels(): Promise<void> {
           // Share compatible Tripo 2.0 `run` clip from kondzio.glb onto both Fagatka models (79/80 matching bones)
           graftAnimationClipBetweenSlots('hologram', 'player', /\brun\b/i);
           graftAnimationClipBetweenSlots('hologram', 'player_underwear', /\brun\b/i);
+          for (const clip of KONDZIO_CLIPS_FOR_FAGATKA) {
+            for (const slot of ['player', 'player_underwear'] as const) {
+              graftAnimationClipBetweenSlots('hologram', slot, new RegExp(`^${clip}$`));
+            }
+          }
         }
         for (const graft of asset.graftClips ?? []) {
           for (const clipName of graft.clips) {
@@ -478,10 +500,13 @@ export function preloadBundledGlbModels(): Promise<void> {
         if (asset.seatedGestures) {
           addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);
         }
-        if (asset.bakedGestures) {
-          addBakedGestureClips(asset.slot, asset.bakedGestures.basePose, asset.bakedGestures.clips);
-        }
         if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver);
+        for (const set of asset.bakedGestures ?? []) {
+          await addBakedGestureClips(asset.slot, set.basePose, set.clips, {
+            prefix: set.prefix,
+            pause: () => yieldToMain(4),
+          });
+        }
       } catch (err) {
         console.warn(`[bundledGlbLoader] Failed to load ${asset.url}:`, err);
       }

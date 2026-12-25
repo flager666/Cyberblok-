@@ -52,11 +52,13 @@ export function collectCameraProximityTargets(
 export function updateCameraProximity(
   targets: readonly CameraProximityTarget[],
   cameraPosition: THREE.Vector3,
-  enabled: boolean
+  enabled: boolean,
+  /** Never hidden: whoever the conversation camera films (the shots keep their own distance). */
+  except: THREE.Object3D | null = null
 ): number {
   let hidden = 0;
   for (const t of targets) {
-    const hide = enabled && t.bounds.containsPoint(cameraPosition);
+    const hide = enabled && t.object !== except && t.bounds.containsPoint(cameraPosition);
     if (t.object.visible === hide) t.object.visible = !hide;
     if (hide) hidden++;
   }

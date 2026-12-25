@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   BAKED_GESTURE_CLIPS,
   EARCUP_FACE,
+  TALK_GESTURE_CLIPS,
   TEMPLE_POINT,
   bakeDialogueGestureClips,
   gestureClipPatterns,
@@ -62,7 +63,7 @@ test('dialogueGestureClips: każdy gest zaczyna i kończy się w pozie spoczynku
   for (const clip of clips) {
     for (const t of [0, clip.duration - 1e-3]) {
       const g = pose(clip, t);
-      const b = pose(base, t);
+      const b = pose(base, t % base.duration);
       for (const n of tracked) {
         assert.ok(pos(g, n).distanceTo(pos(b, n)) < 2e-3, `${clip.name} @${t.toFixed(2)}: ${n} odbiega od spoczynku`);
       }
@@ -160,4 +161,46 @@ test('dialogueGestureClips: siedzący dostają tylko wersje sit_', () => {
   assert.deepEqual(gestureClipPatterns('agree', false).map(String), ['/^agree$/']);
   assert.deepEqual(gestureClipPatterns('agree', true).map(String), ['/^sit_agree$/']);
   assert.deepEqual(gestureClipPatterns('angry', false).map(String), ['/^angry_01$/']);
+});
+
+test('dialogueGestureClips: przy mówieniu dłonie są przed tułowiem, a nogi stoją', () => {
+  const { base, clips } = bake();
+  const L = legLength();
+  for (const name of TALK_GESTURE_CLIPS) {
+    const clip = clips.find((c) => c.name === name)!;
+    let raised = 0;
+    for (let k = 0; k <= 20; k++) {
+      const t = (k / 20) * (clip.duration - 1e-3);
+      const g = pose(clip, t);
+      const b = pose(base, t % base.duration);
+      const chest = pos(g, 'Spine02');
+      for (const n of ['L_Foot', 'R_Foot', 'Hip']) {
+        assert.ok(pos(g, n).distanceTo(pos(b, n)) < 2e-3, `${name}: ${n} nie powinno się ruszać`);
+      }
+      for (const hand of ['L_Hand', 'R_Hand']) {
+        const p = pos(g, hand);
+        assert.ok(Number.isFinite(p.x + p.y + p.z), `${name}: NaN`);
+        const moved = p.distanceTo(pos(b, hand)) / L;
+        raised = Math.max(raised, moved);
+        // Never through the trunk: a hand near the middle line is well in front of the chest.
+        if (moved > 0.15 && Math.abs(p.x - chest.x) < 0.14 * L) {
+          assert.ok(p.z - chest.z > 0.12 * L, `${name} @${t.toFixed(2)}: ${hand} w tułowiu`);
+        }
+      }
+    }
+    assert.ok(raised > 0.2, `${name}: ręka prawie się nie rusza (${raised.toFixed(2)} L)`);
+  }
+});
+
+test('dialogueGestureClips: przeczenie kręci głową w obie strony', () => {
+  const { clips } = bake();
+  const deny = clips.find((c) => c.name === 'deny')!;
+  const yawAt = (t: number) => {
+    const rest = buildRig().bones.get('Head')!.getWorldQuaternion(new THREE.Quaternion());
+    const q = pose(deny, t).get('Head')!.getWorldQuaternion(new THREE.Quaternion()).multiply(rest.invert());
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    return (Math.atan2(f.x, f.z) * 180) / Math.PI;
+  };
+  assert.ok(yawAt(0.45) > 10, `w lewo: ${yawAt(0.45).toFixed(1)}°`);
+  assert.ok(yawAt(0.8) < -10, `w prawo: ${yawAt(0.8).toFixed(1)}°`);
 });

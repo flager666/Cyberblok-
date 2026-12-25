@@ -333,7 +333,7 @@ interface StoredCustomGlbEntry extends CustomGlbSlotSummary {
 export interface CustomGlbAnimator {
   slot?: GlbTargetSlot;
   update: (dt: number, isMoving: boolean, actualSpeed?: number, isRunning?: boolean) => void;
-  playOneShot?: (clipPattern: RegExp) => boolean;
+  playOneShot?: (clipPattern: RegExp, fadeSec?: number) => boolean;
   /** While true, random idle breakers wait (a conversation drives the gestures instead). */
   setDialogueBusy?: (busy: boolean) => void;
   /** Returns true once per heel strike (animation-synced footsteps), when supported. */
@@ -929,6 +929,7 @@ function buildAnimator(
     loopAction.reset().play();
 
     let activeOneShot: THREE.AnimationAction | null = null;
+    let activeFade = 0.2;
     let dialogueBusy = false;
 
     const gestureNames = (extras.ambientGestures?.clips ?? []).filter(
@@ -945,7 +946,10 @@ function buildAnimator(
       activeOneShot = action;
       action.enabled = true;
       action.setLoop(THREE.LoopOnce, 1);
-      action.clampWhenFinished = false;
+      // Holds its last frame while it fades out; a finished, unclamped action drops to weight 0 at
+      // once and the bind pose shows through the fade.
+      action.clampWhenFinished = true;
+      activeFade = Math.max(0.2, fade);
       action.reset().setEffectiveWeight(1).play();
       if (fromAction !== action) {
         fromAction.crossFadeTo(action, fade, false);
@@ -958,7 +962,7 @@ function buildAnimator(
         activeOneShot = null;
         loopAction.enabled = true;
         loopAction.reset().setEffectiveWeight(1).play();
-        finished.crossFadeTo(loopAction, 0.2, false);
+        finished.crossFadeTo(loopAction, activeFade, false);
         gestures?.reset();
       }
     });
@@ -966,10 +970,10 @@ function buildAnimator(
     return {
       slot,
       hasWalkAnimation: true,
-      playOneShot: (clipPattern: RegExp) => {
+      playOneShot: (clipPattern: RegExp, fadeSec = 0.12) => {
         const target = clips.find((c) => clipPattern.test(c.name));
         if (!target) return false;
-        startOneShot(target, 0.12);
+        startOneShot(target, fadeSec);
         return true;
       },
       setDialogueBusy: (busy: boolean) => {
@@ -1543,25 +1547,39 @@ export function addSeatedGestureComposites(
  * Bakes conversation gestures (`radio_listen`, ...) for a slot over its idle `basePose`, see
  * dialogueGestureClips.ts. Returns the names of the clips now on the slot.
  */
-export function addBakedGestureClips(
+export async function addBakedGestureClips(
   slot: GlbTargetSlot,
   basePose: string,
-  names: readonly BakedGestureClip[]
-): string[] {
+  names: readonly BakedGestureClip[],
+  options: {
+    /** Clip name prefix (`sit_` for gestures over a seated base). */
+    prefix?: string;
+    /** Awaited between two clips, so baking a character never blocks a frame for long. */
+    pause?: () => Promise<void>;
+  } = {}
+): Promise<string[]> {
+  const prefix = options.prefix ?? '';
   const entry = slotEntries.get(slot);
   if (!entry) return [];
   const base = entry.animations.find((c) => c.name === basePose);
   const rig = base ? resolveHumanoidRig(entry.template) : null;
   if (!base || !rig) return [];
-  const missing = names.filter((n) => !entry.animations.some((c) => c.name === n));
-  if (missing.length > 0) {
-    entry.animations = [...entry.animations, ...bakeDialogueGestureClips(entry.template, rig, base, missing)];
+  const baked: THREE.AnimationClip[] = [];
+  for (const name of names) {
+    if (entry.animations.some((c) => c.name === `${prefix}${name}`)) continue;
+    baked.push(...bakeDialogueGestureClips(entry.template, rig, base, [name], prefix));
+    if (options.pause) await options.pause();
+  }
+  // Another model may have taken the slot while this one was being baked.
+  if (slotEntries.get(slot) !== entry) return [];
+  if (baked.length > 0) {
+    entry.animations = [...entry.animations, ...baked];
     entry.hasAnimations = entry.animations.length > 0;
     entry.animationCount = entry.animations.length;
     entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
     bumpVersion(slot);
   }
-  return names.filter((n) => entry.animations.some((c) => c.name === n));
+  return names.map((n) => `${prefix}${n}`).filter((n) => entry.animations.some((c) => c.name === n));
 }
 
 /**

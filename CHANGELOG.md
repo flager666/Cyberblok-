@@ -6,6 +6,17 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-25 — Rozmowy: ujęcia kamery i pełniejsze gesty (`conversationShots.ts`, `conversationStage.ts`, `dialogueGestures.ts`)
+- Każda rozmowa bez własnej cutscenki ma teraz spokojne ujęcia: plan na oboje, zza ramienia na mówiącego, zbliżenie na mocnych kwestiach. Przy odpowiedziach kamera stoi na Fagatce.
+  - Flager przez łącze: Fagatka od strony słuchawki. Oglądanie przedmiotu: najpierw przedmiot, potem jego twarz.
+  - Cięcie najwyżej co 3,5 s i zawsze z tej samej strony rozmówców, chyba że coś zasłania widok. Gdy żadne ujęcie się nie mieści, zostaje zwykła kamera.
+  - 26 istniejących cutscenek bez zmian.
+- Fagatka i rozmówca obracają się do siebie, a ich głowy śledzą drugą osobę. Danek obraca samą głowę, w transie nie patrzy na nikogo.
+- Nowe gesty mówienia: tłumaczenie (dwa warianty), rozłożone dłonie, pytanie, wzruszenie ramion, wskazanie, przeczenie i namysł. Mają je Fagatka, Sąsiad, Kondzio, Melcia i Danek; Rysiek rusza rękami, tułowiem i głową na obecnej bryle.
+- Gest pada mniej więcej co drugie zdanie i pasuje do słów. Słuchający co kilka zdań kiwa głową, a na krzyk zakłada ręce. Trzydzieści węzłów dostało ręczne znaczniki.
+- Przełącznik „Ujęcia w rozmowach” w menu i pauzie. Przy systemowym „ogranicz ruch” ujęcia są nieruchome.
+- Podgląd DEV: `?talk=<węzeł>&map=<mapa>&px=&py=`.
+
 ### 2026-12-23 — Polski dubbing wątków pobocznych aktów I i II (`public/voice/pl/`, `scripts/dubbing/`)
 - Nagrane 95 kwestii: szopa i Cyber-Koza, kram Ryśka, Melcia, paczkomat i dysk Fifiego, karta graficzna, Kartofel-Bank, skrzynka Pauliny, oględziny ulicy i dziupli Danka. Akty I i II mają komplet nagrań.
 - Nowy głos Melci w `voices.json`; wskazówki aktorskie i zapis liczb oraz skrótów słowami w `directions.json` (napisy bez zmian).

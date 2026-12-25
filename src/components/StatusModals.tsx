@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { BRIGHTNESS_MAX, BRIGHTNESS_MIN, getBrightness, setBrightness, subscribeBrightness } from '../game/display';
+import {
+  BRIGHTNESS_MAX,
+  BRIGHTNESS_MIN,
+  getBrightness,
+  getConversationShots,
+  setBrightness,
+  setConversationShots,
+  subscribeBrightness,
+  subscribeConversationShots,
+} from '../game/display';
 import { getXpProgress, getXpRank } from '../game/rules';
 import type { GameSnapshot } from '../game/types';
 import { getLocale, t } from '../i18n';
@@ -30,6 +39,8 @@ export function PauseModal({
 }: PauseModalProps) {
   const [brightness, setBrightnessState] = useState(getBrightness);
   useEffect(() => subscribeBrightness(setBrightnessState), []);
+  const [shotsOn, setShotsOn] = useState(getConversationShots);
+  useEffect(() => subscribeConversationShots(setShotsOn), []);
   return (
     <div
       role="dialog"
@@ -81,6 +92,22 @@ export function PauseModal({
             </div>
             <input type="range" aria-label={t('Jasność obrazu')} min={BRIGHTNESS_MIN} max={BRIGHTNESS_MAX} step={0.05} value={brightness} onChange={(e) => setBrightness(parseFloat(e.target.value))} className="w-full accent-sky-400" />
           </div>
+          <button
+            type="button"
+            data-testid="pause-conversation-shots"
+            aria-pressed={shotsOn}
+            onClick={() => setConversationShots(!shotsOn)}
+            className={`w-full py-2.5 px-3 touch:min-h-[44px] border text-sm font-medium flex items-center justify-between cursor-pointer transition-colors ${
+              shotsOn
+                ? 'bg-[#0b2336] hover:bg-[#11314a] border-[#38bdf8] text-[#e0f2fe]'
+                : 'bg-[#141c27] hover:bg-[#1d293a] border-slate-700 text-slate-200'
+            }`}
+          >
+            <span>{t('Ujęcia w rozmowach')}</span>
+            <span className={`font-mono text-xs font-bold ${shotsOn ? 'text-[#38bdf8]' : 'text-slate-400'}`}>
+              {shotsOn ? t('WŁĄCZONE') : t('WYŁĄCZONE')}
+            </span>
+          </button>
           <a
             href="/cyberblok-4-projekt.zip"
             download="cyberblok-4-projekt.zip"

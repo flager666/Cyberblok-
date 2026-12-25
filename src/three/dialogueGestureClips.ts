@@ -17,10 +17,37 @@ import { bakeKeyedClip, keyed, namedFingers, type HandFrame } from './prologueCh
  * starts and ends exactly in the idle pose, so it fades in and out without a pop.
  */
 
-export type BakedGestureClip = 'radio_listen' | 'radio_talk' | 'implant_touch';
-export const BAKED_GESTURE_CLIPS: readonly BakedGestureClip[] = ['radio_listen', 'radio_talk', 'implant_touch'];
+export type TouchGestureClip = 'radio_listen' | 'radio_talk' | 'implant_touch';
+/**
+ * Talking hands, for every character with a skeleton: the hands leave the idle, do one phrase in
+ * front of the chest and go back. (A listener's `nod` is not a clip: HeadLook adds it on the fly.)
+ */
+export type TalkGestureClip =
+  | 'explain'
+  | 'explain_left'
+  | 'open_hands'
+  | 'question'
+  | 'shrug'
+  | 'point'
+  | 'deny'
+  | 'think';
+export type BakedGestureClip = TouchGestureClip | TalkGestureClip;
+export const TOUCH_GESTURE_CLIPS: readonly TouchGestureClip[] = ['radio_listen', 'radio_talk', 'implant_touch'];
+export const TALK_GESTURE_CLIPS: readonly TalkGestureClip[] = [
+  'explain',
+  'explain_left',
+  'open_hands',
+  'question',
+  'shrug',
+  'point',
+  'deny',
+  'think',
+];
+export const BAKED_GESTURE_CLIPS: readonly BakedGestureClip[] = [...TOUCH_GESTURE_CLIPS, ...TALK_GESTURE_CLIPS];
 
 const FPS = 30;
+/** Talking hands move slower than a fingertip finding an earpiece; half the keys to bake. */
+const TALK_FPS = 20;
 
 /**
  * Outer face of the left headphone cup and the temple, in head-frame L units (up, fwd, out to the
@@ -71,7 +98,7 @@ function touchGesture(
   model: THREE.Object3D,
   rig: HumanoidRig,
   base: THREE.AnimationClip,
-  name: BakedGestureClip,
+  name: string,
   duration: number,
   spec: TouchSpec
 ): THREE.AnimationClip {
@@ -172,17 +199,268 @@ function touchGesture(
   );
 }
 
+// ── Talking hands ──────────────────────────────────────────────────────────────────────────────
+
+/** One arm of a talking gesture. Offsets are in L units from the shoulder joint: up, fwd, out. */
+interface TalkArm {
+  side: 1 | -1;
+  /** Wrist path: time, then up / fwd / out. Eased between the keys. */
+  wrist: ReadonlyArray<readonly [number, number, number, number]>;
+  /** Fingers and palm directions in the body frame (up, fwd, out). */
+  fingerDir: Vec3Tuple;
+  palmDir: Vec3Tuple;
+  /** Finger curl in degrees per joint. */
+  shape: Shape;
+}
+
+interface TalkSpec {
+  duration: number;
+  /** Envelope from the idle (0) to the gesture (1) and back. */
+  reach: Keys;
+  arms: readonly TalkArm[];
+  /** Head pitch (+ = chin down), yaw (+ = to her left) and roll, degrees. */
+  pitch?: Keys;
+  yaw?: Keys;
+  roll?: Keys;
+  /** Shoulder lift, degrees. */
+  shoulders?: Keys;
+}
+
+/** A relaxed open hand. */
+const OPEN: Shape = { index: [6, 10, 6], middle: [10, 14, 8], ring: [14, 18, 10], little: [18, 20, 10], thumb: 8 };
+const POINTING: Shape = { index: [2, 4, 2], middle: [62, 78, 45], ring: [70, 82, 48], little: [74, 82, 48], thumb: 30 };
+
+/** Elbows hang down and a little out: hands in front of the chest never lift them like wings. */
+const TALK_POLE: Vec3Tuple = [-1, -0.35, 0.35];
+
+function talkGesture(
+  model: THREE.Object3D,
+  rig: HumanoidRig,
+  base: THREE.AnimationClip,
+  name: string,
+  spec: TalkSpec
+): THREE.AnimationClip {
+  const track = (keys: Keys | undefined, t: number) => (keys ? keyed(t, keys) : 0);
+  return bakeKeyedClip(
+    model,
+    rig,
+    name,
+    spec.duration,
+    TALK_FPS,
+    false,
+    (ctx, t) => {
+      const e = keyed(t, spec.reach);
+      const look = ctx
+        .yaw(track(spec.yaw, t))
+        .multiply(ctx.pitch(track(spec.pitch, t)))
+        .multiply(ctx.roll(track(spec.roll, t)));
+      const neck = rig.neck[0];
+      if (neck) ctx.turn(neck, new THREE.Quaternion().slerp(look, 0.4));
+      ctx.turn(rig.head, neck ? new THREE.Quaternion().slerp(look, 0.6) : look);
+
+      const lift = track(spec.shoulders, t);
+      if (lift !== 0) {
+        const chest = rig.spine[rig.spine.length - 1];
+        for (const side of [1, -1] as const) {
+          const clavicle = (side === 1 ? rig.left : rig.right).upperarm.parent;
+          if (clavicle && (clavicle as THREE.Bone).isBone && clavicle !== chest) ctx.turn(clavicle, ctx.roll(side * lift));
+        }
+      }
+      if (e <= 0) return;
+
+      for (const arm of spec.arms) {
+        const side = arm.side;
+        const s = side === 1 ? rig.left : rig.right;
+        const named = namedFingers(s.fingers);
+        const dir = ([u, f, o]: Vec3Tuple) => ctx.v(u, f, side * o).normalize();
+        const idleWrist = ctx.pos(s.hand);
+        const idleElbow = ctx.pos(s.forearm);
+        const shoulder = ctx.pos(s.upperarm);
+        const idleHand = ctx.rotation(s.hand);
+        const at = (axis: 1 | 2 | 3) => keyed(t, arm.wrist.map((k) => [k[0], k[axis]] as const));
+        const target = shoulder.clone().add(ctx.v(at(1), at(2), side * at(3)));
+
+        // Where the elbow sits in the full pose, so the way there glides instead of flipping.
+        ctx.arm(side, target, dir(TALK_POLE));
+        const poseElbow = ctx.pos(s.forearm);
+        const arc = Math.sin(Math.PI * e);
+        const wrist = idleWrist.clone().lerp(target, e).add(ctx.v(0, 0.1 * arc, side * 0.05 * arc));
+        const elbow = idleElbow
+          .clone()
+          .lerp(poseElbow, THREE.MathUtils.smoothstep(e, 0, 1))
+          .add(ctx.v(-0.05 * arc, 0, side * 0.05 * arc));
+        const swing = elbow.sub(shoulder.clone().lerp(wrist, 0.5));
+        ctx.arm(side, wrist, swing.lengthSq() > 1e-10 ? swing.normalize() : dir(TALK_POLE));
+
+        const poseHand = ctx.handRotationFor(side, dir(arm.fingerDir), dir(arm.palmDir));
+        const open = THREE.MathUtils.smoothstep(e, 0.1, 0.9);
+        const frame = poseHand ? ctx.setHand(side, idleHand.clone().slerp(poseHand, open), open) : null;
+        if (frame) {
+          const scale = (degs: readonly number[]) => degs.map((d) => d * open);
+          ctx.curl(named.index, scale(arm.shape.index), frame.curlAxis);
+          ctx.curl(named.middle, scale(arm.shape.middle), frame.curlAxis);
+          ctx.curl(named.ring, scale(arm.shape.ring), frame.curlAxis);
+          ctx.curl(named.little, scale(arm.shape.little), frame.curlAxis);
+          if (s.thumb) ctx.curl([s.thumb[0]], [arm.shape.thumb * open], frame.thumbAxis);
+        }
+        ctx.mix(s.upperarm, THREE.MathUtils.smoothstep(e, 0, 0.12));
+      }
+    },
+    { base }
+  );
+}
+
+const TALK_SPECS: Record<Exclude<TalkGestureClip, 'think'>, TalkSpec> = {
+  // One hand lays it out, palm up, two beats.
+  explain: {
+    duration: 2.3,
+    reach: [[0.02, 0], [0.5, 1], [1.7, 1], [2.26, 0]],
+    arms: [
+      {
+        side: -1,
+        wrist: [[0.4, -0.25, 0.34, 0.02], [0.75, -0.32, 0.42, 0.1], [1.05, -0.26, 0.37, 0.03], [1.4, -0.33, 0.44, 0.16], [1.8, -0.29, 0.38, 0.12]],
+        fingerDir: [0.5, 0.8, -0.1],
+        palmDir: [0.8, 0, -0.6],
+        shape: OPEN,
+      },
+    ],
+    pitch: [[0.45, 0], [0.75, 4], [1.05, 0], [1.4, 5], [1.9, 0]],
+    yaw: [[0.3, 0], [0.8, -3], [1.7, 0]],
+  },
+  // The other hand, on edge: chops the point into slices.
+  explain_left: {
+    duration: 2.3,
+    reach: [[0.02, 0], [0.48, 1], [1.7, 1], [2.26, 0]],
+    arms: [
+      {
+        side: 1,
+        wrist: [[0.4, -0.20, 0.36, -0.02], [0.68, -0.33, 0.40, 0.0], [0.95, -0.22, 0.37, 0.08], [1.22, -0.34, 0.41, 0.1], [1.7, -0.30, 0.38, 0.12]],
+        fingerDir: [0.5, 0.85, -0.05],
+        palmDir: [0.1, 0, -1],
+        shape: OPEN,
+      },
+    ],
+    pitch: [[0.42, 0], [0.68, 4], [0.95, 0], [1.22, 4], [1.8, 0]],
+    yaw: [[0.3, 0], [0.8, 3], [1.7, 0]],
+  },
+  // Both hands open up and out.
+  open_hands: {
+    duration: 2.4,
+    reach: [[0.02, 0], [0.55, 1], [1.7, 1], [2.36, 0]],
+    arms: ([1, -1] as const).map((side) => ({
+      side,
+      wrist: [[0.5, -0.29, 0.36, -0.04], [0.95, -0.27, 0.40, 0.22], [1.7, -0.32, 0.36, 0.26]],
+      fingerDir: [0.4, 0.8, 0.4],
+      palmDir: [0.9, 0.1, -0.3],
+      shape: OPEN,
+    })),
+    pitch: [[0.4, 0], [0.9, -4], [1.5, -2], [2.1, 0]],
+    roll: [[0.5, 0], [1.0, 3], [2.0, 0]],
+  },
+  // Palm up to the side, the head tips: well?
+  question: {
+    duration: 2.1,
+    reach: [[0.02, 0], [0.48, 1], [1.5, 1], [2.06, 0]],
+    arms: [
+      {
+        side: -1,
+        wrist: [[0.45, -0.28, 0.35, 0.12], [0.85, -0.22, 0.39, 0.24], [1.5, -0.25, 0.37, 0.24]],
+        fingerDir: [0.4, 0.75, 0.5],
+        palmDir: [0.95, 0, -0.1],
+        shape: OPEN,
+      },
+    ],
+    pitch: [[0.3, 0], [0.8, -5], [1.5, -4], [2.0, 0]],
+    roll: [[0.3, 0], [0.8, 11], [1.5, 9], [2.0, 0]],
+  },
+  // Shoulders up, elbows in, palms out to the sides.
+  shrug: {
+    duration: 1.9,
+    reach: [[0.02, 0], [0.45, 1], [1.2, 1], [1.86, 0]],
+    arms: ([1, -1] as const).map((side) => ({
+      side,
+      wrist: [[0.4, -0.36, 0.30, 0.2], [0.65, -0.28, 0.32, 0.3], [1.2, -0.32, 0.31, 0.29]],
+      fingerDir: [0.15, 0.6, 0.8],
+      palmDir: [0.95, 0.1, 0],
+      shape: OPEN,
+    })),
+    pitch: [[0.3, 0], [0.65, 3], [1.4, 0]],
+    roll: [[0.3, 0], [0.65, -11], [1.2, -9], [1.8, 0]],
+    shoulders: [[0.25, 0], [0.6, 17], [1.0, 15], [1.5, 0]],
+  },
+  // An arm out ahead, the index finger straight.
+  point: {
+    duration: 2.0,
+    reach: [[0.02, 0], [0.45, 1], [1.35, 1], [1.96, 0]],
+    arms: [
+      {
+        side: -1,
+        wrist: [[0.4, -0.20, 0.52, 0.02], [0.6, -0.16, 0.62, 0.06], [0.85, -0.18, 0.58, 0.05], [1.35, -0.18, 0.60, 0.06]],
+        fingerDir: [0.05, 1, 0.08],
+        palmDir: [-0.75, 0, -0.65],
+        shape: POINTING,
+      },
+    ],
+    pitch: [[0.3, 0], [0.6, 3], [1.5, 0]],
+    yaw: [[0.3, 0], [0.6, -5], [1.4, -4], [1.9, 0]],
+  },
+  // The head shakes, a flat hand waves it off.
+  deny: {
+    duration: 2.0,
+    reach: [[0.02, 0], [0.45, 1], [1.4, 1], [1.96, 0]],
+    arms: [
+      {
+        side: -1,
+        wrist: [[0.4, -0.23, 0.38, -0.12], [0.7, -0.21, 0.40, 0.14], [1.0, -0.23, 0.39, -0.06], [1.35, -0.23, 0.39, 0.14]],
+        fingerDir: [0.55, 0.75, -0.25],
+        palmDir: [-0.55, 0.75, -0.1],
+        shape: OPEN,
+      },
+    ],
+    yaw: [[0.2, 0], [0.45, 17], [0.8, -17], [1.12, 13], [1.42, -8], [1.75, 0]],
+    pitch: [[0.2, 0], [0.5, 3], [1.4, 2], [1.8, 0]],
+  },
+};
+
+/** Where the bent index finger rests on the chin, head frame (up, fwd, out), L units. */
+export const CHIN_POINT = [-0.08, 0.115, 0.012] as const;
+
 /** Bakes the requested gestures for a model in its bind pose, over its idle clip. */
 export function bakeDialogueGestureClips(
   model: THREE.Object3D,
   rig: HumanoidRig,
   base: THREE.AnimationClip,
-  names: readonly BakedGestureClip[] = BAKED_GESTURE_CLIPS
+  names: readonly BakedGestureClip[] = BAKED_GESTURE_CLIPS,
+  /** Clip name prefix (`sit_` over a seated base). */
+  prefix = ''
 ): THREE.AnimationClip[] {
   const out: THREE.AnimationClip[] = [];
   for (const name of names) {
     let clip: THREE.AnimationClip;
-    if (name === 'radio_listen') {
+    if (name === 'think') {
+      // Finger to the chin, eyes down and away.
+      clip = touchGesture(model, rig, base, name, 2.4, {
+        side: -1,
+        point: CHIN_POINT,
+        contact: [-0.012, 0.022, 0],
+        fingers: ['index'],
+        fingerDir: [0.75, -0.3, -0.45],
+        palmDir: [0.1, -0.9, -0.3],
+        pole: [-1, 0.15, 0.4],
+        shape: { index: [20, 35, 20], middle: [55, 70, 40], ring: [62, 78, 45], little: [66, 80, 45], thumb: 20 },
+        reach: [[0.04, 0], [0.62, 1], [1.7, 1], [2.36, 0]],
+        fingersIn: [[0.2, 0], [0.6, 1], [1.66, 1], [2.1, 0]],
+        press: [[0.6, 0], [0.8, 0.4], [1.0, 0]],
+        pressFlex: 6,
+        pressDepth: 0,
+        lift: [[1.6, 0], [1.78, 1]],
+        roll: 5,
+        pitch: 6,
+        yaw: 8,
+      });
+    } else if ((TALK_GESTURE_CLIPS as readonly string[]).includes(name)) {
+      clip = talkGesture(model, rig, base, name, TALK_SPECS[name as Exclude<TalkGestureClip, 'think'>]);
+    } else if (name === 'radio_listen') {
       clip = touchGesture(model, rig, base, name, 1.7, {
         side: 1,
         point: EARCUP_FACE,
@@ -243,6 +521,7 @@ export function bakeDialogueGestureClips(
         yaw: -4,
       });
     }
+    clip.name = `${prefix}${name}`;
     clip.userData = { procedural: true, dialogueGesture: name };
     out.push(clip);
   }
@@ -262,6 +541,16 @@ const CLIP_NAMES: Record<DialogueGestureId, readonly string[]> = {
   greet: ['greet_03'],
   cry: ['cry'],
   clap: ['clap'],
+  explain: ['explain'],
+  explain_left: ['explain_left'],
+  open_hands: ['open_hands'],
+  question: ['question'],
+  shrug: ['shrug'],
+  point: ['point'],
+  deny: ['deny'],
+  think: ['think'],
+  // Added to the head on top of whatever plays (conversationActors.ts).
+  nod: [],
 };
 
 /**
@@ -291,6 +580,9 @@ export const SPEAKER_GLB_SLOTS: Partial<Record<SpeakerId, GlbTargetSlot>> = {
 /** Slots whose resting loop is seated (`sit_cross`). */
 export const SEATED_GLB_SLOTS: ReadonlySet<GlbTargetSlot> = new Set<GlbTargetSlot>(['jasnowidz']);
 
+/** Characters who loop a clip ease into a gesture (Melcia first has to uncross her arms). */
+const GESTURE_FADE_SEC = 0.3;
+
 /** Plays a gesture on an animator; false when the character has no clip for it. */
 export function playDialogueGesture(
   animator: CustomGlbAnimator | undefined,
@@ -299,7 +591,7 @@ export function playDialogueGesture(
 ): boolean {
   if (!animator?.playOneShot) return false;
   for (const pattern of gestureClipPatterns(gesture, seated)) {
-    if (animator.playOneShot(pattern)) return true;
+    if (animator.playOneShot(pattern, GESTURE_FADE_SEC)) return true;
   }
   return false;
 }

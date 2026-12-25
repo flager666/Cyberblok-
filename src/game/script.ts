@@ -803,6 +803,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act1_neighbor_wake_fail: {
     id: 'act1_neighbor_wake_fail',
+    gestures: [{ gesture: 'open_hands', onText: 'Oddychaj' }],
     speaker: 'sasiad',
     stageNote: 'Uśmiecha się nieobecnie, pogłaśniając słuchawki',
     text: 'Twoja złość to tylko wysoki ping duszy, bracie... Oddychaj z Sektorem Alfa...',
@@ -1115,6 +1116,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   redpixel_dns_fail: {
     id: 'redpixel_dns_fail',
+    gestures: [{ gesture: 'frustrated', onText: 'Wyskoczył' }],
     speaker: 'sasiad',
     stageNote: 'Z wizjera rozlega się 8-bitowy dżingiel reklamowy o 200% głośności',
     text: 'Ała! Wyskoczył mi na całe oko kupon na sojowe nuggetsy! Bez czystego pliku `hosts.alfablok` z Piwnicy albo skrzynki na Ulicy ten firewall Sektora Alfa nas nie puści.',
@@ -1138,6 +1140,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   redpixel_hijack_fail: {
     id: 'redpixel_hijack_fail',
+    gestures: [{ gesture: 'deny', onText: 'O nie' }],
     speaker: 'sasiad',
     stageNote: 'Patrzy podejrzliwie znad oprawki wizjera',
     text: 'Ej, widzę w logu, że próbujesz mi wkleić link do swojego kanału! O nie, na taki „serwis” się nie piszę. Zrób to porządnie albo wcale.',
@@ -1749,6 +1752,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_fagatka_2: {
     id: 'act2_fagatka_2',
+    gestures: [{ gesture: 'question', onText: 'Co ty tu robisz' }],
     speaker: 'fagatka',
     text: 'Co ty tu robisz, Kondzio? Przecież ty jesteś teraz... no, wielki. Widziałem cię na bilbordach w Sektorze Alfa. Miliony subskrypcji. Mój sąsiad z celi obok medytuje do twoich podcastów.',
     toneVariants: [
@@ -1862,6 +1866,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_kondzio_exposed_win: {
     id: 'act2_kondzio_exposed_win',
+    gestures: [{ gesture: 'agree', onText: 'Masz rację' }],
     speaker: 'kondzio',
     stageNote: 'Sylwetka hologramu pęka na pomarańczowo-fioletowe paski zakłóceń. Jego gładki uśmiech znika.',
     text: 'Ostrożnie, Fagatka... Nie doceniłem, jak mocno wyostrzył ci się instynkt na tym Poziomie -2. Masz rację — użyłem przekaźników Sektora Alfa. Ale to tylko dowodzi, że potrafisz myśleć samodzielnie.',
@@ -2172,6 +2177,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act2_kondzio_7030_refused: {
     id: 'act2_kondzio_7030_refused',
+    gestures: [{ gesture: 'point', onText: 'Nie przeciągaj' }],
     speaker: 'kondzio',
     stageNote: 'Uśmiech nawet nie drgnie. Hologram przewija w powietrzu twoje statystyki, jakby czytał wyrok.',
     text: 'Ładna próba. Ale twarz programu to ja, Fagatka — ty jesteś głosem, który mi się dziś opłaca. Sześćdziesiąt na czterdzieści i zaliczka bez zmian. Nie przeciągaj struny.',
@@ -2633,6 +2639,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   act4_jack_in_1: {
     id: 'act4_jack_in_1',
+    gestures: [{ gesture: 'deny', onText: 'On nie przejął' }],
     speaker: 'fagatka',
     stageNote: 'Chwyta leżącą w rogu stołu ciężką, stalową wtyczkę bezpośredniego interfejsu neuronowego na grubym kablu w oplocie z kevlaru',
     text: 'On nie przejął farmy. On siedzi w samym rdzeniu sieci. Przepisał routing pakietów — każdy węzeł prowadzi do niego.',
@@ -3157,6 +3164,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_melci_2_pos: {
     id: 'street_melci_2_pos',
+    gestures: [{ gesture: 'question', onText: 'Czym się właściwie' }],
     speaker: 'melci',
     stageNote:
       'Uśmiecha się krzywo, odpala zapalniczkę plazmową i podsuwa płomień w nierównym kręgu zimnego światła świetlówki.',
@@ -3255,6 +3263,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_melci_success_1: {
     id: 'street_melci_success_1',
+    gestures: [{ gesture: 'agree', onText: 'Pierwszy konkret' }],
     speaker: 'melci',
     stageNote:
       'Gasi e-fajkę o wilgotny słup latarni, przygląda się Fagatce z uznaniem i bez słowa rusza za nim w stronę wejścia do CyberBloku 4.',
@@ -3300,6 +3309,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_melci_slap_1: {
     id: 'street_melci_slap_1',
+    gestures: [{ gesture: 'point', onText: 'Spadaj' }],
     speaker: 'melci',
     stageNote:
       'Bez wahania zamachuje się i wymierza Fagatce siarczystego policzka! Na siatkówce pojawiają się artefakty wizualne i czerwony komunikat błędu.',
@@ -3354,6 +3364,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_melci_after_slap: {
     id: 'street_melci_after_slap',
+    gestures: [{ gesture: 'point', onText: 'spadaj' }],
     speaker: 'melci',
     stageNote: 'Nawet nie podnosi wzroku znad holo-interfejsu; jej implant optyczny błyska ostrzegawczo.',
     text: 'Powiedziałam chyba wyraźnie: spadaj do swojej kapsuły, Julku. Drugi raz nie będzie tylko liścia.',
@@ -4130,6 +4141,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   // =========================================================================
   fifi_impulse_1: {
     id: 'fifi_impulse_1',
+    gestures: [{ gesture: 'deny', onText: 'Pierdolenie' }],
     speaker: 'fagatka',
     stageNote: 'Patrzy na zapisany wpis z 2020-04-12: „Pierwszy mecz Clash Royale — inicjacja węzła Fifi → Kondzio”',
     text: 'Pierdolenie. Fifi nie był żadnym botem z korporacyjnego Excela. Zanim zniknął z sieci cztery lata temu, zostawił mi cynk o skrytce na zewnątrz — w starym paczkomacie w Zaułku za blokiem. Mówił, żebym tam zajrzał, dopiero jak „system zacznie się powtarzać”. Chyba właśnie nadszedł ten moment.',
@@ -4842,6 +4854,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_rysiek_inspect_fail: {
     id: 'street_rysiek_inspect_fail',
+    gestures: [{ gesture: 'deny', onText: 'Żadnych wad' }],
     speaker: 'rysiek',
     stageNote: 'Śmieje się chrapliwie pod nosem i z powrotem kładzie łapę na masywnym radiatorze',
     text: 'I co, fachowcu? Lśni jak nowa, co nie? Żadnych wad nie ma, to nie jakiś plastik z 2030. Cena bez zmian — 150 Kredytów na stół albo szukaj sobie dalej w śmietnikach.',
@@ -4849,6 +4862,7 @@ export const DIALOGUES: Record<string, DialogueNode> = {
   },
   street_rysiek_bluff_discount: {
     id: 'street_rysiek_bluff_discount',
+    gestures: [{ gesture: 'angry', onText: 'skaner z Sektora' }],
     speaker: 'rysiek',
     stageNote: 'Na dźwięk fałszywego pingu skanera korporacyjnego z twojego implantu Rysiek blednie i zaczyna w panice wrzucać zasilacze do skrzynki',
     text: 'Kurwa, skaner z Sektora Alfa?! Już tu lecą?! Bierz tę kartę za 70 Kredytów, tylko szybko, daj mi się zwinąć zanim mi naliczą domiar za nielegalny obrót krzemem!',

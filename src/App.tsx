@@ -131,6 +131,7 @@ import {
 } from './game/touchControls';
 import type {
   ActNumber,
+  MapId,
   CharacterBuild,
   CoreStatKey,
   DialogueChoice,
@@ -167,10 +168,12 @@ function readInitialMode():
   | 'den'
   | 'prologue'
   | 'epilogue'
-  | 'cinematic' {
+  | 'cinematic'
+  | 'talk' {
   if (typeof window === 'undefined') return 'normal';
   const params = new URLSearchParams(window.location.search);
   if (import.meta.env.DEV && params.get('cinematic')) return 'cinematic';
+  if (import.meta.env.DEV && params.get('talk')) return 'talk';
   if (params.get('prologue') === '1') return 'prologue';
   if (params.get('epilogue') === '1') return 'epilogue';
   if (params.get('basement') === '1') return 'basement';
@@ -224,6 +227,30 @@ export default function App() {
           flags: { ...base.flags, ...preview.flags },
         };
       }
+    }
+    if (mode === 'talk') {
+      // DEV: ?talk=<nodeId>&map=<mapId>&px=&py=[&act=&used=<objectId>&danek=<stage>] opens a conversation
+      // with the given positions, to look at its camera and gestures (conversationShots.ts).
+      const params = new URLSearchParams(window.location.search);
+      const nodeId = params.get('talk') ?? '';
+      const base = createInitialState(true);
+      return {
+        ...base,
+        act: Number(params.get('act') ?? 2) as ActNumber,
+        mapId: (params.get('map') ?? 'corridor') as MapId,
+        mode: 'physical',
+        playerX: Number(params.get('px') ?? 6.5),
+        playerY: Number(params.get('py') ?? 3.8),
+        activeDialogueId: VALID_DIALOGUE_IDS.has(nodeId) ? nodeId : null,
+        flags: {
+          ...base.flags,
+          nuggetsyDebuff: false,
+          tookJacket: true,
+          routerFixed: true,
+          kondzioArrived: true,
+          danekStage: (params.get('danek') ?? base.flags.danekStage) as StoryFlags['danekStage'],
+        },
+      };
     }
     if (mode === 'epilogue') {
       const base = createInitialState(true);

@@ -1,5 +1,6 @@
 import type { SpeakerId } from '../assets/portraits';
 import type { CinematicCue } from './cinematics';
+import type { ConversationLine } from './conversationShots';
 import type { GestureCommand } from './dialogueGestures';
 
 /**
@@ -12,6 +13,10 @@ export type DialogueStageEvent =
   | { type: 'gestures'; commands: GestureCommand[] }
   /** Who takes part in the conversation now (their idle breakers wait); empty when it ends. */
   | { type: 'cast'; speakers: SpeakerId[] }
+  /** A subtitle line starts: the camera may cut to whoever speaks (conversationShots.ts). */
+  | { type: 'line'; line: ConversationLine }
+  /** The answers appeared: the camera calms down on Fagatka until one is picked. */
+  | { type: 'choices' }
   /** The cutscene cue of the node on screen (`null` = no cutscene, back to the normal camera). */
   | { type: 'cinematic'; nodeId: string | null; cue: CinematicCue | null };
 
@@ -27,6 +32,8 @@ declare global {
     __dialogueGestures?: GestureLogEntry[];
     /** DEV only: what the 3D scene did with each gesture (`played: false` = no body or no clip). */
     __dialogueGesturesPlayed?: (GestureLogEntry & { played: boolean })[];
+    /** DEV only: every shot the conversation camera cut to (`shot: null` = the chase camera). */
+    __conversationShots?: { nodeId: string; lineIdx: number; shot: string | null; side: number; at: number }[];
     /** DEV only: every cutscene cue change (`nodeId: null` = the cutscene ended). */
     __cinematicLog?: { nodeId: string | null; at: number }[];
     /** DEV only: what the cutscene camera frames now. */
@@ -39,12 +46,15 @@ declare global {
 class DialogueStage {
   private listeners = new Set<Listener>();
   private cast: SpeakerId[] = [];
+  /** For a viewport that mounts in the middle of a conversation. */
+  private lastLine: ConversationLine | null = null;
   private cinematic: { nodeId: string; cue: CinematicCue } | null = null;
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
     if (this.cast.length > 0) fn({ type: 'cast', speakers: [...this.cast] });
     if (this.cinematic) fn({ type: 'cinematic', ...this.cinematic });
+    if (this.lastLine) fn({ type: 'line', line: this.lastLine });
     return () => {
       this.listeners.delete(fn);
     };
@@ -58,6 +68,15 @@ class DialogueStage {
       for (const c of commands) log.push({ ...c, at });
     }
     this.emit({ type: 'gestures', commands });
+  }
+
+  publishLine(line: ConversationLine): void {
+    this.lastLine = line;
+    this.emit({ type: 'line', line });
+  }
+
+  publishChoices(): void {
+    this.emit({ type: 'choices' });
   }
 
   setCast(speakers: SpeakerId[]): void {
@@ -83,6 +102,7 @@ class DialogueStage {
   }
 
   end(): void {
+    this.lastLine = null;
     this.setCast([]);
     if (this.cinematic) this.setCinematic('', null);
   }
