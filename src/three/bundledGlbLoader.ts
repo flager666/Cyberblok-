@@ -3,6 +3,7 @@ import { LIVING_IDLE_CLIP } from './livingIdle';
 import {
   addBakedGestureClips,
   addLivingIdleClip,
+  addLivingRunClip,
   addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
@@ -486,6 +487,10 @@ export function preloadBundledGlbModels(): Promise<void> {
             for (const slot of ['player', 'player_underwear'] as const) {
               graftAnimationClipBetweenSlots('hologram', slot, new RegExp(`^${clip}$`));
             }
+          }
+          // Her run is baked from that mocap; until kondzio.glb is here the IK jog stands in.
+          for (const slot of ['player', 'player_underwear'] as const) {
+            if (addLivingRunClip(slot)) await yieldToMain(4);
           }
         }
         for (const graft of asset.graftClips ?? []) {

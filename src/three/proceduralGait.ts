@@ -1105,6 +1105,8 @@ export interface LocomotionCycleInfo {
   duration: number;
   /** Clip-time fraction (0..1 of the whole clip) at which the left foot is furthest forward. */
   leftForwardAt: number;
+  /** Part of a cycle between the foot being furthest forward and touching down (footstep sound). */
+  contactDelay: number;
   /** True when the stride came from root motion (authored clip), false when estimated from the feet. */
   fromRootMotion: boolean;
 }
@@ -1181,6 +1183,12 @@ export function measureLocomotionClip(
   let best = 0;
   for (let k = 1; k < perCycle; k++) if (sig[k] > sig[best]) best = k;
 
+  // Touchdown: the ankle comes down to within a little of its lowest point.
+  const heights = footL.map((f) => f.dot(up));
+  const floor = Math.min(...heights) + legLen * 0.03;
+  let contact = 0;
+  while (contact < perCycle / 2 && heights[(best + contact) % samples] > floor) contact++;
+
   const strideLength = fromRootMotion
     ? travel.length() / cycles
     : knownStride ?? range / 0.62;
@@ -1190,6 +1198,7 @@ export function measureLocomotionClip(
     cycles,
     duration: clip.duration,
     leftForwardAt: best / samples,
+    contactDelay: contact / perCycle,
     fromRootMotion,
   };
 }
@@ -1205,6 +1214,10 @@ export interface ProceduralGaitSet {
    * procedural walk: real motion capture reads far less mechanical than an IK-baked cycle.
    */
   authoredWalk: LocomotionCycleInfo | null;
+  /** The run baked from a mocap sprint (see livingRun.ts), measured. Replaces the procedural jog. */
+  authoredRun: LocomotionCycleInfo | null;
+  /** The same run with short steps, for speeds between the walk and the run. */
+  authoredEasyRun: LocomotionCycleInfo | null;
 }
 
 /** Finds an authored in-place-able walk clip in a model's animation list. */
@@ -1230,6 +1243,8 @@ export function buildProceduralGaitSet(
     walkCycle: measureLocomotionClip(modelRoot, rig, walk.clip, walk.strideLength),
     jogCycle: measureLocomotionClip(modelRoot, rig, jog.clip, jog.strideLength),
     authoredWalk: measureAuthoredWalk(modelRoot, rig, clips, walk.strideLength),
+    authoredRun: null,
+    authoredEasyRun: null,
   };
 }
 

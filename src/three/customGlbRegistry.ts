@@ -6,12 +6,16 @@ import { applyToonAndOutlines } from './celStyle';
 import { bakeDialogueGestureClips, type BakedGestureClip } from './dialogueGestureClips';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
 import { bakeLivingIdleClip, LIVING_IDLE_CLIP } from './livingIdle';
+import { bakeLivingRunClip, EASY_RUN_CLIP, EASY_RUN_STEP, LIVING_RUN_CLIP } from './livingRun';
 import {
   bakePoseClip,
   buildProceduralGaitSet,
   composeUpperBodyClip,
+  measureLocomotionClip,
   refreshAuthoredWalk,
   resolveHumanoidRig,
+  type GaitClipInfo,
+  type LocomotionCycleInfo,
   type ProceduralGaitSet,
   type SeatedPoseId,
 } from './proceduralGait';
@@ -589,9 +593,11 @@ function createInPlaceClip(
 }
 
 /**
- * UE5-style locomotion state machine for the player: Idle <-> (Walk/Jog 1D blendspace by ground speed).
- * Walk and jog share one normalised gait phase that advances by distance travelled / stride length
- * (distance matching), so the planted foot moves exactly with the ground and both cycles stay in sync.
+ * UE5-style locomotion state machine for the player: Idle <-> (Walk/Run 1D blendspace by ground speed).
+ * The walk is the mocap one and the run is baked from mocap (`run_live`); the IK-baked cycles only
+ * stand in until those clips are on the model. All cycles share one normalised gait phase that
+ * advances by distance travelled / stride length (distance matching), so the planted foot moves with
+ * the ground and the cycles stay in sync.
  */
 function buildGaitBlendAnimator(
   slot: GlbTargetSlot,
@@ -602,10 +608,6 @@ function buildGaitBlendAnimator(
   worldScale: number,
   ambient?: AmbientGestureOptions
 ): CustomGlbAnimator {
-  // Walk: the model's own (mocap) walk when it exists — far more natural than the IK-baked cycle.
-  const authored = gait.authoredWalk
-    ? clips.find((c) => c.name === gait.authoredWalk!.clipName) ?? null
-    : null;
   interface CycleSource {
     clip: THREE.AnimationClip;
     /** world units per left+right cycle */
@@ -613,49 +615,65 @@ function buildGaitBlendAnimator(
     cycles: number;
     /** clip fraction where the left foot is furthest forward (shared phase origin) */
     offset: number;
+    /** part of a cycle from there to the foot touching down */
+    contact: number;
   }
-  const walkSrc: CycleSource =
-    authored && gait.authoredWalk
-      ? {
-          clip: authored,
-          stride: gait.authoredWalk.strideLength * worldScale,
-          cycles: gait.authoredWalk.cycles,
-          offset: gait.authoredWalk.leftForwardAt,
-        }
-      : {
-          clip: gait.walk.clip,
-          stride: gait.walk.strideLength * worldScale,
-          cycles: 1,
-          offset: gait.walkCycle?.leftForwardAt ?? 0,
-        };
-  const jogSrc: CycleSource = {
-    clip: gait.jog.clip,
-    stride: gait.jog.strideLength * worldScale,
-    cycles: 1,
-    offset: gait.jogCycle?.leftForwardAt ?? 0,
+  const cycleSource = (clip: THREE.AnimationClip, info: LocomotionCycleInfo): CycleSource => ({
+    clip,
+    stride: info.strideLength * worldScale,
+    cycles: info.cycles,
+    offset: info.leftForwardAt,
+    contact: info.contactDelay,
+  });
+  const authored = (info: LocomotionCycleInfo | null): CycleSource | null => {
+    const clip = info ? clips.find((c) => c.name === info.clipName) : null;
+    return info && clip ? cycleSource(clip, info) : null;
   };
-
-  const walkAction = mixer.clipAction(walkSrc.clip);
-  const jogAction = mixer.clipAction(jogSrc.clip);
+  const baked = (cycle: GaitClipInfo, info: LocomotionCycleInfo | null): CycleSource =>
+    info
+      ? cycleSource(cycle.clip, info)
+      : { clip: cycle.clip, stride: cycle.strideLength * worldScale, cycles: 1, offset: 0, contact: 0 };
+  // The mocap walk and the run baked from mocap when the model has them: far more natural than the
+  // IK-baked cycles.
+  const walkSrc = authored(gait.authoredWalk) ?? baked(gait.walk, gait.walkCycle);
+  const runSrc = authored(gait.authoredRun) ?? baked(gait.jog, gait.jogCycle);
+  const easySrc = gait.authoredRun ? authored(gait.authoredEasyRun) : null;
+  // From the slowest cycle to the fastest; the blend moves along this row.
+  const gears = easySrc ? [walkSrc, easySrc, runSrc] : [walkSrc, runSrc];
+  const gearActions = gears.map((g) => mixer.clipAction(g.clip));
   const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
 
-  for (const action of [walkAction, jogAction]) {
+  for (const action of gearActions) {
     action.play();
     action.paused = true;
     action.setEffectiveWeight(0);
   }
   idleAction?.play().setEffectiveWeight(1);
 
-  const walkCycleDur = walkSrc.clip.duration / walkSrc.cycles;
-  const walkStride = walkSrc.stride;
-  const jogStride = jogSrc.stride;
-  const walkRefSpeed = walkStride / walkCycleDur;
-  const jogRefSpeed = jogStride / jogSrc.clip.duration;
-  // Full walking pace stays pure walk (mixing the jog into a mocap walk makes it look mechanical).
+  const refSpeed = (g: CycleSource) => (g.stride * g.cycles) / g.clip.duration;
+  const walkRefSpeed = refSpeed(walkSrc);
+  // Full walking pace stays pure walk (mixing the run into a mocap walk makes it look mechanical).
   const blendLo = walkRefSpeed * 1.45;
-  const blendHi = Math.max(blendLo + 0.1, jogRefSpeed * 0.9);
+  // Pure run well below its mocap speed: she runs a little slower than the mocap sprinter did.
+  const blendHi = Math.max(blendLo + 0.1, Math.min(refSpeed(runSrc) * 0.9, walkRefSpeed * 2.3));
+  /** Ground speed at which each gear plays alone. */
+  const gearSpeeds = easySrc ? [blendLo, blendLo + (blendHi - blendLo) * 0.22, blendHi] : [blendLo, blendHi];
+  const gearFor = (speed: number) => {
+    let gear = 0;
+    for (let i = 1; i < gearSpeeds.length; i++) {
+      const t = THREE.MathUtils.clamp((speed - gearSpeeds[i - 1]) / (gearSpeeds[i] - gearSpeeds[i - 1]), 0, 1);
+      gear += t * t * (3 - 2 * t);
+    }
+    return gear;
+  };
+  /** How much gear `i` plays at blend position `gear`. */
+  const gearShare = (i: number, gear: number) => Math.max(0, 1 - Math.abs(gear - i));
+  const mixed = (gear: number, value: (g: CycleSource) => number) =>
+    gears.reduce((sum, g, i) => sum + value(g) * gearShare(i, gear), 0);
+  const strideOf = (g: CycleSource) => g.stride;
+  const contactOf = (g: CycleSource) => g.contact;
   // Never let the legs crawl in slow motion while the blend is still fading in (UE play-rate clamp).
-  const minCadence = 0.62 / walkCycleDur;
+  const minCadence = (0.62 * walkSrc.cycles) / walkSrc.clip.duration;
   /** clip time for a given cycle count (phase + whole cycles) */
   const timeFor = (src: CycleSource, cyclePos: number) =>
     ((((cyclePos % src.cycles) / src.cycles + src.offset) % 1) + 1) % 1 * src.clip.duration;
@@ -663,7 +681,8 @@ function buildGaitBlendAnimator(
 
   let phase = 0;
   let moveWeight = 0;
-  let jogWeight = 0;
+  /** Position in the row of gears: 0 the walk, the last one the full run. */
+  let gear = 0;
   let footstepPending = false;
   let oneShot: THREE.AnimationAction | null = null;
   let oneShotWeight = 0;
@@ -720,13 +739,10 @@ function buildGaitBlendAnimator(
         if (target) startOneShot(target);
       }
 
-      const t = THREE.MathUtils.clamp((speed - blendLo) / (blendHi - blendLo), 0, 1);
-      const jogTarget = t * t * (3 - 2 * t);
-      jogWeight += (jogTarget - jogWeight) * (1 - Math.exp(-7 * dt));
+      gear += (gearFor(speed) - gear) * (1 - Math.exp(-7 * dt));
 
       if (moveWeight > 0) {
-        const stride = walkStride + (jogStride - walkStride) * jogWeight;
-        let cadence = speed / stride;
+        let cadence = speed / mixed(gear, strideOf);
         if (isMoving) cadence = Math.max(cadence, minCadence);
         const prevPhase = phase;
         phase += cadence * dt;
@@ -734,9 +750,11 @@ function buildGaitBlendAnimator(
           phase -= 1;
           cycleCount = (cycleCount + 1) % 1024;
         }
-        const crossedHalf = prevPhase < 0.5 && phase >= 0.5;
-        const wrapped = phase < prevPhase;
-        if ((crossedHalf || wrapped) && moveWeight > 0.4 && speed > 0.2) {
+        // Phase 0 is the left foot furthest forward; the step sounds when it (or, half a cycle
+        // later, the right one) lands.
+        const contact = mixed(gear, contactOf);
+        const landed = Math.floor((prevPhase - contact) * 2) !== Math.floor((prevPhase + cadence * dt - contact) * 2);
+        if (landed && moveWeight > 0.4 && speed > 0.2) {
           footstepPending = true;
         }
       } else {
@@ -745,8 +763,7 @@ function buildGaitBlendAnimator(
         cycleCount = 0;
       }
 
-      walkAction.time = timeFor(walkSrc, cycleCount + phase);
-      jogAction.time = timeFor(jogSrc, cycleCount + phase);
+      for (let i = 0; i < gears.length; i++) gearActions[i].time = timeFor(gears[i], cycleCount + phase);
 
       oneShotWeight += (oneShotTarget - oneShotWeight) * (1 - Math.exp(-10 * dt));
       if (oneShot && oneShotTarget === 0 && oneShotWeight < 0.01) {
@@ -758,8 +775,9 @@ function buildGaitBlendAnimator(
 
       const base = 1 - oneShotWeight;
       idleAction?.setEffectiveWeight((1 - moveWeight) * base);
-      walkAction.setEffectiveWeight(moveWeight * (1 - jogWeight) * base);
-      jogAction.setEffectiveWeight(moveWeight * jogWeight * base);
+      for (let i = 0; i < gears.length; i++) {
+        gearActions[i].setEffectiveWeight(moveWeight * gearShare(i, gear) * base);
+      }
 
       mixer.update(dt);
     },
@@ -1597,6 +1615,37 @@ export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string): boolea
   entry.hasAnimations = true;
   entry.animationCount = entry.animations.length;
   entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+  bumpVersion(slot);
+  return true;
+}
+
+/**
+ * Bakes Fagatka's run (`run_live`) from the mocap `run` on a slot, see livingRun.ts, and hands it to
+ * the slot's gait in place of the IK-baked jog. A model that ships its own `run_live` uses that one
+ * as it is. Returns true once the run is on the slot.
+ */
+export function addLivingRunClip(slot: GlbTargetSlot): boolean {
+  const entry = slotEntries.get(slot);
+  if (!entry?.gait) return false;
+  if (entry.gait.authoredRun) return true;
+  const rig = resolveHumanoidRig(entry.template);
+  if (!rig) return false;
+  const own = entry.animations.find((c) => c.name === LIVING_RUN_CLIP);
+  if (own) {
+    entry.gait.authoredRun = measureLocomotionClip(entry.template, rig, own);
+  } else {
+    const base = entry.animations.find((c) => /\brun\b/i.test(c.name));
+    const mocap = base ? measureLocomotionClip(entry.template, rig, base) : null;
+    if (!base || !mocap?.fromRootMotion) return false;
+    const run = bakeLivingRunClip(entry.template, rig, base, mocap);
+    const easy = bakeLivingRunClip(entry.template, rig, base, mocap, { name: EASY_RUN_CLIP, step: EASY_RUN_STEP });
+    entry.gait.authoredRun = measureLocomotionClip(entry.template, rig, run, mocap.strideLength);
+    entry.gait.authoredEasyRun = measureLocomotionClip(entry.template, rig, easy, mocap.strideLength * EASY_RUN_STEP);
+    entry.animations = [...entry.animations, run, easy];
+    entry.animationCount = entry.animations.length;
+    entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
+  }
+  if (!entry.gait.authoredRun) return false;
   bumpVersion(slot);
   return true;
 }

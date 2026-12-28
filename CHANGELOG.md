@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Nowy bieg Fagatki (`livingRun.ts`, `customGlbRegistry.ts`)
+- Bieg powstaje teraz z nagranego ruchu (klip `run` z `kondzio.glb`), a nie z wyliczonego cyklu. Tułów lekko pochylony, głowa patrzy przed siebie, dłuższy krok, luźne ręce przy ciele. Prędkość w grze bez zmian, kroków na minutę jest ok. 160 zamiast 200.
+- Osłabiony bieg (nuggetsy, wyczerpanie) ma własny klip `run_easy`: krótkie, niskie kroki zamiast zwolnionego tempa.
+- Odgłos kroku pada, gdy stopa dotyka ziemi, także w chodzie.
+- Dotyczy obu modeli: w kurtce i w bieliźnie. Dawny wyliczany bieg zostaje jako zapas, dopóki nie wczyta się model Kondzia.
+
 ### 2026-12-25 — Rozmowy: ujęcia kamery i pełniejsze gesty (`conversationShots.ts`, `conversationStage.ts`, `dialogueGestures.ts`)
 - Każda rozmowa bez własnej cutscenki ma teraz spokojne ujęcia: plan na oboje, zza ramienia na mówiącego, zbliżenie na mocnych kwestiach. Przy odpowiedziach kamera stoi na Fagatce.
   - Flager przez łącze: Fagatka od strony słuchawki. Oglądanie przedmiotu: najpierw przedmiot, potem jego twarz.
