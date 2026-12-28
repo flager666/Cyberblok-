@@ -8,6 +8,7 @@ import {
   type GlbTargetSlot,
 } from './customGlbRegistry';
 import { getPrintoutMaterial } from './kit/interiorDetail';
+import { PlayerBody } from './playerBody';
 import type { TextureBank } from './textures';
 
 export interface CharacterRig {
@@ -30,6 +31,8 @@ export interface CharacterRig {
   cigSmokePhases: Float32Array;
   isCustomGlb?: boolean;
   animator?: CustomGlbAnimator;
+  /** Feet on the ground, head and shoulders ahead of the turn (skinned model only). */
+  body?: PlayerBody;
 }
 
 export function createContactShadow(radius: number, shadowTex: THREE.Texture): THREE.Mesh {
@@ -103,6 +106,7 @@ export function buildFagatkaCharacter(
       cigSmokePhases: new Float32Array(0),
       isCustomGlb: true,
       animator: customPlayer.animator,
+      body: PlayerBody.create(bodyPivot, customPlayer.root) ?? undefined,
     };
   }
 

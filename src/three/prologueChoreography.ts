@@ -344,7 +344,8 @@ export function bakeKeyedClip(
       if (!C.has(bone)) C.set(bone, getC(bone).clone());
       bone.traverse((o) => {
         const own = C.get(o);
-        if (own) C.set(o, delta.clone().multiply(own));
+        // Normalised: a frame that poses the rig many times over would otherwise pile up rounding.
+        if (own) C.set(o, delta.clone().multiply(own).normalize());
       });
       animPos.clear();
     },

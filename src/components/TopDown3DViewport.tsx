@@ -30,6 +30,7 @@ import {
   playDialogueGesture,
 } from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
+import { MOVING_SPEED } from '../three/playerBody';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
 import { prioritizeBundledGlbSlots } from '../three/bundledGlbLoader';
@@ -63,10 +64,8 @@ import {
   computeTppAutoFollowYaw,
   normalizeAngle,
   RUN_ANIM_SPEED_THRESHOLD,
-  stepCharacterVelocity,
-  stepYawTowards,
-  TURN_RATE_JOG,
-  TURN_RATE_WALK,
+  createLocomotionState,
+  stepLocomotion,
 } from '../game/locomotion';
 import { BASE_MOVE_SPEED, getPlayerMoveSpeed } from '../game/rules';
 import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
@@ -213,9 +212,13 @@ export function TopDown3DViewport({
   const playerRef = useRef({
     x: initialX,
     y: initialY,
-    vx: 0,
-    vz: 0,
+    /** How she moves and turns (see stepLocomotion); `yaw` below is its facing. */
+    loco: createLocomotionState(Math.PI),
     yaw: Math.PI,
+    /** Somebody a scene wants her to face, as a yaw. */
+    faceYaw: null as number | null,
+    /** A wall stopped her last frame. */
+    blocked: false,
     camYaw: 0,
     camPitch: 0.34,
     manualCamTimer: 0,
@@ -232,9 +235,10 @@ export function TopDown3DViewport({
       prevMapRef.current = mapId;
       playerRef.current.x = initialX;
       playerRef.current.y = initialY;
-      playerRef.current.vx = 0;
-      playerRef.current.vz = 0;
+      playerRef.current.loco = createLocomotionState(Math.PI);
       playerRef.current.yaw = Math.PI;
+      playerRef.current.faceYaw = null;
+      playerRef.current.blocked = false;
       playerRef.current.camYaw = 0;
       playerRef.current.camPitch = 0.34;
       playerRef.current.manualCamTimer = 0;
@@ -628,10 +632,7 @@ export function TopDown3DViewport({
         }
       }
       const faceYaw = cineState.wanted ? (cineState.cue ? cineState.faceYaw : null) : conversation.playerFaceYaw();
-      if (faceYaw !== null) {
-        const pl = playerRef.current;
-        pl.yaw = stepYawTowards(pl.yaw, faceYaw, 4.2, dt);
-      }
+      playerRef.current.faceYaw = faceYaw;
       cineFx?.update(dt);
     };
 
@@ -900,6 +901,8 @@ export function TopDown3DViewport({
       // 1. Movement & tile collision (Keyboard WASD/Arrows + Gamepad Left Analog Stick / D-Pad)
       let rawInputX = 0;
       let rawInputY = 0;
+      /** Where the stick sends her, as a yaw. */
+      let goYaw: number | null = null;
       const flagRecord = curFlags as unknown as Record<string, unknown>;
       const margin = 0.28;
       const canWalk = (nx: number, ny: number) =>
@@ -915,12 +918,12 @@ export function TopDown3DViewport({
         prevGpA = gp.a;
         prevGpCam = gp.x;
         prevGpR3 = gp.r3;
-        const damped = stepCharacterVelocity(pl.vx, pl.vz, 0, 0, 0, dt);
-        pl.vx = damped.vx;
-        pl.vz = damped.vz;
+        // Scenes hold the controls: she only comes to a stop and turns to whoever she talks to.
+        stepLocomotion(pl.loco, { dirX: 0, dirZ: 0, targetSpeed: 0, faceYaw: pl.faceYaw }, dt);
+        pl.loco.speed = 0;
+        pl.yaw = pl.loco.yaw;
         pl.smoothedSpeed *= Math.exp(-14 * dt);
         if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
-        pl.bankAngle *= Math.exp(-10 * dt);
       } else {
         if (gp.a && !prevGpA) {
           justInteract = true;
@@ -979,55 +982,37 @@ export function TopDown3DViewport({
           sprintHeld,
           Boolean(curFlags.nuggetsyDebuff)
         );
-        // UE5 CharacterMovement: accelerate along input, friction steers velocity into turns,
-        // constant braking on release.
         const hasMoveInput = move.magnitude > 0.01;
-        const nextVel = stepCharacterVelocity(
-          pl.vx,
-          pl.vz,
-          hasMoveInput ? move.dx : 0,
-          hasMoveInput ? move.dz : 0,
-          targetSpeed,
+        if (hasMoveInput) goYaw = Math.atan2(move.dx, move.dz);
+        const loco = stepLocomotion(
+          pl.loco,
+          {
+            dirX: move.dx,
+            dirZ: move.dz,
+            targetSpeed: hasMoveInput ? targetSpeed : 0,
+            blocked: pl.blocked,
+          },
           dt
         );
-        pl.vx = nextVel.vx;
-        pl.vz = nextVel.vz;
+        pl.yaw = loco.yaw;
 
-        if (hasMoveInput) {
-          // Orient rotation to movement at a constant RotationRate (no exponential "swim" on turns).
-          const targetYaw = Math.atan2(move.dx, move.dz);
-          const yawDiff = normalizeAngle(targetYaw - pl.yaw);
-          const isJogging = targetSpeed >= RUN_ANIM_SPEED_THRESHOLD;
-          pl.yaw = stepYawTowards(pl.yaw, targetYaw, isJogging ? TURN_RATE_JOG : TURN_RATE_WALK, dt);
-
-          // Lean into turns (stronger while jogging), like the UE5 locomotion lean additive.
-          const leanLimit = isJogging ? 0.085 : 0.045;
-          const targetBank = THREE.MathUtils.clamp(-yawDiff * (isJogging ? 0.14 : 0.08), -leanLimit, leanLimit);
-          pl.bankAngle += (targetBank - pl.bankAngle) * (1 - Math.exp(-10 * dt));
-        } else {
-          pl.bankAngle *= Math.exp(-10 * dt);
-        }
-
-        const speedNow = Math.hypot(pl.vx, pl.vz);
-        if (speedNow > 0.015) {
+        if (Math.hypot(loco.vx, loco.vz) > 0.015) {
           const oldX = pl.x;
           const oldY = pl.y;
-          const tryX = pl.x + pl.vx * dt;
-          const tryY = pl.y + pl.vz * dt;
-
-          if (canWalk(tryX, pl.y)) {
-            pl.x = tryX;
-          } else {
-            pl.vx = 0;
-          }
-          if (canWalk(pl.x, tryY)) {
-            pl.y = tryY;
-          } else {
-            pl.vz = 0;
-          }
+          const tryX = pl.x + loco.vx * dt;
+          const tryY = pl.y + loco.vz * dt;
+          if (canWalk(tryX, pl.y)) pl.x = tryX;
+          if (canWalk(pl.x, tryY)) pl.y = tryY;
 
           const moved = Math.hypot(pl.x - oldX, pl.y - oldY);
           const actualSpeed = dt > 0 ? moved / dt : 0;
+          // Along a wall she keeps her pace; straight into one she stops instead of pushing on.
+          pl.blocked = actualSpeed < 0.25 * Math.hypot(loco.vx, loco.vz);
+          if (pl.blocked) {
+            loco.speed = Math.min(loco.speed, 0.5);
+            loco.slideX = 0;
+            loco.slideZ = 0;
+          }
           pl.smoothedSpeed += (actualSpeed - pl.smoothedSpeed) * (1 - Math.exp(-12 * dt));
           pl.walkDist += moved;
           pl.stepAccum += moved;
@@ -1046,12 +1031,18 @@ export function TopDown3DViewport({
             syncPos(pl.x, pl.y);
           }
         } else {
+          pl.blocked = false;
           pl.smoothedSpeed *= Math.exp(-14 * dt);
           if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
         }
       }
+      // Into the bend with the body: the faster and the tighter, the more.
+      const isJogging = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD;
+      const bankLimit = isJogging ? 0.11 : 0.05;
+      const targetBank = THREE.MathUtils.clamp(-pl.loco.yawRate * pl.loco.speed * 0.011, -bankLimit, bankLimit);
+      pl.bankAngle += (targetBank - pl.bankAngle) * (1 - Math.exp(-10 * dt));
 
-      const effectivelyMoving = pl.smoothedSpeed > 0.08;
+      const effectivelyMoving = pl.smoothedSpeed > MOVING_SPEED;
       const isRunning = effectivelyMoving && pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD;
 
       // 2. Nearest interactable detection & 3D floor highlight ring
@@ -1074,14 +1065,29 @@ export function TopDown3DViewport({
       playPendingGestures(curFlags);
       conversation.beforeAnimation();
       if (playerRig.isCustomGlb) {
-        if (playerRig.animator) {
+        const { animator, body } = playerRig;
+        if (animator) {
           // No idle breakers (looking around) while a conversation, menu or modal holds the game.
-          playerRig.animator.setDialogueBusy?.(locked);
-          playerRig.animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
-          if (playerRig.animator.consumeFootstep?.() && !locked) {
-            sound.playStep();
-          }
+          animator.setDialogueBusy?.(locked);
           playerRig.bodyPivot.position.y = 0;
+          let stepped: boolean;
+          if (body) {
+            stepped = body.animate(animator, dt, {
+              loco: pl.loco,
+              goYaw,
+              look:
+                cameraModeRef.current === 'tpp' && !locked
+                  ? { yaw: pl.camYaw + Math.PI, pitch: (pl.camPitch - 0.34) * 0.6 }
+                  : null,
+              speed: pl.smoothedSpeed,
+              // Scenes and hands at the ear move her head themselves.
+              headBusy: locked || elapsed < headBusyUntil,
+            });
+          } else {
+            animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
+            stepped = animator.consumeFootstep?.() ?? false;
+          }
+          if (stepped && !locked) sound.playStep();
         } else {
           playerRig.bodyPivot.position.y = effectivelyMoving
             ? Math.abs(Math.cos(pl.walkDist * (isRunning ? 5.6 : 4.8))) * (isRunning ? 0.048 : 0.032)

@@ -1214,6 +1214,9 @@ export interface ProceduralGaitSet {
    * procedural walk: real motion capture reads far less mechanical than an IK-baked cycle.
    */
   authoredWalk: LocomotionCycleInfo | null;
+  /** The walk baked from that mocap (see livingWalk.ts), measured, and the same with short steps. */
+  livingWalk: LocomotionCycleInfo | null;
+  livingEasyWalk: LocomotionCycleInfo | null;
   /** The run baked from a mocap sprint (see livingRun.ts), measured. Replaces the procedural jog. */
   authoredRun: LocomotionCycleInfo | null;
   /** The same run with short steps, for speeds between the walk and the run. */
@@ -1243,6 +1246,8 @@ export function buildProceduralGaitSet(
     walkCycle: measureLocomotionClip(modelRoot, rig, walk.clip, walk.strideLength),
     jogCycle: measureLocomotionClip(modelRoot, rig, jog.clip, jog.strideLength),
     authoredWalk: measureAuthoredWalk(modelRoot, rig, clips, walk.strideLength),
+    livingWalk: null,
+    livingEasyWalk: null,
     authoredRun: null,
     authoredEasyRun: null,
   };

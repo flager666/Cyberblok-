@@ -4,6 +4,7 @@ import {
   addBakedGestureClips,
   addLivingIdleClip,
   addLivingRunClip,
+  addLivingWalkClips,
   addSeatedGestureComposites,
   graftAnimationClipBetweenSlots,
   hasCustomGlbSlot,
@@ -501,6 +502,11 @@ export function preloadBundledGlbModels(): Promise<void> {
               new RegExp(`^${clipName}$`)
             );
           }
+        }
+        // Her walk and turns are baked from the mocap walk, which one of her models borrows above.
+        if (isPlayerSlot(asset.slot)) {
+          await yieldToMain(4);
+          if (addLivingWalkClips(asset.slot)) await yieldToMain(4);
         }
         if (asset.seatedGestures) {
           addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);

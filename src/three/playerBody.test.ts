@@ -1,0 +1,133 @@
+import test, { before } from 'node:test';
+import assert from 'node:assert/strict';
+import { addLivingRunClip, addLivingWalkClips, graftAnimationClipBetweenSlots } from './customGlbRegistry';
+import { DEG, jerk, loadPlayers, mean, perform, PLAYERS, slides, type Leg, type Moment } from './playerTestKit';
+import { computeTargetSpeed } from '../game/locomotion';
+import { BASE_MOVE_SPEED } from '../game/rules';
+
+before(async () => {
+  await loadPlayers();
+  for (const slot of PLAYERS) {
+    assert.ok(graftAnimationClipBetweenSlots('hologram', slot, /\brun\b/i));
+    assert.ok(addLivingRunClip(slot));
+    assert.ok(addLivingWalkClips(slot));
+  }
+});
+
+const walk = computeTargetSpeed(BASE_MOVE_SPEED, 1, false);
+const run = computeTargetSpeed(BASE_MOVE_SPEED, 1, true);
+const wornOut = computeTargetSpeed(BASE_MOVE_SPEED * 0.8, 1, true, true);
+
+const stand = (seconds: number): Leg => ({ seconds });
+const go = (degrees: number, speed: number, seconds: number): Leg => ({ go: degrees, speed, seconds });
+
+interface Limits {
+  /** Seconds of settling in before it counts. */
+  from: number;
+  /** Mean slide of the feet on the ground, tiles/s. */
+  slide: number;
+  jerk?: number;
+}
+
+/** What is wrong with how she moves; empty when her feet carry her. */
+function problems(track: Moment[], { from, slide, jerk: hardest = 4.6 }: Limits): string[] {
+  const part = track.filter((m) => m.t > from);
+  const out: string[] = [];
+  const expect = (ok: boolean, what: string) => {
+    if (!ok) out.push(what);
+  };
+  const drift = mean(slides(part));
+  expect(drift < slide, `feet slide at ${drift.toFixed(2)} tiles/s`);
+  const low = Math.min(...part.flatMap((m) => m.toes.map((t) => t.height)));
+  expect(low > -0.015, `toes sink ${low.toFixed(3)}`);
+  const { size, what } = jerk(part);
+  expect(size < hardest, `${what} jerks by ${size.toFixed(1)} tiles/s`);
+  const straight = Math.max(...part.flatMap((m) => m.knees));
+  expect(straight < 176, `knee locks at ${straight.toFixed(0)}°`);
+  const nod = Math.max(...part.map((m) => Math.abs(m.head))) * DEG;
+  expect(nod < 75, `head turns ${nod.toFixed(0)}°`);
+  const hips = part.map((m) => m.joints.hips.y);
+  expect(Math.min(...hips) > 0.86 * Math.max(...hips), `hips drop to ${(Math.min(...hips) / Math.max(...hips)).toFixed(2)}`);
+  return out;
+}
+
+const SCENES: Array<[string, Leg[], Limits]> = [
+  ['walks', [go(0, walk, 4)], { from: 1, slide: 0.03 }],
+  ['runs', [go(0, run, 4)], { from: 1, slide: 0.08 }],
+  ['runs worn out', [go(0, wornOut, 4)], { from: 1, slide: 0.08 }],
+  ['sets off', [stand(1), go(0, walk, 1.5)], { from: 0.9, slide: 0.08 }],
+  ['stops', [stand(1), go(0, walk, 2.1), stand(1.4)], { from: 3, slide: 0.05 }],
+  ['stops from a run', [stand(1), go(0, run, 2.1), stand(1.4)], { from: 3, slide: 0.05 }],
+  ['turns by 45°', [stand(1), go(45, walk, 1.5)], { from: 0.9, slide: 0.1 }],
+  ['turns by 90°', [stand(1), go(90, walk, 1.5)], { from: 0.9, slide: 0.05 }],
+  ['turns by 135° to the right', [stand(1), go(-135, walk, 1.5)], { from: 0.9, slide: 0.05 }],
+  ['turns right round', [stand(1), go(180, walk, 1.5)], { from: 0.9, slide: 0.05 }],
+  ['turns right round while walking', [go(0, walk, 2.2), go(180, walk, 1.5)], { from: 2.1, slide: 0.08 }],
+  ['turns right round while running', [go(0, run, 2.2), go(180, run, 1.5)], { from: 2.1, slide: 0.35 }],
+  ['changes her mind', [stand(1), go(120, walk, 0.2), go(-60, walk, 0.3), go(180, walk, 1.2)], { from: 0.9, slide: 0.2, jerk: 7 }],
+  ['turns to somebody', [stand(1), { face: 150, seconds: 1.5 }], { from: 0.9, slide: 0.05 }],
+];
+
+for (const slot of PLAYERS) {
+  for (const [what, legs, limits] of SCENES) {
+    test(`playerBody: ${slot} ${what} on her own feet`, () => {
+      assert.deepEqual(problems(perform(slot, legs), limits), []);
+    });
+  }
+}
+
+test('playerBody: a figurine on a turntable does not pass', () => {
+  for (const what of ['turns right round', 'turns by 90°', 'runs', 'turns right round while running']) {
+    const [, legs, limits] = SCENES.find(([name]) => name === what)!;
+    const found = problems(perform('player', legs, { figurine: true }), limits);
+    assert.ok(found.some((p) => p.startsWith('feet slide')), `${what}: ${found.join('; ')}`);
+  }
+});
+
+test('playerBody: she takes real steps to turn round, the inside foot first', () => {
+  for (const [degrees, inside] of [[180, 0], [-179, 1]]) {
+    const track = perform('player', [stand(1), go(degrees, walk, 1)]).filter((m) => m.t > 1);
+    const turning = track.filter((m) => m.loco.mode === 'turn');
+    const lifted = [0, 1].map((side) => turning.find((m) => m.toes[side].height > 0.03)?.t ?? Infinity);
+    assert.ok(lifted.every((t) => t < Infinity), 'both feet are lifted');
+    assert.ok(lifted[inside] < lifted[1 - inside], `${degrees}°: the wrong foot goes first`);
+    assert.ok(turning.filter((m) => m.stepped).length >= 1);
+  }
+});
+
+test('playerBody: the head goes first, then the shoulders, then the hips', () => {
+  const track = perform('player', [stand(1), go(170, walk, 1)]).filter((m) => m.t > 1);
+  const reach = (yaw: (m: Moment) => number) => track.find((m) => yaw(m) * DEG > 25)!.t;
+  const head = reach((m) => m.loco.yaw + m.head);
+  const chest = reach((m) => m.loco.yaw + m.chest);
+  const hips = reach((m) => m.loco.yaw);
+  assert.ok(head < chest && chest < hips, `${head.toFixed(2)}, ${chest.toFixed(2)}, ${hips.toFixed(2)} s`);
+});
+
+test('playerBody: standing, she looks where the camera looks, within reason', () => {
+  const looking = (degrees: number, legs: Leg[] = [stand(2)], busy = false) => {
+    const m = perform('player', legs, { look: degrees, busy }).at(-1)!;
+    return { head: m.head * DEG, chest: m.chest * DEG };
+  };
+  const ahead = looking(0);
+  for (const side of [1, -1]) {
+    const there = looking(45 * side);
+    assert.ok(Math.abs(there.head - ahead.head - 45 * side) < 8, `head at ${there.head.toFixed(0)}°`);
+    const chest = (there.chest - ahead.chest) * side;
+    assert.ok(chest > 6 && chest < 18, `chest at ${chest.toFixed(0)}°`);
+    // The furthest a neck goes, and nothing when the camera faces her.
+    assert.ok(Math.abs(looking(100 * side).head) < 72);
+    assert.ok(Math.abs(looking(170 * side).head - ahead.head) < 4);
+  }
+  // Running she watches the way; in a scene the scene has her head.
+  assert.ok(Math.abs(looking(45, [go(0, run, 2)]).head) < 32);
+  assert.ok(Math.abs(looking(45, [stand(2)], true).head - ahead.head) < 1);
+});
+
+test('playerBody: the same steps at 30 frames per second', () => {
+  for (const name of ['walks', 'turns right round', 'stops', 'turns right round while running']) {
+    const [, legs, limits] = SCENES.find(([what]) => what === name)!;
+    const found = problems(perform('player', legs, { fps: 30 }), { ...limits, slide: limits.slide * 1.6, jerk: 9 });
+    assert.deepEqual(found, [], name);
+  }
+});

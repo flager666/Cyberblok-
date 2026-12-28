@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Nowy chód i obracanie się jak w GTA 5 (`locomotion.ts`, `livingWalk.ts`, `livingTurns.ts`, `playerBody.ts`)
+- Chód powstaje z nagranego ruchu jak bieg: tułów nad biodrami zamiast odchylonego do tyłu, dłuższy i spokojniejszy krok (ok. 115 na minutę zamiast 134), luźne ręce. Lekko wychylona gałka daje osobny klip `walk_easy` z krótkim krokiem. Prędkość chodu i biegu bez zmian.
+- Obrót ma ciężar: najpierw głowa, potem barki i biodra, a stopy robią prawdziwe kroki. 90° trwa ok. 0,35 s, 180° ok. 0,5 s. W biegu Fagatka zapiera się nogą i rusza w drugą stronę, razem ok. 0,7 s.
+- Prędkość idzie teraz za ciałem, więc postać nie jedzie bokiem. Każdy obrót można przerwać albo zmienić w trakcie. Przy ścianie zawracanie zamienia się w obrót w miejscu.
+- Stopa, na której stoi ciężar, zostaje w miejscu, a noga się do niej dogina. Działa przy starcie, obrocie, zatrzymaniu, w chodzie i w biegu, także przy obrocie do rozmówcy.
+- W widoku zza pleców głowa i trochę barki patrzą tam, gdzie kamera. W rozmowach, cutscenkach i przy gestach głową dalej steruje scena.
+- Dotyczy obu modeli: w kurtce i w bieliźnie. Czasy obrotów są w stałych `TURN_*` w `locomotion.ts`.
+
 ### 2026-12-28 — Nowy bieg Fagatki (`livingRun.ts`, `customGlbRegistry.ts`)
 - Bieg powstaje teraz z nagranego ruchu (klip `run` z `kondzio.glb`), a nie z wyliczonego cyklu. Tułów lekko pochylony, głowa patrzy przed siebie, dłuższy krok, luźne ręce przy ciele. Prędkość w grze bez zmian, kroków na minutę jest ok. 160 zamiast 200.
 - Osłabiony bieg (nuggetsy, wyczerpanie) ma własny klip `run_easy`: krótkie, niskie kroki zamiast zwolnionego tempa.

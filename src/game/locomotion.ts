@@ -5,8 +5,8 @@
 
 /**
  * Full-stick / WASD moves at a natural walking pace (~1.28 tiles/s for the 1.54-tile-tall Fagatka,
- * ~134 steps/min with her mocap walk's 1.15-tile stride) instead of the raw `BASE_MOVE_SPEED`, so
- * the walk cycle plays near its authored cadence instead of looking hurried.
+ * ~115 steps/min with the steps of livingWalk.ts) instead of the raw `BASE_MOVE_SPEED`, so the walk
+ * looks unhurried.
  */
 export const WALK_PACE_FACTOR = 0.58;
 /** Sprint = UE5-style jog (~2.9 tiles/s), relative to the walking pace. */
@@ -14,14 +14,37 @@ export const SPRINT_SPEED_MULTIPLIER = 2.26;
 export const SPRINT_DEBUFF_MULTIPLIER = 1.6;
 export const RUN_ANIM_SPEED_THRESHOLD = 2.0;
 
-/** UE5 CharacterMovement-like tuning, expressed in tiles. */
-export const GROUND_ACCELERATION = 7.5; // tiles/s² (MaxAcceleration)
-export const BRAKING_DECELERATION = 9.0; // tiles/s² (BrakingDecelerationWalking)
-export const GROUND_FRICTION = 8.0; // GroundFriction: how fast velocity turns toward input
-export const BRAKING_FRICTION = 4.0; // extra speed-proportional braking when input is released
-/** RotationRate yaw (orient rotation to movement): ~515°/s walking, ~430°/s jogging. */
-export const TURN_RATE_WALK = 9.0;
-export const TURN_RATE_JOG = 7.5;
+/** Weight of the body, GTA-like: quick to answer, but nothing starts, turns or stops at once. */
+export const GROUND_ACCELERATION = 7.5; // tiles/s²
+/** Braking with the input released: constant part, and the part that grows with speed. */
+export const BRAKING_DECELERATION = 6.0; // tiles/s²
+export const BRAKING_FRICTION = 1.4; // 1/s
+
+/** Top turning speed (rad/s) and how fast it builds up and dies down (rad/s²). */
+export interface TurnTuning {
+  rate: number;
+  accel: number;
+}
+/** Turning on the spot: 90° in ~0.37 s, 180° in ~0.55 s. */
+export const TURN_IN_PLACE: TurnTuning = { rate: 8.6, accel: 46 };
+export const TURN_WALKING: TurnTuning = { rate: 6.0, accel: 42 };
+export const TURN_RUNNING: TurnTuning = { rate: 4.5, accel: 30 };
+/** Turning to face somebody, nobody pushing the stick. */
+export const TURN_FACING: TurnTuning = { rate: 4.6, accel: 24 };
+/** Running about-turn: after the foot is planted the body whips round. */
+export const TURN_PIVOT: TurnTuning = { rate: 9.4, accel: 54 };
+
+/** From standing, a turn larger than this is stepped round before walking off (radians). */
+export const STEP_TURN_ANGLE = 0.87;
+/** On the move, input further behind than this stops and turns instead of walking an arc. */
+export const ABOUT_TURN_ANGLE = 2.0;
+/** A running about-turn: how long the foot digs in before the body turns, and its braking. */
+export const PIVOT_PLANT_SECONDS = 0.08;
+export const PIVOT_BRAKING = 12; // tiles/s²
+/** Braking of the old motion while she steps round on the spot. */
+export const TURN_BRAKING = 12; // tiles/s²
+/** Share of a turn that is left when she already moves off. */
+const MOVE_OFF_LEFT = 0.36;
 
 export interface Vec2 {
   x: number;
@@ -105,69 +128,219 @@ export function computeTargetSpeed(
 }
 
 /**
- * One step of UE5 `UCharacterMovementComponent::CalcVelocity` for walking, in tiles:
- * - with input: ground friction bends the velocity toward the input direction (no ice-skating on
- *   turns), then constant acceleration up to `maxSpeed`; overspeed (e.g. sprint released) brakes down;
- * - without input: constant braking deceleration plus speed-proportional braking friction.
- * `dirX/dirZ` is the world-space input direction (any length > 0 means "input held").
+ * - `stand`: no input (she may still be braking);
+ * - `move`: walking or running where she faces, curving towards the input;
+ * - `turn`: stepping round on the spot;
+ * - `pivot`: running about-turn, one foot dug in.
  */
-export function stepCharacterVelocity(
-  vx: number,
-  vz: number,
-  dirX: number,
-  dirZ: number,
-  maxSpeed: number,
-  dt: number
-): { vx: number; vz: number } {
-  const step = Math.max(0, dt);
-  const dirLen = Math.hypot(dirX, dirZ);
-  let speed = Math.hypot(vx, vz);
+export type LocomotionMode = 'stand' | 'move' | 'turn' | 'pivot';
 
-  if (dirLen > 1e-4 && maxSpeed > 0) {
-    const ax = dirX / dirLen;
-    const az = dirZ / dirLen;
+export interface LocomotionState {
+  mode: LocomotionMode;
+  /** Facing (+sin, +cos) and how fast it changes, rad/s. */
+  yaw: number;
+  yawRate: number;
+  /** Speed along the facing, tiles/s. */
+  speed: number;
+  /** What is left of the old motion while she turns against it, tiles/s. */
+  slideX: number;
+  slideZ: number;
+  /** Resulting velocity, tiles/s. */
+  vx: number;
+  vz: number;
+  /** The turn or pivot in progress: signed whole angle, how much of it is done, seconds in it. */
+  turnTotal: number;
+  turnDone: number;
+  turnTime: number;
+  /** Speed at which a pivot started. */
+  turnSpeed: number;
+}
 
-    const f = Math.min(1, step * GROUND_FRICTION);
-    vx -= (vx - ax * speed) * f;
-    vz -= (vz - az * speed) * f;
-    speed = Math.hypot(vx, vz);
+export interface LocomotionInput {
+  /** World direction of the input; any length > 0 with `targetSpeed` > 0 means "go". */
+  dirX: number;
+  dirZ: number;
+  targetSpeed: number;
+  /** With no movement input: a yaw to turn to (somebody she talks to). */
+  faceYaw?: number | null;
+  /** A wall stopped her last frame. */
+  blocked?: boolean;
+}
 
-    if (speed > maxSpeed) {
-      const newSpeed = Math.max(maxSpeed, speed - (BRAKING_DECELERATION + BRAKING_FRICTION * speed) * step);
-      vx *= newSpeed / speed;
-      vz *= newSpeed / speed;
-    } else {
-      vx += ax * GROUND_ACCELERATION * step;
-      vz += az * GROUND_ACCELERATION * step;
-      const s = Math.hypot(vx, vz);
-      if (s > maxSpeed) {
-        vx *= maxSpeed / s;
-        vz *= maxSpeed / s;
-      }
-    }
-    return { vx, vz };
-  }
+export function createLocomotionState(yaw = 0): LocomotionState {
+  return {
+    mode: 'stand',
+    yaw,
+    yawRate: 0,
+    speed: 0,
+    slideX: 0,
+    slideZ: 0,
+    vx: 0,
+    vz: 0,
+    turnTotal: 0,
+    turnDone: 0,
+    turnTime: 0,
+    turnSpeed: 0,
+  };
+}
 
-  if (speed < 1e-3) return { vx: 0, vz: 0 };
-  const newSpeed = Math.max(0, speed - (BRAKING_DECELERATION + BRAKING_FRICTION * speed) * step);
-  if (newSpeed < 0.02) return { vx: 0, vz: 0 };
-  return { vx: (vx * newSpeed) / speed, vz: (vz * newSpeed) / speed };
+/** 0..1 through the turn or pivot in progress (by angle, not by time). */
+export function turnProgress(s: LocomotionState): number {
+  if (s.mode !== 'turn' && s.mode !== 'pivot') return 1;
+  return s.turnTotal === 0 ? 1 : Math.max(0, Math.min(1, s.turnDone / s.turnTotal));
 }
 
 /**
- * Turns `currentYaw` toward `targetYaw` at a constant angular speed (UE5 `RotationRate` with
- * `bOrientRotationToMovement`), taking the shortest way around.
+ * True while the feet step round under her instead of walking: she has not moved off again yet.
  */
-export function stepYawTowards(
-  currentYaw: number,
-  targetYaw: number,
-  turnRate: number,
-  dt: number
-): number {
-  const diff = normalizeAngle(targetYaw - currentYaw);
-  const maxStep = Math.max(0, turnRate * dt);
-  if (Math.abs(diff) <= maxStep) return normalizeAngle(targetYaw);
-  return normalizeAngle(currentYaw + Math.sign(diff) * maxStep);
+export function isTurningOnTheSpot(s: LocomotionState): boolean {
+  return (s.mode === 'turn' && s.speed < 0.35) || (s.mode === 'pivot' && s.speed < 0.9);
+}
+
+/** How far she still travels before she stands still, if nothing changes (tiles). */
+export function stoppingOffset(s: LocomotionState): { x: number; z: number } {
+  const brake = s.mode === 'pivot' ? PIVOT_BRAKING : TURN_BRAKING;
+  const slide = Math.hypot(s.slideX, s.slideZ) / (2 * brake);
+  const own = s.mode === 'stand' ? s.speed / (2 * BRAKING_DECELERATION + BRAKING_FRICTION * s.speed) : 0;
+  return {
+    x: s.slideX * slide + Math.sin(s.yaw) * s.speed * own,
+    z: s.slideZ * slide + Math.cos(s.yaw) * s.speed * own,
+  };
+}
+
+/** Simulation step: small and fixed, so 30 and 120 frames per second turn and stop alike. */
+const LOCOMOTION_STEP = 1 / 240;
+
+/**
+ * Advances how Fagatka moves by `dt` seconds, in place. She only ever moves where she faces: the
+ * input turns her body, and the body takes the motion with it. Every turn can be redirected or
+ * dropped half way.
+ */
+export function stepLocomotion(s: LocomotionState, input: LocomotionInput, dt: number): LocomotionState {
+  const n = Math.max(1, Math.ceil(Math.max(0, dt) / LOCOMOTION_STEP - 1e-6));
+  for (let i = 0; i < n; i++) stepOnce(s, input, Math.max(0, dt) / n);
+  s.vx = Math.sin(s.yaw) * s.speed + s.slideX;
+  s.vz = Math.cos(s.yaw) * s.speed + s.slideZ;
+  return s;
+}
+
+function stepOnce(s: LocomotionState, input: LocomotionInput, h: number): void {
+  const go = input.targetSpeed > 0 && Math.hypot(input.dirX, input.dirZ) > 1e-4;
+  const face = !go && s.speed < 0.3 ? input.faceYaw ?? null : null;
+  const wantYaw = go ? Math.atan2(input.dirX, input.dirZ) : face;
+  let left = wantYaw === null ? 0 : normalizeAngle(wantYaw - s.yaw);
+
+  if (s.mode === 'stand' || s.mode === 'move') {
+    const off = Math.abs(left);
+    if (go && off > ABOUT_TURN_ANGLE && s.speed > RUN_ANIM_SPEED_THRESHOLD * 0.85 && !input.blocked) {
+      startTurn(s, 'pivot', left);
+    } else if (go && off > (s.speed < 0.45 ? STEP_TURN_ANGLE : ABOUT_TURN_ANGLE)) {
+      startTurn(s, 'turn', left);
+    } else if (face !== null && off > 0.45) {
+      startTurn(s, 'turn', left);
+    } else {
+      s.mode = go ? 'move' : 'stand';
+    }
+  }
+
+  if (s.mode === 'turn' || s.mode === 'pivot') {
+    s.turnTime += h;
+    if (s.mode === 'pivot' && input.blocked) s.mode = 'turn';
+    const way = Math.sign(s.turnTotal);
+    if (wantYaw === null) {
+      // Let go half way: she settles where the turn's momentum takes her.
+      left = way * ((s.yawRate * s.yawRate) / (2 * TURN_IN_PLACE.accel));
+    } else if (Math.sign(left) !== way && Math.abs(left) > 2.4) {
+      // Nearly opposite: keep going round the way she started.
+      left += way * Math.PI * 2;
+    }
+    if (Math.sign(left) !== way && Math.abs(left) > 0.3) {
+      startTurn(s, 'turn', left);
+    }
+    const planted = s.mode === 'pivot' && s.turnTime < PIVOT_PLANT_SECONDS;
+    const tuning = s.mode === 'pivot' ? TURN_PIVOT : face !== null ? TURN_FACING : TURN_IN_PLACE;
+    const turned = planted ? 0 : turnBy(s, left, tuning, h);
+    s.turnDone += turned;
+    left -= turned;
+    s.turnTotal = s.turnDone + left;
+
+    const brake = (s.mode === 'pivot' ? PIVOT_BRAKING : TURN_BRAKING) * h;
+    const slide = Math.hypot(s.slideX, s.slideZ);
+    const keep = slide > brake ? (slide - brake) / slide : 0;
+    s.slideX *= keep;
+    s.slideZ *= keep;
+    const nearly = Math.abs(left) < MOVE_OFF_LEFT * Math.abs(s.turnTotal);
+    if (go && nearly) s.speed = Math.min(Math.max(s.speed, input.targetSpeed), s.speed + pushOff(s) * h);
+    else if (!go) s.speed = braked(s.speed, h);
+
+    if (Math.abs(left) < 0.03 && (wantYaw !== null || Math.abs(s.yawRate) < 0.3)) {
+      s.mode = go ? 'move' : 'stand';
+      s.speed = Math.max(0, s.speed + s.slideX * Math.sin(s.yaw) + s.slideZ * Math.cos(s.yaw));
+      s.slideX = 0;
+      s.slideZ = 0;
+    }
+    return;
+  }
+
+  if (go) {
+    const running = Math.max(0, Math.min(1, (s.speed - 1.4) / 0.9));
+    turnBy(
+      s,
+      left,
+      {
+        rate: TURN_WALKING.rate + (TURN_RUNNING.rate - TURN_WALKING.rate) * running,
+        accel: TURN_WALKING.accel + (TURN_RUNNING.accel - TURN_WALKING.accel) * running,
+      },
+      h
+    );
+    // Sharp bends are taken slower.
+    const bend = Math.max(0, Math.abs(left) - 0.35) / (ABOUT_TURN_ANGLE - 0.35);
+    const target = input.targetSpeed * (1 - 0.55 * Math.min(1, bend));
+    if (s.speed > target) s.speed = Math.max(target, braked(s.speed, h));
+    else s.speed = Math.min(target, s.speed + GROUND_ACCELERATION * h);
+  } else {
+    // Small corrections while she stands: no steps, just a shift.
+    turnBy(s, left, TURN_FACING, h);
+    s.speed = braked(s.speed, h);
+  }
+}
+
+function startTurn(s: LocomotionState, mode: 'turn' | 'pivot', angle: number): void {
+  s.mode = mode;
+  s.turnTotal = angle;
+  s.turnDone = 0;
+  s.turnTime = 0;
+  s.turnSpeed = s.speed;
+  // The motion she had carries on along its own line while the body turns.
+  s.slideX += Math.sin(s.yaw) * s.speed;
+  s.slideZ += Math.cos(s.yaw) * s.speed;
+  s.speed = 0;
+}
+
+function pushOff(s: LocomotionState): number {
+  return s.mode === 'pivot' ? 9 : GROUND_ACCELERATION;
+}
+
+function braked(speed: number, h: number): number {
+  const next = speed - (BRAKING_DECELERATION + BRAKING_FRICTION * speed) * h;
+  return next < 0.02 ? 0 : next;
+}
+
+/** Turns towards `left` radians away, speeding up and slowing down; returns the angle turned. */
+function turnBy(s: LocomotionState, left: number, { rate, accel }: TurnTuning, h: number): number {
+  if (Math.abs(left) < 1e-4 && Math.abs(s.yawRate) < accel * h) {
+    s.yawRate = 0;
+    s.yaw = normalizeAngle(s.yaw + left);
+    return left;
+  }
+  // The fastest she may turn and still stop in time.
+  const want = Math.sign(left) * Math.min(rate, Math.sqrt(2 * accel * 0.9 * Math.abs(left)));
+  const change = Math.max(-accel * h, Math.min(accel * h, want - s.yawRate));
+  s.yawRate += change;
+  let by = s.yawRate * h;
+  if (Math.sign(by) === Math.sign(left) && Math.abs(by) > Math.abs(left)) by = left;
+  s.yaw = normalizeAngle(s.yaw + by);
+  return by;
 }
 
 /**
