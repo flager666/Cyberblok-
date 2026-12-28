@@ -82,6 +82,13 @@ test('motionMatching: a walk turns as a walk, it does not duck like a runner', (
   assert.ok(track.every((m) => !['run', 'jog'].includes(tagOf(m))), line(track).join(' '));
 });
 
+test('motionMatching: leaning far into a cut is for about-turns, not for bends', () => {
+  const cuts = (legs: Leg[]) => perform('player', [stand(0.3), go(0, run, 0.8), ...legs]).filter((m) => tagOf(m) === 'cut').length;
+  for (const steer of [45, -90]) assert.equal(cuts([{ steer, speed: run, seconds: 3 }]), 0, `${steer}°`);
+  assert.equal(cuts([go(45, run, 1.2)]), 0);
+  assert.ok(cuts([go(178, run, 1.2)]) > 0);
+});
+
 test('motionMatching: a step is heard for every step she takes', () => {
   const steps = (speed: number) => perform('player', [stand(0.5), go(0, speed, 6)]).filter((m) => m.stepped && m.t > 2.5).length / 4;
   assert.ok(steps(walk) > 1.6 && steps(walk) < 2.4, `${steps(walk)} steps a second at a walk`);

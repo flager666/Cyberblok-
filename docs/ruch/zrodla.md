@@ -46,17 +46,21 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `run_start_3` | bieg | `cmu:104_55` | StartRun | 1,2–3,4 s | 1× |
 | `run_stop` | bieg | `cmu:104_56` | RunStop | 0–2,8 s | 1× |
 | `run_stop_2` | bieg | `cmu:104_57` | RunStop | 0–2,8 s | 1× |
-| `run_eight` | bieg | `cmu:143_04` | Run Figure 8 | 1,3–8,2 s | 0,63× |
-| `run_corner` | bieg | `cmu:16_51` | run, 90-degree left turn | całość | 1× |
-| `run_corner_2` | bieg | `cmu:16_53` | run, 90-degree right turn | całość | 1× |
-| `run_corner_3` | bieg | `cmu:16_43` | run/jog, 90-degree right turn | całość | 1× |
-| `run_cut` | bieg | `cmu:127_09` | Run Right | całość | 1× |
-| `run_cut_2` | bieg | `cmu:127_11` | Run Left | całość | 1× |
-| `run_quick_stop` | bieg | `cmu:127_19` | Run Quick Stop Run | całość | 1× |
+| `run_eight` | zawracanie w biegu | `cmu:143_04` | Run Figure 8 | 1,3–8,2 s | 0,63× |
+| `run_corner` | zawracanie w biegu | `cmu:16_51` | run, 90-degree left turn | całość | 1× |
+| `run_corner_2` | zawracanie w biegu | `cmu:16_53` | run, 90-degree right turn | całość | 1× |
+| `run_corner_3` | zawracanie w biegu | `cmu:16_43` | run/jog, 90-degree right turn | całość | 1× |
+| `run_cut` | zawracanie w biegu | `cmu:127_09` | Run Right | całość | 1× |
+| `run_cut_2` | zawracanie w biegu | `cmu:127_11` | Run Left | całość | 1× |
+| `run_quick_stop` | zawracanie w biegu | `cmu:127_19` | Run Quick Stop Run | całość | 1× |
 | `turn_steps` | obrót w miejscu | `cmu:69_16` | turn in place | 0–5 s | 1× |
 | `turn_steps_2` | obrót w miejscu | `cmu:69_17` | turn in place | 0,8–4 s | 1× |
 | `tired_eight` | chód osłabiony | `cmu:104_36` | SlowWalk8 | 1,2–13,2 s | 1× |
 | `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
+
+Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`–`jog_4`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
+
+W nagraniach biegu osoby 104 stopa co krok na ok. 0,2 s odwraca się tyłem do przodu, a kolano się za nią przestawia. To błąd samych plików. Skrypt znajduje te miejsca i prowadzi przez nie nogę płynnie (`scripts/mocap/mend.ts`).
 
 Osoba 143 była nagrana w 60, a nie 120 klatkach na sekundę, stąd jej małe tempo w tabeli.
 

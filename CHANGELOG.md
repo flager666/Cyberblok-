@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Nogi Fagatki przy skręcaniu i w biegu (`playerBody.ts`, `motionMatching.ts`, `scripts/mocap/mend.ts`, `scripts/mocap/loop.ts`)
+- W nagraniach biegu stopa co krok na chwilę odwracała się tyłem do przodu, a kolano szarpało. To błąd w samych plikach z bazy CMU. Skrypt budujący paczkę go teraz naprawia.
+- W łuku stopa ląduje tam, gdzie zaraz znajdzie się skręcające ciało, więc nogi się nie krzyżują. Stopa, na której Fagatka stoi, obraca się na palcach razem z nią.
+- Gra przewiduje, że przy trzymanej gałce kierunek dalej się obraca, bo kamera idzie za postacią. Wcześniej zakładała prostą i co chwilę zmieniała nagranie.
+- Bieg idzie równym krokiem: najlepszy podwójny krok z każdego nagrania jest zamknięty w pętlę. Mocno pochylone nagrania zawracania służą już tylko do zawracania.
+- Nowe testy skręcają tak jak w grze (chód i bieg, oba modele) i pilnują krzyżowania nóg, skręcenia stóp, ślizgania i rytmu kroków. Na poprzedniej wersji wszystkie cztery nie przechodzą.
+- Prędkości i czasy obrotów bez zmian.
+
 ### 2026-12-28 — Ruch Fagatki z nagrań aktora, dobierany na bieżąco (`motionMatching.ts`, `motionLibrary.ts`, `scripts/mocap/`)
 - Ruszanie, chód, bieg, skręty, zawracanie i zatrzymanie to teraz nagrania żywego aktora: 37 ujęć, 2,5 minuty, 1,2 MB (`public/models/fagatka_ruch.glb`). Kilka razy na sekundę gra wybiera klatkę, która najlepiej pasuje do ułożenia ciała i do tego, dokąd Fagatka zaraz pójdzie. Te same kroki nie wracają w kółko.
 - Sterowanie bez zmian: prędkości i czasy obrotów liczy dalej `stepLocomotion`, nagranie tylko się do nich dopasowuje.

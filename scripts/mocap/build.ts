@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { modelBuffer } from '../../src/three/playerTestKit';
 import { resolveHumanoidRig } from '../../src/three/proceduralGait';
 import { readActor, type Actor } from './actors';
+import { loop } from './loop';
 import { readSkeleton, retarget, type Skeleton, type Take } from './retarget';
 import { ACTORS, TAKES } from './takes';
 
@@ -45,7 +46,8 @@ async function main() {
     const take = retarget(cut(readActor(text, source.actor, FPS, pace), from - spare, to + 1), sk, source.style);
     const first = Math.round(spare * FPS);
     const last = Math.min(take.root.length, first + Math.round((to - from) * FPS) + 1);
-    return { source, take: slice(take, first, last) };
+    const part = slice(take, first, last);
+    return { source, ...(source.loop ? loop(part, sk) : { take: part }) };
   });
   const glb = write(gltf.scene, rig.hips, sk, takes);
   writeFileSync(out, glb);
@@ -57,7 +59,7 @@ function slice(t: Take, a: number, b: number): Take {
   return { fps: t.fps, root: t.root.slice(a, b), hips: t.hips.slice(a, b), turns: t.turns.slice(a, b), down: t.down.slice(a, b) };
 }
 
-type Named = { source: (typeof TAKES)[number]; take: Take };
+type Named = { source: (typeof TAKES)[number]; take: Take; stride?: number };
 
 function write(scene: THREE.Object3D, hips: THREE.Object3D, sk: Skeleton, takes: Named[]): Buffer {
   // Every node from the root of the skeleton down to the bones that move.
@@ -109,7 +111,7 @@ function write(scene: THREE.Object3D, hips: THREE.Object3D, sk: Skeleton, takes:
   scene.updateMatrixWorld(true);
   const world = (o: THREE.Object3D) => o.getWorldQuaternion(new THREE.Quaternion());
   const hipsInv = new THREE.Matrix4().copy(hips.parent!.matrixWorld).invert();
-  const animations = takes.map(({ source, take }) => {
+  const animations = takes.map(({ source, take, stride }) => {
     const n = take.root.length;
     const input = time(n);
     const samplers: object[] = [];
@@ -149,7 +151,7 @@ function write(scene: THREE.Object3D, hips: THREE.Object3D, sk: Skeleton, takes:
     }
     return {
       name: source.name, samplers, channels,
-      extras: { tag: source.tag, source: `${source.actor}:${source.file}` },
+      extras: { tag: source.tag, source: `${source.actor}:${source.file}`, ...(stride ? { stride } : {}) },
     };
   });
 

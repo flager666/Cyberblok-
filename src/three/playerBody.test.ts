@@ -90,6 +90,42 @@ for (const recorded of [false, true]) {
   }
 }
 
+/** The share of the values a bend may not be judged by: single frames at a change of mind. */
+const mostly = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length * 0.95)] ?? 0;
+
+/** The stick held to the side while the camera follows her, as in the game: her way never stops bending. */
+for (const slot of PLAYERS) {
+  for (const [what, speed, most, slide] of [['walk', walk, 2.7, 0.03], ['run', run, 3.2, 0.08]] as const) {
+    test(`playerBody: ${slot} takes a bend at a ${what} without her legs getting in each other's way`, () => {
+      loadRecordings();
+      for (const steer of [45, 90, -90]) {
+        const legs: Leg[] = [stand(0.3), go(0, speed, 0.8), { steer, speed, seconds: 3 }];
+        const track = perform(slot, legs);
+        assert.deepEqual(problems(track, { from: 1.1, slide, jerk: 5, hips: IN_FLIGHT }), [], `${steer}°`);
+        const bend = track.filter((m) => m.t > 1.1);
+        // How far a foot is over on the other one's side (tiles).
+        const across = bend.flatMap((m) => [-m.under[0].left, m.under[1].left]);
+        assert.ok(mostly(across) < 0.08, `${steer}°: feet cross by ${mostly(across).toFixed(2)}`);
+        assert.ok(Math.max(...across) < 0.16, `${steer}°: feet cross by ${Math.max(...across).toFixed(2)} once`);
+        // A foot flat on the ground points where she goes, give or take the bend.
+        const flat = bend.flatMap((m) =>
+          [m.joints.leftFoot, m.joints.rightFoot].flatMap((ankle, i) =>
+            m.toes[i].height < 0.02 && ankle.y < 0.12 ? [Math.abs(m.feet[i]) * DEG] : []
+          )
+        );
+        assert.ok(mostly(flat) < 55, `${steer}°: feet twisted by ${mostly(flat).toFixed(0)}°`);
+        // Even strides, no hopping from one foot to the other: how often one comes to stand.
+        const stands = [0, 1].map((i) =>
+          bend.map((m, k) => k > 0 && m.toes[i].height < 0.02 && m.toes[i].p.distanceTo(bend[k - 1].toes[i].p) * 60 < 0.5)
+        );
+        const steps = stands.flatMap((s) => s.filter((_, k) => [0, 1, 2, 3].every((n) => s[k + n]) && ![1, 2, 3].some((n) => s[k - n])));
+        const rate = steps.length / (bend.at(-1)!.t - bend[0].t);
+        assert.ok(rate < most, `${steer}°: ${rate.toFixed(1)} steps a second`);
+      }
+    });
+  }
+}
+
 test('playerBody: a figurine on a turntable does not pass', () => {
   for (const what of ['turns right round', 'turns by 90°', 'runs', 'turns right round while running']) {
     const [, legs, limits] = SCENES.find(([name]) => name === what)!;

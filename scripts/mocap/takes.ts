@@ -1,8 +1,11 @@
 import type { ActorKind } from './actors';
 import type { Style } from './retarget';
 
-/** What the game may pick a take for. `tired` is only used while she is worn out. */
-export type TakeTag = 'walk' | 'jog' | 'run' | 'turn' | 'tired';
+/**
+ * What the game may pick a take for. `tired` is only used while she is worn out, `cut` (leaning far
+ * into a sharp turn at a run) only for an about-turn: in a common bend it looks like skating.
+ */
+export type TakeTag = 'walk' | 'jog' | 'run' | 'cut' | 'turn' | 'tired';
 
 export interface TakeSource {
   /** Name of the clip in the pack. */
@@ -16,6 +19,8 @@ export interface TakeSource {
   to?: number;
   /** How much faster than recorded it goes into the pack. */
   pace?: number;
+  /** Shorter than what the game needs of it: its best stride goes round and round. */
+  loop?: boolean;
   style?: Partial<Style>;
 }
 
@@ -47,28 +52,28 @@ export const TAKES: TakeSource[] = [
   { name: 'walk_stop_2', tag: 'walk', actor: 'cmu', file: '104_19', from: 4.6, to: 7.2, pace: HURRY, style: WALK },
   { name: 'walk_brisk_eight', tag: 'walk', actor: 'cmu', file: '104_33', from: 2.6, to: 11.4, pace: 0.9, style: BRISK },
   { name: 'walk_brisk_corners', tag: 'walk', actor: 'cmu', file: '104_32', from: 1.2, to: 13, pace: 0.9, style: BRISK },
-  { name: 'jog', tag: 'jog', actor: 'cmu', file: '104_04', style: JOG },
-  { name: 'jog_2', tag: 'jog', actor: 'cmu', file: '16_35', pace: 1.1, style: JOG },
-  { name: 'jog_3', tag: 'jog', actor: 'cmu', file: '16_36', pace: 1.15, style: JOG },
-  { name: 'jog_4', tag: 'jog', actor: 'cmu', file: '16_46', pace: 0.85, style: RUN },
+  { name: 'jog', tag: 'jog', actor: 'cmu', loop: true, file: '104_04', style: JOG },
+  { name: 'jog_2', tag: 'jog', actor: 'cmu', loop: true, file: '16_35', pace: 1.1, style: JOG },
+  { name: 'jog_3', tag: 'jog', actor: 'cmu', loop: true, file: '16_36', pace: 1.15, style: JOG },
+  { name: 'jog_4', tag: 'jog', actor: 'cmu', loop: true, file: '16_46', pace: 0.85, style: RUN },
   { name: 'jog_start', tag: 'jog', actor: 'cmu', file: '104_06', style: { chestLean: 11, headLean: 0 } },
   { name: 'jog_start_2', tag: 'jog', actor: 'cmu', file: '104_08', from: 0.3, style: { chestLean: 11, headLean: 0 } },
   { name: 'jog_stop', tag: 'jog', actor: 'cmu', file: '104_09', style: { chestLean: 4, headLean: -3 } },
   { name: 'jog_stop_2', tag: 'jog', actor: 'cmu', file: '104_10', style: { chestLean: 4, headLean: -3 } },
-  { name: 'run', tag: 'run', actor: 'cmu', file: '104_37', style: RUN },
-  { name: 'run_2', tag: 'run', actor: 'cmu', file: '104_48', style: RUN },
+  { name: 'run', tag: 'run', actor: 'cmu', loop: true, file: '104_37', style: RUN },
+  { name: 'run_2', tag: 'run', actor: 'cmu', loop: true, file: '104_48', style: RUN },
   { name: 'run_start', tag: 'run', actor: 'cmu', file: '104_53', from: 0.3, style: { chestLean: 19, headLean: 6 } },
   { name: 'run_start_2', tag: 'run', actor: 'cmu', file: '104_54', style: { chestLean: 23, headLean: 8 } },
   { name: 'run_start_3', tag: 'run', actor: 'cmu', file: '104_55', from: 1.2, to: 3.4, style: { chestLean: 21, headLean: 7 } },
   { name: 'run_stop', tag: 'run', actor: 'cmu', file: '104_56', to: 2.8, style: { chestLean: 4, headLean: -1 } },
   { name: 'run_stop_2', tag: 'run', actor: 'cmu', file: '104_57', to: 2.8, style: { chestLean: 5, headLean: -2 } },
-  { name: 'run_eight', tag: 'run', actor: 'cmu', file: '143_04', from: 1.3, to: 8.2, pace: FIGURE_EIGHT, style: { chestLean: 14, headLean: 1 } },
-  { name: 'run_corner', tag: 'run', actor: 'cmu', file: '16_51', style: RUN },
-  { name: 'run_corner_2', tag: 'run', actor: 'cmu', file: '16_53', style: { chestLean: 16, headLean: 3 } },
-  { name: 'run_corner_3', tag: 'run', actor: 'cmu', file: '16_43', style: JOG },
-  { name: 'run_cut', tag: 'run', actor: 'cmu', file: '127_09' },
-  { name: 'run_cut_2', tag: 'run', actor: 'cmu', file: '127_11' },
-  { name: 'run_quick_stop', tag: 'run', actor: 'cmu', file: '127_19' },
+  { name: 'run_eight', tag: 'cut', actor: 'cmu', file: '143_04', from: 1.3, to: 8.2, pace: FIGURE_EIGHT, style: { chestLean: 14, headLean: 1 } },
+  { name: 'run_corner', tag: 'cut', actor: 'cmu', file: '16_51', style: RUN },
+  { name: 'run_corner_2', tag: 'cut', actor: 'cmu', file: '16_53', style: { chestLean: 16, headLean: 3 } },
+  { name: 'run_corner_3', tag: 'cut', actor: 'cmu', file: '16_43', style: JOG },
+  { name: 'run_cut', tag: 'cut', actor: 'cmu', file: '127_09' },
+  { name: 'run_cut_2', tag: 'cut', actor: 'cmu', file: '127_11' },
+  { name: 'run_quick_stop', tag: 'cut', actor: 'cmu', file: '127_19' },
   { name: 'turn_steps', tag: 'turn', actor: 'cmu', file: '69_16', to: 5, style: WALK },
   { name: 'turn_steps_2', tag: 'turn', actor: 'cmu', file: '69_17', from: 0.8, to: 4, style: WALK },
   { name: 'tired_eight', tag: 'tired', actor: 'cmu', file: '104_36', from: 1.2, to: 13.2, style: { chestLean: 10, headLean: 9 } },

@@ -13,6 +13,7 @@ import { MOVING_SPEED, PlayerBody } from './playerBody';
 import { readMotionLibrary, setMotionLibrary } from './motionLibrary';
 import { resolveHumanoidRig } from './proceduralGait';
 import {
+  computeTppAutoFollowYaw,
   createLocomotionState,
   normalizeAngle,
   RUN_ANIM_SPEED_THRESHOLD,
@@ -133,6 +134,8 @@ export interface Leg {
   seconds: number;
   speed?: number;
   go?: number;
+  /** The stick held this far (degrees, + to her left) off a camera that follows her, as in the game. */
+  steer?: number;
   face?: number;
 }
 
@@ -142,6 +145,11 @@ export interface Moment {
   speed: number;
   /** Height of the toes above where they are when she stands. */
   toes: Array<{ p: THREE.Vector3; height: number }>;
+  /** Yaw of the feet and where the knees point, against the hips' heading (radians, + to her left). */
+  feet: number[];
+  kneeWay: number[];
+  /** Balls of the feet as seen from her: to the left, ahead (tiles). */
+  under: Array<{ left: number; ahead: number }>;
   knees: number[];
   joints: Record<string, THREE.Vector3>;
   /** Yaw of the head and the chest against the hips' heading, radians. */
@@ -172,7 +180,7 @@ export function perform(
   const at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
   const turnOf = (o: THREE.Object3D) => o.getWorldQuaternion(new THREE.Quaternion());
   const chest = rig.spine[rig.spine.length - 1];
-  const rest = new Map([rig.head, chest].map((b): [THREE.Object3D, THREE.Quaternion] => [b, turnOf(b).invert()]));
+  const rest = new Map([rig.head, chest, rig.left.foot, rig.right.foot].map((b): [THREE.Object3D, THREE.Quaternion] => [b, turnOf(b).invert()]));
   const facing = (b: THREE.Object3D) => {
     const f = new THREE.Vector3(0, 0, 1).applyQuaternion(turnOf(b).multiply(rest.get(b)!));
     return Math.atan2(f.x, f.z);
@@ -184,10 +192,16 @@ export function perform(
   const out: Moment[] = [];
   let smoothed = 0;
   let t = 0;
+  let camera = Math.PI;
   for (const leg of legs) {
-    const go = leg.speed ? (leg.go ?? 0) / DEG : null;
+    let go = leg.speed ? (leg.go ?? 0) / DEG : null;
     const face = leg.face === undefined ? null : leg.face / DEG;
     for (let i = 0; i < Math.round(leg.seconds * fps); i++) {
+      if (leg.steer !== undefined) {
+        const stick = leg.steer / DEG;
+        go = normalizeAngle(camera + Math.PI + stick);
+        camera = computeTppAutoFollowYaw(camera, loco.yaw, -Math.sin(stick), -Math.cos(stick), smoothed, dt);
+      }
       if (figurine) {
         const left = go === null ? 0 : normalizeAngle(go - loco.yaw);
         loco.yaw += Math.sign(left) * Math.min(Math.abs(left), 9.5 * dt);
@@ -231,6 +245,21 @@ export function perform(
         loco: { ...loco },
         speed: smoothed,
         toes: sides.map((s) => ({ p: at(s.toe!), height: at(s.toe!).y - toeRest })),
+        feet: sides.map((s) => normalizeAngle(facing(s.foot) - loco.yaw)),
+        kneeWay: sides.map((s) => {
+          const hip = at(s.thigh);
+          const leg = at(s.foot).sub(hip).normalize();
+          const knee = at(s.calf).sub(hip);
+          knee.addScaledVector(leg, -knee.dot(leg));
+          return normalizeAngle(Math.atan2(knee.x, knee.z) - loco.yaw);
+        }),
+        under: sides.map((s) => {
+          const d = at(s.toe!).sub(ground.position);
+          return {
+            left: d.x * Math.cos(loco.yaw) - d.z * Math.sin(loco.yaw),
+            ahead: d.x * Math.sin(loco.yaw) + d.z * Math.cos(loco.yaw),
+          };
+        }),
         knees: sides.map((s) => at(s.thigh).sub(at(s.calf)).angleTo(at(s.foot).sub(at(s.calf))) * DEG),
         joints: {
           head: at(rig.head),

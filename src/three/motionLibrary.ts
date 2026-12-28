@@ -23,8 +23,14 @@ export interface MotionLibrary {
   hips: Float32Array;
   /** How the root moves: to the left and ahead (legs/s), and how fast it turns (rad/s). */
   speed: Float32Array;
+  /** The way of the root over the floor within its take: left, ahead (legs) and heading (radians). */
+  root: Float32Array;
+  /** Balls of both feet from the root, legs. */
+  balls: Float32Array;
   /** Bit 1: the left foot is on the ground, bit 2: the right one. */
   down: Uint8Array;
+  /** For each foot, left and right: first and last frame of the stance it is in or lands in next; -1 without one. */
+  stance: Int32Array;
   takes: MotionTake[];
   /** Index of the take a frame belongs to. */
   takeOf: Uint8Array;
@@ -43,6 +49,8 @@ export interface MotionTake {
   start: number;
   /** One past the last frame. */
   end: number;
+  /** A run that goes round: frames of one stride. The take holds it three times, the middle one is played. */
+  stride: number;
 }
 
 /** How far ahead the way is compared, seconds. */
@@ -70,7 +78,7 @@ interface GltfJson {
   nodes: Array<{ name: string; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
   animations: Array<{
     name: string;
-    extras?: { tag?: string; source?: string };
+    extras?: { tag?: string; source?: string; stride?: number };
     samplers: Array<{ input: number; output: number }>;
     channels: Array<{ sampler: number; target: { node: number; path: string } }>;
   }>;
@@ -144,7 +152,10 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
     turns: new Float32Array(count * B * 4),
     hips: new Float32Array(count * 3),
     speed: new Float32Array(count * 3),
+    root: new Float32Array(count * 3),
+    balls: new Float32Array(count * 6),
     down: new Uint8Array(count),
+    stance: new Int32Array(count * 4).fill(-1),
     takes: [],
     takeOf: new Uint8Array(count),
     features: new Float32Array(count * FEATURES),
@@ -160,7 +171,8 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
   json.animations.forEach((clip, t) => {
     const n = lengths[t];
     lib.takes.push({
-      name: clip.name, tag: clip.extras?.tag ?? '', source: clip.extras?.source ?? '', start, end: start + n,
+      name: clip.name, tag: clip.extras?.tag ?? '', source: clip.extras?.source ?? '',
+      start, end: start + n, stride: clip.extras?.stride ?? 0,
     });
     const track = (node: number, path: string) => {
       const c = clip.channels.find((x) => x.target.node === node && x.target.path === path);
@@ -201,6 +213,9 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
   weigh(lib);
   return lib;
 }
+
+/** A foot coming down this slowly over the floor has landed (legs/s). */
+const TOUCH_SPEED = 3;
 
 /** Root motion, foot contacts and raw features of one take. */
 function describe(
@@ -255,6 +270,8 @@ function describe(
     const vz = ((z(i + 1) - z(i - 1)) * fps) / 2;
     const spin = ((turned(i + 1) - turned(i - 1)) * fps) / 2;
     lib.speed.set([left(vx, vz), ahead(vx, vz), spin], f * 3);
+    lib.root.set([x(i), z(i), yaw[i]], f * 3);
+    balls.forEach((b, k) => lib.balls.set([b[i * 3], b[i * 3 + 1], b[i * 3 + 2]], f * 6 + k * 3));
     features.set([left(vx, vz), ahead(vx, vz), spin * SPIN_IN_LEGS], o + 12);
     FEET.forEach(({ bit }, k) => {
       const [wx, wy, wz] = world[k];
@@ -266,6 +283,27 @@ function describe(
       if (balls[k][i * 3 + 1] < lib.ballHeight + 0.02 && Math.hypot(fx, fz) < 0.55) lib.down[f] |= bit;
     });
   }
+  FEET.forEach(({ bit }, k) => {
+    let from = -1;
+    let to = -1;
+    for (let f = start + n - 1; f >= start; f--) {
+      const o = f * FEATURES + 21 + k * 3;
+      const low = lib.balls[f * 6 + k * 3 + 1] < lib.ballHeight + 0.02;
+      // It touches down a little before it has come to rest.
+      const lands = (from === f + 1 || f === start + n - 1) && low && Math.hypot(features[o], features[o + 2]) < TOUCH_SPEED;
+      if (lib.down[f] & bit || lands) {
+        if (from !== f + 1) to = f;
+        from = f;
+      }
+      lib.stance[f * 4 + k * 2] = from;
+      lib.stance[f * 4 + k * 2 + 1] = to;
+    }
+    // While it stands: since when.
+    for (let f = start + 1; f < start + n; f++) {
+      const at = f * 4 + k * 2;
+      if (lib.stance[at] === f && lib.stance[at + 1] === lib.stance[at - 3]) lib.stance[at] = lib.stance[at - 4];
+    }
+  });
 }
 
 /** A radian of turning weighs as much as this many legs of way. */

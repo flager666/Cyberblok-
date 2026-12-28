@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { parseBvh, worldFrame, type BvhTake } from './bvh';
+import { parseBvh, worldFrame, type BvhTake, type WorldFrame } from './bvh';
+import { bridge, faults } from './mend';
 
 /** The joints both recording sets have, under one name. */
 export const JOINTS = [
@@ -42,6 +43,43 @@ export interface Actor {
   fps: number;
   /** Thigh and calf. */
   leg: number;
+}
+
+/** Joints whose faults are mended, each against the one it hangs on. */
+const MENDED: Joint[] = ['thighL', 'thighR', 'calfL', 'calfR', 'foreL', 'foreR', 'handL', 'handR', 'footL', 'footR'];
+/** A foot turned further than this from where it is in the T-pose is on back to front. */
+const FOOT_MOST = (100 * Math.PI) / 180;
+
+/** Every frame of a recording, without its faults. */
+function sound(take: BvhTake, index: Record<Joint, number>, first: number): WorldFrame[] {
+  const world = Array.from({ length: take.frames }, (_, i) => worldFrame(take, i));
+  const local = world.map(({ rotation }) =>
+    take.joints.map((j, i) => (j.parent < 0 ? rotation[i].clone() : rotation[j.parent].clone().invert().multiply(rotation[i])))
+  );
+  const offset = world.map(({ position, rotation }) =>
+    take.joints.map((j, i) =>
+      j.parent < 0 ? position[i] : position[i].clone().sub(position[j.parent]).applyQuaternion(rotation[j.parent].clone().invert())
+    )
+  );
+  for (const joint of MENDED) {
+    const foot = joint.startsWith('foot');
+    const track = (j: Joint) => local.slice(first).map((q) => q[index[j]]);
+    // Only CMU's files begin with a T-pose to compare with.
+    const rest = first > 0 && foot ? local[0][index[joint]] : undefined;
+    const gaps = faults(track(joint), take.frameTime, rest, FOOT_MOST);
+    // A foot that was read back to front takes the shin along.
+    const off: Joint[] = foot ? [joint, joint === 'footL' ? 'calfL' : 'calfR'] : [joint];
+    for (const j of off) bridge(track(j), gaps, take.frameTime).forEach((q, k) => (local[first + k][index[j]] = q));
+  }
+  return world.map((_, f) => {
+    const rotation: THREE.Quaternion[] = [];
+    const position: THREE.Vector3[] = [];
+    take.joints.forEach((j, i) => {
+      rotation[i] = j.parent < 0 ? local[f][i] : rotation[j.parent].clone().multiply(local[f][i]);
+      position[i] = j.parent < 0 ? offset[f][i] : offset[f][i].clone().applyQuaternion(rotation[j.parent]).add(position[j.parent]);
+    });
+    return { position, rotation };
+  });
 }
 
 const axes = (x: number[], y: number[], z: number[]) =>
@@ -87,6 +125,7 @@ export function readActor(text: string, kind: ActorKind, fps: number, pace = 1):
     JOINTS.map((j) => [j, (kind === 'cmu' ? tPose(take)[index[j]] : BANDAI_T[j]).clone().invert()])
   ) as Record<Joint, THREE.Quaternion>;
 
+  const whole = sound(take, index, first);
   const step = pace / fps / take.frameTime;
   const half = Math.max(0, Math.floor(step / 2));
   const count = Math.floor((take.frames - first - 1) / step) + 1;
@@ -95,7 +134,7 @@ export function readActor(text: string, kind: ActorKind, fps: number, pace = 1):
     const centre = Math.round(first + i * step);
     const near: number[] = [];
     for (let f = centre - half; f <= centre + half; f++) if (f >= first && f < take.frames) near.push(f);
-    const world = near.map((f) => worldFrame(take, f));
+    const world = near.map((f) => whole[f]);
     const turn = {} as ActorFrame['turn'];
     const position = {} as ActorFrame['position'];
     for (const j of JOINTS) {

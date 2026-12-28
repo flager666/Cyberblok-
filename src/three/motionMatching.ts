@@ -26,6 +26,9 @@ const AGAIN_FOR = 3;
 const SAME_PLACE = 8;
 /** The last frames of a take are no place to start from. */
 const TAIL = 8;
+/** A stride may go round so often; from then on it costs more each time, until another takes over. */
+const LAPS_BEFORE_BORED = 3;
+const BORED = 0.8;
 /** She rather goes where the recording lasts: what the end of a take costs, and from how many frames before it. */
 const NEAR_END = 1.6;
 const NEAR_END_FROM = 40;
@@ -54,6 +57,42 @@ export interface MotionWish {
   /** She is worn out and drags herself along. */
   tired?: boolean;
 }
+
+/** How far she will have come in a while (world directions), turned, and the length of the way there. */
+interface Way {
+  x: number;
+  z: number;
+  yaw: number;
+  far: number;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Where a foot that swings comes down, as recorded. */
+export interface Landing {
+  /** Seconds until it does, and until half of the time it then stands is over. */
+  lands: number;
+  middle: number;
+  /** How much of the swing is over, 0..1; 1 while it stands. */
+  progress: number;
+  /** The ball of the foot in the middle of its stance, from the root of that moment (tiles, body space). */
+  ball: THREE.Vector3;
+  /** The same from the root as the foot lands, the way the actor went on. */
+  place: THREE.Vector3;
+  /** How much the actor turns between the two, radians. */
+  turn: number;
+}
+
+/**
+ * A bend sharper than these (rad/s), walking and running, is not looked for in the recordings: they
+ * have none, and what comes closest are starts and stops. The feet are taken round it instead.
+ */
+const BEND_WALKING = 0.7;
+const BEND_RUNNING = 0;
+/** The way of the input keeps turning as it did (the camera follows her), but not for ever (seconds). */
+const GO_ON_TURNING = 0.7;
+/** Input that turns faster than this was not turned but pressed anew (rad/s). */
+const PRESSED_ANEW = 9;
 
 interface Bone {
   bone: THREE.Object3D;
@@ -101,7 +140,12 @@ export class RecordedMotion {
   private rate = 1;
   private sinceSearch = 0;
   private stoodFor = SETTLE;
+  /** How many times the stride that goes round has done so. */
+  private laps = 0;
   private lastGo: number | null = null;
+  private goBefore: number | null = null;
+  /** How the direction of the input turns, rad/s. */
+  private goRate = 0;
   private lastMode = 'stand';
   private lastTarget = 0;
   private readonly slack = new THREE.Vector2();
@@ -169,6 +213,7 @@ export class RecordedMotion {
     if (dt <= 0) return;
 
     const { loco } = wish;
+    this.watchInput(dt, wish.goYaw);
     this.stoodFor = loco.mode === 'stand' && loco.speed < 0.05 && wish.goYaw === null ? this.stoodFor + dt : 0;
     const want = !clipOwnsBody && this.stoodFor < SETTLE;
     if (want !== this.active) {
@@ -189,6 +234,83 @@ export class RecordedMotion {
     this.time += dt;
     if (this.active) this.playedAt[this.library!.takeOf[Math.floor(this.frame)]] = this.time;
     this.show(dt);
+  }
+
+  /** Steering with the camera behind her, the input turns on and on. */
+  private watchInput(dt: number, go: number | null): void {
+    const by = go === null || this.goBefore === null ? 0 : normalizeAngle(go - this.goBefore) / dt;
+    this.goBefore = go;
+    if (go === null || Math.abs(by) > PRESSED_ANEW) this.goRate = 0;
+    else this.goRate += (by - this.goRate) * (1 - Math.exp(-9 * dt));
+  }
+
+  /**
+   * How far she will have come (world directions) and turned after each of `times` (seconds, going
+   * up), if the controls go on as they do.
+   */
+  ahead({ loco, goYaw, targetSpeed, faceYaw }: MotionWish, times: readonly number[]): Way[] {
+    const s = { ...loco };
+    const out: Way[] = [];
+    let far = 0;
+    let x = 0;
+    let z = 0;
+    let t = 0;
+    let turned = 0;
+    for (const until of times) {
+      while (t < until - 1e-6) {
+        const h = Math.min(0.05, until - t);
+        const go = goYaw === null ? 0 : goYaw + this.goRate * GO_ON_TURNING * (1 - Math.exp(-(t + h) / GO_ON_TURNING));
+        const was = s.yaw;
+        stepLocomotion(
+          s,
+          {
+            dirX: goYaw === null ? 0 : Math.sin(go), dirZ: goYaw === null ? 0 : Math.cos(go),
+            targetSpeed: goYaw === null ? 0 : targetSpeed, faceYaw,
+          },
+          h
+        );
+        turned += normalizeAngle(s.yaw - was);
+        x += s.vx * h;
+        z += s.vz * h;
+        far += Math.hypot(s.vx, s.vz) * h;
+        t += h;
+      }
+      out.push({ x, z, yaw: turned, far });
+    }
+    return out;
+  }
+
+  /** Where the recording has the foot (1 left, -1 right) stand next, or now; null when the take ends first. */
+  landing(side: 1 | -1): Landing | null {
+    const lib = this.library;
+    if (!lib || !this.active) return null;
+    const f = Math.min(lib.count - 1, Math.floor(this.frame));
+    const k = (side === 1) !== this.mirror ? 0 : 1;
+    const from = lib.stance[f * 4 + k * 2];
+    const to = lib.stance[f * 4 + k * 2 + 1];
+    if (from < 0) return null;
+    const touch = Math.max(f, from);
+    const middle = Math.max(f, Math.round((from + to) / 2));
+    let left = f;
+    const { start } = lib.takes[lib.takeOf[f]];
+    while (left > start && ((lib.down[left - 1] >> k) & 1) === 0) left--;
+    const sign = this.mirror ? -1 : 1;
+    const pace = lib.fps * Math.max(0.3, this.rate);
+    const at = middle * 6 + k * 3;
+    const ball = new THREE.Vector3(lib.balls[at] * sign, lib.balls[at + 1], lib.balls[at + 2]).multiplyScalar(this.leg);
+    const [x, z, yaw] = lib.root.subarray(touch * 3, touch * 3 + 3);
+    const dx = (lib.root[middle * 3] - x) * this.leg;
+    const dz = (lib.root[middle * 3 + 1] - z) * this.leg;
+    const turn = (lib.root[middle * 3 + 2] - yaw) * sign;
+    const place = ball.clone().applyAxisAngle(UP, turn);
+    place.x += (dx * Math.cos(yaw) - dz * Math.sin(yaw)) * sign;
+    place.z += dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    return {
+      lands: Math.max(0, touch - this.frame) / pace,
+      middle: Math.max(0, middle - this.frame) / pace,
+      progress: from <= f ? 1 : (this.frame - left) / Math.max(1, from - left),
+      ball, place, turn,
+    };
   }
 
   private bind(): boolean {
@@ -253,6 +375,10 @@ export class RecordedMotion {
     const over = this.frame >= take.end - 1;
     if (over) this.frame = take.end - 1.001;
     this.listen(before, Math.floor(this.frame), Math.abs(loco.speed) > 0.3);
+    if (take.stride && this.frame >= take.start + 2 * take.stride) {
+      this.frame -= take.stride;
+      this.laps++;
+    }
 
     this.sinceSearch += dt;
     const turned = this.lastGo === null || wish.goYaw === null
@@ -315,18 +441,25 @@ export class RecordedMotion {
     mirrorFeatures(this.query, this.queryMirror);
 
     let best = Infinity;
-    if (mayStay) best = Math.max(0, this.cost(here, this.mirror ? this.queryMirror : this.query, Infinity) - STAY);
+    const tedium = BORED * Math.max(0, this.laps - LAPS_BEFORE_BORED);
+    if (mayStay) {
+      best = Math.max(0, this.cost(here, this.mirror ? this.queryMirror : this.query, Infinity) - STAY + tedium);
+    }
     let found = -1;
     let foundMirror = false;
     const running = Math.max(wish.targetSpeed, wish.loco.speed) >= RUN_ANIM_SPEED_THRESHOLD;
     const playing = lib.takeOf[here];
+    const sharp = wish.loco.mode === 'pivot' || wish.loco.mode === 'turn';
     for (const [k, take] of lib.takes.entries()) {
       if ((take.tag === 'tired') !== Boolean(wish.tired)) continue;
-      const ran = take.tag === 'run' || take.tag === 'jog';
+      if (take.tag === 'cut' && !sharp) continue;
+      const ran = take.tag !== 'walk' && take.tag !== 'turn' && take.tag !== 'tired';
       const since = mayStay && k === playing ? Infinity : this.time - (this.playedAt[k] ?? -Infinity);
-      const base = (ran === running ? 0 : WRONG_GAIT) + AGAIN * Math.max(0, 1 - since / AGAIN_FOR);
-      for (let f = take.start; f < take.end - TAIL; f++) {
-        const extra = base + NEAR_END * Math.max(0, 1 - (take.end - f) / NEAR_END_FROM);
+      const base = (ran === running ? 0 : WRONG_GAIT) + AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);
+      const first = take.start + take.stride;
+      const last = take.stride ? first + take.stride : take.end - TAIL;
+      for (let f = first; f < last; f++) {
+        const extra = base + (take.stride ? 0 : NEAR_END * Math.max(0, 1 - (take.end - f) / NEAR_END_FROM));
         // Back in the recording that plays, or its other side, is the same step again.
         const again = mayStay && k === playing ? AGAIN : 0;
         const own = extra + (this.mirror || f < here ? again : 0);
@@ -346,9 +479,12 @@ export class RecordedMotion {
       }
     }
     if (found < 0) return false;
-    if (mayStay && foundMirror === this.mirror && lib.takeOf[found] === lib.takeOf[here] && Math.abs(found - here) < SAME_PLACE) {
-      return false;
+    if (mayStay && foundMirror === this.mirror && lib.takeOf[found] === playing) {
+      const { stride } = lib.takes[playing];
+      const off = Math.abs(found - here);
+      if (Math.min(off, stride ? stride - off : off) < SAME_PLACE) return false;
     }
+    if (lib.takeOf[found] !== playing) this.laps = 0;
     this.frame = found;
     this.mirror = foundMirror;
     return true;
@@ -372,31 +508,28 @@ export class RecordedMotion {
   }
 
   /** Where the controls will have taken her, if they stay as they are. */
-  private lookAhead({ loco, goYaw, targetSpeed, faceYaw }: MotionWish): void {
+  private lookAhead(wish: MotionWish): void {
     const { scale } = this.library!;
-    const s = { ...loco };
-    const input = {
-      dirX: goYaw === null ? 0 : Math.sin(goYaw), dirZ: goYaw === null ? 0 : Math.cos(goYaw),
-      targetSpeed: goYaw === null ? 0 : targetSpeed, faceYaw,
-    };
-    const sin = Math.sin(loco.yaw);
-    const cos = Math.cos(loco.yaw);
+    const sin = Math.sin(wish.loco.yaw);
+    const cos = Math.cos(wish.loco.yaw);
     const set = (k: number, value: number) => (this.query[k] = value * scale[k]);
-    let x = 0;
-    let z = 0;
-    let t = 0;
-    LOOK_AHEAD.forEach((until, k) => {
-      while (t < until - 1e-6) {
-        stepLocomotion(s, input, 0.05);
-        x += s.vx * 0.05;
-        z += s.vz * 0.05;
-        t += 0.05;
+    const sharp = wish.loco.mode === 'turn' || wish.loco.mode === 'pivot';
+    const bend = Math.max(wish.targetSpeed, wish.loco.speed) >= RUN_ANIM_SPEED_THRESHOLD ? BEND_RUNNING : BEND_WALKING;
+    this.ahead(wish, LOOK_AHEAD).forEach(({ x, z, yaw, far }, k) => {
+      if (!sharp) {
+        // As if she went as far in a gentler bend.
+        const most = bend * LOOK_AHEAD[k];
+        const off = far < 1e-4 ? 0 : normalizeAngle(Math.atan2(x, z) - wish.loco.yaw);
+        const half = THREE.MathUtils.clamp(off, -most / 2, most / 2);
+        const way = Math.abs(half) < 1e-3 ? far : (far * Math.sin(half)) / half;
+        x = Math.sin(wish.loco.yaw + half) * way;
+        z = Math.cos(wish.loco.yaw + half) * way;
+        yaw = THREE.MathUtils.clamp(yaw, -most, most);
       }
       set(k * 2, (x * cos - z * sin) / this.leg);
       set(k * 2 + 1, (x * sin + z * cos) / this.leg);
-      const by = s.yaw - loco.yaw;
-      set(6 + k * 2, Math.sin(by));
-      set(7 + k * 2, Math.cos(by));
+      set(6 + k * 2, Math.sin(yaw));
+      set(7 + k * 2, Math.cos(yaw));
     });
   }
 
