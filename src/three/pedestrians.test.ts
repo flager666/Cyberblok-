@@ -227,6 +227,11 @@ test('pedestrians: nobody is there without the recordings, in another room or in
   crowd.update(1 / 30, now, camera, null);
   assert.equal(crowd.people().length, 0);
   loadRecordings();
+  // They came late, and the camera sees everything: nobody pops up in the picture.
+  crowd.update(1 / 30, now, camera, null);
+  assert.equal(crowd.people().length, 0);
+  crowd.leave();
+  // Entered again, everything is loaded: the Street is already busy.
   crowd.update(1 / 30, now, camera, null);
   assert.ok(crowd.root.visible && crowd.people().length >= 2);
   crowd.leave(true);

@@ -9,7 +9,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 ### 2026-12-28 — Przechodnie na Ulicy (`src/game/pedestrians.ts`, `src/three/pedestrians.ts`, `umbrella.ts`, `playerBody.ts`)
 - Po Ulicy chodzą przechodnie z parasolami: troje na komputerze, dwoje na telefonie. Wchodzą i znikają za domami, a świecący trzonek parasola oświetla ich ubranie.
 - Ustępują Fagatce i sobie nawzajem, a stojącą Fagatkę obchodzą. Nie zatrzymują się w wąskich przejściach, nie wchodzą we wnęki przy drzwiach i nie zamykają drogi do żadnej rzeczy.
-- Omijają miejsce rozmowy, a w cutscenkach ich nie ma. Po scenie wracają pojedynczo zza domów, nigdy na oczach kamery.
+- Omijają miejsce rozmowy, a w cutscenkach ich nie ma. Po scenie, a także gdy modele wczytają się z opóźnieniem, wchodzą zza domów, nigdy na oczach kamery.
 - Kto przechodzi między kamerą a Fagatką, robi się przejrzysty, więc postać widać cały czas.
 - Poruszają się według tych samych nagrań co Fagatka. Nie mają imion ani dialogów.
 - Stopa przy odbiciu nie staje już dęba, a po przeniesieniu postaci w inne miejsce noga nie sięga do starego. Pierwsza poprawka dotyczy też Fagatki.

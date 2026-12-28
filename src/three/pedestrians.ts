@@ -158,8 +158,8 @@ export class StreetCrowd {
   private readonly v1 = new THREE.Vector3();
   private readonly seen: Person[] = [];
   private here = false;
-  /** A scene sent them away: they come back out of the camera's sight. */
-  private sentAway = false;
+  /** A scene sent them away, or their models came late: they (re)appear out of the camera's sight. */
+  private unseen = false;
 
   constructor(count: number, private readonly shadows: boolean, seed?: number) {
     this.root.name = 'street_crowd';
@@ -175,18 +175,21 @@ export class StreetCrowd {
 
   /** Nobody is on the Street: another room, or (`forScene`) a scene that is not theirs. */
   leave(forScene = false): void {
-    if (this.here) this.sentAway = forScene;
+    if (this.here) this.unseen = forScene;
     this.here = false;
     this.root.visible = false;
     this.seen.length = 0;
   }
 
   update(dt: number, now: StreetNow, camera: THREE.Camera, tex: TextureBank | null): void {
-    if (!this.build(tex)) return;
+    if (!this.build(tex)) {
+      this.unseen = true;
+      return;
+    }
     this.frustum.setFromProjectionMatrix(this.m1.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (!this.here) {
       this.here = true;
-      this.walkers.spread(now, this.sentAway ? (x, z) => this.inView(x, z) : undefined);
+      this.walkers.spread(now, this.unseen ? (x, z) => this.inView(x, z) : undefined);
       this.root.visible = true;
     }
     this.walkers.step(dt, now);
@@ -268,15 +271,15 @@ export class StreetCrowd {
     umbrella.rotation.set(b.swing.x, w.loco.yaw, -b.swing.y, 'YXZ');
   }
 
-  /** As the models and the recordings come in. False while there is nobody to show. */
+  /** As the models and the recordings come in. False until everybody is there. */
   private build(tex: TextureBank | null): boolean {
     if (!getMotionLibrary()) return false;
-    let any = false;
+    let all = true;
     this.bodies.forEach((made, i) => {
       if (!made) this.bodies[i] = this.make(this.walkers.walkers[i], LOOKS[i % LOOKS.length], tex);
-      any ||= this.bodies[i] !== null;
+      all &&= this.bodies[i] !== null;
     });
-    return any;
+    return all;
   }
 
   private make(walker: Walker, look: Look, tex: TextureBank | null): Body | null {
