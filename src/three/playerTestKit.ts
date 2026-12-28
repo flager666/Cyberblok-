@@ -12,12 +12,14 @@ import {
 import { MOVING_SPEED, PlayerBody } from './playerBody';
 import { readMotionLibrary, setMotionLibrary } from './motionLibrary';
 import { resolveHumanoidRig } from './proceduralGait';
+import { UseAction, type UseMotion } from './useActions';
 import {
   computeTppAutoFollowYaw,
   createLocomotionState,
   normalizeAngle,
   RUN_ANIM_SPEED_THRESHOLD,
   stepLocomotion,
+  type LocomotionInput,
   type LocomotionState,
 } from '../game/locomotion';
 
@@ -137,6 +139,8 @@ export interface Leg {
   /** The stick held this far (degrees, + to her left) off a camera that follows her, as in the game. */
   steer?: number;
   face?: number;
+  /** She uses a thing that is touched here (tiles from where she stands now, and over the floor). */
+  use?: { motion: UseMotion; x: number; y: number; z: number };
 }
 
 export interface Moment {
@@ -158,6 +162,9 @@ export interface Moment {
   stepped: boolean;
   /** The recording that plays, '' when the clips have her. */
   playing: string;
+  /** Using a thing: how far the hand is from where it belongs (tiles), and whether it has taken effect. */
+  hand: { off: number; weight: number; elbow: number } | null;
+  used: boolean;
 }
 
 /**
@@ -193,7 +200,15 @@ export function perform(
   let smoothed = 0;
   let t = 0;
   let camera = Math.PI;
+  const use = new UseAction();
+  let given: LocomotionInput = { dirX: 0, dirZ: 0, targetSpeed: 0 };
+  let used = false;
   for (const leg of legs) {
+    if (leg.use) {
+      const point = new THREE.Vector3(leg.use.x, leg.use.y, leg.use.z).add(ground.position);
+      const from = { x: ground.position.x, z: ground.position.z, loco };
+      assert.ok(use.begin(leg.use.motion, { point }, from, () => (used = true)), 'too far to use');
+    }
     let go = leg.speed ? (leg.go ?? 0) / DEG : null;
     const face = leg.face === undefined ? null : leg.face / DEG;
     for (let i = 0; i < Math.round(leg.seconds * fps); i++) {
@@ -208,11 +223,11 @@ export function perform(
         loco.vx = go === null ? 0 : Math.sin(go) * leg.speed!;
         loco.vz = go === null ? 0 : Math.cos(go) * leg.speed!;
       } else {
-        stepLocomotion(
-          loco,
-          { dirX: Math.sin(go ?? 0), dirZ: Math.cos(go ?? 0), targetSpeed: leg.speed ?? 0, faceYaw: face },
-          dt
-        );
+        const hers = { dirX: Math.sin(go ?? 0), dirZ: Math.cos(go ?? 0), targetSpeed: leg.speed ?? 0, faceYaw: face };
+        const its = use.steer({ x: ground.position.x, z: ground.position.z, loco });
+        given = its && (use.reaching || !leg.speed) ? its : hers;
+        stepLocomotion(loco, given, dt);
+        use.update(dt, !!leg.speed && !use.reaching);
       }
       const speed = Math.hypot(loco.vx, loco.vz);
       ground.position.x += loco.vx * dt;
@@ -222,14 +237,17 @@ export function perform(
       pivot.rotation.y = loco.yaw;
       ground.updateMatrixWorld(true);
       let stepped: boolean;
+      const doing = use.pose();
       if (body) {
         stepped = body.animate(animator!, dt, {
+          ...doing,
           loco,
-          goYaw: go,
+          goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,
           look: look === null ? null : { yaw: look / DEG, pitch: 0 },
           speed: smoothed,
-          targetSpeed: go === null ? 0 : leg.speed!,
-          faceYaw: face,
+          targetSpeed: given.targetSpeed,
+          faceYaw: given.faceYaw,
+          quick: given.quick,
           tired,
           headBusy: busy || face !== null,
         });
@@ -275,6 +293,14 @@ export function perform(
         chest: normalizeAngle(facing(chest) - loco.yaw),
         stepped,
         playing: body?.recorded.playing ?? '',
+        hand: doing.reach && {
+          off: body!.hands!.contact(doing.reach.side, doing.reach.grip).distanceTo(doing.reach.point),
+          weight: doing.reach.weight,
+          elbow: ((arm) => at(arm.upperarm).sub(at(arm.forearm)).angleTo(at(arm.hand).sub(at(arm.forearm))) * DEG)(
+            doing.reach.side === 1 ? rig.left : rig.right
+          ),
+        },
+        used,
       });
     }
   }

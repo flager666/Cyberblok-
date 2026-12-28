@@ -8,7 +8,8 @@ import {
   type LocomotionState,
 } from '../game/locomotion';
 import type { CustomGlbAnimator } from './customGlbRegistry';
-import { RecordedMotion } from './motionMatching';
+import { RecordedMotion, type ActWish } from './motionMatching';
+import { ReachLayer, type ReachInput } from './reach';
 import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
 
 /**
@@ -32,6 +33,9 @@ const CHEST_SHARE = 0.27;
 const LOOK_GIVE_UP = 118 * DEG;
 const LOOK_COME_BACK = 100 * DEG;
 const PITCH_MAX = 16 * DEG;
+/** Looking at a thing she bends her neck further. */
+const WATCH_DOWN = 34 * DEG;
+const WATCH_UP = 22 * DEG;
 
 /** A foot this close to its place stays put (leg lengths, radians). */
 const STAND_SLACK = 0.07;
@@ -108,8 +112,15 @@ export interface PlayerBodyInput {
   targetSpeed?: number;
   /** Somebody she turns to while she stands. */
   faceYaw?: number | null;
+  /** She turns there without taking her time (see LocomotionInput). */
+  quick?: boolean;
   /** She is worn out. */
   tired?: boolean;
+  /** Her hand on a thing, and the recorded bend that takes it down to one that lies low. */
+  reach?: ReachInput | null;
+  act?: Omit<ActWish, 'wrist' | 'arm'> | null;
+  /** Something she looks at, whatever else goes on, and how much (0..1). */
+  watch?: { point: THREE.Vector3; weight: number } | null;
   /** A gesture or a scene drives head and trunk. */
   headBusy: boolean;
   /** A full-body clip (looking around) drives the feet as well. */
@@ -209,6 +220,7 @@ export class PlayerBody {
   private readonly saved: Saved[];
   /** Recorded movement, once the recordings are loaded. */
   readonly recorded: RecordedMotion;
+  readonly hands: ReachLayer | null;
   private readonly hipsPos = new THREE.Vector3();
   private changed = false;
   private ready = false;
@@ -293,6 +305,7 @@ export class PlayerBody {
     this.feet = [makeFoot(1, rig.left), makeFoot(-1, rig.right)];
     this.legLength =
       at(rig.left.thigh).distanceTo(at(rig.left.calf)) + at(rig.left.calf).distanceTo(at(rig.left.foot));
+    this.hands = ReachLayer.create(rig, pivot);
     this.saved = [
       rig.hips,
       rig.left.thigh,
@@ -304,6 +317,7 @@ export class PlayerBody {
       ...rig.spine,
       ...rig.neck,
       rig.head,
+      ...(this.hands?.bones ?? []),
     ].map((bone) => ({ bone, q: new THREE.Quaternion() }));
     const ballHeight = (this.feet[0].restBallY + this.feet[1].restBallY) / 2;
     this.recorded = new RecordedMotion(pivot, model, this.legLength, ballHeight);
@@ -345,15 +359,29 @@ export class PlayerBody {
     animator.setLeadFoot?.(this.nextFoot);
     animator.update(dt, speed > MOVING_SPEED, speed, speed >= RUN_ANIM_SPEED_THRESHOLD);
     const gesturing = animator.isOneShotActive?.() ?? false;
+    const goal = input.act && input.reach ? this.hands?.goal(input.reach, loco.yaw) : undefined;
     this.recorded.update(
       dt,
-      { loco, goYaw: input.goYaw, targetSpeed: input.targetSpeed ?? speed, faceYaw: input.faceYaw, tired: input.tired },
-      gesturing
+      {
+        loco, goYaw: input.goYaw, targetSpeed: input.targetSpeed ?? speed, faceYaw: input.faceYaw, quick: input.quick,
+        tired: input.tired, act: goal ? { ...input.act!, ...goal } : null,
+      },
+      gesturing,
+      input.act ? this.stanceNow(loco.yaw) : null
     );
     this.after(dt, { ...input, headBusy: input.headBusy || gesturing, feetBusy: gesturing });
     const heard = animator.consumeFootstep?.() ?? false;
     const walked = this.recorded.active ? this.recorded.consumeStep() : heard;
     return this.consumeStep() || walked;
+  }
+
+  /** The middle between her feet, as seen from her. */
+  private stanceNow(yaw: number): { x: number; z: number } | null {
+    if (!this.ready) return null;
+    const [a, b] = this.feet.map((f) => f.step?.place ?? f.at);
+    const x = (a.x + b.x) / 2 - this.pos.x;
+    const z = (a.z + b.z) / 2 - this.pos.z;
+    return { x: x * Math.cos(yaw) - z * Math.sin(yaw), z: x * Math.sin(yaw) + z * Math.cos(yaw) };
   }
 
   before(): void {
@@ -420,6 +448,7 @@ export class PlayerBody {
       f.last.copy(f.at);
     }
     this.placeLegs(dt);
+    this.hands?.apply(dt, yaw, input.reach ?? null);
   }
 
   private lastYaw = 0;
@@ -428,8 +457,8 @@ export class PlayerBody {
    * The stance of the standing clip on its own. Coming to a stop the clips still mix it with the
    * stride, and a foot aimed at that would be dragged along as the stride fades.
    */
-  private rememberStance(dt: number, { loco, speed, feetBusy }: PlayerBodyInput): void {
-    this.still = loco.mode === 'stand' && speed === 0 && !feetBusy ? this.still + dt : 0;
+  private rememberStance(dt: number, { loco, speed, feetBusy, act }: PlayerBodyInput): void {
+    this.still = loco.mode === 'stand' && speed === 0 && !feetBusy && !act ? this.still + dt : 0;
     for (const f of this.feet) {
       if (this.still < 1 && (f.stance || this.still === 0)) continue;
       f.stance ??= new THREE.Vector3();
@@ -981,7 +1010,7 @@ export class PlayerBody {
     this.rig.hips.updateMatrixWorld(true);
   }
 
-  private turnTrunk(dt: number, { loco, goYaw, look, speed, headBusy }: PlayerBodyInput): void {
+  private turnTrunk(dt: number, { loco, goYaw, look, speed, headBusy, watch }: PlayerBodyInput): void {
     let head = 0;
     let pitch = 0;
     if (!headBusy) {
@@ -1007,13 +1036,25 @@ export class PlayerBody {
       head = ahead * going + view * stroll * (1 - going);
       pitch *= (1 - going) * stroll;
     }
+    if (watch && watch.weight > 0) {
+      const eyes = this.v1.setFromMatrixPosition(this.rig.head.matrixWorld);
+      const x = watch.point.x - eyes.x;
+      const z = watch.point.z - eyes.z;
+      const far = Math.hypot(x, z);
+      const yaw = far > 0.05 ? normalizeAngle(Math.atan2(x, z) - loco.yaw) : 0;
+      const down = THREE.MathUtils.clamp(Math.atan2(eyes.y - watch.point.y, Math.max(0.2, far)), -WATCH_UP, WATCH_DOWN);
+      if (Math.abs(yaw) < LOOK_GIVE_UP) {
+        head += (yaw - head) * watch.weight;
+        pitch += (down - pitch) * watch.weight;
+      }
+    }
     // The actor may look aside as well: together no further than a neck goes.
     const own = this.recorded.active ? this.recorded.headYaw : 0;
     head = THREE.MathUtils.clamp(head, -HEAD_MAX - Math.min(0, own), HEAD_MAX - Math.max(0, own));
     const chest = THREE.MathUtils.clamp(head * CHEST_SHARE, -CHEST_MAX, CHEST_MAX);
     const quick = loco.mode === 'turn' || loco.mode === 'pivot' ? 17 : 6.5;
     this.headYaw += (head - this.headYaw) * (1 - Math.exp(-quick * dt));
-    this.headPitch += (pitch - this.headPitch) * (1 - Math.exp(-6 * dt));
+    this.headPitch += (pitch - this.headPitch) * (1 - Math.exp(-(watch ? 11 : 6) * dt));
     this.chestYaw += (chest - this.chestYaw) * (1 - Math.exp(-quick * 0.7 * dt));
     if (Math.abs(this.headYaw) + Math.abs(this.chestYaw) + Math.abs(this.headPitch) < 1e-3) return;
 

@@ -5,6 +5,7 @@ import {
   createLocomotionState,
   isTurningOnTheSpot,
   normalizeAngle,
+  roomAround,
   RUN_ANIM_SPEED_THRESHOLD,
   stepLocomotion,
   stoppingOffset,
@@ -217,4 +218,35 @@ test('locomotion: walk and run keep their pace', () => {
   for (const speed of [walk, run]) assert.ok(Math.abs(last(play([[go(0, speed), 2]])).speed - speed) < 1e-6);
   assert.ok(walk < RUN_ANIM_SPEED_THRESHOLD && run > RUN_ANIM_SPEED_THRESHOLD);
   assert.ok(TURN_PIVOT.rate >= TURN_IN_PLACE.rate);
+});
+
+test('locomotion: she keeps her distance to a wall, and is never stuck closer to it', () => {
+  const walkable = (_: number, tileY: number) => tileY >= 1;
+  assert.equal(roomAround(2.5, 1.5, walkable), 0.28);
+  assert.equal(roomAround(2.5, 1.29, walkable), 0.28);
+  assert.equal(roomAround(2.5, 1.13, walkable), 0.12);
+  assert.equal(roomAround(2.5, 1.05, walkable), 0);
+  let before = 0;
+  for (let y = 1; y < 1.4; y += 0.01) {
+    const room = roomAround(2.5, y, walkable);
+    assert.ok(room >= before, 'away from the wall there is ever more room');
+    before = room;
+  }
+});
+
+test('locomotion: to a thing she turns as quickly as the controls turn her', () => {
+  const time = (input: LocomotionInput) => {
+    const s = createLocomotionState(0);
+    let t = 0;
+    while (Math.abs(normalizeAngle(Math.PI / 2 - s.yaw)) > 0.05 && t < 2) {
+      stepLocomotion(s, input, 1 / 60);
+      t += 1 / 60;
+    }
+    return t;
+  };
+  const byControls = time(go(90, walk));
+  const toThing = time({ ...idle, faceYaw: Math.PI / 2, quick: true });
+  const toSomebody = time({ ...idle, faceYaw: Math.PI / 2 });
+  assert.ok(Math.abs(toThing - byControls) < 0.05, `${toThing.toFixed(2)} s against ${byControls.toFixed(2)} s`);
+  assert.ok(toSomebody > toThing + 0.1);
 });

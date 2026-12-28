@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Fagatka używa rzeczy rękami (`useActions.ts`, `reach.ts`, `motionMatching.ts`)
+- Po naciśnięciu akcji podchodzi do rzeczy, obraca się do niej i dotyka jej dłonią: naciska przyciski automatu i terminala, łapie klamkę, kładzie dłoń na latarni, a po rzecz z ziemi albo z kartonu się schyla. Schylenie pochodzi z nagrania aktora (`pick_up`, baza CMU).
+- Dłoń trafia dokładnie w powierzchnię przedmiotu, a skutek następuje w chwili dotknięcia, najpóźniej po 0,6 s. Ponowne naciśnięcie pomija ruch, a ruszenie z miejsca od razu cofa rękę.
+- Każdy rodzaj przedmiotu ma wpis w tabeli `USE_MOTIONS`. Rozmowy z ludźmi, hologramy i przejście w zaułek zostają bez ruchu ręki.
+- Gdy rzecz od razu ma coś do powiedzenia, napis leci równolegle, a gest z rozmowy czeka, aż Fagatka skończy. Cutscenki dalej przerywają ruch.
+- Przy używaniu rzeczy może stanąć bliżej ściany niż zwykle, żeby dosięgnąć drzwi. Potem wychodzi z tego miejsca normalnie.
+- Działa z klawiatury, myszy, pada i dotyku, w obu modelach. Koszt całego ruchu ciała: średnio 0,12 ms na klatkę.
+- Pierwsze otwarcie okna (terminal, ekwipunek, zapisy) nie chowa już na chwilę całej gry.
+- Podgląd DEV: `&jacket=0` przy `?talk=` pokazuje Fagatkę bez kurtki.
+
 ### 2026-12-28 — Nogi Fagatki przy skręcaniu i w biegu (`playerBody.ts`, `motionMatching.ts`, `scripts/mocap/mend.ts`, `scripts/mocap/loop.ts`)
 - W nagraniach biegu stopa co krok na chwilę odwracała się tyłem do przodu, a kolano szarpało. To błąd w samych plikach z bazy CMU. Skrypt budujący paczkę go teraz naprawia.
 - W łuku stopa ląduje tam, gdzie zaraz znajdzie się skręcające ciało, więc nogi się nie krzyżują. Stopa, na której Fagatka stoi, obraca się na palcach razem z nią.

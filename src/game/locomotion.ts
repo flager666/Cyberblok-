@@ -163,6 +163,8 @@ export interface LocomotionInput {
   targetSpeed: number;
   /** With no movement input: a yaw to turn to (somebody she talks to). */
   faceYaw?: number | null;
+  /** She turns there as quickly as the controls would turn her, not as in a talk. */
+  quick?: boolean;
   /** A wall stopped her last frame. */
   blocked?: boolean;
 }
@@ -258,7 +260,7 @@ function stepOnce(s: LocomotionState, input: LocomotionInput, h: number): void {
       startTurn(s, 'turn', left);
     }
     const planted = s.mode === 'pivot' && s.turnTime < PIVOT_PLANT_SECONDS;
-    const tuning = s.mode === 'pivot' ? TURN_PIVOT : face !== null ? TURN_FACING : TURN_IN_PLACE;
+    const tuning = s.mode === 'pivot' ? TURN_PIVOT : face !== null && !input.quick ? TURN_FACING : TURN_IN_PLACE;
     const turned = planted ? 0 : turnBy(s, left, tuning, h);
     s.turnDone += turned;
     left -= turned;
@@ -300,7 +302,7 @@ function stepOnce(s: LocomotionState, input: LocomotionInput, h: number): void {
     else s.speed = Math.min(target, s.speed + GROUND_ACCELERATION * h);
   } else {
     // Small corrections while she stands: no steps, just a shift.
-    turnBy(s, left, TURN_FACING, h);
+    turnBy(s, left, input.quick ? TURN_IN_PLACE : TURN_FACING, h);
     s.speed = braked(s.speed, h);
   }
 }
@@ -341,6 +343,19 @@ function turnBy(s: LocomotionState, left: number, { rate, accel }: TurnTuning, h
   if (Math.sign(by) === Math.sign(left) && Math.abs(by) > Math.abs(left)) by = left;
   s.yaw = normalizeAngle(s.yaw + by);
   return by;
+}
+
+/** How much room she keeps to walls and things (tiles), and the least she makes do with to use one. */
+const ROOM = [0.28, 0.24, 0.2, 0.16, 0.12];
+
+/** The room she has at a spot, as far as she cares: 0 when she cannot stand there at all. */
+export function roomAround(x: number, y: number, walkable: (tileX: number, tileY: number) => boolean): number {
+  const fits = (m: number) =>
+    walkable(Math.floor(x - m), Math.floor(y - m)) &&
+    walkable(Math.floor(x + m), Math.floor(y - m)) &&
+    walkable(Math.floor(x - m), Math.floor(y + m)) &&
+    walkable(Math.floor(x + m), Math.floor(y + m));
+  return ROOM.find(fits) ?? 0;
 }
 
 /**

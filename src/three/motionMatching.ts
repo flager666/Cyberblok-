@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, stepLocomotion, type LocomotionState } from '../game/locomotion';
 import {
-  FEATURES, getMotionLibrary, LOOK_AHEAD, mirrorFeatures, SPIN_IN_LEGS, type MotionLibrary,
+  FEATURES, getMotionLibrary, LOOK_AHEAD, mirrorFeatures, SPIN_IN_LEGS, type MotionLibrary, type MotionTake,
 } from './motionLibrary';
 
 /**
@@ -54,8 +54,24 @@ export interface MotionWish {
   targetSpeed: number;
   /** Somebody she turns to while she stands. */
   faceYaw?: number | null;
+  quick?: boolean;
   /** She is worn out and drags herself along. */
   tired?: boolean;
+  /** She picks something up: a take asked for by name, posed by how far along she is. */
+  act?: ActWish | null;
+}
+
+/** A recorded bend that takes a hand down to a thing and up again. */
+export interface ActWish {
+  take: string;
+  /** 1: with the left hand, -1: with the right one. */
+  side: 1 | -1;
+  /** Where her wrist is when she has the thing (world), and how far from the shoulder it may be. */
+  wrist: THREE.Vector3;
+  arm: number;
+  /** How much of the way down, then up, is over, 0..1. */
+  down: number;
+  up: number;
 }
 
 /** How far she will have come in a while (world directions), turned, and the length of the way there. */
@@ -67,6 +83,10 @@ interface Way {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const smooth = (x: number) => {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
+};
 
 /** Where a foot that swings comes down, as recorded. */
 export interface Landing {
@@ -93,6 +113,10 @@ const BEND_RUNNING = 0;
 const GO_ON_TURNING = 0.7;
 /** Input that turns faster than this was not turned but pressed anew (rad/s). */
 const PRESSED_ANEW = 9;
+/** In a bend the shoulder stays this much higher than the hand (tiles). */
+const SHOULDER_OVER = 0.26;
+/** How fast the hips come over the feet in a bend, 1/s. */
+const FEET_RATE = 12;
 
 interface Bone {
   bone: THREE.Object3D;
@@ -205,8 +229,11 @@ export class RecordedMotion {
     this.written = false;
   }
 
-  /** `clipOwnsBody`: a gesture or a scene is playing on the whole body. */
-  update(dt: number, wish: MotionWish, clipOwnsBody: boolean): void {
+  /**
+   * `clipOwnsBody`: a gesture or a scene is playing on the whole body. `stance`: the middle between
+   * her feet as seen from her (left, ahead), for a bend to be balanced over it.
+   */
+  update(dt: number, wish: MotionWish, clipOwnsBody: boolean, stance: { x: number; z: number } | null = null): void {
     if (!this.library && !this.bind()) return;
     for (const b of this.bones) b.saved.copy(b.bone.quaternion);
     this.savedHips.copy(this.bones[0].bone.position);
@@ -215,8 +242,15 @@ export class RecordedMotion {
     const { loco } = wish;
     this.watchInput(dt, wish.goYaw);
     this.stoodFor = loco.mode === 'stand' && loco.speed < 0.05 && wish.goYaw === null ? this.stoodFor + dt : 0;
-    const want = !clipOwnsBody && this.stoodFor < SETTLE;
-    if (want !== this.active) {
+    const take = clipOwnsBody || !wish.act ? undefined : this.library!.takes.find((t) => t.name === wish.act!.take);
+    const acted = this.acting;
+    if (take) this.stoodFor = SETTLE;
+    else this.acting = null;
+    const want = !clipOwnsBody && (take !== undefined || this.stoodFor < SETTLE);
+    if (take) {
+      this.active = true;
+      this.perform(dt, take, wish.act!, loco.yaw, stance);
+    } else if (want !== this.active || (want && acted)) {
       this.active = want;
       if (want) {
         this.readPose();
@@ -248,7 +282,7 @@ export class RecordedMotion {
    * How far she will have come (world directions) and turned after each of `times` (seconds, going
    * up), if the controls go on as they do.
    */
-  ahead({ loco, goYaw, targetSpeed, faceYaw }: MotionWish, times: readonly number[]): Way[] {
+  ahead({ loco, goYaw, targetSpeed, faceYaw, quick }: Omit<MotionWish, 'act'>, times: readonly number[]): Way[] {
     const s = { ...loco };
     const out: Way[] = [];
     let far = 0;
@@ -265,7 +299,7 @@ export class RecordedMotion {
           s,
           {
             dirX: goYaw === null ? 0 : Math.sin(go), dirZ: goYaw === null ? 0 : Math.cos(go),
-            targetSpeed: goYaw === null ? 0 : targetSpeed, faceYaw,
+            targetSpeed: goYaw === null ? 0 : targetSpeed, faceYaw, quick,
           },
           h
         );
@@ -348,7 +382,7 @@ export class RecordedMotion {
     let count = 0;
     this.raise = 0;
     for (let f = 0; f < lib.count; f += 37) {
-      if (lib.down[f] === 0) continue;
+      if (lib.down[f] === 0 || lib.takes[lib.takeOf[f]].tag === 'act') continue;
       this.strike(f);
       this.bones[0].bone.updateWorldMatrix(true, true);
       toes.forEach((toe, k) => {
@@ -361,6 +395,73 @@ export class RecordedMotion {
     this.bones.forEach((b, i) => b.bone.quaternion.copy(saved[i]));
     this.bones[0].bone.position.copy(hips);
     this.bones[0].bone.updateWorldMatrix(true, true);
+  }
+
+  private acting: { side: number; rising: boolean; first: number } | null = null;
+
+  /** Puts her as far into a bend as she is, over her own feet. */
+  private perform(dt: number, take: MotionTake, act: ActWish, yaw: number, stance: { x: number; z: number } | null): void {
+    const lib = this.library!;
+    // The shoulder that goes down in the recording.
+    let arm = 0;
+    let low = take.start;
+    for (let f = take.start; f < take.end; f++) {
+      for (const k of [0, 1]) {
+        if (lib.shoulders[f * 6 + k * 3 + 1] < lib.shoulders[low * 6 + arm * 3 + 1]) [low, arm] = [f, k];
+      }
+    }
+    this.mirror = (arm === 0) !== (act.side === 1);
+    const side = this.mirror ? -1 : 1;
+    // How far the middle between her feet is from the recorded one (left, ahead).
+    const off = (f: number) => this.v2.set(
+      (stance?.x ?? 0) - ((lib.balls[f * 6] + lib.balls[f * 6 + 3]) / 2) * side * this.leg,
+      0,
+      (stance?.z ?? 0) - ((lib.balls[f * 6 + 2] + lib.balls[f * 6 + 5]) / 2) * this.leg
+    );
+    const wrist = this.v1.setFromMatrixPosition(this.pivot.matrixWorld).negate().add(act.wrist).applyAxisAngle(UP, -yaw);
+    // No deeper than the arm needs it.
+    const far = (f: number) => {
+      const { x, z } = off(f);
+      return Math.hypot(
+        lib.shoulders[f * 6 + arm * 3] * side * this.leg + x - wrist.x,
+        lib.shoulders[f * 6 + arm * 3 + 1] * this.leg + this.raise - wrist.y,
+        lib.shoulders[f * 6 + arm * 3 + 2] * this.leg + z - wrist.z
+      );
+    };
+    let there = take.start;
+    for (let f = take.start; f <= low && far(there) > act.arm; f++) {
+      if (lib.shoulders[f * 6 + arm * 3 + 1] * this.leg + this.raise < wrist.y + SHOULDER_OVER) break;
+      if (far(f) < far(there)) there = f;
+    }
+    const rising = act.up > 0;
+    const begun = this.acting?.rising === rising && this.acting.side === act.side;
+    let first = begun ? this.acting!.first : take.start;
+    if (rising && !begun) {
+      // Up from as low as she got.
+      const height = (f: number) => lib.shoulders[f * 6 + arm * 3 + 1];
+      const now = this.acting ? height(Math.floor(this.frame)) : height(low);
+      first = low;
+      while (first < take.end - 2 && height(first) < now) first++;
+    }
+    const at = rising ? first + (take.end - 1.001 - first) * smooth(act.up) : first + (there - first) * smooth(act.down);
+    const was = begun ? this.frame : first;
+    this.rate = Math.max(0, at - was) / (dt * lib.fps);
+    this.frame = at;
+    const to = off(Math.floor(at));
+    if (this.acting) {
+      // Her feet may still be on their way: the hips follow them softly.
+      const k = 1 - Math.exp(-FEET_RATE * dt);
+      this.slack.x += (to.x - this.slack.x) * k;
+      this.slack.y += (to.z - this.slack.y) * k;
+    } else {
+      this.slack.set(to.x, to.z);
+    }
+    if (!begun) {
+      // Shown from the frame before, so that what the recording moves is known.
+      this.frame = was;
+      this.jump(BLEND);
+    }
+    this.acting = { side: act.side, rising, first };
   }
 
   // ---- Choosing ------------------------------------------------------------------------------
@@ -452,7 +553,7 @@ export class RecordedMotion {
     const sharp = wish.loco.mode === 'pivot' || wish.loco.mode === 'turn';
     for (const [k, take] of lib.takes.entries()) {
       if ((take.tag === 'tired') !== Boolean(wish.tired)) continue;
-      if (take.tag === 'cut' && !sharp) continue;
+      if (take.tag === 'act' || (take.tag === 'cut' && !sharp)) continue;
       const ran = take.tag !== 'walk' && take.tag !== 'turn' && take.tag !== 'tired';
       const since = mayStay && k === playing ? Infinity : this.time - (this.playedAt[k] ?? -Infinity);
       const base = (ran === running ? 0 : WRONG_GAIT) + AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);

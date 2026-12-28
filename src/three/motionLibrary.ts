@@ -27,6 +27,8 @@ export interface MotionLibrary {
   root: Float32Array;
   /** Balls of both feet from the root, legs. */
   balls: Float32Array;
+  /** Both shoulders from the root, legs. */
+  shoulders: Float32Array;
   /** Bit 1: the left foot is on the ground, bit 2: the right one. */
   down: Uint8Array;
   /** For each foot, left and right: first and last frame of the stance it is in or lands in next; -1 without one. */
@@ -73,6 +75,7 @@ const FEET = [
   { ball: 'L_ToeBase', bit: 1 },
   { ball: 'R_ToeBase', bit: 2 },
 ] as const;
+const SHOULDERS = ['L_Upperarm', 'R_Upperarm'] as const;
 
 interface GltfJson {
   nodes: Array<{ name: string; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }>;
@@ -154,6 +157,7 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
     speed: new Float32Array(count * 3),
     root: new Float32Array(count * 3),
     balls: new Float32Array(count * 6),
+    shoulders: new Float32Array(count * 6),
     down: new Uint8Array(count),
     stance: new Int32Array(count * 4).fill(-1),
     takes: [],
@@ -205,6 +209,7 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
         }
         turn[b].normalize().toArray(lib.turns, (f * B + b) * 4);
       }
+      SHOULDERS.forEach((name, k) => v.copy(spot[find(name)]).divideScalar(leg).toArray(lib.shoulders, f * 6 + k * 3));
       FEET.forEach(({ ball }, k) => v.copy(spot[find(ball)]).divideScalar(leg).toArray(balls[k], i * 3));
     }
     describe(lib, start, n, way, leg, yaw, balls);
@@ -312,15 +317,17 @@ export const SPIN_IN_LEGS = 0.35;
 /** Brings every group of features to the same spread, times its weight. */
 function weigh(lib: MotionLibrary): void {
   const { features, count, scale } = lib;
+  // Those asked for by name do not count.
+  const counted = Array.from({ length: count }, (_, f) => f).filter((f) => lib.takes[lib.takeOf[f]].tag !== 'act');
   for (const { from, to, weight } of WEIGHTS) {
     let spread = 0;
     for (let k = from; k < to; k++) {
       let mean = 0;
-      for (let f = 0; f < count; f++) mean += features[f * FEATURES + k];
-      mean /= count;
+      for (const f of counted) mean += features[f * FEATURES + k];
+      mean /= counted.length;
       let sum = 0;
-      for (let f = 0; f < count; f++) sum += (features[f * FEATURES + k] - mean) ** 2;
-      spread += Math.sqrt(sum / count);
+      for (const f of counted) sum += (features[f * FEATURES + k] - mean) ** 2;
+      spread += Math.sqrt(sum / counted.length);
     }
     scale.fill(weight / Math.max(1e-6, spread / (to - from)), from, to);
   }

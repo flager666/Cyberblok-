@@ -55,6 +55,7 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `run_quick_stop` | zawracanie w biegu | `cmu:127_19` | Run Quick Stop Run | całość | 1× |
 | `turn_steps` | obrót w miejscu | `cmu:69_16` | turn in place | 0–5 s | 1× |
 | `turn_steps_2` | obrót w miejscu | `cmu:69_17` | turn in place | 0,8–4 s | 1× |
+| `pick_up` | schylenie się po rzecz | `cmu:69_68` | walk forward and pick up object, set down object | 2,15–3,75 s | 1× |
 | `tired_eight` | chód osłabiony | `cmu:104_36` | SlowWalk8 | 1,2–13,2 s | 1× |
 | `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
 

@@ -31,6 +31,7 @@ import {
 } from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { MOVING_SPEED } from '../three/playerBody';
+import { findTouchFor, TOUCH_LATEST, USE_MOTIONS, UseAction } from '../three/useActions';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
 import { prioritizeBundledGlbSlots } from '../three/bundledGlbLoader';
@@ -65,7 +66,9 @@ import {
   normalizeAngle,
   RUN_ANIM_SPEED_THRESHOLD,
   createLocomotionState,
+  roomAround,
   stepLocomotion,
+  type LocomotionInput,
 } from '../game/locomotion';
 import { BASE_MOVE_SPEED, getPlayerMoveSpeed } from '../game/rules';
 import { HAPTIC_PATTERNS, triggerTouchHaptic } from '../game/touchControls';
@@ -166,6 +169,12 @@ export function TopDown3DViewport({
     lastUsedRef.current = { id: obj.id, at: performance.now() };
     onUseObject(obj);
   };
+  /** Her hands on a thing (see useActions.ts). */
+  const usingRef = useRef<UseAction>(null);
+  usingRef.current ??= new UseAction();
+  /** All controls that use a thing go through here: she reaches for it first, if there is what to reach for. */
+  const requestUseRef = useRef<((obj: MapInteractable) => void) | null>(null);
+  const requestUse = (obj: MapInteractable) => (requestUseRef.current ?? onInteract)(obj);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const touchMoveRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const touchSprintRef = useRef(false);
@@ -245,6 +254,7 @@ export function TopDown3DViewport({
       playerRef.current.bankAngle = 0;
       playerRef.current.walkDist = 0;
       playerRef.current.smoothedSpeed = 0;
+      usingRef.current?.reset();
     }
   }, [mapId, initialX, initialY]);
 
@@ -765,9 +775,33 @@ export function TopDown3DViewport({
       if (hitId) {
         const obj = visibleObjs.find((o) => o.id === hitId);
         if (obj) {
-          propsRef.current.onInteract(obj);
+          requestUseRef.current?.(obj);
         }
       }
+    };
+
+    const using = usingRef.current!;
+    let useTimer = 0;
+    requestUseRef.current = (obj) => {
+      if (propsRef.current.inputLocked) return;
+      if (using.reaching) {
+        // The button again: no need to watch it.
+        using.skip();
+        return;
+      }
+      const act = () => propsRef.current.onInteract(obj);
+      const motion = USE_MOTIONS[obj.kind];
+      const group = builtWorld?.propsById.get(obj.id)?.group;
+      const pl = playerRef.current;
+      const from = { x: pl.x, z: pl.y, loco: pl.loco };
+      const touch = motion && group && playerRig.body ? findTouchFor(motion, group, from) : null;
+      if (!motion || !touch || !using.begin(motion, touch, from, act)) {
+        act();
+        return;
+      }
+      // A slow machine must not make her slow to use things.
+      window.clearTimeout(useTimer);
+      useTimer = window.setTimeout(() => using.hurry(), TOUCH_LATEST * 1000);
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -841,8 +875,14 @@ export function TopDown3DViewport({
       else if (ev.type === 'cast') castSlots = new Set(ev.speakers.map((sp) => SPEAKER_GLB_SLOTS[sp]).filter((x): x is NonNullable<typeof x> => Boolean(x)));
     });
     const playPendingGestures = (flagsNow: StoryFlags) => {
+      // Her own wait until her hands are free.
+      const later: GestureCommand[] = [];
       while (pendingGestures.length > 0) {
         const cmd = pendingGestures.shift()!;
+        if (using.active && cmd.actor === 'fagatka' && cmd.gesture !== 'nod') {
+          later.push(cmd);
+          continue;
+        }
         let played = false;
         const slot = SPEAKER_GLB_SLOTS[cmd.actor];
         if (cmd.gesture === 'nod') {
@@ -861,6 +901,7 @@ export function TopDown3DViewport({
           (window.__dialogueGesturesPlayed ??= []).push({ ...cmd, played, at: Date.now() });
         }
       }
+      pendingGestures.push(...later);
     };
 
     const tick = () => {
@@ -874,6 +915,8 @@ export function TopDown3DViewport({
 
       rebuildRoomIfNeeded();
       processCinematicEvents(dt);
+      // (The camera of a talk is no cutscene: a thing she uses may have something to say.)
+      const inCutscene = cineState.wanted !== null;
 
       const {
         mapId: curMapId,
@@ -882,7 +925,6 @@ export function TopDown3DViewport({
         flags: curFlags,
         inputLocked: locked,
         activeVisualFx: curVisualFx,
-        onInteract: handleInteract,
         onPlayerMoveSync: syncPos,
       } = propsRef.current;
 
@@ -904,13 +946,69 @@ export function TopDown3DViewport({
       /** Where the stick sends her, as a yaw. */
       let goYaw: number | null = null;
       let wantedSpeed = 0;
+      /** Standing, what she turns to, and whether without taking her time. */
+      let turnTo: number | null = null;
+      let turnQuickly = false;
+      let walksOff = false;
       const flagRecord = curFlags as unknown as Record<string, unknown>;
-      const margin = 0.28;
-      const canWalk = (nx: number, ny: number) =>
-        isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny - margin), curAct, flagRecord) &&
-        isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny - margin), curAct, flagRecord) &&
-        isTileWalkable(map, Math.floor(nx - margin), Math.floor(ny + margin), curAct, flagRecord) &&
-        isTileWalkable(map, Math.floor(nx + margin), Math.floor(ny + margin), curAct, flagRecord);
+      const roomFor = (nx: number, ny: number) =>
+        roomAround(nx, ny, (tx, ty) => isTileWalkable(map, tx, ty, curAct, flagRecord));
+      // Closer to walls and things than usual she only goes to use one, and from there only out.
+      const canWalk = (nx: number, ny: number) => {
+        const room = roomFor(nx, ny);
+        return room > 0 && (using.active || room >= roomFor(pl.x, pl.y));
+      };
+
+      const move = (go: LocomotionInput) => {
+        if (go.targetSpeed > 0) {
+          goYaw = Math.atan2(go.dirX, go.dirZ);
+          wantedSpeed = go.targetSpeed;
+        }
+        turnTo = go.faceYaw ?? null;
+        turnQuickly = turnTo !== null;
+        const loco = stepLocomotion(pl.loco, { ...go, blocked: pl.blocked }, dt);
+        pl.yaw = loco.yaw;
+
+        if (Math.hypot(loco.vx, loco.vz) > 0.015) {
+          const oldX = pl.x;
+          const oldY = pl.y;
+          const tryX = pl.x + loco.vx * dt;
+          const tryY = pl.y + loco.vz * dt;
+          if (canWalk(tryX, pl.y)) pl.x = tryX;
+          if (canWalk(pl.x, tryY)) pl.y = tryY;
+
+          const moved = Math.hypot(pl.x - oldX, pl.y - oldY);
+          const actualSpeed = dt > 0 ? moved / dt : 0;
+          // Along a wall she keeps her pace; straight into one she stops instead of pushing on.
+          pl.blocked = actualSpeed < 0.25 * Math.hypot(loco.vx, loco.vz);
+          if (pl.blocked) {
+            loco.speed = Math.min(loco.speed, 0.5);
+            loco.slideX = 0;
+            loco.slideZ = 0;
+          }
+          pl.smoothedSpeed += (actualSpeed - pl.smoothedSpeed) * (1 - Math.exp(-12 * dt));
+          pl.walkDist += moved;
+          pl.stepAccum += moved;
+          // Animation-driven footsteps (heel strikes) when the rig supports it, else by distance.
+          if (!playerRig.animator?.consumeFootstep) {
+            const stepStride = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 0.84 : 0.62;
+            if (pl.stepAccum > stepStride) {
+              pl.stepAccum = 0;
+              sound.playStep();
+            }
+          }
+
+          syncTimer += dt;
+          if (syncTimer > 0.25) {
+            syncTimer = 0;
+            syncPos(pl.x, pl.y);
+          }
+        } else {
+          pl.blocked = false;
+          pl.smoothedSpeed *= Math.exp(-14 * dt);
+          if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
+        }
+      };
 
       if (locked) {
         keys.clear();
@@ -919,12 +1017,21 @@ export function TopDown3DViewport({
         prevGpA = gp.a;
         prevGpCam = gp.x;
         prevGpR3 = gp.r3;
-        // Scenes hold the controls: she only comes to a stop and turns to whoever she talks to.
-        stepLocomotion(pl.loco, { dirX: 0, dirZ: 0, targetSpeed: 0, faceYaw: pl.faceYaw }, dt);
-        pl.loco.speed = 0;
-        pl.yaw = pl.loco.yaw;
-        pl.smoothedSpeed *= Math.exp(-14 * dt);
-        if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
+        // Something else took the controls before her hand was there.
+        using.cancel();
+        const its = inCutscene ? null : using.steer({ x: pl.x, z: pl.y, loco: pl.loco }, pl.blocked);
+        if (its) {
+          // The last of her way to a thing; what it does shows already.
+          move(its);
+        } else {
+          // Scenes hold the controls: she only comes to a stop and turns to whoever she talks to.
+          turnTo = pl.faceYaw;
+          stepLocomotion(pl.loco, { dirX: 0, dirZ: 0, targetSpeed: 0, faceYaw: turnTo }, dt);
+          pl.loco.speed = 0;
+          pl.yaw = pl.loco.yaw;
+          pl.smoothedSpeed *= Math.exp(-14 * dt);
+          if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
+        }
       } else {
         if (gp.a && !prevGpA) {
           justInteract = true;
@@ -974,71 +1081,24 @@ export function TopDown3DViewport({
 
         const sprintHeld = keys.has('shift') || gp.b || gp.l3 || touchSprintRef.current;
         const moveCamYaw = cameraModeRef.current === 'tpp' ? pl.camYaw : 0;
-        const move = computeCameraRelativeMove(rawInputX, rawInputY, moveCamYaw);
+        const stick = computeCameraRelativeMove(rawInputX, rawInputY, moveCamYaw);
 
         const baseWalkSpeed = getPlayerMoveSpeed(curFlags, curStats, curAct);
         const targetSpeed = computeTargetSpeed(
           baseWalkSpeed,
-          move.magnitude,
+          stick.magnitude,
           sprintHeld,
           Boolean(curFlags.nuggetsyDebuff)
         );
-        const hasMoveInput = move.magnitude > 0.01;
-        if (hasMoveInput) {
-          goYaw = Math.atan2(move.dx, move.dz);
-          wantedSpeed = targetSpeed;
-        }
-        const loco = stepLocomotion(
-          pl.loco,
-          {
-            dirX: move.dx,
-            dirZ: move.dz,
-            targetSpeed: hasMoveInput ? targetSpeed : 0,
-            blocked: pl.blocked,
-          },
-          dt
-        );
-        pl.yaw = loco.yaw;
-
-        if (Math.hypot(loco.vx, loco.vz) > 0.015) {
-          const oldX = pl.x;
-          const oldY = pl.y;
-          const tryX = pl.x + loco.vx * dt;
-          const tryY = pl.y + loco.vz * dt;
-          if (canWalk(tryX, pl.y)) pl.x = tryX;
-          if (canWalk(pl.x, tryY)) pl.y = tryY;
-
-          const moved = Math.hypot(pl.x - oldX, pl.y - oldY);
-          const actualSpeed = dt > 0 ? moved / dt : 0;
-          // Along a wall she keeps her pace; straight into one she stops instead of pushing on.
-          pl.blocked = actualSpeed < 0.25 * Math.hypot(loco.vx, loco.vz);
-          if (pl.blocked) {
-            loco.speed = Math.min(loco.speed, 0.5);
-            loco.slideX = 0;
-            loco.slideZ = 0;
-          }
-          pl.smoothedSpeed += (actualSpeed - pl.smoothedSpeed) * (1 - Math.exp(-12 * dt));
-          pl.walkDist += moved;
-          pl.stepAccum += moved;
-          // Animation-driven footsteps (heel strikes) when the rig supports it, else by distance.
-          if (!playerRig.animator?.consumeFootstep) {
-            const stepStride = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD ? 0.84 : 0.62;
-            if (pl.stepAccum > stepStride) {
-              pl.stepAccum = 0;
-              sound.playStep();
-            }
-          }
-
-          syncTimer += dt;
-          if (syncTimer > 0.25) {
-            syncTimer = 0;
-            syncPos(pl.x, pl.y);
-          }
-        } else {
-          pl.blocked = false;
-          pl.smoothedSpeed *= Math.exp(-14 * dt);
-          if (pl.smoothedSpeed < 0.01) pl.smoothedSpeed = 0;
-        }
+        const hasMoveInput = stick.magnitude > 0.01;
+        // On her way to a thing she goes by herself; once it is touched the controls come first.
+        const its = using.steer({ x: pl.x, z: pl.y, loco: pl.loco }, pl.blocked);
+        const go =
+          its && (using.reaching || !hasMoveInput)
+            ? its
+            : { dirX: stick.dx, dirZ: stick.dz, targetSpeed: hasMoveInput ? targetSpeed : 0 };
+        walksOff = hasMoveInput && !using.reaching;
+        move(go);
       }
       // Into the bend with the body: the faster and the tighter, the more.
       const isJogging = pl.smoothedSpeed >= RUN_ANIM_SPEED_THRESHOLD;
@@ -1072,15 +1132,18 @@ export function TopDown3DViewport({
         const { animator, body } = playerRig;
         if (animator) {
           // No idle breakers (looking around) while a conversation, menu or modal holds the game.
-          animator.setDialogueBusy?.(locked);
+          animator.setDialogueBusy?.(locked || using.active);
           playerRig.bodyPivot.position.y = 0;
           let stepped: boolean;
+          using.update(dt, walksOff, Boolean(animator.isOneShotActive?.()) || inCutscene);
           if (body) {
             stepped = body.animate(animator, dt, {
               loco: pl.loco,
               goYaw,
               targetSpeed: wantedSpeed,
-              faceYaw: locked ? pl.faceYaw : null,
+              faceYaw: turnTo,
+              quick: turnQuickly,
+              ...using.pose(),
               tired: Boolean(curFlags.nuggetsyDebuff),
               look:
                 cameraModeRef.current === 'tpp' && !locked
@@ -1207,7 +1270,7 @@ export function TopDown3DViewport({
       if (justInteract && closest && !locked) {
         justInteract = false;
         triggerGamepadRumble(0.25, 0.4, 65);
-        handleInteract(closest);
+        requestUseRef.current?.(closest);
       }
 
       if (closest && !locked && !cineState.cue) {
@@ -1480,6 +1543,9 @@ export function TopDown3DViewport({
       unsubscribeStage();
       cineFx?.dispose();
       cancelAnimationFrame(rafId);
+      requestUseRef.current = null;
+      window.clearTimeout(useTimer);
+      using.reset();
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();
       ro.disconnect();
@@ -1548,7 +1614,7 @@ export function TopDown3DViewport({
             type="button"
             onClick={() => {
               triggerTouchHaptic(HAPTIC_PATTERNS.interact);
-              onInteract(nearest);
+              requestUse(nearest);
             }}
             title={nearest.hint ? `${t(nearest.label)} — ${t(nearest.hint)}` : t(nearest.label)}
             className="pointer-events-auto flex h-9 max-w-[34rem] min-w-0 items-center gap-2.5 border border-slate-600/80 bg-[#070d14]/88 pr-2 pl-0 text-left shadow-lg backdrop-blur-sm transition-colors hover:border-[#38bdf8] touch:h-8"
@@ -1593,7 +1659,7 @@ export function TopDown3DViewport({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => onInteract(item)}
+                    onClick={() => requestUse(item)}
                     className={`w-full text-left flex items-center justify-between px-1 py-0.5 transition-colors cursor-pointer ${
                       isNear
                         ? 'bg-[#38bdf8]/20 text-white border-l-2 border-[#38bdf8]'
@@ -1647,7 +1713,7 @@ export function TopDown3DViewport({
           onPrimaryAction={() => {
             const target = nearestRef.current ?? nearest;
             if (!target) return false;
-            onInteract(target);
+            requestUse(target);
             return true;
           }}
           actionHint={nearest ? nearest.hint || nearest.label : null}

@@ -4,8 +4,9 @@ import type { Style } from './retarget';
 /**
  * What the game may pick a take for. `tired` is only used while she is worn out, `cut` (leaning far
  * into a sharp turn at a run) only for an about-turn: in a common bend it looks like skating.
+ * `act` is never picked: the game asks for it by name (see useActions.ts).
  */
-export type TakeTag = 'walk' | 'jog' | 'run' | 'cut' | 'turn' | 'tired';
+export type TakeTag = 'walk' | 'jog' | 'run' | 'cut' | 'turn' | 'tired' | 'act';
 
 export interface TakeSource {
   /** Name of the clip in the pack. */
@@ -76,6 +77,7 @@ export const TAKES: TakeSource[] = [
   { name: 'run_quick_stop', tag: 'cut', actor: 'cmu', file: '127_19' },
   { name: 'turn_steps', tag: 'turn', actor: 'cmu', file: '69_16', to: 5, style: WALK },
   { name: 'turn_steps_2', tag: 'turn', actor: 'cmu', file: '69_17', from: 0.8, to: 4, style: WALK },
+  { name: 'pick_up', tag: 'act', actor: 'cmu', file: '69_68', from: 2.15, to: 3.75 },
   { name: 'tired_eight', tag: 'tired', actor: 'cmu', file: '104_36', from: 1.2, to: 13.2, style: { chestLean: 10, headLean: 9 } },
   { name: 'tired_corners', tag: 'tired', actor: 'cmu', file: '104_39', from: 1, to: 11, style: { chestLean: 10, headLean: 9 } },
 ];

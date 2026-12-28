@@ -229,7 +229,7 @@ export default function App() {
       }
     }
     if (mode === 'talk') {
-      // DEV: ?talk=<nodeId>&map=<mapId>&px=&py=[&act=&used=<objectId>&danek=<stage>] opens a conversation
+      // DEV: ?talk=<nodeId>&map=<mapId>&px=&py=[&act=&used=<objectId>&danek=<stage>&jacket=0] opens a conversation
       // with the given positions, to look at its camera and gestures (conversationShots.ts).
       const params = new URLSearchParams(window.location.search);
       const nodeId = params.get('talk') ?? '';
@@ -245,7 +245,7 @@ export default function App() {
         flags: {
           ...base.flags,
           nuggetsyDebuff: false,
-          tookJacket: true,
+          tookJacket: params.get('jacket') !== '0',
           routerFixed: true,
           kondzioArrived: true,
           danekStage: (params.get('danek') ?? base.flags.danekStage) as StoryFlags['danekStage'],
@@ -2197,6 +2197,8 @@ export default function App() {
             )}
 
             {/* Minigames & Terminals */}
+            {/* Their own Suspense: the first time one loads, the game behind it stays on screen. */}
+            <Suspense fallback={null}>
             {state.activeModal === 'router_minigame' && (
               <RouterMinigame
                 lutownica={state.stats.lutownica}
@@ -2240,6 +2242,7 @@ export default function App() {
                 onClose={() => setState((prev) => ({ ...prev, activeModal: null }))}
               />
             )}
+            </Suspense>
           </div>
 
           {/* Status Modals */}
@@ -2316,6 +2319,7 @@ export default function App() {
         </>
       )}
 
+      <Suspense fallback={null}>
       {saveModal.open && (
         <SaveSlotsModal
           store={saveStore}
@@ -2332,7 +2336,9 @@ export default function App() {
           onClose={closeSaveSlotsModal}
         />
       )}
+      </Suspense>
 
+      <Suspense fallback={null}>
       {driveModalOpen && (
         <DriveModelsModal
           onClose={() => {
@@ -2347,6 +2353,7 @@ export default function App() {
           }}
         />
       )}
+      </Suspense>
       </Suspense>
     </main>
   );
