@@ -31,6 +31,7 @@ import {
 } from '../three/dialogueGestureClips';
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { MOVING_SPEED } from '../three/playerBody';
+import { PlayerReactions } from '../three/playerReactions';
 import { findTouchFor, TOUCH_LATEST, USE_MOTIONS, UseAction } from '../three/useActions';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
@@ -508,6 +509,7 @@ export function TopDown3DViewport({
       lastUsed: () => lastUsedRef.current,
       shotsOn: getConversationShots,
     });
+    const reactions = new PlayerReactions();
     const cineState = {
       /** The hand-made cutscene cue of the node on screen; the conversation camera waits for it. */
       wanted: null as { nodeId: string; cue: CinematicCue } | null,
@@ -610,6 +612,7 @@ export function TopDown3DViewport({
       const curMap = propsRef.current.mapId;
       if (curMap !== cineState.mapId) {
         cineState.mapId = curMap;
+        reactions.reset();
         cineFx?.reset();
       }
       const talkCue = conversation.update(performance.now(), Boolean(cineState.wanted));
@@ -1137,13 +1140,31 @@ export function TopDown3DViewport({
           let stepped: boolean;
           using.update(dt, walksOff, Boolean(animator.isOneShotActive?.()) || inCutscene);
           if (body) {
+            const doing = using.pose();
+            const reaction = reactions.update(dt, {
+              x: pl.x,
+              z: pl.y,
+              loco: pl.loco,
+              speed: pl.smoothedSpeed,
+              goYaw,
+              people: conversation.people(),
+              rain: Boolean(builtWorld?.rainPoints),
+              weak: Boolean(curFlags.nuggetsyDebuff),
+              busy: locked || using.active || Boolean(animator.isOneShotActive?.()),
+              walkable: canWalk,
+              probe: (from, way, far) => conversation.surface(from, way, far),
+            });
             stepped = body.animate(animator, dt, {
               loco: pl.loco,
               goYaw,
               targetSpeed: wantedSpeed,
               faceYaw: turnTo,
               quick: turnQuickly,
-              ...using.pose(),
+              held: pl.blocked && wantedSpeed > 0,
+              brace: reaction.brace,
+              posture: reaction.posture,
+              ...doing,
+              watch: doing.watch ?? reaction.watch,
               tired: Boolean(curFlags.nuggetsyDebuff),
               look:
                 cameraModeRef.current === 'tpp' && !locked

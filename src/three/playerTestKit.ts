@@ -12,6 +12,8 @@ import {
 import { MOVING_SPEED, PlayerBody } from './playerBody';
 import { readMotionLibrary, setMotionLibrary } from './motionLibrary';
 import { resolveHumanoidRig } from './proceduralGait';
+import type { ReachInput } from './reach';
+import { PlayerReactions, type Surroundings } from './playerReactions';
 import { UseAction, type UseMotion } from './useActions';
 import {
   computeTppAutoFollowYaw,
@@ -145,6 +147,9 @@ export interface Leg {
 
 export interface Moment {
   t: number;
+  /** Where she is (tiles). */
+  x: number;
+  z: number;
   loco: LocomotionState;
   speed: number;
   /** Height of the toes above where they are when she stands. */
@@ -165,6 +170,8 @@ export interface Moment {
   /** Using a thing: how far the hand is from where it belongs (tiles), and whether it has taken effect. */
   hand: { off: number; weight: number; elbow: number } | null;
   used: boolean;
+  /** Hands against a wall, the same way. */
+  brace: Array<{ off: number; weight: number; elbow: number }>;
 }
 
 /**
@@ -174,7 +181,15 @@ export interface Moment {
 export function perform(
   slot: GlbTargetSlot,
   legs: Leg[],
-  { fps = 60, figurine = false, look = null as number | null, busy = false, tired = false } = {}
+  {
+    fps = 60,
+    figurine = false,
+    look = null as number | null,
+    busy = false,
+    tired = false,
+    /** What is around her; without it she does not react to anything. */
+    around = null as Partial<Pick<Surroundings, 'people' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
+  } = {}
 ): Moment[] {
   if (!figurine) assert.ok(addLivingWalkClips(slot));
   const { root, model, animator } = instantiateCustomGlb(slot, null)!;
@@ -201,6 +216,7 @@ export function perform(
   let t = 0;
   let camera = Math.PI;
   const use = new UseAction();
+  const reactions = around && new PlayerReactions();
   let given: LocomotionInput = { dirX: 0, dirZ: 0, targetSpeed: 0 };
   let used = false;
   for (const leg of legs) {
@@ -230,17 +246,37 @@ export function perform(
         use.update(dt, !!leg.speed && !use.reaching);
       }
       const speed = Math.hypot(loco.vx, loco.vz);
-      ground.position.x += loco.vx * dt;
-      ground.position.z += loco.vz * dt;
-      smoothed += (speed - smoothed) * (1 - Math.exp(-(speed > 0.015 ? 12 : 14) * dt));
+      const was = ground.position.clone();
+      if (around?.walkable?.(was.x + loco.vx * dt, was.z) ?? true) ground.position.x += loco.vx * dt;
+      if (around?.walkable?.(ground.position.x, was.z + loco.vz * dt) ?? true) ground.position.z += loco.vz * dt;
+      const moved = around ? ground.position.distanceTo(was) / dt : speed;
+      const held = given.targetSpeed > 0 && moved < 0.25 * speed;
+      if (held) loco.speed = Math.min(loco.speed, 0.5);
+      smoothed += (moved - smoothed) * (1 - Math.exp(-(speed > 0.015 ? 12 : 14) * dt));
       if (speed < 0.015 && smoothed < 0.01) smoothed = 0;
       pivot.rotation.y = loco.yaw;
       ground.updateMatrixWorld(true);
       let stepped: boolean;
       const doing = use.pose();
+      const reaction = reactions?.update(dt, {
+        x: ground.position.x, z: ground.position.z, loco, speed: smoothed,
+        goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,
+        people: [], rain: false, weak: tired, busy: use.active, walkable: () => true, probe: () => null, ...around,
+      });
+      const holds = (r: ReachInput) => ({
+        off: body!.hands!.contact(r.side, r.grip).distanceTo(r.point),
+        weight: r.weight,
+        elbow: ((arm) => at(arm.upperarm).sub(at(arm.forearm)).angleTo(at(arm.hand).sub(at(arm.forearm))) * DEG)(
+          r.side === 1 ? rig.left : rig.right
+        ),
+      });
       if (body) {
         stepped = body.animate(animator!, dt, {
           ...doing,
+          held,
+          brace: reaction?.brace,
+          posture: reaction?.posture,
+          watch: doing.watch ?? reaction?.watch,
           loco,
           goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,
           look: look === null ? null : { yaw: look / DEG, pitch: 0 },
@@ -260,6 +296,8 @@ export function perform(
       const sides = [rig.left, rig.right];
       out.push({
         t,
+        x: ground.position.x,
+        z: ground.position.z,
         loco: { ...loco },
         speed: smoothed,
         toes: sides.map((s) => ({ p: at(s.toe!), height: at(s.toe!).y - toeRest })),
@@ -293,14 +331,9 @@ export function perform(
         chest: normalizeAngle(facing(chest) - loco.yaw),
         stepped,
         playing: body?.recorded.playing ?? '',
-        hand: doing.reach && {
-          off: body!.hands!.contact(doing.reach.side, doing.reach.grip).distanceTo(doing.reach.point),
-          weight: doing.reach.weight,
-          elbow: ((arm) => at(arm.upperarm).sub(at(arm.forearm)).angleTo(at(arm.hand).sub(at(arm.forearm))) * DEG)(
-            doing.reach.side === 1 ? rig.left : rig.right
-          ),
-        },
+        hand: doing.reach && holds(doing.reach),
         used,
+        brace: (reaction?.brace ?? []).map(holds),
       });
     }
   }

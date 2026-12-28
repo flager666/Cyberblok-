@@ -6,6 +6,13 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Fagatka reaguje na otoczenie (`playerReactions.ts`, `reach.ts`, `playerBody.ts`)
+- Wbiegając w ścianę, wystawia przed siebie obie dłonie i na chwilę się o nią opiera, idąc w ścianę: jedną. Dłonie trafiają dokładnie w mur. Nogi nie biegną już w miejscu, gdy droga jest zamknięta.
+- Mijając kogoś z bliska, cofa bark od jego strony. Na ludzi w pobliżu krótko zerka, każdego najwyżej raz na 14 sekund.
+- Po długim biegu (pełna zadyszka po 13 s, w osłabieniu po 6 s) stoi pochylona i ciężko oddycha, a po ok. 9 s dochodzi do siebie.
+- W deszczu na Ulicy i w zaułku unosi barki i chowa głowę. Po kilku sekundach trochę się przyzwyczaja.
+- To tylko wygląd: prędkości, tory ruchu i zasady gry się nie zmieniają, pilnuje tego test. W rozmowach, cutscenkach, przy gestach i używaniu rzeczy nakładka się wycofuje.
+
 ### 2026-12-28 — Fagatka używa rzeczy rękami (`useActions.ts`, `reach.ts`, `motionMatching.ts`)
 - Po naciśnięciu akcji podchodzi do rzeczy, obraca się do niej i dotyka jej dłonią: naciska przyciski automatu i terminala, łapie klamkę, kładzie dłoń na latarni, a po rzecz z ziemi albo z kartonu się schyla. Schylenie pochodzi z nagrania aktora (`pick_up`, baza CMU).
 - Dłoń trafia dokładnie w powierzchnię przedmiotu, a skutek następuje w chwili dotknięcia, najpóźniej po 0,6 s. Ponowne naciśnięcie pomija ruch, a ruszenie z miejsca od razu cofa rękę.

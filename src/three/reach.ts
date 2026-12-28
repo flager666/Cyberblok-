@@ -21,6 +21,20 @@ export interface ReachInput {
   grip: Grip;
   /** 0: the arm does what it did, 1: the hand is there. */
   weight: number;
+  /** Laid flat: straight into the surface, where that is known (world). */
+  into?: THREE.Vector3;
+}
+
+/** How she carries herself on top of any motion (radians). */
+export interface Posture {
+  /** Upper body forward, and the head down on top of that. */
+  stoop: number;
+  nod: number;
+  /** Chest and shoulders round (+ to her left) and over to a side (+ to her left); the head stays. */
+  turn: number;
+  tilt: number;
+  /** Shoulders up. */
+  shrug: number;
 }
 
 const DEG = Math.PI / 180;
@@ -192,27 +206,42 @@ export class ReachLayer {
   }
 
   /** The bones' world matrices must be those of the pose to start from. `yaw`: where she faces. */
-  apply(dt: number, yaw: number, input: ReachInput | null): void {
+  apply(dt: number, yaw: number, inputs: readonly ReachInput[], posture: Posture | null = null): void {
     const follow = 1 - Math.exp(-TRUNK_RATE * dt);
-    const w = input ? THREE.MathUtils.clamp(input.weight, 0, 1) : 0;
-    const arm = input?.side === 1 ? this.left : this.right;
     let lean = 0;
     let twist = 0;
-    const wrist = new THREE.Vector3();
-    const turn = new THREE.Quaternion();
-    if (input && w > 0) {
+    const busy = inputs.flatMap((input) => {
+      const w = THREE.MathUtils.clamp(input.weight, 0, 1);
+      if (w === 0) return [];
+      const arm = input.side === 1 ? this.left : this.right;
+      const wrist = new THREE.Vector3();
+      const turn = new THREE.Quaternion();
       this.handGoal(arm, input, yaw, wrist, turn);
-      lean = this.neededLean(arm, wrist, yaw) * w;
-      twist = -input.side * TWIST * w;
-    }
+      lean = Math.max(lean, this.neededLean(arm, wrist, yaw) * w);
+      twist -= input.side * TWIST * w;
+      return [{ input, w, arm, wrist, turn }];
+    });
     this.lean += (lean - this.lean) * follow;
     this.twist += (twist - this.twist) * follow;
-    if (Math.abs(this.lean) + Math.abs(this.twist) > 1e-3) this.leanTrunk(yaw);
-    if (input && w > 0) this.moveArm(arm, input, wrist, turn, w, yaw);
+    this.leanTrunk(yaw, this.lean + (posture?.stoop ?? 0), this.twist + (posture?.turn ?? 0), posture?.tilt ?? 0, posture?.nod ?? 0);
+    if (posture && Math.abs(posture.shrug) > 1e-3) this.raiseShoulders(yaw, posture.shrug);
+    for (const { input, w, arm, wrist, turn } of busy) this.moveArm(arm, input, wrist, turn, w, yaw);
+  }
+
+  /** Both shoulders up; the arms hang from them as before. */
+  private raiseShoulders(yaw: number, by: number): void {
+    const forward = this.v2.set(Math.sin(yaw), 0, Math.cos(yaw)).clone();
+    for (const [arm, side] of [[this.left, 1], [this.right, -1]] as const) {
+      if (!arm.clavicle) continue;
+      this.turnBone(arm.clavicle, this.q3.setFromAxisAngle(forward, by * side));
+      this.refresh(arm.clavicle);
+      this.turnBone(arm.upper, this.q3.setFromAxisAngle(forward, -by * side));
+      arm.clavicle.updateMatrixWorld(true);
+    }
   }
 
   /** Wrist and hand as they are when the hand touches the thing. */
-  private handGoal(arm: Arm, { side, point, onTop, grip }: ReachInput, yaw: number, wrist: THREE.Vector3, turn: THREE.Quaternion): void {
+  private handGoal(arm: Arm, { side, point, onTop, grip, into }: ReachInput, yaw: number, wrist: THREE.Vector3, turn: THREE.Quaternion): void {
     const shoulder = this.v1.setFromMatrixPosition(arm.upper.matrixWorld);
     const ahead = new THREE.Vector3(point.x - shoulder.x, 0, point.z - shoulder.z);
     // Right below her shoulder there is no such way: then where she faces counts.
@@ -224,8 +253,8 @@ export class ReachLayer {
       fingers.copy(ahead).multiplyScalar(grip === 'flat' ? 0.95 : 0.62).addScaledVector(UP, grip === 'flat' ? -0.3 : -0.78);
       palm.copy(UP).multiplyScalar(-1);
     } else if (grip === 'flat') {
-      fingers.copy(UP).multiplyScalar(0.86).addScaledVector(ahead, 0.4);
-      palm.copy(ahead);
+      fingers.copy(UP).multiplyScalar(0.86).addScaledVector(ahead, into ? 0 : 0.4);
+      palm.copy(into ?? ahead);
     } else {
       fingers.copy(ahead).multiplyScalar(0.94).addScaledVector(UP, grip === 'press' ? 0.12 : -0.3);
       palm.copy(UP).multiplyScalar(-1);
@@ -268,15 +297,17 @@ export class ReachLayer {
     return [a.distanceTo(b), b.distanceTo(c)];
   }
 
-  /** Spine bone by spine bone; the head keeps looking where it did. */
-  private leanTrunk(yaw: number): void {
+  /** Spine bone by spine bone; the head keeps looking where it did, but for a nod. */
+  private leanTrunk(yaw: number, lean: number, twist: number, tilt: number, nod: number): void {
+    if (Math.abs(lean) + Math.abs(twist) + Math.abs(tilt) + Math.abs(nod) < 1e-3) return;
     const { spine, neck, head } = this.rig;
     head.matrixWorld.decompose(this.s1, this.q3, this.s2);
     const looked = this.q3.clone();
     const share = 1 / spine.length;
     const by = new THREE.Quaternion()
-      .setFromAxisAngle(this.v1.set(Math.cos(yaw), 0, -Math.sin(yaw)), this.lean * share)
-      .premultiply(this.q2.setFromAxisAngle(UP, this.twist * share));
+      .setFromAxisAngle(this.v1.set(Math.cos(yaw), 0, -Math.sin(yaw)), lean * share)
+      .premultiply(this.q2.setFromAxisAngle(this.v1.set(Math.sin(yaw), 0, Math.cos(yaw)), -tilt * share))
+      .premultiply(this.q2.setFromAxisAngle(UP, twist * share));
     for (const b of spine) {
       this.turnBone(b, by);
       this.refresh(b);
@@ -286,7 +317,8 @@ export class ReachLayer {
     head.matrixWorld.decompose(this.s1, this.q3, this.s2);
     const back = looked.multiply(this.q3.invert());
     const parts = neck.length + 1;
-    const part = new THREE.Quaternion().slerpQuaternions(IDENTITY, back, 0.85 / parts);
+    const part = new THREE.Quaternion().slerpQuaternions(IDENTITY, back, 0.85 / parts)
+      .premultiply(this.q2.setFromAxisAngle(this.v1.set(Math.cos(yaw), 0, -Math.sin(yaw)), nod / parts));
     for (const b of [...neck, head]) {
       this.turnBone(b, part);
       b.updateMatrixWorld(true);

@@ -21,6 +21,7 @@ import { FigureTalk, HeadLook, findHeadBone, type FigureParts } from './conversa
 import { SEATED_GLB_SLOTS, SPEAKER_GLB_SLOTS } from './dialogueGestureClips';
 import type { GlbTargetSlot } from './customGlbRegistry';
 import type { BuiltWorldScene } from './worldScene';
+import type { Person } from './playerReactions';
 
 /**
  * The 3D side of ordinary conversations: works out whom (or what) Fagatka talks to, turns the two
@@ -85,6 +86,7 @@ export class ConversationStage {
   private occludersOf: BuiltWorldScene | null = null;
   private readonly heads = new WeakMap<THREE.Object3D, THREE.Object3D | null>();
   private readonly ray = new THREE.Raycaster();
+  private readonly faces = new Map<string, Person>();
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
   private readonly playerEye = new THREE.Vector3();
@@ -207,6 +209,28 @@ export class ConversationStage {
       playerYaw: p.yaw,
       partner: this.partner(),
     };
+  }
+
+  /** Everybody on this map who has a face, and where it is. */
+  people(): Person[] {
+    const out: Person[] = [];
+    for (const o of this.deps.objects()) {
+      const head = this.kindOf(o) === 'object' ? null : this.headOf(o.id);
+      if (!head) continue;
+      let p = this.faces.get(o.id);
+      if (!p) this.faces.set(o.id, (p = { id: o.id, head: new THREE.Vector3() }));
+      head.getWorldPosition(p.head).y += EYE_ABOVE_HEAD_JOINT;
+      out.push(p);
+    }
+    return out;
+  }
+
+  /** Where solid scenery begins that way, no further than `far`. */
+  surface(from: THREE.Vector3, way: THREE.Vector3, far: number): THREE.Vector3 | null {
+    this.ray.set(from, way);
+    this.ray.near = 0;
+    this.ray.far = far;
+    return this.ray.intersectObjects(this.occluderList(), false)[0]?.point ?? null;
   }
 
   /** Solid scenery the camera must not film through; characters are checked as posts. */

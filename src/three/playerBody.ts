@@ -9,7 +9,7 @@ import {
 } from '../game/locomotion';
 import type { CustomGlbAnimator } from './customGlbRegistry';
 import { RecordedMotion, type ActWish } from './motionMatching';
-import { ReachLayer, type ReachInput } from './reach';
+import { ReachLayer, type Posture, type ReachInput } from './reach';
 import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
 
 /**
@@ -116,9 +116,14 @@ export interface PlayerBodyInput {
   quick?: boolean;
   /** She is worn out. */
   tired?: boolean;
+  /** Something solid holds her back, whatever the input asks for: she stands against it. */
+  held?: boolean;
   /** Her hand on a thing, and the recorded bend that takes it down to one that lies low. */
   reach?: ReachInput | null;
   act?: Omit<ActWish, 'wrist' | 'arm'> | null;
+  /** Hands against a wall, and how she carries herself (see PlayerReactions). */
+  brace?: readonly ReachInput[];
+  posture?: Posture | null;
   /** Something she looks at, whatever else goes on, and how much (0..1). */
   watch?: { point: THREE.Vector3; weight: number } | null;
   /** A gesture or a scene drives head and trunk. */
@@ -344,7 +349,10 @@ export class PlayerBody {
   }
 
   /** A whole frame: the clips, then the body on top. Returns true when a foot came down. */
-  animate(animator: CustomGlbAnimator, dt: number, input: Omit<PlayerBodyInput, 'feetBusy'>): boolean {
+  animate(animator: CustomGlbAnimator, dt: number, asked: Omit<PlayerBodyInput, 'feetBusy'>): boolean {
+    const input = asked.held
+      ? { ...asked, loco: { ...asked.loco, mode: 'stand' as const, speed: Math.min(asked.speed, asked.loco.speed) }, goYaw: null, targetSpeed: 0 }
+      : asked;
     const { loco, speed } = input;
     this.before();
     animator.setTurn?.(
@@ -448,7 +456,7 @@ export class PlayerBody {
       f.last.copy(f.at);
     }
     this.placeLegs(dt);
-    this.hands?.apply(dt, yaw, input.reach ?? null);
+    this.hands?.apply(dt, yaw, [...(input.reach ? [input.reach] : []), ...(input.brace ?? [])], input.posture);
   }
 
   private lastYaw = 0;
