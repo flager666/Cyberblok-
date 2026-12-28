@@ -23,6 +23,8 @@ export interface ReachInput {
   weight: number;
   /** Laid flat: straight into the surface, where that is known (world). */
   into?: THREE.Vector3;
+  /** Gripping an upright pole she carries: thumb up, and the trunk has no part in it. */
+  pole?: boolean;
 }
 
 /** How she carries herself on top of any motion (radians). */
@@ -217,8 +219,10 @@ export class ReachLayer {
       const wrist = new THREE.Vector3();
       const turn = new THREE.Quaternion();
       this.handGoal(arm, input, yaw, wrist, turn);
-      lean = Math.max(lean, this.neededLean(arm, wrist, yaw) * w);
-      twist -= input.side * TWIST * w;
+      if (!input.pole) {
+        lean = Math.max(lean, this.neededLean(arm, wrist, yaw) * w);
+        twist -= input.side * TWIST * w;
+      }
       return [{ input, w, arm, wrist, turn }];
     });
     this.lean += (lean - this.lean) * follow;
@@ -241,14 +245,17 @@ export class ReachLayer {
   }
 
   /** Wrist and hand as they are when the hand touches the thing. */
-  private handGoal(arm: Arm, { side, point, onTop, grip, into }: ReachInput, yaw: number, wrist: THREE.Vector3, turn: THREE.Quaternion): void {
+  private handGoal(arm: Arm, { side, point, onTop, grip, into, pole }: ReachInput, yaw: number, wrist: THREE.Vector3, turn: THREE.Quaternion): void {
     const shoulder = this.v1.setFromMatrixPosition(arm.upper.matrixWorld);
     const ahead = new THREE.Vector3(point.x - shoulder.x, 0, point.z - shoulder.z);
     // Right below her shoulder there is no such way: then where she faces counts.
     ahead.addScaledVector(this.v2.set(Math.sin(yaw), 0, Math.cos(yaw)), 0.3).normalize();
     const fingers = new THREE.Vector3();
     const palm = new THREE.Vector3();
-    if (onTop) {
+    if (pole) {
+      fingers.set(Math.sin(yaw), 0.3, Math.cos(yaw));
+      palm.set(-Math.cos(yaw) * side, 0, Math.sin(yaw) * side);
+    } else if (onTop) {
       // From above: the fingers slant down past the thing's edge.
       fingers.copy(ahead).multiplyScalar(grip === 'flat' ? 0.95 : 0.62).addScaledVector(UP, grip === 'flat' ? -0.3 : -0.78);
       palm.copy(UP).multiplyScalar(-1);

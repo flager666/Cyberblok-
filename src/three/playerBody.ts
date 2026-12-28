@@ -55,6 +55,8 @@ const PAST_MAX = 0.3;
 const SET_OFF_LEAN = 1.9;
 /** How far a heel may rise so the leg reaches (radians). */
 const HEEL_RISE_MAX = 0.8;
+/** The recording's own roll counted in, a foot never stands steeper on its toes than this. */
+const STEEPEST = 1.25;
 /** How straight the trailing leg gets before that (share of its length). */
 const TRAILING_REACH = 0.972;
 /** Further away than this a foot does not wait for the other one to land (leg lengths). */
@@ -247,11 +249,17 @@ export class PlayerBody {
   private readonly v2 = new THREE.Vector3();
   private readonly v3 = new THREE.Vector3();
   private readonly v4 = new THREE.Vector3();
+  private readonly v5 = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private readonly q1 = new THREE.Quaternion();
   private readonly q2 = new THREE.Quaternion();
   private readonly q3 = new THREE.Quaternion();
+  private readonly q4 = new THREE.Quaternion();
   private readonly s1 = new THREE.Vector3();
+
+  get hips(): THREE.Object3D {
+    return this.rig.hips;
+  }
 
   /** `pivot`: turned and tilted by the game, its origin on the floor; `model` hangs under it. */
   static create(pivot: THREE.Object3D, model: THREE.Object3D): PlayerBody | null {
@@ -433,7 +441,13 @@ export class PlayerBody {
         f.rolling.set(0, 0, 0);
         f.heel = 0;
         f.last.copy(f.ball);
-        this.lastAim[f.side === 1 ? 0 : 1].copy(f.aim);
+        // Nothing is left of the place she was in: neither where the foot was going nor how fast.
+        f.eased = false;
+        f.gapSpeed.set(0, 0, 0);
+        f.lead.set(0, 0, 0);
+        f.leadSpeed.set(0, 0, 0);
+        f.aim.copy(f.ball);
+        this.lastAim[f.side === 1 ? 0 : 1].copy(f.ball);
       }
       this.lean.set(0, 0);
       this.lastYaw = yaw;
@@ -543,10 +557,22 @@ export class PlayerBody {
     });
   }
 
+  /** Where a foot points (yaw). Read across it: on tiptoe the toes point down, and past that back. */
+  private headingOf(f: Foot, turn: THREE.Quaternion): number {
+    const across = this.v5.set(1, 0, 0).applyQuaternion(this.q4.copy(f.restTurn).invert().premultiply(turn));
+    return Math.atan2(-across.z, across.x);
+  }
+
+  /** How far a foot is rolled forwards onto its toes, radians. */
+  private rollOf(f: Foot, turn: THREE.Quaternion): number {
+    const flat = this.q4.copy(f.restTurn).invert().premultiply(turn);
+    const down = -this.v5.set(0, 0, 1).applyQuaternion(flat).y;
+    return Math.atan2(down, this.v5.set(0, 1, 0).applyQuaternion(flat).y);
+  }
+
   /** She has turned far over a standing foot: it turns after her on its ball. */
   private swivel(f: Foot, dt: number): void {
-    const toes = this.v1.set(0, 0, 1).applyQuaternion(this.q1.copy(f.restTurn).invert().premultiply(f.turn));
-    const out = normalizeAngle(Math.atan2(toes.x, toes.z) - this.lastYaw + f.heading);
+    const out = normalizeAngle(this.headingOf(f, f.turn) - this.lastYaw + f.heading);
     const over = Math.abs(out) - SWIVEL_FROM;
     if (over > 0) f.heading -= Math.sign(out) * over * (1 - Math.exp(-SWIVEL_RATE * dt));
   }
@@ -924,7 +950,8 @@ export class PlayerBody {
       }
       want *= smooth((along - 0.2) / 0.5);
     }
-    f.heel += (want - f.heel) * (1 - Math.exp(-28 * dt));
+    const room = Math.max(0, STEEPEST - this.rollOf(f, goal.turn));
+    f.heel = Math.min(room, f.heel + (Math.min(want, room) - f.heel) * (1 - Math.exp(-28 * dt)));
     if (f.heel < 1e-3) return;
     goal.arm.applyAxisAngle(axis, f.heel);
     goal.turn.premultiply(this.q1.setFromAxisAngle(axis, f.heel));
@@ -938,8 +965,7 @@ export class PlayerBody {
     const way = new THREE.Vector3().setFromMatrixPosition(calf.matrixWorld).sub(hip);
     const leg = this.v2.setFromMatrixPosition(foot.matrixWorld).sub(hip).normalize();
     way.addScaledVector(leg, -way.dot(leg));
-    const toes = this.v3.set(0, 0, 1).applyQuaternion(this.q2.copy(f.restTurn).invert().premultiply(f.turn));
-    const out = normalizeAngle(Math.atan2(toes.x, toes.z) - this.lastYaw) * 0.5 + this.lastYaw;
+    const out = normalizeAngle(this.headingOf(f, f.turn) - this.lastYaw) * 0.5 + this.lastYaw;
     const weak = 1 - smooth(way.length() / (KNEE_CLEAR * this.legLength));
     way.x += Math.sin(out) * weak * 0.04 * this.legLength;
     way.z += Math.cos(out) * weak * 0.04 * this.legLength;

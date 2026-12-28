@@ -32,6 +32,7 @@ import {
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { MOVING_SPEED } from '../three/playerBody';
 import { PlayerReactions } from '../three/playerReactions';
+import { StreetCrowd } from '../three/pedestrians';
 import { findTouchFor, TOUCH_LATEST, USE_MOTIONS, UseAction } from '../three/useActions';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
@@ -510,6 +511,8 @@ export function TopDown3DViewport({
       shotsOn: getConversationShots,
     });
     const reactions = new PlayerReactions();
+    const crowd = new StreetCrowd(isCompactMobileViewport() ? 2 : 3, !isCompactMobileViewport());
+    scene.add(crowd.root);
     const cineState = {
       /** The hand-made cutscene cue of the node on screen; the conversation camera waits for it. */
       wanted: null as { nodeId: string; cue: CinematicCue } | null,
@@ -907,6 +910,31 @@ export function TopDown3DViewport({
       pendingGestures.push(...later);
     };
 
+    const updateCrowd = (dt: number) => {
+      const { mapId, act, flags } = propsRef.current;
+      const scene = cineState.wanted !== null;
+      if (mapId !== 'street' || scene) {
+        crowd.leave(scene);
+        return;
+      }
+      const map = MAPS[mapId];
+      const pl = playerRef.current;
+      const partner = conversation.partnerGroup();
+      crowd.update(
+        dt,
+        {
+          player: { x: pl.x, z: pl.y, vx: pl.loco.vx, vz: pl.loco.vz },
+          eye: cameraModeRef.current === 'tpp' ? { x: camera.position.x, z: camera.position.z } : null,
+          keepOut: partner
+            ? { x: (pl.x + partner.position.x) / 2, z: (pl.y + partner.position.z) / 2, r: 2 }
+            : null,
+          free: (tx, ty) => isTileWalkable(map, tx, ty, act, flags as unknown as Record<string, unknown>),
+        },
+        camera,
+        texBank
+      );
+    };
+
     const tick = () => {
       if (disposed) return;
 
@@ -918,6 +946,7 @@ export function TopDown3DViewport({
 
       rebuildRoomIfNeeded();
       processCinematicEvents(dt);
+      updateCrowd(dt);
       // (The camera of a talk is no cutscene: a thing she uses may have something to say.)
       const inCutscene = cineState.wanted !== null;
 
@@ -1147,7 +1176,7 @@ export function TopDown3DViewport({
               loco: pl.loco,
               speed: pl.smoothedSpeed,
               goYaw,
-              people: conversation.people(),
+              people: [...conversation.people(), ...crowd.people()],
               rain: Boolean(builtWorld?.rainPoints),
               weak: Boolean(curFlags.nuggetsyDebuff),
               busy: locked || using.active || Boolean(animator.isOneShotActive?.()),
@@ -1592,6 +1621,7 @@ export function TopDown3DViewport({
       ringGeo.dispose();
       ringMat.dispose();
       disposeObject3DGeometryAndMaterials(playerRig.group);
+      crowd.dispose();
       lightPool.dispose();
       texBank.dispose();
       envTex.dispose();

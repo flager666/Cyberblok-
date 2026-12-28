@@ -37,6 +37,8 @@ Zostawić wersję z brył jako zapasową, gdy plik GLB się nie wczyta.
 | 1 | `flager.glb` | **Flager** | ok. 1,80 m | serwerownia (`flager_desk`, siedzi przy biurku); epilog (farma, chata) | `sit_typing`, `sit_idle`, `idle`, `walk`, `explain` (gest tłumaczenia) |
 | 2 | `rysiek.glb` | **Rysiek „BGA”** | ok. 1,70 m | zaułek, stoi za kramem (`rysiek_stall`) | `idle`, `screwdriver_twirl`, `solder` (pochylony nad stołem), `look_around` |
 | 3 | `kondzio_body.glb` (opcjonalnie) | **Kondzio fizyczny** | ok. 1,78 m | epilog (dzień, chata); w grze jest tylko jako hologram | `idle`, `walk`, `farm_work` |
+| 3a | `przechodzien_plaszcz.glb` | **Przechodzień w płaszczu** | ok. 1,78 m | Ulica, chodzi z parasolem | bez klipów: ruch jest z nagrań w grze |
+| 3b | `przechodzien_kurierka.glb` | **Przechodząca kurierka** | ok. 1,68 m | Ulica, chodzi z parasolem | bez klipów: ruch jest z nagrań w grze |
 
 Budżet postaci: 20–30 tys. trójkątów, tekstury PBR 2K.
 
@@ -58,6 +60,29 @@ cracked industrial magnifying monocle over the left eye. Flux-stained dark navy 
 heavy canvas utility apron with pockets full of screwdrivers and tweezers, tool belt, baggy work trousers, heavy
 scuffed work boots. Semi-realistic stylised, cheap worn materials, matte, muted colours with amber accents.
 T-pose, symmetrical, clean topology for rigging, no base, no background.
+```
+
+### Prompt: Przechodzień w płaszczu
+
+Teraz na Ulicy chodzą przebarwione modele z gry. Te dwa je zastąpią. Parasola nie dodawaj do modelu: gra wkłada go do dłoni sama. Szkielet jak u pozostałych postaci (humanoid, palce osobno), bo przechodnie używają nagrań ruchu Fagatki.
+
+```
+Full-body 3D character, Polish cyberpunk 2031, ordinary office worker around 45 on the way home, average build,
+long waterproof dark petrol-blue raincoat down to the knees with a raised collar, thin reflective piping on the
+seams, plain grey scarf, simple half-mask air filter over the nose and mouth, short wet hair, flat empty hands.
+Straight dark trousers, worn leather shoes. Semi-realistic stylised, cheap worn materials, matte, muted colours
+with one small cyan accent. T-pose, symmetrical, clean topology for rigging, no umbrella, no bag, no base,
+no background.
+```
+
+### Prompt: Przechodząca kurierka
+
+```
+Full-body 3D character, Polish cyberpunk 2031, wiry woman around 25, city courier, short waterproof hooded jacket in
+faded brick red with a wide reflective stripe across the chest, hood down, dark buff around the neck pulled up to the
+chin, flat courier pack tight on the back, fingerless gloves, empty hands. Slim dark technical trousers with knee
+panels, light high-top shoes. Semi-realistic stylised, cheap worn materials, matte, muted colours with amber accents.
+T-pose, symmetrical, clean topology for rigging, no umbrella, no base, no background.
 ```
 
 ---
