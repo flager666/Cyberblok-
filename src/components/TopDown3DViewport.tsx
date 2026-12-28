@@ -903,6 +903,7 @@ export function TopDown3DViewport({
       let rawInputY = 0;
       /** Where the stick sends her, as a yaw. */
       let goYaw: number | null = null;
+      let wantedSpeed = 0;
       const flagRecord = curFlags as unknown as Record<string, unknown>;
       const margin = 0.28;
       const canWalk = (nx: number, ny: number) =>
@@ -983,7 +984,10 @@ export function TopDown3DViewport({
           Boolean(curFlags.nuggetsyDebuff)
         );
         const hasMoveInput = move.magnitude > 0.01;
-        if (hasMoveInput) goYaw = Math.atan2(move.dx, move.dz);
+        if (hasMoveInput) {
+          goYaw = Math.atan2(move.dx, move.dz);
+          wantedSpeed = targetSpeed;
+        }
         const loco = stepLocomotion(
           pl.loco,
           {
@@ -1075,6 +1079,9 @@ export function TopDown3DViewport({
             stepped = body.animate(animator, dt, {
               loco: pl.loco,
               goYaw,
+              targetSpeed: wantedSpeed,
+              faceYaw: locked ? pl.faceYaw : null,
+              tired: Boolean(curFlags.nuggetsyDebuff),
               look:
                 cameraModeRef.current === 'tpp' && !locked
                   ? { yaw: pl.camYaw + Math.PI, pitch: (pl.camPitch - 0.34) * 0.6 }

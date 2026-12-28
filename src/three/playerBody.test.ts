@@ -1,7 +1,8 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { addLivingRunClip, addLivingWalkClips, graftAnimationClipBetweenSlots } from './customGlbRegistry';
-import { DEG, jerk, loadPlayers, mean, perform, PLAYERS, slides, type Leg, type Moment } from './playerTestKit';
+import { setMotionLibrary } from './motionLibrary';
+import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, slides, type Leg, type Moment } from './playerTestKit';
 import { computeTargetSpeed } from '../game/locomotion';
 import { BASE_MOVE_SPEED } from '../game/rules';
 
@@ -27,10 +28,15 @@ interface Limits {
   /** Mean slide of the feet on the ground, tiles/s. */
   slide: number;
   jerk?: number;
+  /** How low the hips may go against their highest. */
+  hips?: number;
 }
 
+/** A real runner takes off and lands: more up and down than the clips have. */
+const IN_FLIGHT = 0.8;
+
 /** What is wrong with how she moves; empty when her feet carry her. */
-function problems(track: Moment[], { from, slide, jerk: hardest = 4.6 }: Limits): string[] {
+function problems(track: Moment[], { from, slide, jerk: hardest = 4.6, hips: lowest = 0.86 }: Limits): string[] {
   const part = track.filter((m) => m.t > from);
   const out: string[] = [];
   const expect = (ok: boolean, what: string) => {
@@ -47,7 +53,7 @@ function problems(track: Moment[], { from, slide, jerk: hardest = 4.6 }: Limits)
   const nod = Math.max(...part.map((m) => Math.abs(m.head))) * DEG;
   expect(nod < 75, `head turns ${nod.toFixed(0)}°`);
   const hips = part.map((m) => m.joints.hips.y);
-  expect(Math.min(...hips) > 0.86 * Math.max(...hips), `hips drop to ${(Math.min(...hips) / Math.max(...hips)).toFixed(2)}`);
+  expect(Math.min(...hips) > lowest * Math.max(...hips), `hips drop to ${(Math.min(...hips) / Math.max(...hips)).toFixed(2)}`);
   return out;
 }
 
@@ -68,11 +74,19 @@ const SCENES: Array<[string, Leg[], Limits]> = [
   ['turns to somebody', [stand(1), { face: 150, seconds: 1.5 }], { from: 0.9, slide: 0.05 }],
 ];
 
-for (const slot of PLAYERS) {
-  for (const [what, legs, limits] of SCENES) {
-    test(`playerBody: ${slot} ${what} on her own feet`, () => {
-      assert.deepEqual(problems(perform(slot, legs), limits), []);
-    });
+for (const recorded of [false, true]) {
+  test(`playerBody: ${recorded ? 'the recordings move her' : 'the clips move her'}`, () => {
+    if (recorded) loadRecordings();
+    else setMotionLibrary(null);
+    const played = new Set(perform('player', [stand(1), go(0, walk, 1)]).map((m) => m.playing));
+    assert.equal(played.size > 1, recorded);
+  });
+  for (const slot of PLAYERS) {
+    for (const [what, legs, limits] of SCENES) {
+      test(`playerBody: ${slot} ${what} on her own feet${recorded ? ', recorded' : ''}`, () => {
+        assert.deepEqual(problems(perform(slot, legs), recorded ? { ...limits, hips: IN_FLIGHT } : limits), []);
+      });
+    }
   }
 }
 
@@ -127,7 +141,7 @@ test('playerBody: standing, she looks where the camera looks, within reason', ()
 test('playerBody: the same steps at 30 frames per second', () => {
   for (const name of ['walks', 'turns right round', 'stops', 'turns right round while running']) {
     const [, legs, limits] = SCENES.find(([what]) => what === name)!;
-    const found = problems(perform('player', legs, { fps: 30 }), { ...limits, slide: limits.slide * 1.6, jerk: 9 });
+    const found = problems(perform('player', legs, { fps: 30 }), { ...limits, slide: limits.slide * 1.6, jerk: 9, hips: IN_FLIGHT });
     assert.deepEqual(found, [], name);
   }
 });

@@ -1,0 +1,66 @@
+# Skąd pochodzi ruch Fagatki
+
+Plik gry: `public/models/fagatka_ruch.glb`. To zwykły GLB ze szkieletem i animacjami, więc wczyta go też Godot, Unity i Blender.
+
+## Źródło i licencja
+
+Wszystkie ujęcia pochodzą z bazy **Carnegie Mellon University Motion Capture Database** (mocap.cs.cmu.edu), w wersji BVH przygotowanej przez Bruce'a Hahne'a.
+
+- Licencja: „This data is free for use in research and commercial projects worldwide.” Autor wersji BVH nie dodaje własnych ograniczeń. **Można jej używać także w grze na sprzedaż.**
+- Prośba autorów o podpis: „The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.”
+- Surowych nagrań nie ma w repozytorium. Pobiera się je osobno, a paczkę buduje polecenie:
+
+```
+npx tsx scripts/mocap/build.ts <folder z plikami BVH, np. cmu-mocap/data>
+```
+
+## Ujęcia
+
+Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista ujęć i ich ustawienia są w `scripts/mocap/takes.ts`. Test `src/three/motionLibrary.test.ts` pilnuje, żeby każde ujęcie z paczki miało tu wiersz.
+
+| Nazwa w paczce | Do czego | Nagranie | Opis w bazie | Fragment | Tempo |
+|---|---|---|---|---|---|
+| `walk` | chód | `cmu:104_02` | neutral Male walk, exact footfalls | 0–6,6 s | 1,2× |
+| `walk_casual` | chód | `cmu:104_19` | CasualWalk | 0,5–6,8 s | 1,2× |
+| `walk_eight` | chód | `cmu:104_22` | RegularWalk8 | 1,5–14,2 s | 1,2× |
+| `walk_corners` | chód | `cmu:104_27` | RegularWalkRightAngleTurns | 1–20 s | 1,2× |
+| `walk_start` | chód | `cmu:104_02` | neutral Male walk, exact footfalls | 0–1,9 s | 1,7× |
+| `walk_start_2` | chód | `cmu:104_19` | CasualWalk | 0,8–2,8 s | 1,7× |
+| `walk_start_3` | chód | `cmu:104_22` | RegularWalk8 | 1,6–3,6 s | 1,7× |
+| `walk_stop` | chód | `cmu:104_02` | neutral Male walk, exact footfalls | 4–7 s | 1,7× |
+| `walk_stop_2` | chód | `cmu:104_19` | CasualWalk | 4,6–7,2 s | 1,7× |
+| `walk_brisk_eight` | chód | `cmu:104_33` | Unknown | 2,6–11,4 s | 0,9× |
+| `walk_brisk_corners` | chód | `cmu:104_32` | SternWalkRightAngleTurns | 1,2–13 s | 0,9× |
+| `jog` | trucht | `cmu:104_04` | JogThrough | całość | 1× |
+| `jog_2` | trucht | `cmu:16_35` | run/jog | całość | 1,1× |
+| `jog_3` | trucht | `cmu:16_36` | run/jog | całość | 1,15× |
+| `jog_4` | trucht | `cmu:16_46` | run/jog | całość | 0,85× |
+| `jog_start` | trucht | `cmu:104_06` | StartJog | całość | 1× |
+| `jog_start_2` | trucht | `cmu:104_08` | StartJog | 0,3–koniec s | 1× |
+| `jog_stop` | trucht | `cmu:104_09` | JogStop | całość | 1× |
+| `jog_stop_2` | trucht | `cmu:104_10` | JogStop | całość | 1× |
+| `run` | bieg | `cmu:104_37` | RunThrough | całość | 1× |
+| `run_2` | bieg | `cmu:104_48` | RunThrough | całość | 1× |
+| `run_start` | bieg | `cmu:104_53` | StartRun | 0,3–koniec s | 1× |
+| `run_start_2` | bieg | `cmu:104_54` | StartRun | całość | 1× |
+| `run_start_3` | bieg | `cmu:104_55` | StartRun | 1,2–3,4 s | 1× |
+| `run_stop` | bieg | `cmu:104_56` | RunStop | 0–2,8 s | 1× |
+| `run_stop_2` | bieg | `cmu:104_57` | RunStop | 0–2,8 s | 1× |
+| `run_eight` | bieg | `cmu:143_04` | Run Figure 8 | 1,3–8,2 s | 0,63× |
+| `run_corner` | bieg | `cmu:16_51` | run, 90-degree left turn | całość | 1× |
+| `run_corner_2` | bieg | `cmu:16_53` | run, 90-degree right turn | całość | 1× |
+| `run_corner_3` | bieg | `cmu:16_43` | run/jog, 90-degree right turn | całość | 1× |
+| `run_cut` | bieg | `cmu:127_09` | Run Right | całość | 1× |
+| `run_cut_2` | bieg | `cmu:127_11` | Run Left | całość | 1× |
+| `run_quick_stop` | bieg | `cmu:127_19` | Run Quick Stop Run | całość | 1× |
+| `turn_steps` | obrót w miejscu | `cmu:69_16` | turn in place | 0–5 s | 1× |
+| `turn_steps_2` | obrót w miejscu | `cmu:69_17` | turn in place | 0,8–4 s | 1× |
+| `tired_eight` | chód osłabiony | `cmu:104_36` | SlowWalk8 | 1,2–13,2 s | 1× |
+| `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
+
+Osoba 143 była nagrana w 60, a nie 120 klatkach na sekundę, stąd jej małe tempo w tabeli.
+
+## Nagrania sprawdzone i nieużyte
+
+- **Ubisoft LaFAN1**: pliku nie dało się pobrać, a licencja (CC BY-NC-ND 4.0) nie pozwala na przeróbki ani sprzedaż.
+- **Bandai Namco Research Motion Dataset**: licencja CC BY-NC 4.0 (tylko niekomercyjnie), a bieg ma inny styl niż reszta.

@@ -13,6 +13,7 @@ import {
   type CustomGlbOptions,
   type GlbTargetSlot,
 } from './customGlbRegistry';
+import { loadMotionLibrary } from './motionLibrary';
 
 export interface BundledGlbAsset {
   slot: GlbTargetSlot;
@@ -505,6 +506,8 @@ export function preloadBundledGlbModels(): Promise<void> {
         }
         // Her walk and turns are baked from the mocap walk, which one of her models borrows above.
         if (isPlayerSlot(asset.slot)) {
+          // Until the recordings are here, and if they never come, the baked clips move her.
+          void loadMotionLibrary();
           await yieldToMain(4);
           if (addLivingWalkClips(asset.slot)) await yieldToMain(4);
         }

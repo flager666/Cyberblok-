@@ -1,0 +1,90 @@
+import type { ActorKind } from './actors';
+import type { Style } from './retarget';
+
+/** What the game may pick a take for. `tired` is only used while she is worn out. */
+export type TakeTag = 'walk' | 'jog' | 'run' | 'turn' | 'tired';
+
+export interface TakeSource {
+  /** Name of the clip in the pack. */
+  name: string;
+  tag: TakeTag;
+  actor: ActorKind;
+  /** Recording without the extension: `104_02` is subject 104, take 2. */
+  file: string;
+  /** Part of the recording used, seconds. */
+  from?: number;
+  to?: number;
+  /** How much faster than recorded it goes into the pack. */
+  pace?: number;
+  style?: Partial<Style>;
+}
+
+/** The regular walk leans a hint forward and looks ahead, not at the floor of the studio. */
+const WALK: Partial<Style> = { chestLean: 5, headLean: 0 };
+/** He strolls where Fagatka walks: with this her usual pace is his. */
+const STROLL = 1.2;
+/** Fagatka sets off and stops at once when the player says so. */
+const HURRY = 1.7;
+/** This subject was recorded at 60 frames a second, not at the 120 his files say; and a bit faster. */
+const FIGURE_EIGHT = 0.5 * 1.25;
+const BRISK: Partial<Style> = { chestLean: 7, headLean: 0 };
+const JOG: Partial<Style> = { chestLean: 9, headLean: -1 };
+const RUN: Partial<Style> = { chestLean: 13, headLean: 0 };
+
+/**
+ * Fagatka's movement: almost all of it one actor (CMU subject 104), so that any frame may follow
+ * any other without her turning into somebody else. The sharp turns at a run are from three others.
+ */
+export const TAKES: TakeSource[] = [
+  { name: 'walk', tag: 'walk', actor: 'cmu', file: '104_02', to: 6.6, pace: STROLL, style: WALK },
+  { name: 'walk_casual', tag: 'walk', actor: 'cmu', file: '104_19', from: 0.5, to: 6.8, pace: STROLL, style: WALK },
+  { name: 'walk_eight', tag: 'walk', actor: 'cmu', file: '104_22', from: 1.5, to: 14.2, pace: STROLL, style: WALK },
+  { name: 'walk_corners', tag: 'walk', actor: 'cmu', file: '104_27', from: 1, to: 20, pace: STROLL, style: WALK },
+  { name: 'walk_start', tag: 'walk', actor: 'cmu', file: '104_02', to: 1.9, pace: HURRY, style: WALK },
+  { name: 'walk_start_2', tag: 'walk', actor: 'cmu', file: '104_19', from: 0.8, to: 2.8, pace: HURRY, style: WALK },
+  { name: 'walk_start_3', tag: 'walk', actor: 'cmu', file: '104_22', from: 1.6, to: 3.6, pace: HURRY, style: WALK },
+  { name: 'walk_stop', tag: 'walk', actor: 'cmu', file: '104_02', from: 4, to: 7, pace: HURRY, style: WALK },
+  { name: 'walk_stop_2', tag: 'walk', actor: 'cmu', file: '104_19', from: 4.6, to: 7.2, pace: HURRY, style: WALK },
+  { name: 'walk_brisk_eight', tag: 'walk', actor: 'cmu', file: '104_33', from: 2.6, to: 11.4, pace: 0.9, style: BRISK },
+  { name: 'walk_brisk_corners', tag: 'walk', actor: 'cmu', file: '104_32', from: 1.2, to: 13, pace: 0.9, style: BRISK },
+  { name: 'jog', tag: 'jog', actor: 'cmu', file: '104_04', style: JOG },
+  { name: 'jog_2', tag: 'jog', actor: 'cmu', file: '16_35', pace: 1.1, style: JOG },
+  { name: 'jog_3', tag: 'jog', actor: 'cmu', file: '16_36', pace: 1.15, style: JOG },
+  { name: 'jog_4', tag: 'jog', actor: 'cmu', file: '16_46', pace: 0.85, style: RUN },
+  { name: 'jog_start', tag: 'jog', actor: 'cmu', file: '104_06', style: { chestLean: 11, headLean: 0 } },
+  { name: 'jog_start_2', tag: 'jog', actor: 'cmu', file: '104_08', from: 0.3, style: { chestLean: 11, headLean: 0 } },
+  { name: 'jog_stop', tag: 'jog', actor: 'cmu', file: '104_09', style: { chestLean: 4, headLean: -3 } },
+  { name: 'jog_stop_2', tag: 'jog', actor: 'cmu', file: '104_10', style: { chestLean: 4, headLean: -3 } },
+  { name: 'run', tag: 'run', actor: 'cmu', file: '104_37', style: RUN },
+  { name: 'run_2', tag: 'run', actor: 'cmu', file: '104_48', style: RUN },
+  { name: 'run_start', tag: 'run', actor: 'cmu', file: '104_53', from: 0.3, style: { chestLean: 19, headLean: 6 } },
+  { name: 'run_start_2', tag: 'run', actor: 'cmu', file: '104_54', style: { chestLean: 23, headLean: 8 } },
+  { name: 'run_start_3', tag: 'run', actor: 'cmu', file: '104_55', from: 1.2, to: 3.4, style: { chestLean: 21, headLean: 7 } },
+  { name: 'run_stop', tag: 'run', actor: 'cmu', file: '104_56', to: 2.8, style: { chestLean: 4, headLean: -1 } },
+  { name: 'run_stop_2', tag: 'run', actor: 'cmu', file: '104_57', to: 2.8, style: { chestLean: 5, headLean: -2 } },
+  { name: 'run_eight', tag: 'run', actor: 'cmu', file: '143_04', from: 1.3, to: 8.2, pace: FIGURE_EIGHT, style: { chestLean: 14, headLean: 1 } },
+  { name: 'run_corner', tag: 'run', actor: 'cmu', file: '16_51', style: RUN },
+  { name: 'run_corner_2', tag: 'run', actor: 'cmu', file: '16_53', style: { chestLean: 16, headLean: 3 } },
+  { name: 'run_corner_3', tag: 'run', actor: 'cmu', file: '16_43', style: JOG },
+  { name: 'run_cut', tag: 'run', actor: 'cmu', file: '127_09' },
+  { name: 'run_cut_2', tag: 'run', actor: 'cmu', file: '127_11' },
+  { name: 'run_quick_stop', tag: 'run', actor: 'cmu', file: '127_19' },
+  { name: 'turn_steps', tag: 'turn', actor: 'cmu', file: '69_16', to: 5, style: WALK },
+  { name: 'turn_steps_2', tag: 'turn', actor: 'cmu', file: '69_17', from: 0.8, to: 4, style: WALK },
+  { name: 'tired_eight', tag: 'tired', actor: 'cmu', file: '104_36', from: 1.2, to: 13.2, style: { chestLean: 10, headLean: 9 } },
+  { name: 'tired_corners', tag: 'tired', actor: 'cmu', file: '104_39', from: 1, to: 11, style: { chestLean: 10, headLean: 9 } },
+];
+
+/** Where a recording comes from and what may be done with it. */
+export const ACTORS: Record<ActorKind, { title: string; licence: string; path(file: string): string }> = {
+  cmu: {
+    title: 'CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), BVH: Bruce Hahne',
+    licence: 'dowolne użycie, także komercyjne',
+    path: (file) => `${file.split('_')[0].padStart(3, '0')}/${file}.bvh`,
+  },
+  bandai: {
+    title: 'Bandai-Namco-Research-Motiondataset, © 2022 Bandai Namco Research Inc.',
+    licence: 'CC BY-NC 4.0 (tylko niekomercyjnie)',
+    path: (file) => `Bandai-Namco-Research-Motiondataset-2/data/dataset-2_${file}.bvh`,
+  },
+};

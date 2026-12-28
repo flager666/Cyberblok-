@@ -8,6 +8,7 @@ import {
   type LocomotionState,
 } from '../game/locomotion';
 import type { CustomGlbAnimator } from './customGlbRegistry';
+import { RecordedMotion } from './motionMatching';
 import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
 
 /**
@@ -65,6 +66,14 @@ const LOCK_MAX = 0.24;
 /** The same for the only foot she stands on, walking. */
 const LOCK_MAX_ALONE = 0.3;
 const LOCK_TURN_MAX = 55 * DEG;
+/** How fast a step under way follows when its place changes, 1/s. */
+const PLACE_RATE = 24;
+/** Left behind while the clip still stands on it, a foot steps after: how long and how high (leg lengths). */
+const CATCH_UP = 0.17;
+const CATCH_UP_LIFT = 0.06;
+
+/** How far the clip's knee must stand out of the line of the leg to be trusted (leg lengths). */
+const KNEE_CLEAR = 0.12;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -76,6 +85,12 @@ export interface PlayerBodyInput {
   look: { yaw: number; pitch: number } | null;
   /** Speed over the ground, tiles/s. */
   speed: number;
+  /** Speed the input asks for, tiles/s (0 without input). */
+  targetSpeed?: number;
+  /** Somebody she turns to while she stands. */
+  faceYaw?: number | null;
+  /** She is worn out. */
+  tired?: boolean;
   /** A gesture or a scene drives head and trunk. */
   headBusy: boolean;
   /** A full-body clip (looking around) drives the feet as well. */
@@ -92,9 +107,16 @@ interface Step {
   /** Motion the foot already had, tiles/s. */
   speed: THREE.Vector3;
   fromHeading: number;
+  /** How the foot was rolled when it left, against the body: from here it goes flat. */
+  turn: THREE.Quaternion;
+  /** How it was rolling then, rad/s; it runs out along the way. */
+  roll: THREE.Vector3;
   lift: number;
   /** How far the foot opens ahead of the hips as it lands (follows a change of mind softly). */
   open: number;
+  /** Where it is going to land and how it will point; follows a change of mind softly. */
+  place: THREE.Vector3 | null;
+  heading: number;
   /** How far past its place it is set down, against the motion she brakes (tiles, world). */
   past: THREE.Vector3;
 }
@@ -108,6 +130,8 @@ interface Foot {
   restTurn: THREE.Quaternion;
   /** Ball to ankle in body space, foot flat. */
   restAnkle: THREE.Vector3;
+  /** Where the ball is when the model just stands, in body space. */
+  restBall: THREE.Vector3;
   /** Where the ball of the foot stands, and the foot's yaw against the clip's. */
   at: THREE.Vector3;
   heading: number;
@@ -120,10 +144,15 @@ interface Foot {
   /** How the foot moves over the ground, tiles/s. */
   moving: THREE.Vector3;
   last: THREE.Vector3;
+  /** The foot as it was shown, against the body, and how it rolls (rad/s). */
+  shown: THREE.Quaternion;
+  rolling: THREE.Vector3;
   /** Heel raised to reach, radians. */
   heel: number;
   /** Where it stands when she has stood a while, in body space; null until she has. */
   stance: THREE.Vector3 | null;
+  /** Stepping after the clip's standing foot: seconds since it left, and from how far. */
+  catching: { t: number; gap: THREE.Vector3; heading: number } | null;
   /** Closing in on the clip, and how fast the gap changes. */
   eased: boolean;
   gapSpeed: THREE.Vector3;
@@ -148,6 +177,8 @@ export class PlayerBody {
   private readonly feet: [Foot, Foot];
   private readonly legLength: number;
   private readonly saved: Saved[];
+  /** Recorded movement, once the recordings are loaded. */
+  readonly recorded: RecordedMotion;
   private readonly hipsPos = new THREE.Vector3();
   private changed = false;
   private ready = false;
@@ -201,6 +232,7 @@ export class PlayerBody {
         restBallY: ball.y,
         restTurn: bones.foot.getWorldQuaternion(new THREE.Quaternion()).premultiply(pivotQ),
         restAnkle: ankle.clone().sub(ball),
+        restBall: ball.clone(),
         at: new THREE.Vector3(),
         heading: 0,
         planted: false,
@@ -209,8 +241,11 @@ export class PlayerBody {
         step: null,
         moving: new THREE.Vector3(),
         last: new THREE.Vector3(),
+        shown: new THREE.Quaternion(),
+        rolling: new THREE.Vector3(),
         heel: 0,
         stance: null,
+        catching: null,
         eased: false,
         gapSpeed: new THREE.Vector3(),
         ball: new THREE.Vector3(),
@@ -233,6 +268,8 @@ export class PlayerBody {
       ...rig.neck,
       rig.head,
     ].map((bone) => ({ bone, q: new THREE.Quaternion() }));
+    const ballHeight = (this.feet[0].restBallY + this.feet[1].restBallY) / 2;
+    this.recorded = new RecordedMotion(pivot, model, this.legLength, ballHeight);
   }
 
   /** Forget where the feet stand (another room, another model). */
@@ -271,16 +308,24 @@ export class PlayerBody {
     animator.setLeadFoot?.(this.nextFoot);
     animator.update(dt, speed > MOVING_SPEED, speed, speed >= RUN_ANIM_SPEED_THRESHOLD);
     const gesturing = animator.isOneShotActive?.() ?? false;
+    this.recorded.update(
+      dt,
+      { loco, goYaw: input.goYaw, targetSpeed: input.targetSpeed ?? speed, faceYaw: input.faceYaw, tired: input.tired },
+      gesturing
+    );
     this.after(dt, { ...input, headBusy: input.headBusy || gesturing, feetBusy: gesturing });
-    const walked = animator.consumeFootstep?.() ?? false;
+    const heard = animator.consumeFootstep?.() ?? false;
+    const walked = this.recorded.active ? this.recorded.consumeStep() : heard;
     return this.consumeStep() || walked;
   }
 
   before(): void {
-    if (!this.changed) return;
-    for (const { bone, q } of this.saved) bone.quaternion.copy(q);
-    this.rig.hips.position.copy(this.hipsPos);
-    this.changed = false;
+    if (this.changed) {
+      for (const { bone, q } of this.saved) bone.quaternion.copy(q);
+      this.rig.hips.position.copy(this.hipsPos);
+      this.changed = false;
+    }
+    this.recorded.restore();
   }
 
   after(dt: number, input: PlayerBodyInput): void {
@@ -308,9 +353,11 @@ export class PlayerBody {
         f.heading = 0;
         f.planted = f.ball.y < f.restBallY + 0.02 * this.legLength;
         f.step = null;
+        f.catching = null;
         f.flat = 0;
         f.stood = 0;
         f.moving.set(0, 0, 0);
+        f.rolling.set(0, 0, 0);
         f.heel = 0;
         f.last.copy(f.ball);
         this.lastBall[f.side === 1 ? 0 : 1].copy(f.ball);
@@ -367,6 +414,7 @@ export class PlayerBody {
   private followClip(dt: number): void {
     for (const f of this.feet) {
       f.step = null;
+      f.catching = null;
       f.planted = false;
       this.easeToClip(f, dt);
     }
@@ -382,11 +430,21 @@ export class PlayerBody {
         f.planted = false;
       }
       const down = f.ball.y < f.restBallY + slack;
+      if (f.catching) {
+        this.catchUp(f, dt);
+        return;
+      }
       // Walking there is always a foot on the ground; only a run leaves it.
       const alone = speed < SETTLE_SPEED && !this.feet[1 - i].planted;
       if (f.planted) {
         const away = Math.hypot(f.at.x - f.ball.x, f.at.z - f.ball.z);
-        if ((!down && !alone) || away > (alone ? LOCK_MAX_ALONE : LOCK_MAX) * this.legLength || Math.abs(f.heading) > LOCK_TURN_MAX) f.planted = false;
+        const lost = away > (alone ? LOCK_MAX_ALONE : LOCK_MAX) * this.legLength || Math.abs(f.heading) > LOCK_TURN_MAX;
+        if ((!down && !alone) || lost) f.planted = false;
+        if (lost && down && this.recorded.active) {
+          f.catching = { t: 0, gap: new THREE.Vector3().subVectors(f.at, f.ball), heading: f.heading };
+          this.catchUp(f, dt);
+          return;
+        }
       }
       if (!f.planted) {
         this.easeToClip(f, dt);
@@ -402,6 +460,22 @@ export class PlayerBody {
       const height = THREE.MathUtils.clamp(f.ball.y, f.restBallY, f.restBallY + slack);
       f.at.y = height + (f.at.y - height) * Math.exp(-20 * dt);
     });
+  }
+
+  /** Lifts a foot that was left behind and sets it down where the clip stands. */
+  private catchUp(f: Foot, dt: number): void {
+    const c = f.catching!;
+    c.t += dt;
+    const u = Math.min(1, c.t / CATCH_UP);
+    const left = 1 - smooth(u);
+    f.at.copy(f.ball).addScaledVector(c.gap, left);
+    f.at.y = Math.max(f.at.y, f.restBallY) + Math.sin(Math.PI * u) * CATCH_UP_LIFT * this.legLength;
+    f.heading = c.heading * left;
+    f.stood = 0;
+    f.eased = false;
+    if (u < 1) return;
+    f.catching = null;
+    f.planted = true;
   }
 
   /**
@@ -422,7 +496,8 @@ export class PlayerBody {
     gap.addScaledVector(push, dt).multiplyScalar(decay);
     f.at.copy(f.ball).add(gap);
     // Blended in from standing, the clip hardly lifts a foot that already swings.
-    const swift = smooth((Math.hypot(f.moving.x, f.moving.z) - 0.4) / 1.6);
+    const over = Math.hypot(f.moving.x, f.moving.z);
+    const swift = this.recorded.active ? smooth((over - 0.1) / 0.8) : smooth((over - 0.4) / 1.6);
     f.at.y = Math.max(f.at.y, f.restBallY + swift * CLEARANCE * this.legLength);
     f.heading *= decay;
     f.flat *= decay;
@@ -439,10 +514,17 @@ export class PlayerBody {
     const dur = active ? (loco.mode === 'pivot' ? 0.2 : goYaw === null ? 0.27 : 0.21) : 0.27;
 
     for (const f of this.feet) {
+      f.catching = null;
       f.eased = false;
       f.heading -= turned;
-      f.flat += (1 - f.flat) * (1 - Math.exp(-(f.step ? 9 : 16) * dt));
+      if (!f.step) f.flat += (1 - f.flat) * (1 - Math.exp(-16 * dt));
       f.stood += dt;
+    }
+    // About to land as it is: it stands.
+    for (const f of this.feet) {
+      if (f.planted || f.step || !this.recorded.active || f.at.y > f.restBallY + GROUND_SLACK * L) continue;
+      f.planted = true;
+      f.stood = 0;
     }
     // Caught in the air: a foot comes down from where it is, the lower one first.
     const flying = this.feet.filter((f) => !f.planted && !f.step).sort((x, y) => x.at.y - y.at.y);
@@ -498,22 +580,33 @@ export class PlayerBody {
       }
       s.t += dt;
       const u = Math.min(1, s.t / s.dur);
+      f.flat = smooth(u * 1.15);
       const rest = Math.max(0, s.dur - s.t);
       s.open += (this.opening(rest, left, loco) - s.open) * (1 - Math.exp(-14 * dt));
       const place = this.landing(f, rest, left, s.open, loco, this.v1).add(s.past);
+      const from = normalizeAngle(s.fromHeading - loco.yaw);
+      const to = this.turnAhead(rest, left, loco) + s.open;
+      if (s.place) {
+        const follow = 1 - Math.exp(-PLACE_RATE * dt);
+        s.place.lerp(place, follow);
+        s.heading = normalizeAngle(s.heading - turned);
+        s.heading += normalizeAngle(to - s.heading) * follow;
+      } else {
+        s.place = place.clone();
+        s.heading = to;
+      }
+      place.copy(s.place);
       const k = smooth(u);
       // The motion it had runs out along the way instead of stopping dead.
       const run = u * (1 - u) * (1 - u) * s.dur;
       f.at.x = s.from.x + (place.x - s.from.x) * k + s.speed.x * run;
       f.at.z = s.from.z + (place.z - s.from.z) * k + s.speed.z * run;
       f.at.y = Math.max(
-        f.restBallY,
+        f.restBallY + Math.sin(Math.PI * u) * CLEARANCE * L,
         s.from.y + (f.restBallY - s.from.y) * k + s.speed.y * run + Math.sin(Math.PI * u) * s.lift
       );
       // `fromHeading` is kept against the world, `heading` against the turning body.
-      const from = normalizeAngle(s.fromHeading - loco.yaw);
-      const to = this.turnAhead(rest, left, loco) + s.open;
-      f.heading = from + (to - from) * k;
+      f.heading = from + (s.heading - from) * k;
       if (u >= 1) {
         f.step = null;
         f.planted = true;
@@ -530,14 +623,19 @@ export class PlayerBody {
 
   private beginStep(f: Foot, dur: number, lift: number, open: number): Step {
     const speed = f.planted ? new THREE.Vector3() : f.moving.clone().clampLength(0, 6);
+    f.flat = 0;
     f.step = {
       t: 0,
       dur,
       from: f.at.clone(),
       speed,
       fromHeading: f.heading + this.lastYaw,
+      turn: f.shown.clone(),
+      roll: f.planted ? new THREE.Vector3() : f.rolling.clone().clampLength(0, 20),
       lift,
       open,
+      place: null,
+      heading: 0,
       past: new THREE.Vector3(),
     };
     f.planted = false;
@@ -566,7 +664,9 @@ export class PlayerBody {
     out: THREE.Vector3
   ): THREE.Vector3 {
     const heading = this.turnAhead(t, left, loco) + open;
-    if (loco.mode === 'stand' && f.stance) out.copy(f.stance).applyQuaternion(this.yawQ);
+    // The recording's own feet are on their way somewhere; the clips have hers where they belong.
+    const stance = f.stance ?? (this.recorded.active ? f.restBall : null);
+    if ((loco.mode === 'stand' || this.recorded.active) && stance) out.copy(stance).applyQuaternion(this.yawQ);
     else out.subVectors(f.ball, this.pos);
     out.y = 0;
     if (loco.mode === 'pivot') {
@@ -585,12 +685,21 @@ export class PlayerBody {
   private placeLegs(dt: number): void {
     const goals = this.feet.map((f) => {
       const flatTurn = this.q2.copy(this.yawQ).multiply(f.restTurn);
-      const turn = f.turn.clone().slerp(flatTurn, f.flat);
+      const turn = f.turn.clone();
+      if (f.step) {
+        const { turn: from, roll, t, dur } = f.step;
+        const u = Math.min(1, t / dur);
+        const by = roll.length() * u * (1 - u) * (1 - u) * dur;
+        turn.copy(from);
+        if (by > 1e-5) turn.premultiply(this.q3.setFromAxisAngle(this.v1.copy(roll).normalize(), by));
+        turn.premultiply(this.yawQ);
+      }
+      turn.slerp(flatTurn, f.flat);
+      this.rememberRoll(f, turn, dt);
       const spin = new THREE.Quaternion().setFromAxisAngle(UP, f.heading);
       turn.premultiply(spin);
-      // Ball to ankle: as the clip has it, or flat.
-      const arm = f.ankle.clone().sub(f.ball);
-      arm.lerp(this.v1.copy(f.restAnkle).applyQuaternion(this.yawQ), f.flat).applyQuaternion(spin);
+      // Ball to ankle goes with the foot, however it is rolled.
+      const arm = f.restAnkle.clone().applyQuaternion(this.q2.copy(f.restTurn).invert().premultiply(turn));
       return { ankle: f.at.clone().add(arm), turn, arm };
     });
 
@@ -615,6 +724,16 @@ export class PlayerBody {
       this.rig.hips.updateMatrixWorld(true);
     }
     this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn));
+  }
+
+  private rememberRoll(f: Foot, turn: THREE.Quaternion, dt: number): void {
+    const now = turn.clone().premultiply(this.q1.copy(this.yawQ).invert());
+    const by = this.q1.copy(f.shown).invert().premultiply(now);
+    if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w);
+    const sin = Math.hypot(by.x, by.y, by.z);
+    if (sin < 1e-6 || dt <= 0) f.rolling.set(0, 0, 0);
+    else f.rolling.set(by.x, by.y, by.z).multiplyScalar((2 * Math.atan2(sin, by.w)) / (sin * dt));
+    f.shown.copy(now);
   }
 
   /** A leg left behind rolls over the ball of its foot before the hips have to come down for it. */
@@ -650,8 +769,24 @@ export class PlayerBody {
     goal.ankle.copy(f.at).add(goal.arm);
   }
 
+  /** Where the knee points: as the clip has it; a leg that is almost straight there goes by the foot. */
+  private kneeWay(f: Foot): THREE.Vector3 {
+    const { thigh, calf, foot } = f.bones;
+    const hip = this.v1.setFromMatrixPosition(thigh.matrixWorld);
+    const way = new THREE.Vector3().setFromMatrixPosition(calf.matrixWorld).sub(hip);
+    const leg = this.v2.setFromMatrixPosition(foot.matrixWorld).sub(hip).normalize();
+    way.addScaledVector(leg, -way.dot(leg));
+    const toes = this.v3.set(0, 0, 1).applyQuaternion(this.q2.copy(f.restTurn).invert().premultiply(f.turn));
+    const out = normalizeAngle(Math.atan2(toes.x, toes.z) - this.lastYaw) * 0.5 + this.lastYaw;
+    const weak = 1 - smooth(way.length() / (KNEE_CLEAR * this.legLength));
+    way.x += Math.sin(out) * weak * 0.04 * this.legLength;
+    way.z += Math.cos(out) * weak * 0.04 * this.legLength;
+    return way.applyAxisAngle(UP, f.heading * 0.5);
+  }
+
   private placeLeg(f: Foot, ankle: THREE.Vector3, turn: THREE.Quaternion): void {
     const { thigh, calf, foot } = f.bones;
+    const way = this.kneeWay(f);
     // The knee points between the hips and the foot.
     this.turnBone(thigh, this.q3.setFromAxisAngle(UP, f.heading * 0.5));
     this.refresh(thigh, calf, foot);
@@ -674,6 +809,15 @@ export class PlayerBody {
     const to = this.target.copy(ankle).sub(hip).normalize();
     this.turnBone(thigh, this.q3.setFromUnitVectors(from, to));
     this.refresh(thigh, calf, foot);
+    // Round the line from hip to ankle until the knee points its way.
+    way.addScaledVector(to, -way.dot(to));
+    const bent = this.v3.setFromMatrixPosition(calf.matrixWorld).sub(hip);
+    bent.addScaledVector(to, -bent.dot(to));
+    if (way.lengthSq() > 1e-8 && bent.lengthSq() > 1e-8) {
+      const side = this.v4.crossVectors(bent, way).dot(to);
+      this.turnBone(thigh, this.q3.setFromAxisAngle(to, Math.atan2(side, bent.dot(way))));
+      this.refresh(thigh, calf, foot);
+    }
     // local = parent^-1 * world
     calf.matrixWorld.decompose(this.v4, this.q1, this.s1);
     foot.quaternion.copy(this.q1.invert()).multiply(turn);
@@ -738,7 +882,9 @@ export class PlayerBody {
       head = ahead * going + view * stroll * (1 - going);
       pitch *= (1 - going) * stroll;
     }
-    head = THREE.MathUtils.clamp(head, -HEAD_MAX, HEAD_MAX);
+    // The actor may look aside as well: together no further than a neck goes.
+    const own = this.recorded.active ? this.recorded.headYaw : 0;
+    head = THREE.MathUtils.clamp(head, -HEAD_MAX - Math.min(0, own), HEAD_MAX - Math.max(0, own));
     const chest = THREE.MathUtils.clamp(head * CHEST_SHARE, -CHEST_MAX, CHEST_MAX);
     const quick = loco.mode === 'turn' || loco.mode === 'pivot' ? 17 : 6.5;
     this.headYaw += (head - this.headYaw) * (1 - Math.exp(-quick * dt));

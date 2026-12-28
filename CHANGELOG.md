@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-28 — Ruch Fagatki z nagrań aktora, dobierany na bieżąco (`motionMatching.ts`, `motionLibrary.ts`, `scripts/mocap/`)
+- Ruszanie, chód, bieg, skręty, zawracanie i zatrzymanie to teraz nagrania żywego aktora: 37 ujęć, 2,5 minuty, 1,2 MB (`public/models/fagatka_ruch.glb`). Kilka razy na sekundę gra wybiera klatkę, która najlepiej pasuje do ułożenia ciała i do tego, dokąd Fagatka zaraz pójdzie. Te same kroki nie wracają w kółko.
+- Sterowanie bez zmian: prędkości i czasy obrotów liczy dalej `stepLocomotion`, nagranie tylko się do nich dopasowuje.
+- Stopy ślizgają się mniej: przy zawracaniu w biegu 0,05–0,08 kratki/s zamiast 0,12. Stopa, która zostanie w tyle, robi mały krok, a nie sunie po ziemi.
+- Osłabienie (nuggetsy) ma własny, ciężki chód z nagrań.
+- Dawne animacje zostają jako zapas, gdy plik z nagraniami się nie wczyta. Dotyczy obu modeli: w kurtce i w bieliźnie.
+- Nagrania pochodzą z bazy CMU i można ich używać także w grze na sprzedaż. Spis ujęć i licencja: `docs/ruch/zrodla.md`, test pilnuje kompletu.
+
 ### 2026-12-28 — Nowy chód i obracanie się jak w GTA 5 (`locomotion.ts`, `livingWalk.ts`, `livingTurns.ts`, `playerBody.ts`)
 - Chód powstaje z nagranego ruchu jak bieg: tułów nad biodrami zamiast odchylonego do tyłu, dłuższy i spokojniejszy krok (ok. 115 na minutę zamiast 134), luźne ręce. Lekko wychylona gałka daje osobny klip `walk_easy` z krótkim krokiem. Prędkość chodu i biegu bez zmian.
 - Obrót ma ciężar: najpierw głowa, potem barki i biodra, a stopy robią prawdziwe kroki. 90° trwa ok. 0,35 s, 180° ok. 0,5 s. W biegu Fagatka zapiera się nogą i rusza w drugą stronę, razem ok. 0,7 s.

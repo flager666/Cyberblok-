@@ -10,6 +10,7 @@ import {
   type GlbTargetSlot,
 } from './customGlbRegistry';
 import { MOVING_SPEED, PlayerBody } from './playerBody';
+import { readMotionLibrary, setMotionLibrary } from './motionLibrary';
 import { resolveHumanoidRig } from './proceduralGait';
 import {
   createLocomotionState,
@@ -45,6 +46,12 @@ export function modelBuffer(file: string): ArrayBuffer {
   out.set(body, 20);
   out.set(rest, 20 + body.length);
   return out.buffer;
+}
+
+/** The recordings her movement is picked from, as the game loads them. */
+export function loadRecordings(): void {
+  const file = readFileSync(new URL('../../public/models/fagatka_ruch.glb', import.meta.url));
+  setMotionLibrary(readMotionLibrary(new Uint8Array(file).buffer));
 }
 
 export const PLAYERS = ['player', 'player_underwear'] as const;
@@ -141,6 +148,8 @@ export interface Moment {
   head: number;
   chest: number;
   stepped: boolean;
+  /** The recording that plays, '' when the clips have her. */
+  playing: string;
 }
 
 /**
@@ -150,7 +159,7 @@ export interface Moment {
 export function perform(
   slot: GlbTargetSlot,
   legs: Leg[],
-  { fps = 60, figurine = false, look = null as number | null, busy = false } = {}
+  { fps = 60, figurine = false, look = null as number | null, busy = false, tired = false } = {}
 ): Moment[] {
   if (!figurine) assert.ok(addLivingWalkClips(slot));
   const { root, model, animator } = instantiateCustomGlb(slot, null)!;
@@ -205,6 +214,9 @@ export function perform(
           goYaw: go,
           look: look === null ? null : { yaw: look / DEG, pitch: 0 },
           speed: smoothed,
+          targetSpeed: go === null ? 0 : leg.speed!,
+          faceYaw: face,
+          tired,
           headBusy: busy || face !== null,
         });
       } else {
@@ -233,6 +245,7 @@ export function perform(
         head: normalizeAngle(facing(rig.head) - loco.yaw),
         chest: normalizeAngle(facing(chest) - loco.yaw),
         stepped,
+        playing: body?.recorded.playing ?? '',
       });
     }
   }
