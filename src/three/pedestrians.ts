@@ -7,7 +7,7 @@ import { PlayerBody } from './playerBody';
 import type { Person } from './playerReactions';
 import type { ReachInput } from './reach';
 import type { TextureBank } from './textures';
-import { UMBRELLA_RADIUS, UMBRELLA_SHAFT, UmbrellaMaker } from './umbrella';
+import { UMBRELLA_RADIUS, UMBRELLA_SHAFT, UmbrellaMaker, VEIL_HEAD, VEIL_TEST, type Veil } from './umbrella';
 
 /**
  * The people of game/pedestrians.ts to look at. There are no models of passers-by yet (prompts for
@@ -46,6 +46,31 @@ const LIFT_FOR_OTHERS = 0.05;
 const SHINE = 2.2;
 /** Drawn while within this of the picture (tiles): their shadows and umbrellas reach further than they do. */
 const MARGIN = 1.3;
+/** So much of whoever walks between the camera and her is left out of the picture. */
+const VEIL = 0.8;
+const VEIL_RATE = 9;
+/** Half as wide as an umbrella and she are together, and as high as an umbrella and a body tilted under it. */
+const COVER = UMBRELLA_RADIUS + 0.12;
+const COVER_HEIGHT = 2;
+const HER_CHEST = 0.95;
+
+interface Point {
+  x: number;
+  z: number;
+}
+
+/** Does somebody at `who` stand before the camera at `eye` so that she, at `her`, cannot be seen? */
+export function inTheWay(eye: { x: number; y: number; z: number }, her: Point, who: Point): boolean {
+  const dx = her.x - eye.x;
+  const dz = her.z - eye.z;
+  const far = Math.max(1e-3, Math.hypot(dx, dz));
+  const along = ((who.x - eye.x) * dx + (who.z - eye.z) * dz) / far;
+  if (along < -COVER || along > far - 0.15) return false;
+  const beside = Math.abs((who.x - eye.x) * dz - (who.z - eye.z) * dx) / far;
+  // Seen from high above the line to her passes over their heads.
+  const height = eye.y + (HER_CHEST - eye.y) * Math.max(0, along / far);
+  return beside < COVER && height < COVER_HEIGHT;
+}
 
 interface Body {
   walker: Walker;
@@ -64,6 +89,7 @@ interface Body {
   reach: ReachInput;
   hipsWere: THREE.Vector3;
   shaft: Shaft;
+  veil: Veil;
 }
 
 /** The lit shaft as the shader sees it: its two ends before the camera, and its colour. */
@@ -77,7 +103,7 @@ interface Shaft {
  * Dyes a model's own (cloned) material without touching its textures, and lets the umbrella's
  * shaft shine on it: no real light, so nothing else on the Street gets darker or slower for it.
  */
-function dressUp(material: THREE.Material, look: Look, shaft: Shaft): void {
+function dressUp(material: THREE.Material, look: Look, shaft: Shaft, veil: Veil): void {
   if (!('color' in material)) return;
   const dye = new THREE.Color(look.dye).multiplyScalar(look.brighter);
   material.onBeforeCompile = (shader) => {
@@ -87,17 +113,19 @@ function dressUp(material: THREE.Material, look: Look, shaft: Shaft): void {
       uShaftLow: { value: shaft.low },
       uShaftHigh: { value: shaft.high },
       uShaftLight: { value: shaft.light },
+      uVeil: veil,
     });
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>
+        `${VEIL_HEAD}
 uniform vec3 uDye;
 uniform float uFade;
 uniform vec3 uShaftLow;
 uniform vec3 uShaftHigh;
 uniform vec3 uShaftLight;`
       )
+      .replace('#include <clipping_planes_fragment>', VEIL_TEST)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -163,7 +191,7 @@ export class StreetCrowd {
     }
     this.walkers.step(dt, now);
     this.seen.length = 0;
-    for (const b of this.bodies) if (b) this.show(b, dt, camera);
+    for (const b of this.bodies) if (b) this.show(b, dt, camera, now.player);
   }
 
   private inView(x: number, z: number): boolean {
@@ -171,7 +199,7 @@ export class StreetCrowd {
     return this.frustum.intersectsSphere(this.sphere);
   }
 
-  private show(b: Body, dt: number, camera: THREE.Camera): void {
+  private show(b: Body, dt: number, camera: THREE.Camera, her: Point): void {
     const { walker: w, group, pivot, umbrella } = b;
     // The chase camera can end up under somebody's umbrella: then it looks through them.
     const eye = this.v1.setFromMatrixPosition(camera.matrixWorld);
@@ -180,6 +208,9 @@ export class StreetCrowd {
       group.visible = false;
       return;
     }
+    const veil = inTheWay(eye, her, w) ? VEIL : 0;
+    b.veil.value += (veil - b.veil.value) * (1 - Math.exp(-VEIL_RATE * dt));
+    if (b.veil.value < 0.02 && veil === 0) b.veil.value = 0;
     if (!group.visible) b.body.reset();
     group.visible = true;
 
@@ -260,13 +291,14 @@ export class StreetCrowd {
     const head = findHeadBone(inst.root);
     if (!body?.hands || !head) return null;
     const shaft: Shaft = { low: new THREE.Vector3(), high: new THREE.Vector3(0, 1, 0), light: new THREE.Color(look.light).multiplyScalar(SHINE) };
+    const veil: Veil = { value: 0 };
     inst.root.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       const mesh = o as THREE.Mesh;
       if (!this.shadows) mesh.castShadow = false;
-      for (const m of [mesh.material].flat()) dressUp(m, look, shaft);
+      for (const m of [mesh.material].flat()) dressUp(m, look, shaft, veil);
     });
-    const umbrella = this.umbrellas.make(look.cloth, look.light);
+    const umbrella = this.umbrellas.make(look.cloth, look.light, veil);
     if (!this.shadows) umbrella.traverse((o) => (o.castShadow = false));
     group.add(umbrella);
     group.name = walker.id;
@@ -281,6 +313,7 @@ export class StreetCrowd {
       swingSpeed: new THREE.Vector2(),
       reach: { side: look.side, point: new THREE.Vector3(), onTop: false, grip: 'grip', weight: 1, pole: true },
       shaft,
+      veil,
       hipsWere: new THREE.Vector3().setFromMatrixPosition(hips.matrixWorld),
     };
   }

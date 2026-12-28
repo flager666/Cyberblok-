@@ -1,5 +1,23 @@
 import * as THREE from 'three';
 
+/** How much of somebody is left out of the picture, 0 to 1. */
+export interface Veil {
+  value: number;
+}
+
+/** Fragment shader of a thing that can thin out, pixel by pixel: it stays in the opaque pass and needs no sorting. */
+export const VEIL_HEAD = '#include <common>\nuniform float uVeil;';
+export const VEIL_TEST = `#include <clipping_planes_fragment>
+if (uVeil > 0.0) {
+  vec2 at4 = mod(floor(gl_FragCoord.xy), 4.0);
+  vec2 at2 = mod(at4, 2.0);
+  vec2 of2 = floor(at4 * 0.5);
+  // Bayer's 4 by 4 pattern.
+  float fine = mod(2.0 * at2.x + 3.0 * at2.y, 4.0);
+  float coarse = mod(2.0 * of2.x + 3.0 * of2.y, 4.0);
+  if ((4.0 * fine + coarse + 0.5) / 16.0 < uVeil) discard;
+}`;
+
 /** An umbrella with a lit shaft. Its origin is where the hand holds it; +Y runs up the shaft. */
 
 const RIBS = 8;
@@ -106,24 +124,31 @@ export class UmbrellaMaker {
     0.013,
     8
   );
-  private readonly dark = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide });
   private readonly own: THREE.Material[] = [];
 
   /** `cloth`: colour of the canopy, `light`: colour of the shaft. */
-  make(cloth: number, light: number): THREE.Group {
+  make(cloth: number, light: number, veil: Veil = { value: 0 }): THREE.Group {
     const canopy = new THREE.MeshStandardMaterial({ color: cloth, roughness: 0.42, metalness: 0.1 });
     const glow = new THREE.MeshStandardMaterial({ color: 0x0b0d12, emissive: light, emissiveIntensity: 2.1, roughness: 0.5 });
     const lit = new THREE.Color(light).lerp(new THREE.Color(cloth), 0.35).multiplyScalar(0.34);
     const lining = new THREE.MeshBasicMaterial({ color: lit, vertexColors: true, side: THREE.BackSide });
-    this.own.push(canopy, lining, glow);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14171d, roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide });
+    for (const m of [canopy, lining, glow, dark]) {
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uVeil = veil;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', VEIL_HEAD).replace('#include <clipping_planes_fragment>', VEIL_TEST);
+      };
+      m.customProgramCacheKey = () => 'umbrella';
+      this.own.push(m);
+    }
     const g = new THREE.Group();
     g.name = 'umbrella';
     for (const [shape, material] of [
       [this.canopy, canopy],
       [this.lining, lining],
-      [this.ribs, this.dark],
-      [this.tip, this.dark],
-      [this.handle, this.dark],
+      [this.ribs, dark],
+      [this.tip, dark],
+      [this.handle, dark],
       [this.shaft, glow],
     ] as const) {
       const m = new THREE.Mesh(shape, material);
@@ -137,6 +162,6 @@ export class UmbrellaMaker {
 
   dispose(): void {
     for (const g of [this.canopy, this.lining, this.ribs, this.shaft, this.tip, this.handle]) g.dispose();
-    for (const m of [this.dark, ...this.own]) m.dispose();
+    for (const m of this.own) m.dispose();
   }
 }

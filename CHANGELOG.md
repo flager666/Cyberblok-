@@ -10,10 +10,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 - Po Ulicy chodzą przechodnie z parasolami: troje na komputerze, dwoje na telefonie. Wchodzą i znikają za domami, a świecący trzonek parasola oświetla ich ubranie.
 - Ustępują Fagatce i sobie nawzajem, a stojącą Fagatkę obchodzą. Nie zatrzymują się w wąskich przejściach, nie wchodzą we wnęki przy drzwiach i nie zamykają drogi do żadnej rzeczy.
 - Omijają miejsce rozmowy, a w cutscenkach ich nie ma. Po scenie wracają pojedynczo zza domów, nigdy na oczach kamery.
+- Kto przechodzi między kamerą a Fagatką, robi się przejrzysty, więc postać widać cały czas.
 - Poruszają się według tych samych nagrań co Fagatka. Nie mają imion ani dialogów.
 - Stopa przy odbiciu nie staje już dęba, a po przeniesieniu postaci w inne miejsce noga nie sięga do starego. Pierwsza poprawka dotyczy też Fagatki.
 - To na razie przebarwione modele z gry. Prompty właściwych przechodniów są w `docs/tripo/lista_modeli.md`.
 - Nowe testy pilnują stóp (także na zakrętach, przy 30 i 60 kl./s), chwytu parasola, zasłoniętej twarzy, odstępu od Fagatki i wolnej drogi do drzwi i rzeczy.
+- Koszt: średnio 0,6 ms procesora na klatkę przy trojgu, 0,5 ms przy dwojgu (mierzone bez karty graficznej).
 
 ### 2026-12-28 — Fagatka reaguje na otoczenie (`playerReactions.ts`, `reach.ts`, `playerBody.ts`)
 - Wbiegając w ścianę, wystawia przed siebie obie dłonie i na chwilę się o nią opiera, idąc w ścianę: jedną. Dłonie trafiają dokładnie w mur. Nogi nie biegną już w miejscu, gdy droga jest zamknięta.

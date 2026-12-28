@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { normalizeAngle } from '../game/locomotion';
 import { isTileWalkable, MAPS } from '../game/maps';
 import { instantiateCustomGlb, registerCustomGlbFromBuffer } from './customGlbRegistry';
-import { LOOKS, StreetCrowd } from './pedestrians';
+import { inTheWay, LOOKS, StreetCrowd } from './pedestrians';
 import { setMotionLibrary } from './motionLibrary';
 import { DEG, loadRecordings, mean, modelBuffer } from './playerTestKit';
 import { resolveHumanoidRig } from './proceduralGait';
@@ -237,4 +237,15 @@ test('pedestrians: nobody is there without the recordings, in another room or in
   for (let i = 0; i < 6 * 30; i++) crowd.update(1 / 30, now, camera, null);
   assert.ok(crowd.people().length > 0);
   crowd.dispose();
+});
+
+test('pedestrians: whoever covers her from the camera thins out, nobody else does', () => {
+  const eye = { x: 0, y: 1.7, z: 0 };
+  const her = { x: 0, z: 3 };
+  assert.ok(inTheWay(eye, her, { x: 0.3, z: 1.5 }));
+  assert.ok(!inTheWay(eye, her, { x: 1, z: 1.5 }), 'beside her');
+  assert.ok(!inTheWay(eye, her, { x: 0.3, z: 3.8 }), 'behind her');
+  assert.ok(!inTheWay(eye, her, { x: 0, z: -1.2 }), 'behind the camera');
+  assert.ok(!inTheWay({ x: 0, y: 7, z: 0 }, her, { x: 0, z: 1 }), 'under the line of sight');
+  assert.ok(inTheWay({ x: 0, y: 7, z: -3 }, her, { x: 0, z: 2.5 }), 'close before her, seen from above');
 });
