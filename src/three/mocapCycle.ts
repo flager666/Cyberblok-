@@ -20,7 +20,7 @@ export interface ModelPose {
 }
 
 /** `L_Hand` <-> `R_Hand`, `LeftArm` <-> `RightArm`; bones on the midline are their own mirror. */
-function mirrorName(name: string): string {
+export function mirrorName(name: string): string {
   if (/^L_/.test(name)) return name.replace(/^L_/, 'R_');
   if (/^R_/.test(name)) return name.replace(/^R_/, 'L_');
   if (/Left/.test(name)) return name.replace('Left', 'Right');

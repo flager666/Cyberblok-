@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Fagatka przenosi ciężar z nogi na nogę (`src/three/weightShift.ts`, `playerBody.ts`, `livingIdle.ts`)
+- Stojąc, co 7–13 s przechodzi na drugą nogę: biodra idą nad stopę, wolne kolano się rozluźnia, barki się wyrównują. Stopy stoją w miejscu.
+- W rozmowach zmienia nogę rzadziej. Gesty, sięganie po rzeczy i ruch gracza od razu to przerywają.
+- Dłonie leżą na biodrach. Wcześniej palce prawej wchodziły w szorty.
+- Nowe testy (oba stroje): zmiana nogi w ciągu 15 s, nieruchome stopy, ruszanie i obracanie się z każdej nogi bez szarpnięcia.
+
 ### 2026-12-29 — Bieg Fagatki pochylony i z pracą rąk (`scripts/mocap/takes.ts`, `playerBody.ts`, `motionMatching.ts`)
 - Fagatka biegnie pochylona o ok. 9° zamiast 5–6° i mocno pracuje rękami. W obu strojach biega tak samo: gra korzysta z tych samych nagrań jednego aktora.
 - Z paczki wypadły trzy biegi innego aktora, który prawie nie ruszał rękami. Doszedł `jog_2` (CMU 104_06), spis jest w `docs/ruch/zrodla.md`.

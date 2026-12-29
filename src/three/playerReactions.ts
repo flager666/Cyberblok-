@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, type LocomotionState } from '../game/locomotion';
+import { Eased } from './eased';
 import type { Posture, ReachInput } from './reach';
 
 /**
@@ -96,25 +97,6 @@ const swing = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * t * (t * (6 * t - 15) + 10);
 };
-
-/** Follows a target like a critically damped spring: never a jolt, whatever the target does. */
-class Eased {
-  value = 0;
-  private speed = 0;
-  constructor(private readonly rate: number) {}
-  to(target: number, dt: number, rate = this.rate): number {
-    const gap = this.value - target;
-    const push = this.speed + rate * gap;
-    const decay = Math.exp(-rate * dt);
-    this.speed = (this.speed - rate * push * dt) * decay;
-    this.value = target + (gap + push * dt) * decay;
-    return this.value;
-  }
-  reset(): void {
-    this.value = 0;
-    this.speed = 0;
-  }
-}
 
 interface Brace {
   hands: ReachInput[];

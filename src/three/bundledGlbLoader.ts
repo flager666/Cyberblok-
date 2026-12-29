@@ -31,8 +31,11 @@ export interface BundledGlbAsset {
   /** Conversation gestures baked over an idle clip after grafting (see dialogueGestureClips.ts). */
   bakedGestures?: ReadonlyArray<{ basePose: string; clips: readonly BakedGestureClip[]; prefix?: string }>;
   /** Living stand (`idle_live`: breathing, wandering gaze) baked over this idle (see livingIdle.ts). */
-  livingIdleOver?: string;
+  livingIdleOver?: { clip: string; handsOut?: number };
 }
+
+/** Hands on her hips: the mocap has the right one inside the hip. */
+const FAGATKA_STANDS = { clip: 'wait', handsOut: 0.232 };
 
 /** Fagatka's conversation gestures: touching the implant earpiece and the temple, talking hands. */
 const FAGATKA_GESTURES = [{ basePose: 'wait', clips: BAKED_GESTURE_CLIPS }] as const;
@@ -62,7 +65,7 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       ambientGestures: { clips: ['look_around'], minDelaySec: 14, maxDelaySec: 24 },
     },
     bakedGestures: FAGATKA_GESTURES,
-    livingIdleOver: 'wait',
+    livingIdleOver: FAGATKA_STANDS,
   },
   {
     // Fagatka in underwear: the game opens with her (prologue and Capsule 4A until she takes
@@ -86,7 +89,7 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },
     ],
     bakedGestures: FAGATKA_GESTURES,
-    livingIdleOver: 'wait',
+    livingIdleOver: FAGATKA_STANDS,
   },
   {
     slot: 'bed',
@@ -514,7 +517,7 @@ export function preloadBundledGlbModels(): Promise<void> {
         if (asset.seatedGestures) {
           addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);
         }
-        if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver);
+        if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver.clip, asset.livingIdleOver.handsOut);
         for (const set of asset.bakedGestures ?? []) {
           await addBakedGestureClips(asset.slot, set.basePose, set.clips, {
             prefix: set.prefix,

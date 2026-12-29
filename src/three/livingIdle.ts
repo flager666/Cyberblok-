@@ -54,12 +54,17 @@ function keepHand(ctx: PoseContext, side: 1 | -1, target: THREE.Vector3, rotatio
   ctx.turn(s.hand, rotation.clone().multiply(ctx.rotation(s.hand).invert()));
 }
 
-/** Bakes the living stand over `base` (a whole number of base loops, ~12 s). */
+/**
+ * Bakes the living stand over `base` (a whole number of base loops, ~12 s). `handsOut`: the wrists
+ * stay at least this far to the side of the middle of the hips (share of the height of the hips),
+ * for a mocap that puts a hand into the hip instead of on it.
+ */
 export function bakeLivingIdleClip(
   model: THREE.Object3D,
   rig: HumanoidRig,
   base: THREE.AnimationClip,
-  name = LIVING_IDLE_CLIP
+  name = LIVING_IDLE_CLIP,
+  handsOut = 0
 ): THREE.AnimationClip {
   const baseDur = Math.max(base.duration, 0.5);
   const duration = baseDur * Math.max(1, Math.round(12 / baseDur));
@@ -83,7 +88,10 @@ export function bakeLivingIdleClip(
       // Where the mocap rests the hands, before the chest moves the shoulders.
       const hands = ([1, -1] as const).map((side) => {
         const s = side === 1 ? rig.left : rig.right;
-        return { side, wrist: ctx.pos(s.hand), rotation: ctx.rotation(s.hand) };
+        const wrist = ctx.pos(s.hand);
+        const hips = ctx.pos(rig.hips);
+        if (handsOut) wrist.x += side * Math.max(0, handsOut * hips.y - side * (wrist.x - hips.x));
+        return { side, wrist, rotation: ctx.rotation(s.hand) };
       });
 
       // Breathing: chest lifts (top back), shoulders rise.

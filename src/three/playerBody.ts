@@ -12,6 +12,7 @@ import { HEEL_FIRST } from './motionLibrary';
 import { RecordedMotion, type ActWish } from './motionMatching';
 import { ReachLayer, type Posture, type ReachInput } from './reach';
 import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
+import { WeightShift } from './weightShift';
 
 /**
  * What the clips cannot know: where the ground is under Fagatka's feet and where she is about to
@@ -262,6 +263,7 @@ export class PlayerBody {
   /** Recorded movement, once the recordings are loaded. */
   readonly recorded: RecordedMotion;
   readonly hands: ReachLayer | null;
+  readonly shift: WeightShift;
   private readonly hipsPos = new THREE.Vector3();
   private changed = false;
   private ready = false;
@@ -359,19 +361,8 @@ export class PlayerBody {
     this.legLength =
       at(rig.left.thigh).distanceTo(at(rig.left.calf)) + at(rig.left.calf).distanceTo(at(rig.left.foot));
     this.hands = ReachLayer.create(rig, pivot);
-    this.saved = [
-      rig.hips,
-      rig.left.thigh,
-      rig.left.calf,
-      rig.left.foot,
-      rig.right.thigh,
-      rig.right.calf,
-      rig.right.foot,
-      ...rig.spine,
-      ...rig.neck,
-      rig.head,
-      ...(this.hands?.bones ?? []),
-    ].map((bone) => ({ bone, q: new THREE.Quaternion() }));
+    this.shift = new WeightShift(pivot, rig.hips, [rig.left.thigh, rig.right.thigh], this.legLength);
+    this.saved = this.shift.bones.map((bone) => ({ bone, q: new THREE.Quaternion() }));
     const ballHeight = (this.feet[0].restBallY + this.feet[1].restBallY) / 2;
     this.recorded = new RecordedMotion(pivot, model, this.legLength, ballHeight);
   }
@@ -493,11 +484,13 @@ export class PlayerBody {
       }
       this.lean.set(0, 0);
       this.weight.down = this.weight.speed = 0;
+      this.shift.reset();
       this.lastPace = Math.hypot(input.loco.vx, input.loco.vz);
       this.lastYaw = yaw;
       this.ready = true;
     }
     this.rememberStance(dt, input);
+    this.shift.apply(dt, this.standsAlone(input), this.feet.map((f) => f.at), input.headBusy);
     // Headings are kept against the clip, which turns with the body.
     const turned = normalizeAngle(yaw - this.lastYaw);
     this.lastYaw = yaw;
@@ -531,6 +524,11 @@ export class PlayerBody {
       f.stance ??= new THREE.Vector3();
       f.stance.subVectors(f.ball, this.pos).applyQuaternion(this.q1.copy(this.yawQ).invert());
     }
+  }
+
+  /** Nothing moves her but the clip she stands in, and both feet are down. */
+  private standsAlone({ reach }: PlayerBodyInput): boolean {
+    return this.still > 0 && !reach && !this.recorded.active && this.feet.every((f) => f.planted);
   }
 
   private onTheSpot({ loco, speed }: PlayerBodyInput): boolean {

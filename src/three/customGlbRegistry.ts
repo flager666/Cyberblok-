@@ -1665,14 +1665,14 @@ export async function addBakedGestureClips(
  * Bakes the living stand (`idle_live`: breathing, a wandering gaze) over a slot's idle `basePose`,
  * see livingIdle.ts. Returns true once the clip is on the slot.
  */
-export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string): boolean {
+export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string, handsOut = 0): boolean {
   const entry = slotEntries.get(slot);
   if (!entry) return false;
   if (entry.animations.some((c) => c.name === LIVING_IDLE_CLIP)) return true;
   const base = entry.animations.find((c) => c.name === basePose);
   const rig = base ? resolveHumanoidRig(entry.template) : null;
   if (!base || !rig) return false;
-  entry.animations = [...entry.animations, bakeLivingIdleClip(entry.template, rig, base)];
+  entry.animations = [...entry.animations, bakeLivingIdleClip(entry.template, rig, base, LIVING_IDLE_CLIP, handsOut)];
   entry.hasAnimations = true;
   entry.animationCount = entry.animations.length;
   entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);
