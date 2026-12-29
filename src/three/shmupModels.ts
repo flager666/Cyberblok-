@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../game/cyberspaceEngine';
 import { hasCustomGlbSlot, instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
+import { detachGun, type GunCut } from './shmupGun';
+import { gradeDrawnTexels, type EnemyLook } from './shmupLooks';
 
 /** A shooter craft from a bundled GLB, laid flat for the top-down camera and centred on its origin. */
 export interface ShmupGlbCraft {
@@ -220,6 +222,8 @@ export interface EnemyVisualEntry {
   /** Accent glow per frame: `flash` while hit, else the kind's idle accent colour. */
   setAccent: (hex: number, flash: boolean) => void;
   rotor?: THREE.Object3D;
+  /** The gun that turns on a standing hull (`rotation.x` is its bearing); without it the whole craft aims. */
+  gun?: THREE.Object3D;
   /** Engine plumes pivoting on their nozzles (scale.z stretches them); the viewport flickers them. */
   flames: THREE.Object3D[];
   /** Wreck look: `heat` 0..1 is an orange ember glow, `char` 0..1 blackens the hull. */
@@ -493,15 +497,20 @@ function buildShieldDome(): { shieldRing: THREE.Group; shieldMat: THREE.MeshBasi
 }
 
 /**
- * Enemies with a bundled GLB: purple_spaceship (interceptor), bombowiec (heavy) and czolg
- * (turret). Lengths keep the procedural craft's proportions to the engine's hit radii.
+ * Enemies with a bundled GLB: purple_spaceship (interceptor), bombowiec (heavy), and the tank,
+ * square turret, cruiser and stage guardian generated from drawings. Lengths keep the procedural craft's proportions to the engine's hit radii.
  */
 interface EnemyGlbSpec {
   slot: GlbTargetSlot;
   length: number;
   rollY: number;
-  /** a model of its own that takes over once it is loaded (top up, nose along +Y) */
+  /** a model of its own that takes over once it is loaded (nose along +Y) */
   own?: GlbTargetSlot;
+  ownRollY?: number;
+  /** generated from a drawing: its texture is graded for the shooter's light (an `own` model always is) */
+  drawn?: boolean;
+  /** where the traversing gun sits on the model (on `own` when there is one) */
+  gun?: GunCut;
   /** hull colour multiplier and a standing glow that set a guardian apart from the craft it borrows */
   tint?: number;
   glow?: { color: number; intensity: number };
@@ -511,11 +520,20 @@ const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
   // modelled with its top facing +X: roll it a quarter turn so the canopy faces the camera
   interceptor: { slot: 'shmup_interceptor', length: 1.55, rollY: -Math.PI / 2 },
   heavy: { slot: 'shmup_heavy', length: 2.0, rollY: 0 },
-  turret: { slot: 'shmup_turret', length: 1.6, rollY: 0 },
+  turret: {
+    slot: 'shmup_turret',
+    length: 1.6,
+    rollY: -Math.PI / 2,
+    drawn: true,
+    gun: { pivotY: 0.4, pivotZ: 0, reach: 0.23, minUp: 0.08, barrelHalfWidth: 0.08 },
+  },
+  cruiser: { slot: 'shmup_cruiser', length: 2.2, rollY: -Math.PI / 2, drawn: true },
   // The stage guardians borrow the bomber and the interceptor, enlarged, until they get their own
   guardian: {
     slot: 'shmup_heavy',
     own: 'shmup_guardian',
+    ownRollY: -Math.PI / 2,
+    gun: { pivotY: 0.42, pivotZ: 0, reach: 0.27, minUp: 0.03, barrelHalfWidth: 0.09 },
     length: 4.3,
     rollY: 0,
     tint: 0x9fc4d8,
@@ -531,6 +549,46 @@ const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
   },
 };
 
+/** the square turret that stands in for every other tank */
+const BUNKER_GLB: EnemyGlbSpec = {
+  slot: 'shmup_bunker',
+  length: 1.5,
+  rollY: -Math.PI / 2,
+  drawn: true,
+  gun: { pivotY: 0.425, pivotZ: 0, reach: 0.3, minUp: 0, barrelHalfWidth: 0.18 },
+};
+
+/** one graded copy per texture and light hue, shared by every enemy that wears it */
+const graded = new WeakMap<THREE.Texture, Map<number | null, THREE.Texture>>();
+
+/** `size` caps the copy: an enemy covers a hundred pixels or so, a guardian three times that. */
+function gradeDrawnTextures(materials: THREE.MeshStandardMaterial[], hue: number | null, size: number) {
+  for (const material of materials) {
+    const map = material.map;
+    const image = map?.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+    if (!map || !image) continue;
+    let byHue = graded.get(map);
+    if (!byHue) graded.set(map, (byHue = new Map()));
+    let copy = byHue.get(hue);
+    if (!copy) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(size, image.width);
+      canvas.height = Math.min(size, image.height);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) continue;
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      gradeDrawnTexels(pixels.data, hue);
+      ctx.putImageData(pixels, 0, 0);
+      copy = map.clone();
+      copy.source = new THREE.Source(canvas);
+      copy.needsUpdate = true;
+      byHue.set(hue, copy);
+    }
+    material.map = copy;
+  }
+}
+
 const WRECK_EMBER = 0xff5a1f;
 
 /**
@@ -543,6 +601,7 @@ const ENEMY_NOZZLES: Partial<
 > = {
   interceptor: { color: 0xe879f9, radius: 0.085, len: 0.6, at: [[-0.087, 0], [0.087, 0]] },
   heavy: { color: 0xf97316, radius: 0.1, len: 0.66, at: [[-0.085, 0.3], [0.085, 0.3]] },
+  cruiser: { color: 0x86efac, radius: 0.09, len: 0.6, at: [[-0.067, 0], [0.067, 0]] },
   guardian: { color: 0x22d3ee, radius: 0.21, len: 1.3, at: [[-0.085, 0.3], [0.085, 0.3]] },
   hunter: { color: 0xff5a3d, radius: 0.16, len: 1.25, at: [[-0.087, 0], [0.087, 0]] },
 };
@@ -560,23 +619,26 @@ function makeBurner(materials: THREE.MeshStandardMaterial[], emberScale = 0.9) {
   };
 }
 
-export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
-  const spec = ENEMY_GLB[kind];
-  const craft = spec
-    ? (spec.own && instantiateShmupGlb(spec.own, spec.length)) ||
-      instantiateShmupGlb(spec.slot, spec.length, spec.rollY)
-    : null;
+export function buildEnemyMesh3D(kind: EnemyKind, look?: EnemyLook): EnemyVisualEntry {
+  // the square turret needs its own file; without it the tank takes its place
+  const spec = look?.bunker && hasCustomGlbSlot(BUNKER_GLB.slot) ? BUNKER_GLB : ENEMY_GLB[kind];
+  const own = spec?.own ? instantiateShmupGlb(spec.own, spec.length, spec.ownRollY) : null;
+  const craft = own ?? (spec ? instantiateShmupGlb(spec.slot, spec.length, spec.rollY) : null);
   if (spec && craft) {
-    const glow = spec.glow ?? { color: 0x000000, intensity: 0 };
-    if (spec.tint !== undefined) for (const m of craft.materials) m.color.multiply(new THREE.Color(spec.tint));
+    // tint and standing glow disguise a borrowed hull; a craft of its own is shown as made
+    const glow = (!own && spec.glow) || { color: 0x000000, intensity: 0 };
+    if (!own && spec.tint !== undefined) for (const m of craft.materials) m.color.multiply(new THREE.Color(spec.tint));
     setCraftEmissive(craft.materials, glow.color, glow.intensity);
+    if (own || spec.drawn) gradeDrawnTextures(craft.materials, look?.lightHue ?? null, own ? 1024 : 512);
+    const gun = spec.gun && (own || !spec.own) ? detachGun(craft.root, spec.gun) : null;
     const group = new THREE.Group();
     // Enemies fly down the screen (+Z) and turrets aim their +Z at the player.
     craft.root.rotation.y = Math.PI;
     group.add(craft.root);
     // Plumes live in the craft's own frame (tail at +Z), so they turn with it.
     const flames: THREE.Object3D[] = [];
-    const nozzles = ENEMY_NOZZLES[kind];
+    // a guardian's own gate fortress has no engines
+    const nozzles = own && kind === 'guardian' ? undefined : ENEMY_NOZZLES[kind];
     if (nozzles) {
       const z = craft.size.z * 0.47;
       for (const [fx, fy] of nozzles.at) {
@@ -596,11 +658,13 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
       group,
       kind,
       fromGlb: true,
+      gun: gun ?? undefined,
       // a guardian is under fire all the time: it brightens in its own colour, a white flash would hide the model
-      setAccent: (hex, flash) =>
-        spec.own
-          ? setCraftEmissive(craft.materials, glow.color, flash ? glow.intensity * 2.4 : glow.intensity)
-          : setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0),
+      setAccent: (hex, flash) => {
+        if (!spec.glow) return setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0);
+        const lit = flash ? spec.glow.intensity * 2.4 : glow.intensity;
+        setCraftEmissive(craft.materials, flash ? spec.glow.color : glow.color, lit);
+      },
       flames,
       setBurn: makeBurner(craft.materials),
       motion: newEnemyMotion(),

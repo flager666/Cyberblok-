@@ -1762,6 +1762,10 @@ export const ui: Dictionary = {
     'Enemy: Heavy Bomber (shooter)',
   'Wróg: Czołg-wieżyczka (strzelanka)':
     'Enemy: Turret Tank (shooter)',
+  'Wróg: Wieżyczka kwadratowa (strzelanka)':
+    'Enemy: Square turret (shooter)',
+  'Wróg: Krążownik (strzelanka)':
+    'Enemy: Cruiser (shooter)',
   'Boss: WITEK-OMEGA, statek (strzelanka)':
     'Boss: WITEK-OMEGA, ship (shooter)',
   'Boss: WITEK-OMEGA, mech (strzelanka)':

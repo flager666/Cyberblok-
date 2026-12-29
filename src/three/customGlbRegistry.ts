@@ -51,6 +51,8 @@ export type GlbTargetSlot =
   | 'shmup_interceptor'
   | 'shmup_heavy'
   | 'shmup_turret'
+  | 'shmup_bunker'
+  | 'shmup_cruiser'
   | 'shmup_guardian'
   | 'shmup_hunter'
   | 'witek_ship'
@@ -262,7 +264,21 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     defaultHeight: 1.6,
     celMode: 'prop',
   },
-  // No files yet: until they are loaded the guardians borrow the bomber and the interceptor
+  {
+    slot: 'shmup_bunker',
+    label: 'Wróg: Wieżyczka kwadratowa (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.5,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_cruiser',
+    label: 'Wróg: Krążownik (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 2.2,
+    celMode: 'prop',
+  },
+  // Until a guardian's own file is loaded it borrows the bomber or the interceptor
   {
     slot: 'shmup_guardian',
     label: 'Strażnik Zapory (strzelanka)',

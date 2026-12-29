@@ -18,6 +18,8 @@ import {
   createDeckPlateTexture,
   type EnemyVisualEntry,
 } from '../three/shmupModels';
+import { enemyLook } from '../three/shmupLooks';
+import { traverseGun } from '../three/shmupGun';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hasCustomGlbSlot, subscribeCustomGlbRegistry } from '../three/customGlbRegistry';
 import {
@@ -1792,7 +1794,7 @@ export function Cyberspace3DViewport({
         activeIds.add(en.id);
         let entry = enemyVisuals.get(en.id);
         if (!entry) {
-          entry = buildEnemyMesh3D(en.kind as EnemyKind);
+          entry = buildEnemyMesh3D(en.kind as EnemyKind, enemyLook(en.kind, en.id, world.stage));
           scene.add(entry.group);
           enemyVisuals.set(en.id, entry);
         }
@@ -1810,7 +1812,13 @@ export function Cyberspace3DViewport({
           const aim = Math.atan2(world.player.x - en.x, world.player.y - en.y);
           entry.group.position.set(g.x, g.y, g.z);
           entry.group.scale.setScalar(g.scale);
-          entry.group.rotation.set(0, aim, 0);
+          // the hull stands facing down the screen and its gun tracks the ship
+          const fresh = !entry.motion.primed;
+          entry.motion.primed = true;
+          entry.motion.yaw = fresh ? aim : traverseGun(entry.motion.yaw, aim, vdt);
+          const hullYaw = entry.gun ? 0 : aim;
+          entry.group.rotation.set(0, hullYaw, 0);
+          if (entry.gun) entry.gun.rotation.x = entry.motion.yaw;
           const sp = projectAlongCameraRay(
             g.x + flyerShadowOff.x * 0.18 * g.scale,
             g.y,
@@ -1819,7 +1827,7 @@ export function Cyberspace3DViewport({
             SHADOW_PLANE_Y
           );
           const ts = g.scale * (1 + (sp.scale - 1) * (1 - lowK));
-          contactShadows.add(sp.x + (ex - sp.x) * lowK, sp.z + (ez - sp.z) * lowK, 1.3 * ts, 1.8 * ts, aim);
+          contactShadows.add(sp.x + (ex - sp.x) * lowK, sp.z + (ez - sp.z) * lowK, 1.3 * ts, 1.8 * ts, hullYaw);
         } else {
           // Heading follows the measured flight path, bank follows its sideways acceleration
           // (turning toward screen-right banks to -Z roll, as the craft face +Z).
@@ -1857,6 +1865,10 @@ export function Cyberspace3DViewport({
           mo.roll += (targetRoll - mo.roll) * steer;
           entry.group.position.set(ex, PLAY_Y, ez);
           entry.group.rotation.set(0, mo.yaw, mo.roll, 'YXZ');
+          if (entry.gun) {
+            const aim = Math.atan2(world.player.x - en.x, world.player.y - en.y) - mo.yaw;
+            entry.gun.rotation.x = traverseGun(entry.gun.rotation.x, aim, vdt, 5);
+          }
           const d = 2 * en.radius * SCALE * 1.25;
           entry.group.userData.shadowD = d;
           addFlyerShadow(ex, ez, d * 0.95, d * 1.15, mo.yaw);

@@ -323,7 +323,8 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
-  // Cyberspace shooter craft (statek_gracza / purple_spaceship / bombowiec / czolg). Last in the
+  // Cyberspace shooter craft (statek_gracza / purple_spaceship / bombowiec, plus the
+  // tank, square turret, cruiser and stage guardian made from the drawings). Last in the
   // list: the shooter comes late in the story, and its viewport swaps them in as they arrive.
   // PBR (no cel shading) to match the shooter's neon lighting.
   {
@@ -366,6 +367,42 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     slot: 'shmup_turret',
     url: './models/shmup_turret.glb',
     fileName: 'shmup_turret.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_bunker',
+    url: './models/shmup_bunker.glb',
+    fileName: 'shmup_bunker.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_cruiser',
+    url: './models/shmup_cruiser.glb',
+    fileName: 'shmup_cruiser.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_guardian',
+    url: './models/shmup_guardian.glb',
+    fileName: 'shmup_guardian.glb',
     options: {
       scale: 1,
       rotationYDeg: 0,

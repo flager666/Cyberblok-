@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: nowi wrogowie z rysunków
+- **Cztery modele z Tripo:** Strażnik Zapory (forteca z dwoma działami), nowy czołg, Cruiser (dotąd proste bryły) i kwadratowa wieżyczka, którą jest co drugi czołg-działko.
+- **Obrotowe działa:** kadłub czołgu, wieżyczki i Strażnika Zapory stoi, a w gracza celuje sama wieża (`src/three/shmupGun.ts`).
+- **Kolory etapów:** w etapie 1 czołg świeci na zielono, a wieżyczka na fioletowo, w etapach 2 i 3 oba na czerwono (`src/three/shmupLooks.ts`).
+- Zasady gry, trafienia i trudność bez zmian.
+
 ### 2026-12-29 — Cyberprzestrzeń: kule wrogów jak w NieR: Automata
 - **Wygląd:** pełne, matowe kule z ostrym brzegiem zamiast rozmytej poświaty, we wszystkich czterech widokach. Wielkość jest zbliżona do tego, co naprawdę trafia. Ślad na podłodze to płaskie kółko.
 - **Pomarańczowe można zestrzelić** (zwiadowcy, czołgi, ciężkie statki, wachlarz Strażnika Zapory, działka WITKA, marsz mecha). Vulcan i rakiety zużywają na to pocisk, laser leci dalej. Bez punktów i combo.
