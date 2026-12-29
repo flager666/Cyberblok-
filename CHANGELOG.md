@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Nogi i ciężar w chodzie Fagatki (`scripts/mocap/retarget.ts`, `playerBody.ts`, `motionLibrary.ts`, `motionMatching.ts`)
+- Fagatka chodzi na wyprostowanych nogach. Kolano przy kontakcie ma ok. 159° zamiast 141°, a noga podporowa ok. 166° zamiast 157°. Najpierw ląduje pięta, potem palce.
+- Stopa z tyłu przetacza się na palce, więc biodra nie zapadają się już przy długim kroku. Paczka `fagatka_ruch.glb` jest zbudowana od nowa z tych samych nagrań.
+- Zatrzymanie z biegu ma ciężar: nogi uginają się pod nią (biodra o 5–11% niżej) i po ok. 0,3 s ją podnoszą.
+- Przy równym tempie gra nie sięga już po nagrania ruszania i hamowania, więc kroki są równe.
+- Z tych samych poprawek korzystają przechodnie. Prędkości, czasy obrotów i progi starych testów bez zmian.
+- Nowe testy (oba modele): prosta noga i pięta przed palcami, równy krok, ugięcie i powrót przy zatrzymaniu.
+
 ### 2026-12-28 — Przechodnie na Ulicy (`src/game/pedestrians.ts`, `src/three/pedestrians.ts`, `umbrella.ts`, `playerBody.ts`)
 - Po Ulicy chodzą przechodnie z parasolami: troje na komputerze, dwoje na telefonie. Wchodzą i znikają za domami, a świecący trzonek parasola oświetla ich ubranie.
 - Ustępują Fagatce i sobie nawzajem, a stojącą Fagatkę obchodzą. Nie zatrzymują się w wąskich przejściach, nie wchodzą we wnęki przy drzwiach i nie zamykają drogi do żadnej rzeczy.

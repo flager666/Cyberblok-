@@ -221,6 +221,9 @@ export function readMotionLibrary(buffer: ArrayBuffer): MotionLibrary {
 
 /** A foot coming down this slowly over the floor has landed (legs/s). */
 const TOUCH_SPEED = 3;
+/** She lands on the heel: the ball of the foot is still this high then (legs over where it stands), and this fast. */
+export const HEEL_FIRST = 0.075;
+const HEEL_SPEED = 1.2;
 
 /** Root motion, foot contacts and raw features of one take. */
 function describe(
@@ -293,9 +296,10 @@ function describe(
     let to = -1;
     for (let f = start + n - 1; f >= start; f--) {
       const o = f * FEATURES + 21 + k * 3;
-      const low = lib.balls[f * 6 + k * 3 + 1] < lib.ballHeight + 0.02;
+      const over = lib.balls[f * 6 + k * 3 + 1] - lib.ballHeight;
+      const speed = Math.hypot(features[o], features[o + 2]);
       // It touches down a little before it has come to rest.
-      const lands = (from === f + 1 || f === start + n - 1) && low && Math.hypot(features[o], features[o + 2]) < TOUCH_SPEED;
+      const lands = (from === f + 1 || f === start + n - 1) && ((over < 0.02 && speed < TOUCH_SPEED) || (over < HEEL_FIRST && speed < HEEL_SPEED));
       if (lib.down[f] & bit || lands) {
         if (from !== f + 1) to = f;
         from = f;

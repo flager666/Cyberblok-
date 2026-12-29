@@ -126,6 +126,55 @@ for (const slot of PLAYERS) {
   }
 }
 
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[values.length >> 1];
+
+/** Frames in which a foot comes to the ground, with the frame it does so again. */
+function strides(track: Moment[], side: number): Array<[number, number]> {
+  const down = track.map((m) => m.toes[side].height < 0.015);
+  const hits = track.flatMap((_, i) => (i > 6 && down[i] && ![1, 2, 3, 4].some((k) => down[i - k]) ? [i] : []));
+  return hits.slice(1).flatMap((next, k): Array<[number, number]> => (next - hits[k] < 90 ? [[hits[k], next]] : []));
+}
+
+for (const slot of PLAYERS) {
+  test(`playerBody: ${slot} walks over straight legs, heel first, in even steps`, () => {
+    loadRecordings();
+    const track = perform(slot, [go(0, walk, 9)]).filter((m) => m.t > 2);
+    const lands: number[] = [];
+    const bears: number[] = [];
+    const toesUp: number[] = [];
+    for (const side of [0, 1]) {
+      for (const [from, to] of strides(track, side)) {
+        const knee = (i: number) => track[i].knees[side];
+        const n = to - from;
+        lands.push(Math.max(...Array.from({ length: 7 }, (_, k) => knee(from - k))));
+        bears.push(Math.max(...Array.from({ length: Math.round(n * 0.3) }, (_, k) => knee(from + Math.round(n * 0.15) + k))));
+        toesUp.push(Math.max(...Array.from({ length: 6 }, (_, k) => track[from - 1 - k].toes[side].height)));
+      }
+    }
+    assert.ok(lands.length > 8, `${lands.length} steps`);
+    assert.ok(middle(lands) >= 158, `lands on a knee of ${middle(lands).toFixed(1)}°`);
+    assert.ok(middle(bears) >= 165, `stands on a knee of ${middle(bears).toFixed(1)}°`);
+    assert.ok(middle(toesUp) > 0.03, `toes ${middle(toesUp).toFixed(3)} up before they come down`);
+    // Setting off and stopping are not a walk.
+    assert.deepEqual([...new Set(track.map((m) => m.playing))].filter((name) => /_(start|stop)/.test(name)), []);
+  });
+
+  test(`playerBody: ${slot} stops with her weight: the legs give and push her up again`, () => {
+    loadRecordings();
+    for (const seconds of [2, 2.1, 2.2, 2.3]) {
+      const after = perform(slot, [go(0, run, seconds), stand(1.6)]).filter((m) => m.t > seconds);
+      const standing = after.at(-1)!.joints.hips.y;
+      // From where she has lost most of her speed: before that the hips go up and down as in a run.
+      const slow = after.filter((m) => m.speed < run / 2);
+      const lowest = slow.reduce((a, b) => (b.joints.hips.y < a.joints.hips.y ? b : a));
+      const down = 1 - lowest.joints.hips.y / standing;
+      assert.ok(down >= 0.04 && down < 0.12, `${seconds} s: hips give by ${(100 * down).toFixed(1)}%`);
+      const back = slow.find((m) => m.t > lowest.t && m.joints.hips.y > 0.985 * standing)!.t - lowest.t;
+      assert.ok(back < 0.6, `${seconds} s: back up after ${back.toFixed(2)} s`);
+    }
+  });
+}
+
 test('playerBody: a figurine on a turntable does not pass', () => {
   for (const what of ['turns right round', 'turns by 90°', 'runs', 'turns right round while running']) {
     const [, legs, limits] = SCENES.find(([name]) => name === what)!;

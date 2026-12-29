@@ -8,6 +8,7 @@ import {
   type LocomotionState,
 } from '../game/locomotion';
 import type { CustomGlbAnimator } from './customGlbRegistry';
+import { HEEL_FIRST } from './motionLibrary';
 import { RecordedMotion, type ActWish } from './motionMatching';
 import { ReachLayer, type Posture, type ReachInput } from './reach';
 import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
@@ -58,7 +59,7 @@ const HEEL_RISE_MAX = 0.8;
 /** The recording's own roll counted in, a foot never stands steeper on its toes than this. */
 const STEEPEST = 1.25;
 /** How straight the trailing leg gets before that (share of its length). */
-const TRAILING_REACH = 0.972;
+const TRAILING_REACH = 0.988;
 /** Further away than this a foot does not wait for the other one to land (leg lengths). */
 const LEFT_BEHIND = 0.66;
 /** How much wider she stands while a foot is dug in (leg lengths). */
@@ -97,8 +98,26 @@ const PLACE_RATE = 24;
 const CATCH_UP = 0.17;
 const CATCH_UP_LIFT = 0.06;
 
+/** Her weight on braking legs: the hips give by this much of the braking (tiles for each tile/s²)... */
+const GIVE = 0.0085;
+const GIVE_MOST = 0.09;
+/** Hips that are this low already (of their height at rest) do not give any more, and up to here they give in full. */
+const GIVE_NOT_BELOW = 0.87;
+const GIVE_IN_FULL = 0.95;
+/** ...sink into it and come back: how fast (rad/s) and how much without bouncing (1: not at all). */
+const GIVE_RATE = 10;
+const GIVE_DAMPING = 0.8;
+/** Braking harder than so is a wall, not her legs (tiles/s²). */
+const BRAKES_MOST = 13;
+
+/** From here on a leg gets straight ever more slowly, so that the knee neither locks nor snaps (share of its length). */
+const SOFT_FROM = 0.9865;
+const SOFT_MOST = 0.998;
+
 /** How far the clip's knee must stand out of the line of the leg to be trusted (leg lengths). */
 const KNEE_CLEAR = 0.12;
+/** And how far in front of that line the knee is at least: between two recordings a leg may bend back. */
+const KNEE_FORWARD = 0.04;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -173,6 +192,8 @@ interface Foot {
   at: THREE.Vector3;
   heading: number;
   planted: boolean;
+  /** It stands on its heel, the ball of the foot is still coming down. */
+  onHeel: boolean;
   /** Seconds since it last took weight. */
   stood: number;
   /** 1: held flat by the step logic, 0: as the clip rolls it. */
@@ -220,10 +241,15 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** How long the leg gets for a foot this far from the hip (both as shares of its length). */
+const softReach = (far: number) =>
+  far <= SOFT_FROM ? far : SOFT_MOST - (SOFT_MOST - SOFT_FROM) * Math.exp((SOFT_FROM - far) / (SOFT_MOST - SOFT_FROM));
+
 export class PlayerBody {
   private readonly rig: HumanoidRig;
   private readonly feet: [Foot, Foot];
   private readonly legLength: number;
+  private readonly restHipsY: number;
   private readonly saved: Saved[];
   /** Recorded movement, once the recordings are loaded. */
   readonly recorded: RecordedMotion;
@@ -232,6 +258,9 @@ export class PlayerBody {
   private changed = false;
   private ready = false;
   private drop = 0;
+  /** How far her weight has pressed the hips down (tiles), and how fast that goes. */
+  private readonly weight = { down: 0, speed: 0 };
+  private lastPace = 0;
   private lean = new THREE.Vector2();
   private headYaw = 0;
   private headPitch = 0;
@@ -291,6 +320,7 @@ export class PlayerBody {
         at: new THREE.Vector3(),
         heading: 0,
         planted: false,
+        onHeel: false,
         stood: 0,
         flat: 0,
         step: null,
@@ -316,6 +346,7 @@ export class PlayerBody {
       };
     };
     this.feet = [makeFoot(1, rig.left), makeFoot(-1, rig.right)];
+    this.restHipsY = at(rig.hips).y;
     this.legLength =
       at(rig.left.thigh).distanceTo(at(rig.left.calf)) + at(rig.left.calf).distanceTo(at(rig.left.foot));
     this.hands = ReachLayer.create(rig, pivot);
@@ -433,6 +464,7 @@ export class PlayerBody {
         f.at.copy(f.ball);
         f.heading = 0;
         f.planted = f.ball.y < f.restBallY + 0.02 * this.legLength;
+        f.onHeel = false;
         f.step = null;
         f.catching = null;
         f.flat = 0;
@@ -450,6 +482,8 @@ export class PlayerBody {
         this.lastAim[f.side === 1 ? 0 : 1].copy(f.ball);
       }
       this.lean.set(0, 0);
+      this.weight.down = this.weight.speed = 0;
+      this.lastPace = Math.hypot(input.loco.vx, input.loco.vz);
       this.lastYaw = yaw;
       this.ready = true;
     }
@@ -460,6 +494,7 @@ export class PlayerBody {
 
     this.aimFeet(dt, input);
     this.leanAgainst(dt, input);
+    this.bearWeight(dt, input);
     this.turnTrunk(dt, input);
     if (input.feetBusy) this.followClip(dt);
     else if (this.onTheSpot(input)) this.stepOnTheSpot(dt, turned, input);
@@ -519,9 +554,14 @@ export class PlayerBody {
         f.handed = true;
         f.planted = false;
       }
-      const down = f.ball.y < f.restBallY + slack;
+      // A swinging foot may brush the floor, it does not stand there.
+      const swings = this.recorded.active && f.swung !== null && f.swung > 0.08 && f.swung < SWUNG;
+      const down = f.ball.y < f.restBallY + slack && !swings;
       // Between two recordings a foot that stands in both may seem to lift a little.
       const stands = this.recorded.active && f.swung === 1 && f.ball.y < f.restBallY + STANDS_BELOW * slack;
+      // On the heel first: the ball of the foot comes down while the foot already stands.
+      const onHeel = this.recorded.active && f.swung === 1 && f.ball.y < f.restBallY + HEEL_FIRST * this.legLength && this.rollOf(f, f.turn) < 0;
+      if (!onHeel) f.onHeel = false;
       if (f.catching) {
         this.catchUp(f, dt);
         return;
@@ -532,7 +572,7 @@ export class PlayerBody {
         const away = Math.hypot(f.at.x - f.ball.x, f.at.z - f.ball.z);
         const most = this.recorded.active ? LOCK_MAX_RECORDED : alone ? LOCK_MAX_ALONE : LOCK_MAX;
         const lost = away > most * this.legLength || Math.abs(f.heading) > LOCK_TURN_MAX;
-        const lifted = !down && !stands;
+        const lifted = !down && !stands && !f.onHeel;
         if ((lifted && !alone) || lost) f.planted = false;
         if (lost && down && this.recorded.active) {
           f.catching = { t: 0, gap: new THREE.Vector3().subVectors(f.at, f.ball), heading: f.heading };
@@ -545,6 +585,7 @@ export class PlayerBody {
         f.stood = 0;
         // Taken to the ground by the clip and by what is left of the correction.
         if ((stands || (down && (f.swung ?? 1) >= SWUNG)) && f.at.y < f.restBallY + 0.03 * this.legLength) f.planted = true;
+        else if (onHeel && f.at.y < f.ball.y + 0.02 * this.legLength) f.planted = f.onHeel = true;
         return;
       }
       f.eased = false;
@@ -552,8 +593,8 @@ export class PlayerBody {
       if (this.recorded.active) this.swivel(f, dt);
       f.stood += dt;
       f.flat *= Math.exp(-16 * dt);
-      const height = THREE.MathUtils.clamp(f.ball.y, f.restBallY, f.restBallY + slack);
-      f.at.y = height + (f.at.y - height) * Math.exp(-20 * dt);
+      const height = THREE.MathUtils.clamp(f.ball.y, f.restBallY, f.onHeel ? f.ball.y : f.restBallY + slack);
+      f.at.y = height + (f.at.y - height) * Math.exp((f.onHeel ? -40 : -20) * dt);
     });
   }
 
@@ -881,26 +922,20 @@ export class PlayerBody {
     });
 
     let need = 0;
-    const longest = this.legLength * 0.996;
-    this.feet.forEach((f, i) => {
+    const lengths = this.feet.map((f, i) => {
       const hip = this.v1.setFromMatrixPosition(f.bones.thigh.matrixWorld);
       // Short of straight: a knee that locks snaps open again.
       this.liftHeel(f, goals[i], hip, this.legLength * TRAILING_REACH, dt);
       const flat = Math.hypot(goals[i].ankle.x - hip.x, goals[i].ankle.z - hip.z);
       const rise = hip.y - goals[i].ankle.y;
+      const longest = this.legLength * softReach(Math.hypot(flat, rise) / this.legLength);
       need = Math.max(need, rise - Math.sqrt(Math.max(0, longest * longest - flat * flat)));
+      return longest;
     });
     need = Math.min(need, 0.2 * this.legLength);
     this.drop = need > this.drop ? this.drop + (need - this.drop) * (1 - Math.exp(-40 * dt)) : this.drop + (need - this.drop) * (1 - Math.exp(-12 * dt));
-    if (this.drop > 1e-4) {
-      const parent = this.rig.hips.parent!;
-      this.v1.set(0, -this.drop, 0);
-      parent.matrixWorld.decompose(this.v2, this.q1, this.s1);
-      this.v1.applyQuaternion(this.q1.invert()).divide(this.s1);
-      this.rig.hips.position.add(this.v1);
-      this.rig.hips.updateMatrixWorld(true);
-    }
-    this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn));
+    this.lowerHips(this.drop);
+    this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn, lengths[i]));
   }
 
   /** A foot taken over in mid-step keeps its roll and lets go of it bit by bit. */
@@ -967,12 +1002,13 @@ export class PlayerBody {
     way.addScaledVector(leg, -way.dot(leg));
     const out = normalizeAngle(this.headingOf(f, f.turn) - this.lastYaw) * 0.5 + this.lastYaw;
     const weak = 1 - smooth(way.length() / (KNEE_CLEAR * this.legLength));
-    way.x += Math.sin(out) * weak * 0.04 * this.legLength;
-    way.z += Math.cos(out) * weak * 0.04 * this.legLength;
+    const ahead = this.v2.set(Math.sin(out), 0, Math.cos(out));
+    way.addScaledVector(ahead, weak * KNEE_FORWARD * this.legLength);
+    way.addScaledVector(ahead, Math.max(0, KNEE_FORWARD * this.legLength - way.dot(ahead)));
     return way.applyAxisAngle(UP, f.heading * 0.5);
   }
 
-  private placeLeg(f: Foot, ankle: THREE.Vector3, turn: THREE.Quaternion): void {
+  private placeLeg(f: Foot, ankle: THREE.Vector3, turn: THREE.Quaternion, longest: number): void {
     const { thigh, calf, foot } = f.bones;
     const way = this.kneeWay(f);
     // The knee points between the hips and the foot.
@@ -985,7 +1021,7 @@ export class PlayerBody {
     const w = this.target.subVectors(end, knee);
     const a = u.length();
     const b = w.length();
-    const d = THREE.MathUtils.clamp(ankle.distanceTo(hip), Math.abs(a - b) + 1e-4, (a + b) * 0.998);
+    const d = THREE.MathUtils.clamp(ankle.distanceTo(hip), Math.abs(a - b) + 1e-4, Math.max(longest, SOFT_FROM * (a + b)));
     const want = Math.acos(THREE.MathUtils.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
     const now = u.angleTo(w);
     const hinge = u.cross(w);
@@ -1024,6 +1060,34 @@ export class PlayerBody {
   private turnBone(bone: THREE.Object3D, by: THREE.Quaternion): void {
     bone.parent!.matrixWorld.decompose(this.s1, this.q1, this.v4);
     bone.quaternion.premultiply(this.q1).premultiply(by).premultiply(this.q1.invert());
+  }
+
+  private lowerHips(by: number): void {
+    if (Math.abs(by) < 1e-4) return;
+    this.v1.set(0, -by, 0);
+    this.rig.hips.parent!.matrixWorld.decompose(this.v2, this.q1, this.s1);
+    this.v1.applyQuaternion(this.q1.invert()).divide(this.s1);
+    this.rig.hips.position.add(this.v1);
+    this.rig.hips.updateMatrixWorld(true);
+  }
+
+  /** What stops her is her legs: they bend under the weight that wants to go on, and push it up again. */
+  private bearWeight(dt: number, { loco }: PlayerBodyInput): void {
+    const pace = Math.hypot(loco.vx, loco.vz);
+    // Turning round she ducks as it is.
+    const brakes = dt > 0 && loco.mode === 'stand' ? THREE.MathUtils.clamp((this.lastPace - pace) / dt, 0, BRAKES_MOST) : 0;
+    this.lastPace = pace;
+    const { weight } = this;
+    const goal = brakes * GIVE;
+    for (let left = dt; left > 1e-6; left -= 1 / 240) {
+      const step = Math.min(left, 1 / 240);
+      weight.speed += (GIVE_RATE * GIVE_RATE * (goal - weight.down) - 2 * GIVE_DAMPING * GIVE_RATE * weight.speed) * step;
+      weight.down += weight.speed * step;
+    }
+    const { hips } = this.rig;
+    const height = (hips.matrixWorld.elements[13] - this.pivot.matrixWorld.elements[13]) / this.restHipsY;
+    const room = THREE.MathUtils.clamp((height - GIVE_NOT_BELOW) / (GIVE_IN_FULL - GIVE_NOT_BELOW), 0, 1);
+    this.lowerHips(THREE.MathUtils.clamp(weight.down, 0, GIVE_MOST) * room);
   }
 
   /** Hips and up tip back against the motion she brakes and into the one she starts. */

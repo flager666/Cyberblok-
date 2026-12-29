@@ -90,6 +90,15 @@ const smooth = (x: number) => {
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** How straight a leg may get (share of its length): all of it, the game keeps the knee from locking. */
+const REACH = 1;
+/** Behind her a foot rolls onto its toes before the leg gets straighter than this... */
+const REACH_BEHIND = 0.992;
+/** ...but no steeper than so (radians, sole against the floor). */
+const ROLL_MOST = 1.05;
+/** From the ball of the foot back to where the heel meets the floor (leg lengths). */
+const HEEL_BACK = 0.222;
+
 /** Gaussian smoothing that keeps a steady motion steady up to the ends. */
 export function gaussian(values: readonly number[], sigma: number): number[] {
   const n = values.length;
@@ -273,7 +282,7 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
   const floors: number[] = [];
   down.forEach((d, i) => ([0, 1] as const).forEach((k) => d[k] && floors.push(ball(i, k).y)));
   floors.sort((a, b) => a - b);
-  const floor = floors.length ? floors[Math.floor(floors.length * 0.4)] : 0;
+  const floor = floors.length ? floors[Math.floor(floors.length * 0.06)] : 0;
   hips.forEach((h, i) => {
     h.y += sk.ballHeight - floor;
     pos[i] = fk(sk, turns[i], h);
@@ -317,19 +326,53 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
     });
   });
 
-  // Hips come down where a leg would not reach.
-  const goalAnkle = (i: number, k: 0 | 1) => {
+  // The leg behind her stays long because the foot rolls onto its toes, not because the hips sink.
+  const armOf = (i: number, k: 0 | 1) => {
     const s = sides[k];
-    const arm = sk.rest[ix[`foot${s}`]].clone().sub(sk.rest[ix[`toe${s}`]]).applyQuaternion(turns[i][ix[`foot${s}`]]);
-    return goals[k][i].clone().add(arm);
+    return sk.rest[ix[`foot${s}`]].clone().sub(sk.rest[ix[`toe${s}`]]).applyQuaternion(turns[i][ix[`foot${s}`]]);
   };
+  const pitchUp = (q: THREE.Quaternion) => Math.asin(THREE.MathUtils.clamp(Z.clone().applyQuaternion(q).y, -1, 1));
+  sides.forEach((s, side) => {
+    const k = side as 0 | 1;
+    const foot = ix[`foot${s}`];
+    const roll = turns.map((w, i) => {
+      if (!down[i][k]) return 0;
+      const hip = pos[i][ix[`thigh${s}`]];
+      const heading = headingOf(w[foot]);
+      const ahead = (hip.x - goals[k][i].x) * Math.sin(heading) + (hip.z - goals[k][i].z) * Math.cos(heading);
+      const most = Math.max(0, ROLL_MOST + pitchUp(w[foot]));
+      if (ahead < 0 || most === 0) return 0;
+      const axis = X.clone().applyAxisAngle(Y, heading);
+      const arm = armOf(i, k);
+      const far = (by: number) => arm.clone().applyAxisAngle(axis, by).add(goals[k][i]).distanceTo(hip);
+      let by = 0;
+      while (by < most && far(by) > REACH_BEHIND * sk.leg) by += 0.02;
+      return Math.min(by, most);
+    });
+    // It has come off the floor by then: the roll runs out in the air.
+    for (let i = 1; i < n; i++) if (!down[i][k] && roll[i - 1] > roll[i]) roll[i] = roll[i - 1] * 0.6;
+    gaussian(roll, 0.8).forEach((wanted, i) => {
+      const by = Math.min(wanted, Math.max(0, ROLL_MOST + pitchUp(turns[i][foot])));
+      if (by < 1e-3) return;
+      const q = about(X.clone().applyAxisAngle(Y, headingOf(turns[i][foot])), by);
+      for (const b of [foot, ix[`toe${s}`]]) turns[i][b].premultiply(q);
+    });
+    // Heel first: the ball of the foot is up as long as the toes are.
+    goals[k].forEach((g, i) => {
+      const up = pitchUp(turns[i][foot]);
+      if (up > 0) g.y = Math.max(g.y, HEEL_BACK * sk.leg * Math.sin(up) + sk.ballHeight * Math.cos(up));
+    });
+  });
+
+  // Hips come down where a leg would not reach.
+  const goalAnkle = (i: number, k: 0 | 1) => goals[k][i].clone().add(armOf(i, k));
   let drop = turns.map((_, i) => {
     let need = 0;
     for (const k of [0, 1] as const) {
       const hip = pos[i][ix[`thigh${sides[k]}`]];
       const a = goalAnkle(i, k);
       const flat = Math.hypot(a.x - hip.x, a.z - hip.z);
-      const most = Math.sqrt(Math.max(0, (0.992 * sk.leg) ** 2 - flat * flat));
+      const most = Math.sqrt(Math.max(0, (REACH * sk.leg) ** 2 - flat * flat));
       need = Math.max(need, hip.y - a.y - most);
     }
     return need;
@@ -389,7 +432,7 @@ function bendLeg(
   const v = p[foot].clone().sub(p[calf]);
   const a = u.length();
   const b = v.length();
-  const d = THREE.MathUtils.clamp(goal.distanceTo(p[thigh]), Math.abs(a - b) + 1e-4, (a + b) * 0.996);
+  const d = THREE.MathUtils.clamp(goal.distanceTo(p[thigh]), Math.abs(a - b) + 1e-4, (a + b) * 0.998);
   const want = Math.acos(THREE.MathUtils.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
   // A knee only bends one way; nearly straight, the plane is noise and the thigh says which.
   const side = X.clone().applyQuaternion(w[thigh]).negate();

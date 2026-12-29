@@ -103,6 +103,13 @@ export interface Landing {
   turn: number;
 }
 
+/** Recordings of setting off and of stopping: at a steady pace they make her steps uneven. */
+const CHANGES_PACE = /_(start|stop)/;
+const UNEVEN = 3;
+/** Within this much of the speed she wants, and going straight on, her pace is steady (tiles/s, rad/s). */
+const STEADY = 0.12;
+const STRAIGHT = 0.4;
+
 /**
  * A bend sharper than these (rad/s), walking and running, is not looked for in the recordings: they
  * have none, and what comes closest are starts and stops. The feet are taken round it instead.
@@ -532,6 +539,10 @@ export class RecordedMotion {
     this.lastMode = wish.loco.mode;
     this.lastTarget = wish.targetSpeed;
     const here = Math.min(lib.count - 1, Math.floor(this.frame));
+    const { loco, targetSpeed } = wish;
+    const steady =
+      loco.mode === 'move' && targetSpeed > 0.5 && Math.abs(targetSpeed - loco.speed) < STEADY && Math.abs(loco.yawRate) < STRAIGHT;
+    const uneven = lib.takes.map((take) => (steady && CHANGES_PACE.test(take.name) ? UNEVEN : 0));
     if (mayStay) {
       const at = here * FEATURES;
       if (this.mirror) mirrorFeatures(lib.features.subarray(at, at + FEATURES), this.pose);
@@ -544,7 +555,7 @@ export class RecordedMotion {
     let best = Infinity;
     const tedium = BORED * Math.max(0, this.laps - LAPS_BEFORE_BORED);
     if (mayStay) {
-      best = Math.max(0, this.cost(here, this.mirror ? this.queryMirror : this.query, Infinity) - STAY + tedium);
+      best = Math.max(0, this.cost(here, this.mirror ? this.queryMirror : this.query, Infinity) - STAY + tedium + uneven[lib.takeOf[here]]);
     }
     let found = -1;
     let foundMirror = false;
@@ -556,7 +567,8 @@ export class RecordedMotion {
       if (take.tag === 'act' || (take.tag === 'cut' && !sharp)) continue;
       const ran = take.tag !== 'walk' && take.tag !== 'turn' && take.tag !== 'tired';
       const since = mayStay && k === playing ? Infinity : this.time - (this.playedAt[k] ?? -Infinity);
-      const base = (ran === running ? 0 : WRONG_GAIT) + AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);
+      const often = AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);
+      const base = (ran === running ? 0 : WRONG_GAIT) + uneven[k] + often;
       const first = take.start + take.stride;
       const last = take.stride ? first + take.stride : take.end - TAIL;
       for (let f = first; f < last; f++) {
