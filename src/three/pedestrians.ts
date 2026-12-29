@@ -230,7 +230,7 @@ export class StreetCrowd {
       speed: w.speed,
       headBusy: false,
       reach: b.reach,
-      posture: { stoop: 0.05, nod: 0.12, turn: 0, tilt: 0, shrug: 0.08 },
+      posture: { stoop: 0.05, nod: 0.12, turn: 0, tilt: 0, shrug: 0.08, guard: 0, wide: 0, crouch: 0 },
     });
     group.updateMatrixWorld(true);
     b.hipsWere.setFromMatrixPosition(b.hips.matrixWorld).sub(group.position);

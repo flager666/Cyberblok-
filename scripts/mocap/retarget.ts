@@ -71,13 +71,17 @@ export interface Style {
   headLean: number | null;
   /** How far the upper arms are brought to the body (degrees; negative takes them off it). */
   armsIn: number;
+  /** How far the arms swing fore and aft (1 keeps the actor's). */
+  swing: number;
+  /** How much of the head's own rocking and turning goes (0 keeps it all). */
+  headStill: number;
   /** Feet turned out at rest, degrees; the actor's own mean is replaced. */
   toesOut: number;
   /** Feet brought together (share of the hip width between the ankles; 1 keeps the actor's). */
   narrow: number;
 }
 
-export const STYLE: Style = { chestLean: null, headLean: null, armsIn: 0, toesOut: 7, narrow: 1 };
+export const STYLE: Style = { chestLean: null, headLean: null, armsIn: 0, swing: 1, headStill: 0, toesOut: 7, narrow: 1 };
 
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -201,6 +205,11 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
   settle(ix.chest, st.chestLean);
   settle(ix.neck, st.chestLean === null ? null : (st.chestLean + (st.headLean ?? 0)) / 2);
   settle(ix.head, st.headLean);
+  if (st.headStill > 0) {
+    const own = turns.map((w, i) => about(Y, -yaw[i]).multiply(w[ix.head]));
+    const still = meanOf(own);
+    turns.forEach((w, i) => w[ix.head].copy(about(Y, yaw[i])).multiply(own[i].slerp(still, st.headStill)));
+  }
   for (const w of turns) {
     sk.spine.forEach((b, i) => {
       if (b !== ix.chest) w[b].copy(w[ix.hips]).slerp(w[ix.chest], (i + 1) / sk.spine.length);
@@ -208,6 +217,19 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
     sk.neck.forEach((b, i) => {
       if (b !== ix.neck) w[b].copy(w[ix.chest]).slerp(w[ix.neck], (i + 1) / sk.neck.length);
     });
+  }
+  if (st.swing !== 1) {
+    for (const s of sides) {
+      const at = turns.map((w, i) => {
+        const arm = sk.rest[ix[`fore${s}`]].clone().sub(sk.rest[ix[`upper${s}`]]).applyQuaternion(w[ix[`upper${s}`]]).applyAxisAngle(Y, -yaw[i]);
+        return Math.atan2(arm.z, -arm.y);
+      });
+      const middle = mean(at);
+      turns.forEach((w, i) => {
+        const more = about(X.clone().applyAxisAngle(Y, yaw[i]), -(at[i] - middle) * (st.swing - 1));
+        for (const j of ['upper', 'fore', 'hand'] as const) w[ix[`${j}${s}`]].premultiply(more);
+      });
+    }
   }
   if (st.armsIn !== 0) {
     turns.forEach((w, i) => {
@@ -332,53 +354,61 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
     return sk.rest[ix[`foot${s}`]].clone().sub(sk.rest[ix[`toe${s}`]]).applyQuaternion(turns[i][ix[`foot${s}`]]);
   };
   const pitchUp = (q: THREE.Quaternion) => Math.asin(THREE.MathUtils.clamp(Z.clone().applyQuaternion(q).y, -1, 1));
-  sides.forEach((s, side) => {
-    const k = side as 0 | 1;
-    const foot = ix[`foot${s}`];
-    const roll = turns.map((w, i) => {
-      if (!down[i][k]) return 0;
-      const hip = pos[i][ix[`thigh${s}`]];
-      const heading = headingOf(w[foot]);
-      const ahead = (hip.x - goals[k][i].x) * Math.sin(heading) + (hip.z - goals[k][i].z) * Math.cos(heading);
-      const most = Math.max(0, ROLL_MOST + pitchUp(w[foot]));
-      if (ahead < 0 || most === 0) return 0;
-      const axis = X.clone().applyAxisAngle(Y, heading);
-      const arm = armOf(i, k);
-      const far = (by: number) => arm.clone().applyAxisAngle(axis, by).add(goals[k][i]).distanceTo(hip);
-      let by = 0;
-      while (by < most && far(by) > REACH_BEHIND * sk.leg) by += 0.02;
-      return Math.min(by, most);
-    });
-    // It has come off the floor by then: the roll runs out in the air.
-    for (let i = 1; i < n; i++) if (!down[i][k] && roll[i - 1] > roll[i]) roll[i] = roll[i - 1] * 0.6;
-    gaussian(roll, 0.8).forEach((wanted, i) => {
-      const by = Math.min(wanted, Math.max(0, ROLL_MOST + pitchUp(turns[i][foot])));
-      if (by < 1e-3) return;
-      const q = about(X.clone().applyAxisAngle(Y, headingOf(turns[i][foot])), by);
-      for (const b of [foot, ix[`toe${s}`]]) turns[i][b].premultiply(q);
-    });
-    // Heel first: the ball of the foot is up as long as the toes are.
-    goals[k].forEach((g, i) => {
-      const up = pitchUp(turns[i][foot]);
-      if (up > 0) g.y = Math.max(g.y, HEEL_BACK * sk.leg * Math.sin(up) + sk.ballHeight * Math.cos(up));
-    });
-  });
-
-  // Hips come down where a leg would not reach.
+  const feetOf = (w: THREE.Quaternion[]) => sides.flatMap((s) => [w[ix[`foot${s}`]], w[ix[`toe${s}`]]]);
+  const own = turns.map((w) => feetOf(w).map((q) => q.clone()));
   const goalAnkle = (i: number, k: 0 | 1) => goals[k][i].clone().add(armOf(i, k));
-  let drop = turns.map((_, i) => {
-    let need = 0;
-    for (const k of [0, 1] as const) {
-      const hip = pos[i][ix[`thigh${sides[k]}`]];
-      const a = goalAnkle(i, k);
-      const flat = Math.hypot(a.x - hip.x, a.z - hip.z);
-      const most = Math.sqrt(Math.max(0, (REACH * sk.leg) ** 2 - flat * flat));
-      need = Math.max(need, hip.y - a.y - most);
-    }
-    return need;
-  });
-  drop = gaussian(drop.map((_, i) => Math.max(...drop.slice(Math.max(0, i - 2), i + 3))), 1.6);
-  hips.forEach((h, i) => (h.y -= Math.max(0, drop[i])));
+  // The lower the hips, the less of a roll: by the actor's height alone a heel would come up too early.
+  for (const round of [1, 2]) {
+    if (round === 2) turns.forEach((w, i) => feetOf(w).forEach((q, b) => q.copy(own[i][b])));
+    sides.forEach((s, side) => {
+      const k = side as 0 | 1;
+      const foot = ix[`foot${s}`];
+      const roll = turns.map((w, i) => {
+        if (!down[i][k]) return 0;
+        const hip = pos[i][ix[`thigh${s}`]];
+        const heading = headingOf(w[foot]);
+        const ahead = (hip.x - goals[k][i].x) * Math.sin(heading) + (hip.z - goals[k][i].z) * Math.cos(heading);
+        const most = Math.max(0, ROLL_MOST + pitchUp(w[foot]));
+        if (ahead < 0 || most === 0) return 0;
+        const axis = X.clone().applyAxisAngle(Y, heading);
+        const arm = armOf(i, k);
+        const far = (by: number) => arm.clone().applyAxisAngle(axis, by).add(goals[k][i]).distanceTo(hip);
+        let by = 0;
+        while (by < most && far(by) > REACH_BEHIND * sk.leg) by += 0.02;
+        return Math.min(by, most);
+      });
+      // It has come off the floor by then: the roll runs out in the air.
+      for (let i = 1; i < n; i++) if (!down[i][k] && roll[i - 1] > roll[i]) roll[i] = roll[i - 1] * 0.6;
+      gaussian(roll, 0.8).forEach((wanted, i) => {
+        const by = Math.min(wanted, Math.max(0, ROLL_MOST + pitchUp(turns[i][foot])));
+        if (by < 1e-3) return;
+        const q = about(X.clone().applyAxisAngle(Y, headingOf(turns[i][foot])), by);
+        for (const b of [foot, ix[`toe${s}`]]) turns[i][b].premultiply(q);
+      });
+      // Heel first: the ball of the foot is up as long as the toes are.
+      goals[k].forEach((g, i) => {
+        const up = pitchUp(turns[i][foot]);
+        if (up > 0) g.y = Math.max(g.y, HEEL_BACK * sk.leg * Math.sin(up) + sk.ballHeight * Math.cos(up));
+      });
+    });
+
+    // Hips come down where a leg would not reach.
+    let drop = turns.map((_, i) => {
+      let need = 0;
+      for (const k of [0, 1] as const) {
+        const hip = pos[i][ix[`thigh${sides[k]}`]];
+        const a = goalAnkle(i, k);
+        const flat = Math.hypot(a.x - hip.x, a.z - hip.z);
+        const most = Math.sqrt(Math.max(0, (REACH * sk.leg) ** 2 - flat * flat));
+        need = Math.max(need, hip.y - a.y - most);
+      }
+      return need;
+    });
+    drop = gaussian(drop.map((_, i) => Math.max(...drop.slice(Math.max(0, i - 2), i + 3))), 1.6);
+    const share = round === 1 ? 0.5 : 1;
+    hips.forEach((h, i) => (h.y -= Math.max(0, drop[i]) * share));
+    turns.forEach((w, i) => (pos[i] = fk(sk, w, hips[i])));
+  }
 
   turns.forEach((w, i) => {
     for (const k of [0, 1] as const) {

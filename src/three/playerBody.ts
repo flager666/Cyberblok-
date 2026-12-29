@@ -7,6 +7,7 @@ import {
   turnProgress,
   type LocomotionState,
 } from '../game/locomotion';
+import type { Manner } from '../game/manner';
 import type { CustomGlbAnimator } from './customGlbRegistry';
 import { HEEL_FIRST } from './motionLibrary';
 import { RecordedMotion, type ActWish } from './motionMatching';
@@ -144,6 +145,8 @@ export interface PlayerBodyInput {
   quick?: boolean;
   /** She is worn out. */
   tired?: boolean;
+  /** How she carries herself in this part of the story. */
+  manner?: Manner;
   /** Something solid holds her back, whatever the input asks for: she stands against it. */
   held?: boolean;
   /** Her hand on a thing, and the recorded bend that takes it down to one that lies low. */
@@ -411,7 +414,7 @@ export class PlayerBody {
       dt,
       {
         loco, goYaw: input.goYaw, targetSpeed: input.targetSpeed ?? speed, faceYaw: input.faceYaw, quick: input.quick,
-        tired: input.tired, act: goal ? { ...input.act!, ...goal } : null,
+        tired: input.tired, manner: input.manner, act: goal ? { ...input.act!, ...goal } : null,
       },
       gesturing,
       input.act ? this.stanceNow(loco.yaw) : null
@@ -1098,7 +1101,7 @@ export class PlayerBody {
   }
 
   /** What stops her is her legs: they bend under the weight that wants to go on, and push it up again. */
-  private bearWeight(dt: number, { loco }: PlayerBodyInput): void {
+  private bearWeight(dt: number, { loco, posture }: PlayerBodyInput): void {
     const pace = Math.hypot(loco.vx, loco.vz);
     // Turning round she ducks as it is.
     const brakes = dt > 0 && loco.mode === 'stand' ? THREE.MathUtils.clamp((this.lastPace - pace) / dt, 0, BRAKES_MOST) : 0;
@@ -1113,7 +1116,7 @@ export class PlayerBody {
     const { hips } = this.rig;
     const height = (hips.matrixWorld.elements[13] - this.pivot.matrixWorld.elements[13]) / this.restHipsY;
     const room = THREE.MathUtils.clamp((height - GIVE_NOT_BELOW) / (GIVE_IN_FULL - GIVE_NOT_BELOW), 0, 1);
-    this.lowerHips(THREE.MathUtils.clamp(weight.down, 0, GIVE_MOST) * room);
+    this.lowerHips((THREE.MathUtils.clamp(weight.down, 0, GIVE_MOST) + (posture?.crouch ?? 0) * this.legLength) * room);
   }
 
   /** Hips and up tip back against the motion she brakes and into the one she starts. */

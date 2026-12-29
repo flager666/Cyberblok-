@@ -14,6 +14,7 @@ import { readMotionLibrary, setMotionLibrary } from './motionLibrary';
 import { resolveHumanoidRig } from './proceduralGait';
 import type { ReachInput } from './reach';
 import { PlayerReactions, type Surroundings } from './playerReactions';
+import type { Manner } from '../game/manner';
 import { UseAction, type UseMotion } from './useActions';
 import {
   computeTppAutoFollowYaw,
@@ -141,6 +142,8 @@ export interface Leg {
   /** The stick held this far (degrees, + to her left) off a camera that follows her, as in the game. */
   steer?: number;
   face?: number;
+  /** From here on she carries herself another way. */
+  manner?: Manner;
   /** She uses a thing that is touched here (tiles from where she stands now, and over the floor). */
   use?: { motion: UseMotion; x: number; y: number; z: number };
 }
@@ -187,6 +190,7 @@ export function perform(
     look = null as number | null,
     busy = false,
     tired = false,
+    manner = 'free' as Manner,
     /** What is around her; without it she does not react to anything. */
     around = null as Partial<Pick<Surroundings, 'people' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
   } = {}
@@ -225,6 +229,7 @@ export function perform(
       const from = { x: ground.position.x, z: ground.position.z, loco };
       assert.ok(use.begin(leg.use.motion, { point }, from, () => (used = true)), 'too far to use');
     }
+    manner = leg.manner ?? manner;
     let go = leg.speed ? (leg.go ?? 0) / DEG : null;
     const face = leg.face === undefined ? null : leg.face / DEG;
     for (let i = 0; i < Math.round(leg.seconds * fps); i++) {
@@ -261,7 +266,7 @@ export function perform(
       const reaction = reactions?.update(dt, {
         x: ground.position.x, z: ground.position.z, loco, speed: smoothed,
         goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,
-        people: [], rain: false, weak: tired, busy: use.active, walkable: () => true, probe: () => null, ...around,
+        people: [], rain: false, weak: tired, manner, busy: use.active, walkable: () => true, probe: () => null, ...around,
       });
       const holds = (r: ReachInput) => ({
         off: body!.hands!.contact(r.side, r.grip).distanceTo(r.point),
@@ -285,6 +290,7 @@ export function perform(
           faceYaw: given.faceYaw,
           quick: given.quick,
           tired,
+          manner,
           headBusy: busy || face !== null,
         });
       } else {

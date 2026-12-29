@@ -6,7 +6,7 @@ import type { Style } from './retarget';
  * into a sharp turn at a run) only for an about-turn: in a common bend it looks like skating.
  * `act` is never picked: the game asks for it by name (see useActions.ts).
  */
-export type TakeTag = 'walk' | 'jog' | 'run' | 'cut' | 'turn' | 'tired' | 'act';
+export type TakeTag = 'walk' | 'jog' | 'run' | 'cut' | 'turn' | 'tired' | 'sleepy' | 'bold' | 'act';
 
 export interface TakeSource {
   /** Name of the clip in the pack. */
@@ -34,6 +34,8 @@ const HURRY = 1.7;
 /** This subject was recorded at 60 frames a second, not at the 120 his files say; and a bit faster. */
 const FIGURE_EIGHT = 0.5 * 1.25;
 const BRISK: Partial<Style> = { chestLean: 7, headLean: 0 };
+/** Sure of herself: the chest up, the chin with it, the head calm; his arms hang, hers swing. */
+const BOLD: Partial<Style> = { chestLean: 1, headLean: -3, swing: 1.6, headStill: 0.5 };
 const JOG: Partial<Style> = { chestLean: 17, headLean: 2 };
 const RUN: Partial<Style> = { chestLean: 18, headLean: 2 };
 /** He runs faster than she does: with these her full run is his. */
@@ -79,6 +81,8 @@ export const TAKES: TakeSource[] = [
   { name: 'turn_steps', tag: 'turn', actor: 'cmu', file: '69_16', to: 5, style: WALK },
   { name: 'turn_steps_2', tag: 'turn', actor: 'cmu', file: '69_17', from: 0.8, to: 4, style: WALK },
   { name: 'pick_up', tag: 'act', actor: 'cmu', file: '69_68', from: 2.15, to: 3.75 },
+  { name: 'sleepy', tag: 'sleepy', actor: 'cmu', file: '104_35', from: 2, to: 7.2, pace: 1.5, style: { chestLean: 8, headLean: 7 } },
+  { name: 'bold', tag: 'bold', actor: 'cmu', file: '104_45', from: 2, to: 16, pace: 1.35, style: BOLD },
   { name: 'tired_eight', tag: 'tired', actor: 'cmu', file: '104_36', from: 1.2, to: 13.2, style: { chestLean: 10, headLean: 9 } },
   { name: 'tired_corners', tag: 'tired', actor: 'cmu', file: '104_39', from: 1, to: 11, style: { chestLean: 10, headLean: 9 } },
 ];

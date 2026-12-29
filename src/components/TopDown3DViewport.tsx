@@ -59,6 +59,7 @@ import {
   triggerGamepadRumble,
   useGamepadStatus,
 } from '../game/gamepad';
+import { mannerOf } from '../game/manner';
 import { isInteractableVisible, isTileWalkable, MAPS } from '../game/maps';
 import {
   computeCameraRelativeMove,
@@ -1163,6 +1164,7 @@ export function TopDown3DViewport({
       if (playerRig.isCustomGlb) {
         const { animator, body } = playerRig;
         if (animator) {
+          const manner = mannerOf(curAct, propsRef.current.mapId, curFlags);
           // No idle breakers (looking around) while a conversation, menu or modal holds the game.
           animator.setDialogueBusy?.(locked || using.active);
           playerRig.bodyPivot.position.y = 0;
@@ -1179,6 +1181,7 @@ export function TopDown3DViewport({
               people: [...conversation.people(), ...crowd.people()],
               rain: Boolean(builtWorld?.rainPoints),
               weak: Boolean(curFlags.nuggetsyDebuff),
+              manner,
               busy: locked || using.active || Boolean(animator.isOneShotActive?.()),
               walkable: canWalk,
               probe: (from, way, far) => conversation.surface(from, way, far),
@@ -1195,6 +1198,7 @@ export function TopDown3DViewport({
               ...doing,
               watch: doing.watch ?? reaction.watch,
               tired: Boolean(curFlags.nuggetsyDebuff),
+              manner,
               look:
                 cameraModeRef.current === 'tpp' && !locked
                   ? { yaw: pl.camYaw + Math.PI, pitch: (pl.camPitch - 0.34) * 0.6 }
@@ -1207,7 +1211,7 @@ export function TopDown3DViewport({
             animator.update(dt, effectivelyMoving, pl.smoothedSpeed, isRunning);
             stepped = animator.consumeFootstep?.() ?? false;
           }
-          if (stepped && !locked) sound.playStep();
+          if (stepped && !locked) sound.playStep(manner === 'wary' && !isRunning ? 0.45 : 1);
         } else {
           playerRig.bodyPivot.position.y = effectivelyMoving
             ? Math.abs(Math.cos(pl.walkDist * (isRunning ? 5.6 : 4.8))) * (isRunning ? 0.048 : 0.032)

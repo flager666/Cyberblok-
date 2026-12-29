@@ -4,6 +4,7 @@ import { addLivingRunClip, addLivingWalkClips, graftAnimationClipBetweenSlots } 
 import { setMotionLibrary } from './motionLibrary';
 import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, slides, spread, type Leg, type Moment } from './playerTestKit';
 import { computeTargetSpeed } from '../game/locomotion';
+import type { Manner } from '../game/manner';
 import { BASE_MOVE_SPEED } from '../game/rules';
 
 before(async () => {
@@ -18,6 +19,8 @@ before(async () => {
 const walk = computeTargetSpeed(BASE_MOVE_SPEED, 1, false);
 const run = computeTargetSpeed(BASE_MOVE_SPEED, 1, true);
 const wornOut = computeTargetSpeed(BASE_MOVE_SPEED * 0.8, 1, true, true);
+
+const ALL_MANNERS: readonly Manner[] = ['free', 'sleepy', 'wary', 'bold'];
 
 const stand = (seconds: number): Leg => ({ seconds });
 const go = (degrees: number, speed: number, seconds: number): Leg => ({ go: degrees, speed, seconds });
@@ -98,29 +101,31 @@ for (const slot of PLAYERS) {
   for (const [what, speed, most, slide] of [['walk', walk, 2.7, 0.03], ['run', run, 3.2, 0.08]] as const) {
     test(`playerBody: ${slot} takes a bend at a ${what} without her legs getting in each other's way`, () => {
       loadRecordings();
-      for (const steer of [45, 90, -90]) {
+      // Running, she runs the same way in every manner.
+      const ways = [45, 90, -90].flatMap((steer) => (speed === walk ? ALL_MANNERS : ALL_MANNERS.slice(0, 1)).map((manner) => ({ steer, manner })));
+      for (const { steer, manner } of ways) {
         const legs: Leg[] = [stand(0.3), go(0, speed, 0.8), { steer, speed, seconds: 3 }];
-        const track = perform(slot, legs);
-        assert.deepEqual(problems(track, { from: 1.1, slide, jerk: 5, hips: IN_FLIGHT }), [], `${steer}°`);
+        const track = perform(slot, legs, manner === 'free' ? {} : { manner, around: {} });
+        assert.deepEqual(problems(track, { from: 1.1, slide, jerk: 5, hips: IN_FLIGHT }), [], `${steer}°, ${manner}`);
         const bend = track.filter((m) => m.t > 1.1);
         // How far a foot is over on the other one's side (tiles).
         const across = bend.flatMap((m) => [-m.under[0].left, m.under[1].left]);
-        assert.ok(mostly(across) < 0.08, `${steer}°: feet cross by ${mostly(across).toFixed(2)}`);
-        assert.ok(Math.max(...across) < 0.16, `${steer}°: feet cross by ${Math.max(...across).toFixed(2)} once`);
+        assert.ok(mostly(across) < 0.08, `${steer}°, ${manner}: feet cross by ${mostly(across).toFixed(2)}`);
+        assert.ok(Math.max(...across) < 0.16, `${steer}°, ${manner}: feet cross by ${Math.max(...across).toFixed(2)} once`);
         // A foot flat on the ground points where she goes, give or take the bend.
         const flat = bend.flatMap((m) =>
           [m.joints.leftFoot, m.joints.rightFoot].flatMap((ankle, i) =>
             m.toes[i].height < 0.02 && ankle.y < 0.12 ? [Math.abs(m.feet[i]) * DEG] : []
           )
         );
-        assert.ok(mostly(flat) < 55, `${steer}°: feet twisted by ${mostly(flat).toFixed(0)}°`);
+        assert.ok(mostly(flat) < 55, `${steer}°, ${manner}: feet twisted by ${mostly(flat).toFixed(0)}°`);
         // Even strides, no hopping from one foot to the other: how often one comes to stand.
         const stands = [0, 1].map((i) =>
           bend.map((m, k) => k > 0 && m.toes[i].height < 0.02 && m.toes[i].p.distanceTo(bend[k - 1].toes[i].p) * 60 < 0.5)
         );
         const steps = stands.flatMap((s) => s.filter((_, k) => [0, 1, 2, 3].every((n) => s[k + n]) && ![1, 2, 3].some((n) => s[k - n])));
         const rate = steps.length / (bend.at(-1)!.t - bend[0].t);
-        assert.ok(rate < most, `${steer}°: ${rate.toFixed(1)} steps a second`);
+        assert.ok(rate < most, `${steer}°, ${manner}: ${rate.toFixed(1)} steps a second`);
       }
     });
   }
@@ -136,9 +141,9 @@ function strides(track: Moment[], side: number): Array<[number, number]> {
 }
 
 for (const slot of PLAYERS) {
-  test(`playerBody: ${slot} walks over straight legs, heel first, in even steps`, () => {
+  for (const manner of ALL_MANNERS) test(`playerBody: ${slot} walks (${manner}) over straight legs, heel first, in even steps`, () => {
     loadRecordings();
-    const track = perform(slot, [go(0, walk, 9)]).filter((m) => m.t > 2);
+    const track = perform(slot, [go(0, walk, 9)], manner === 'free' ? {} : { manner, around: {} }).filter((m) => m.t > 2);
     const lands: number[] = [];
     const bears: number[] = [];
     const toesUp: number[] = [];
@@ -152,8 +157,10 @@ for (const slot of PLAYERS) {
       }
     }
     assert.ok(lands.length > 8, `${lands.length} steps`);
-    assert.ok(middle(lands) >= 158, `lands on a knee of ${middle(lands).toFixed(1)}°`);
-    assert.ok(middle(bears) >= 165, `stands on a knee of ${middle(bears).toFixed(1)}°`);
+    // Wary she keeps her knees soft; and the actor's own are, sleepy and sure of himself.
+    const [landing, bearing] = { free: [158, 165], sleepy: [158, 160], wary: [152, 160], bold: [158, 158] }[manner];
+    assert.ok(middle(lands) >= landing, `lands on a knee of ${middle(lands).toFixed(1)}°`);
+    assert.ok(middle(bears) >= bearing, `stands on a knee of ${middle(bears).toFixed(1)}°`);
     assert.ok(middle(toesUp) > 0.03, `toes ${middle(toesUp).toFixed(3)} up before they come down`);
     // Setting off and stopping are not a walk.
     assert.deepEqual([...new Set(track.map((m) => m.playing))].filter((name) => /_(start|stop)/.test(name)), []);
@@ -174,6 +181,20 @@ for (const slot of PLAYERS) {
     }
   });
 }
+
+test('playerBody: whatever her manner, she sets off, turns and stops on her own feet, and just as fast', () => {
+  loadRecordings();
+  for (const slot of PLAYERS) {
+    for (const [what, legs, limits] of SCENES.filter(([, legs]) => legs.every((leg) => !leg.speed || leg.speed === walk))) {
+      const free = perform(slot, legs, { around: {} });
+      for (const manner of ALL_MANNERS.slice(1)) {
+        const track = perform(slot, legs, { manner, around: {} });
+        assert.deepEqual(problems(track, { ...limits, hips: IN_FLIGHT }), [], `${slot} ${what}, ${manner}`);
+        assert.ok(track.every((m, i) => m.x === free[i].x && m.z === free[i].z && m.loco.yaw === free[i].loco.yaw), `${slot} ${what}, ${manner}: another way`);
+      }
+    }
+  }
+});
 
 test('playerBody: she runs leaning into it and with her arms, the same way in both outfits', () => {
   loadRecordings();

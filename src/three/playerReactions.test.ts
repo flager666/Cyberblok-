@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { createLocomotionState } from '../game/locomotion';
 import { PlayerReactions, type Person, type Surroundings } from './playerReactions';
-import { DEG, jerk, loadPlayers, loadRecordings, perform, PLAYERS } from './playerTestKit';
+import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, spread } from './playerTestKit';
 
 const WALK = 1.276;
 const RUN = 2.884;
@@ -29,6 +29,7 @@ const still = (over: Partial<Surroundings> = {}): Surroundings => ({
   people: [],
   rain: false,
   weak: false,
+  manner: 'free',
   busy: false,
   walkable: () => true,
   probe: () => null,
@@ -188,6 +189,45 @@ test('playerReactions: a scene takes her body back, gently', () => {
   for (const [k, v] of Object.entries(posture)) assert.ok(Math.abs(v) < 0.01, `${k} ${v}`);
   assert.equal(watch, null);
   assert.equal(brace.length, 0);
+});
+
+test('playerReactions: wary she looks to both sides, a second at a time, and keeps her hands close', () => {
+  const legs = [{ seconds: 0.5 }, { seconds: 14, speed: WALK }];
+  for (const slot of PLAYERS) {
+    const [wary, free] = (['wary', 'free'] as const).map((manner) => perform(slot, legs, { manner, around: {} }).filter((m) => m.t > 2));
+    const glances: Array<{ side: number; from: number; to: number }> = [];
+    for (const [i, m] of wary.entries()) {
+      const yaw = (m.head - free[i].head) * DEG;
+      if (Math.abs(yaw) < 20) continue;
+      const last = glances.at(-1);
+      if (last && m.t - last.to < 0.1) last.to = m.t;
+      else glances.push({ side: Math.sign(yaw), from: m.t, to: m.t });
+    }
+    assert.ok(glances.length >= 2 && glances.length <= 6, `${slot} looks aside ${glances.length} times`);
+    assert.equal(new Set(glances.map((g) => g.side)).size, 2, `${slot} looks to one side only`);
+    for (const g of glances) assert.ok(g.to - g.from < 1.8, `${slot} stares for ${(g.to - g.from).toFixed(1)} s`);
+    const apart = (track: typeof wary) => mean(track.map(({ joints: { leftHand, rightHand } }) => Math.hypot(leftHand.x - rightHand.x, leftHand.z - rightHand.z)));
+    const swing = (track: typeof wary) => spread(track.map(({ joints }) => joints.leftHand.z - joints.hips.z));
+    assert.ok(apart(wary) < 0.8 * apart(free) && swing(wary) < 0.65 * swing(free), `${slot}: hands ${apart(wary).toFixed(2)} apart, swinging by ${swing(wary).toFixed(2)}`);
+  }
+  // Not at a stand, not running, not while something else has her.
+  for (const over of [{ speed: 0 }, { speed: RUN }, { speed: WALK, busy: true }, { speed: WALK, manner: 'free' as const }]) {
+    let looked = false;
+    live(new PlayerReactions(), 12, still({ manner: 'wary', ...over }), ({ watch }) => (looked ||= watch !== null));
+    assert.ok(!looked, JSON.stringify(over));
+  }
+});
+
+test('playerReactions: sleepy she hangs her head, sure of herself she holds it up, and nothing snaps in between', () => {
+  for (const slot of PLAYERS) {
+    const legs = (['free', 'sleepy', 'bold', 'wary', 'free'] as const).map((manner) => ({ seconds: 4, speed: WALK, manner }));
+    const track = perform(slot, [...legs, { seconds: 1 }, { seconds: 2, manner: 'sleepy' as const }, { seconds: 2, manner: 'bold' as const }], { around: {} });
+    const { size, what } = jerk(track.filter((m) => m.t > 1));
+    assert.ok(size < 4.6, `${slot}: ${what} by ${size.toFixed(1)} tiles/s`);
+    const lean = (from: number) =>
+      mean(track.filter((m) => m.t > from + 1.5 && m.t < from + 4).map(({ joints: { head, hips } }) => Math.atan2(head.z - hips.z, head.y - hips.y))) * DEG;
+    assert.ok(lean(4) > lean(0) + 3 && lean(8) < lean(0) - 0.8, `${slot}: sleepy ${lean(4).toFixed(1)}°, as usual ${lean(0).toFixed(1)}°, bold ${lean(8).toFixed(1)}°`);
+  }
 });
 
 test('playerReactions: looks only, she goes where she went', () => {

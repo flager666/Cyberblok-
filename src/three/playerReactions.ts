@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, type LocomotionState } from '../game/locomotion';
+import type { Manner } from '../game/manner';
 import { Eased } from './eased';
 import type { Posture, ReachInput } from './reach';
 
 /**
  * How Fagatka answers to what is around her and to what she has been through: hands against a wall
  * she runs into, a shoulder drawn back beside people and a glance at them, breath after a long run,
- * a hunch in the rain. Looks only: nothing here changes where or how fast she goes. Everything
+ * a hunch in the rain, and the manner the story gives her. Looks only: nothing here changes where or how fast she goes. Everything
  * draws back while a scene, a gesture or a thing in her hand needs her body (`busy`).
  */
 
@@ -27,6 +28,7 @@ export interface Surroundings {
   people: readonly Person[];
   rain: boolean;
   weak: boolean;
+  manner: Manner;
   busy: boolean;
   /** May the middle of her body be there? */
   walkable(x: number, z: number): boolean;
@@ -66,6 +68,24 @@ const GLANCE = 1.5;
 const GLANCE_AGAIN = 14;
 /** Somebody else may come next after this. */
 const GLANCE_NEXT = 2.2;
+
+/** What each manner does to her on top of the way she walks (radians; see Posture). */
+const MANNERS: Record<Manner, Pick<Posture, 'stoop' | 'nod' | 'shrug' | 'guard' | 'crouch'>> = {
+  free: { stoop: 0, nod: 0, shrug: 0, guard: 0, crouch: 0 },
+  sleepy: { stoop: 0.07, nod: 0.1, shrug: -0.09, guard: 0, crouch: 0 },
+  wary: { stoop: 0.1, nod: 0, shrug: 0.08, guard: 0.7, crouch: 0.012 },
+  bold: { stoop: -0.035, nod: -0.03, shrug: -0.05, guard: 0, crouch: 0 },
+};
+const MANNER_KEYS = ['stoop', 'nod', 'shrug', 'guard', 'crouch'] as const;
+/** She takes to it, and lets go of it, this fast (1/s). */
+const MANNER_RATE = 3;
+
+/** Wary, she looks aside this often and for so long (seconds), this far round (radians). */
+const ASIDE_EVERY = [2.4, 4.6] as const;
+const ASIDE_FOR = [0.75, 1.25] as const;
+const ASIDE_ROUND = [0.65, 1.05] as const;
+const ASIDE_FAR = 4;
+const EYES = 1.35;
 
 /** She has to come at a wall this fast (tiles/s) and this squarely (cosine) to put a hand up. */
 const BRACE_FROM = 1.05;
@@ -124,6 +144,11 @@ export class PlayerReactions {
   private readonly pass = new Eased(9);
   private readonly give = new Eased(16);
   private readonly watching = new Eased(9);
+  private readonly manner = MANNER_KEYS.map(() => new Eased(MANNER_RATE));
+  /** A glance to the side, at nothing. */
+  private aside: { until: number } | null = null;
+  private nextAside: number = ASIDE_EVERY[0];
+  private asides = 0;
 
   private brace: Brace | null = null;
   /** The wall ahead has had its answer; the next one comes when the way has been free again. */
@@ -137,7 +162,7 @@ export class PlayerReactions {
 
   private readonly out: Reaction = {
     brace: [],
-    posture: { stoop: 0, nod: 0, turn: 0, tilt: 0, shrug: 0 },
+    posture: { stoop: 0, nod: 0, turn: 0, tilt: 0, shrug: 0, guard: 0, wide: 0, crouch: 0 },
     watch: null,
   };
 
@@ -146,8 +171,10 @@ export class PlayerReactions {
     this.brace = null;
     this.braced = false;
     this.glance = null;
+    this.aside = null;
     this.seen.clear();
     this.nextGlance = this.clock + 0.6;
+    this.nextAside = this.clock + 1.2;
     this.wetFor = 0;
     for (const e of [this.pass, this.give, this.watching]) e.reset();
   }
@@ -189,10 +216,18 @@ export class PlayerReactions {
     }
     const pass = this.pass.to(busy ? 0 : close * smooth((speed - 0.3) / 0.6), dt);
 
+    // Running, a run is a run; and what the rain does to her shoulders is enough.
+    const own = busy ? MANNERS.free : MANNERS[s.manner];
+    const slow = 1 - smooth((speed - 1.6) / 1);
+    const share = { stoop: slow, nod: slow, shrug: 1 - wet, guard: slow * moving, crouch: slow * moving };
+    const [stoop, nod, shrug, guard, crouch] = MANNER_KEYS.map((key, i) => this.manner[i].to(own[key] * share[key], dt));
+
     const { posture } = this.out;
-    posture.stoop = breath * (0.23 - 0.065 * air) + wet * 0.17 + slump * 0.09 + this.give.value;
-    posture.nod = breath * (0.14 - 0.07 * air) + wet * 0.24 + slump * 0.09 - this.give.value * 0.4;
-    posture.shrug = breath * (0.06 + 0.11 * air) + wet * 0.24 - slump * 0.04;
+    posture.stoop = breath * (0.23 - 0.065 * air) + wet * 0.17 + slump * 0.09 + this.give.value + stoop;
+    posture.nod = breath * (0.14 - 0.07 * air) + wet * 0.24 + slump * 0.09 - this.give.value * 0.4 + nod;
+    posture.shrug = breath * (0.06 + 0.11 * air) + wet * 0.24 - slump * 0.04 + shrug;
+    posture.guard = guard;
+    posture.crouch = crouch;
     posture.turn = pass * PASS_TURN;
     posture.tilt = -pass * PASS_TILT;
   }
@@ -228,9 +263,37 @@ export class PlayerReactions {
         this.watched.copy(free.p.head);
       }
     }
+    if (!this.glance) this.lookAside(s);
+    else this.aside = null;
     const runs = smooth((s.speed - 1.6) / 1.2);
-    const weight = this.watching.to(this.glance ? 0.85 - 0.45 * runs : 0, dt);
+    const weight = this.watching.to(this.glance ? 0.85 - 0.45 * runs : this.aside ? 0.8 : 0, dt);
     this.out.watch = weight > 0.004 ? { point: this.watched, weight } : null;
+  }
+
+  /** Wary, she makes sure nobody comes from the sides; each time a little differently. */
+  private lookAside(s: Surroundings): void {
+    if (s.manner !== 'wary' || s.busy || s.speed < 0.5 || s.speed > 1.9) {
+      this.aside = null;
+      this.nextAside = Math.max(this.nextAside, this.clock + 0.8);
+      return;
+    }
+    const chance = (salt: number) => {
+      const x = Math.sin((this.asides + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    const between = ([a, b]: readonly [number, number], salt: number) => a + (b - a) * chance(salt);
+    if (this.aside) {
+      if (this.clock < this.aside.until) return;
+      this.aside = null;
+      this.nextAside = this.clock + between(ASIDE_EVERY, 1);
+    } else if (this.clock > this.nextAside && this.watching.value < 0.02) {
+      // One side, then the other; now and then the same one again.
+      this.asides += 1;
+      const side = (this.asides % 2 === 0) === chance(2) > 0.2 ? 1 : -1;
+      const way = s.loco.yaw + side * between(ASIDE_ROUND, 3);
+      this.watched.set(s.x + Math.sin(way) * ASIDE_FAR, EYES, s.z + Math.cos(way) * ASIDE_FAR);
+      this.aside = { until: this.clock + between(ASIDE_FOR, 4) };
+    }
   }
 
   private updateBrace(dt: number, s: Surroundings): void {

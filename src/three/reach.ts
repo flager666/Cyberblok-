@@ -37,7 +37,20 @@ export interface Posture {
   tilt: number;
   /** Shoulders up. */
   shrug: number;
+  /** Arms kept close with the hands up a little (0..1), and held out for balance (0..1). */
+  guard: number;
+  wide: number;
+  /** Hips lower, the knees give (leg lengths); see PlayerBody. */
+  crouch: number;
 }
+
+/** Which way the upper arm and the forearm point: out from the body, up, ahead. */
+interface ArmPose {
+  upper: readonly [number, number, number];
+  fore: readonly [number, number, number];
+}
+const GUARD: ArmPose = { upper: [0.14, -1, -0.1], fore: [-0.16, -0.62, 0.77] };
+const WIDE: ArmPose = { upper: [0.72, -0.68, 0.06], fore: [0.5, -0.55, 0.6] };
 
 const DEG = Math.PI / 180;
 /** The arm bends to reach; closer to straight than this the trunk helps instead. */
@@ -229,6 +242,8 @@ export class ReachLayer {
     this.twist += (twist - this.twist) * follow;
     this.leanTrunk(yaw, this.lean + (posture?.stoop ?? 0), this.twist + (posture?.turn ?? 0), posture?.tilt ?? 0, posture?.nod ?? 0);
     if (posture && Math.abs(posture.shrug) > 1e-3) this.raiseShoulders(yaw, posture.shrug);
+    if (posture?.guard) this.holdArms(yaw + posture.turn, GUARD, posture.guard);
+    if (posture?.wide) this.holdArms(yaw + posture.turn, WIDE, posture.wide);
     for (const { input, w, arm, wrist, turn } of busy) this.moveArm(arm, input, wrist, turn, w, yaw);
   }
 
@@ -241,6 +256,22 @@ export class ReachLayer {
       this.refresh(arm.clavicle);
       this.turnBone(arm.upper, this.q3.setFromAxisAngle(forward, -by * side));
       arm.clavicle.updateMatrixWorld(true);
+    }
+  }
+
+  /** Takes both arms part of the way to a pose of their own; so far their swing gets smaller. */
+  private holdArms(yaw: number, { upper, fore }: ArmPose, by: number): void {
+    const ahead = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const w = Math.min(1, by);
+    for (const [arm, side] of [[this.left, 1], [this.right, -1]] as const) {
+      const out = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(side);
+      for (const [bone, end, way] of [[arm.upper, arm.fore, upper], [arm.fore, arm.hand, fore]] as const) {
+        const now = this.v1.setFromMatrixPosition(end.matrixWorld).sub(this.v2.setFromMatrixPosition(bone.matrixWorld)).normalize();
+        const to = this.v2.set(0, way[1], 0).addScaledVector(out, way[0]).addScaledVector(ahead, way[2]).normalize();
+        to.multiplyScalar(w).addScaledVector(now, 1 - w).normalize();
+        this.turnBone(bone, this.q2.setFromUnitVectors(now, to));
+        bone.updateMatrixWorld(true);
+      }
     }
   }
 

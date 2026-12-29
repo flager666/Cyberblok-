@@ -56,6 +56,8 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `pick_up` | schylenie się po rzecz | `cmu:69_68` | walk forward and pick up object, set down object | 2,15–3,75 s | 1× |
 | `tired_eight` | chód osłabiony | `cmu:104_36` | SlowWalk8 | 1,2–13,2 s | 1× |
 | `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
+| `sleepy` | chód ospały (akt I, zaraz po przebudzeniu) | `cmu:104_35` | SlowWalk | 2–7,2 s | 1,5× |
+| `bold` | chód pewny (od aktu IV) | `cmu:104_45` | AttitudeWalk8 | 2–16 s | 1,35× |
 
 Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`, `jog_2`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
 
@@ -66,4 +68,7 @@ Osoba 143 była nagrana w 60, a nie 120 klatkach na sekundę, stąd jej małe te
 ## Nagrania sprawdzone i nieużyte
 
 - **Ubisoft LaFAN1**: pliku nie dało się pobrać, a licencja (CC BY-NC-ND 4.0) nie pozwala na przeróbki ani sprzedaż.
+- **AttitudeWalk i AttitudeWalkRightAngleTurns** (`104_44`, `104_46`): pierwsze zgarbione, a w drugim ręce wylatują przed siebie.
+- **SternWalk** (`104_28`–`104_33`) na pewny krok: w tempie Fagatki wygląda na wściekły marsz.
+- **CarefulWalk** (`91_18`) na ostrożny krok: inny aktor i ponad dwa razy za wolny. Ostrożność dodaje kod (`src/three/playerReactions.ts`).
 - **Bandai Namco Research Motion Dataset**: licencja CC BY-NC 4.0 (tylko niekomercyjnie), a bieg ma inny styl niż reszta.

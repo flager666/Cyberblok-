@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, stepLocomotion, type LocomotionState } from '../game/locomotion';
+import type { Manner } from '../game/manner';
 import {
   FEATURES, getMotionLibrary, LOOK_AHEAD, mirrorFeatures, SPIN_IN_LEGS, type MotionLibrary, type MotionTake,
 } from './motionLibrary';
@@ -37,6 +38,8 @@ const RATE_MIN = 0.72;
 const RATE_MAX = 1.6;
 /** Worn out she drags herself along; made to hurry she takes more steps, not longer ones. */
 const RATE_MAX_TIRED = 2.1;
+/** In a manner of her own it is the other way round: longer steps, not more of them. */
+const RATE_MAX_MANNER = 1.05;
 /** On the spot the actors take their time; she does not. */
 const RATE_MAX_TURNING = 2.4;
 /** Half-life of the difference to the old pose after a jump, seconds. */
@@ -59,6 +62,8 @@ export interface MotionWish {
   quick?: boolean;
   /** She is worn out and drags herself along. */
   tired?: boolean;
+  /** How she carries herself; the walk of another manner is not hers. */
+  manner?: Manner;
   /** She picks something up: a take asked for by name, posed by how far along she is. */
   act?: ActWish | null;
 }
@@ -105,9 +110,17 @@ export interface Landing {
   turn: number;
 }
 
+/** Takes at a walking pace. */
+const WALKS = new Set(['walk', 'turn', 'tired', 'sleepy', 'bold']);
+/** Walks for one manner only. */
+const MANNERS = new Set(['sleepy', 'bold']);
+const isHers = ({ tag }: MotionTake, { tired, manner }: MotionWish) =>
+  (tag === 'tired') === Boolean(tired) && (!MANNERS.has(tag) || tag === manner);
 /** Recordings of setting off and of stopping: at a steady pace they make her steps uneven. */
 const CHANGES_PACE = /_(start|stop)/;
 const UNEVEN = 3;
+/** Where there is a walk in her manner, the common one costs this much. */
+const NOT_HER_MANNER = 5;
 /** Within this much of the speed she wants, and going straight on, her pace is steady (tiles/s, rad/s). */
 const STEADY = 0.12;
 const STRAIGHT = 0.4;
@@ -521,7 +534,9 @@ export class RecordedMotion {
     const hers = Math.hypot(speed, loco.yawRate * SPIN_IN_LEGS);
     const onTheSpot = loco.mode === 'turn' || loco.mode === 'pivot' || (loco.mode === 'stand' && speed < 1);
     // Next to nothing against next to nothing plays as recorded.
-    const want = THREE.MathUtils.clamp((hers + 0.25) / (own + 0.25), RATE_MIN, onTheSpot ? RATE_MAX_TURNING : tired ? RATE_MAX_TIRED : RATE_MAX);
+    const inManner = MANNERS.has(lib.takes[lib.takeOf[f / 3]].tag);
+    const most = onTheSpot ? RATE_MAX_TURNING : tired ? RATE_MAX_TIRED : inManner ? RATE_MAX_MANNER : RATE_MAX;
+    const want = THREE.MathUtils.clamp((hers + 0.25) / (own + 0.25), RATE_MIN, most);
     this.rate += (want - this.rate) * (1 - Math.exp(-14 * dt));
 
     const s = Math.sin(loco.yaw);
@@ -544,7 +559,12 @@ export class RecordedMotion {
     const { loco, targetSpeed } = wish;
     const steady =
       loco.mode === 'move' && targetSpeed > 0.5 && Math.abs(targetSpeed - loco.speed) < STEADY && Math.abs(loco.yawRate) < STRAIGHT;
-    const uneven = lib.takes.map((take) => (steady && CHANGES_PACE.test(take.name) ? UNEVEN : 0));
+    const own = lib.takes.some((take) => take.tag === wish.manner);
+    const uneven = lib.takes.map(
+      (take) =>
+        (steady && CHANGES_PACE.test(take.name) ? UNEVEN : 0) +
+        (own && take.tag === 'walk' && (steady || !CHANGES_PACE.test(take.name)) ? NOT_HER_MANNER : 0)
+    );
     if (mayStay) {
       const at = here * FEATURES;
       if (this.mirror) mirrorFeatures(lib.features.subarray(at, at + FEATURES), this.pose);
@@ -556,7 +576,8 @@ export class RecordedMotion {
 
     let best = Infinity;
     const tedium = BORED * Math.max(0, this.laps - LAPS_BEFORE_BORED);
-    if (mayStay) {
+    // Suddenly well again, or in another mood: that was somebody else's walk.
+    if (mayStay && isHers(lib.takes[lib.takeOf[here]], wish)) {
       best = Math.max(0, this.cost(here, this.mirror ? this.queryMirror : this.query, Infinity) - STAY + tedium + uneven[lib.takeOf[here]]);
     }
     let found = -1;
@@ -565,9 +586,9 @@ export class RecordedMotion {
     const playing = lib.takeOf[here];
     const sharp = wish.loco.mode === 'pivot' || wish.loco.mode === 'turn';
     for (const [k, take] of lib.takes.entries()) {
-      if ((take.tag === 'tired') !== Boolean(wish.tired)) continue;
+      if (!isHers(take, wish)) continue;
       if (take.tag === 'act' || (take.tag === 'cut' && !sharp)) continue;
-      const ran = take.tag !== 'walk' && take.tag !== 'turn' && take.tag !== 'tired';
+      const ran = !WALKS.has(take.tag);
       const since = mayStay && k === playing ? Infinity : this.time - (this.playedAt[k] ?? -Infinity);
       const often = AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);
       const base = (ran === running ? 0 : WRONG_GAIT) + uneven[k] + often;

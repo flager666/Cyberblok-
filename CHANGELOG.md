@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Krok Fagatki zależy od fabuły (`src/game/manner.ts`, `motionMatching.ts`, `playerReactions.ts`, `reach.ts`)
+- Cztery style: swobodny (domyślnie), ospały (akt I, kapsuła, przed założeniem kurtki), ostrożny (piwnica, serwerownia, zaułek i dziupla Danka do aktu III) i pewny (od aktu IV). Osłabienie po nuggetsach ma pierwszeństwo.
+- Ospały i pewny mają własne nagrania tego samego aktora (CMU 104_35 i 104_45, spis w `docs/ruch/zrodla.md`). Ostrożny robi kod: Fagatka co kilka sekund zerka na boki, trzyma ręce bliżej ciała i ciszej stawia stopy.
+- Style zmieniają się płynnie. Prędkość, droga i czasy obrotów są w każdym stylu takie same.
+- Przetwarzanie nagrań liczy odrywanie pięty dopiero po obniżeniu bioder (`scripts/mocap/retarget.ts`), więc pięta nie odrywa się za wcześnie. Paczka jest zbudowana od nowa.
+- W stylu ospałym, ostrożnym i pewnym kolana są trochę bardziej ugięte niż w swobodnym (noga podporowa ok. 158–163° zamiast 167–168°). Tak chodzi aktor na tych nagraniach.
+- Nowe testy (oba stroje): ta sama droga w każdym stylu, nogi i zakręty w każdym stylu, zerkanie na obie strony, przejścia bez szarpnięcia. Progi starych testów bez zmian.
+
 ### 2026-12-29 — Fagatka przenosi ciężar z nogi na nogę (`src/three/weightShift.ts`, `playerBody.ts`, `livingIdle.ts`)
 - Stojąc, co 7–13 s przechodzi na drugą nogę: biodra idą nad stopę, wolne kolano się rozluźnia, barki się wyrównują. Stopy stoją w miejscu.
 - W rozmowach zmienia nogę rzadziej. Gesty, sięganie po rzeczy i ruch gracza od razu to przerywają.

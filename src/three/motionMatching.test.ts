@@ -102,6 +102,19 @@ test('motionMatching: only worn out does she drag herself along', () => {
   assert.ok(perform('player', legs).every((m) => tagOf(m) !== 'tired'));
 });
 
+test('motionMatching: a manner with a walk of its own keeps to it, worn out or not hers she does not', () => {
+  const walks = (options: Parameters<typeof perform>[2]) =>
+    [...new Set(perform('player', [go(0, walk, 9)], options).filter((m) => m.t > 2).map(tagOf))].sort().join();
+  assert.equal(walks({ manner: 'sleepy' }), 'sleepy');
+  assert.equal(walks({ manner: 'bold' }), 'bold');
+  assert.equal(walks({ manner: 'wary' }), 'walk');
+  assert.equal(walks({}), 'walk');
+  assert.equal(walks({ manner: 'bold', tired: true }), 'tired');
+  // From one step to the next she is herself again.
+  const back = perform('player', [{ ...go(0, walk, 3), manner: 'bold' }, { ...go(0, walk, 3), manner: 'free' }]);
+  assert.ok(back.filter((m) => m.t > 3.3).every((m) => tagOf(m) === 'walk'));
+});
+
 test('motionMatching: picking the movement costs next to nothing', () => {
   const legs = [go(0, run, 3), go(120, walk, 3), go(-60, run, 3)];
   perform('player', legs);

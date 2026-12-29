@@ -336,8 +336,9 @@ class SoundEngine {
     }
   }
 
-  public playStep() {
-    this.tone(110, 0.045, 'triangle', 0.035, 62);
+  /** `loud`: 1 as she usually walks, less for feet set down with care. */
+  public playStep(loud = 1) {
+    this.tone(110, 0.045, 'triangle', 0.035 * loud, 62);
   }
 
   public playUiClick() {
