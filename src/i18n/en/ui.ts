@@ -1770,6 +1770,14 @@ export const ui: Dictionary = {
     'straightened out',
   'czeka':
     'waiting',
+  'Strażnik Zapory (strzelanka)':
+    'Firewall Guardian (shooter)',
+  'Łowca z pary (strzelanka)':
+    'Hunter from the pair (shooter)',
+  'STRAŻNIK ZAPORY':
+    'FIREWALL GUARDIAN',
+  'PARA ŁOWCÓW':
+    'HUNTER PAIR',
   'Poziom trudności':
     'Difficulty',
   'POŁĄCZENIE Z RDZENIEM':

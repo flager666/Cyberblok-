@@ -496,11 +496,39 @@ function buildShieldDome(): { shieldRing: THREE.Group; shieldMat: THREE.MeshBasi
  * Enemies with a bundled GLB: purple_spaceship (interceptor), bombowiec (heavy) and czolg
  * (turret). Lengths keep the procedural craft's proportions to the engine's hit radii.
  */
-const ENEMY_GLB: Partial<Record<EnemyKind, { slot: GlbTargetSlot; length: number; rollY: number }>> = {
+interface EnemyGlbSpec {
+  slot: GlbTargetSlot;
+  length: number;
+  rollY: number;
+  /** a model of its own that takes over once it is loaded (top up, nose along +Y) */
+  own?: GlbTargetSlot;
+  /** hull colour multiplier and a standing glow that set a guardian apart from the craft it borrows */
+  tint?: number;
+  glow?: { color: number; intensity: number };
+}
+
+const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
   // modelled with its top facing +X: roll it a quarter turn so the canopy faces the camera
   interceptor: { slot: 'shmup_interceptor', length: 1.55, rollY: -Math.PI / 2 },
   heavy: { slot: 'shmup_heavy', length: 2.0, rollY: 0 },
   turret: { slot: 'shmup_turret', length: 1.6, rollY: 0 },
+  // The stage guardians borrow the bomber and the interceptor, enlarged, until they get their own
+  guardian: {
+    slot: 'shmup_heavy',
+    own: 'shmup_guardian',
+    length: 4.3,
+    rollY: 0,
+    tint: 0x9fc4d8,
+    glow: { color: 0x0e7490, intensity: 0.34 },
+  },
+  hunter: {
+    slot: 'shmup_interceptor',
+    own: 'shmup_hunter',
+    length: 3.0,
+    rollY: -Math.PI / 2,
+    tint: 0xffb09a,
+    glow: { color: 0xb91c1c, intensity: 0.32 },
+  },
 };
 
 const WRECK_EMBER = 0xff5a1f;
@@ -515,6 +543,8 @@ const ENEMY_NOZZLES: Partial<
 > = {
   interceptor: { color: 0xe879f9, radius: 0.085, len: 0.6, at: [[-0.087, 0], [0.087, 0]] },
   heavy: { color: 0xf97316, radius: 0.1, len: 0.66, at: [[-0.085, 0.3], [0.085, 0.3]] },
+  guardian: { color: 0x22d3ee, radius: 0.21, len: 1.3, at: [[-0.085, 0.3], [0.085, 0.3]] },
+  hunter: { color: 0xff5a3d, radius: 0.16, len: 1.25, at: [[-0.087, 0], [0.087, 0]] },
 };
 
 /** Darkens hull colours toward char and lights an ember glow; remembers the originals. */
@@ -532,8 +562,14 @@ function makeBurner(materials: THREE.MeshStandardMaterial[], emberScale = 0.9) {
 
 export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
   const spec = ENEMY_GLB[kind];
-  const craft = spec ? instantiateShmupGlb(spec.slot, spec.length, spec.rollY) : null;
-  if (craft) {
+  const craft = spec
+    ? (spec.own && instantiateShmupGlb(spec.own, spec.length)) ||
+      instantiateShmupGlb(spec.slot, spec.length, spec.rollY)
+    : null;
+  if (spec && craft) {
+    const glow = spec.glow ?? { color: 0x000000, intensity: 0 };
+    if (spec.tint !== undefined) for (const m of craft.materials) m.color.multiply(new THREE.Color(spec.tint));
+    setCraftEmissive(craft.materials, glow.color, glow.intensity);
     const group = new THREE.Group();
     // Enemies fly down the screen (+Z) and turrets aim their +Z at the player.
     craft.root.rotation.y = Math.PI;
@@ -560,7 +596,8 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
       group,
       kind,
       fromGlb: true,
-      setAccent: (hex, flash) => setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0),
+      setAccent: (hex, flash) => 
+        setCraftEmissive(craft.materials, flash ? hex : glow.color, flash ? 0.65 : glow.intensity),
       flames,
       setBurn: makeBurner(craft.materials),
       motion: newEnemyMotion(),
@@ -579,6 +616,8 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     heavy: { body: 0x3f2e24, accent: 0xf59e0b },
     carrier: { body: 0x991b1b, accent: 0xfde047 },
     cruiser: { body: 0x1e293b, accent: 0xea580c },
+    guardian: { body: 0x23414d, accent: 0x22d3ee },
+    hunter: { body: 0x4a1d1d, accent: 0xff5a3d },
   };
 
   const bodyMat = new THREE.MeshStandardMaterial({
@@ -596,7 +635,10 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
 
   let rotor: THREE.Object3D | undefined;
 
-  if (kind === 'scout') {
+  // The guardians' stand-ins are the bomber's and the interceptor's hulls, enlarged
+  const shape = kind === 'guardian' ? 'heavy' : kind === 'hunter' ? 'interceptor' : kind;
+  if (shape !== kind) group.scale.setScalar(2.05);
+  if (shape === 'scout') {
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.98, 5), bodyMat);
     nose.rotation.x = Math.PI / 2;
     nose.position.z = 0.12;
@@ -610,7 +652,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     core.position.y = 0.14;
     rotor = core;
     group.add(nose, wing, finL, finR, core);
-  } else if (kind === 'interceptor') {
+  } else if (shape === 'interceptor') {
     const dart = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.35, 4), bodyMat);
     dart.rotation.x = Math.PI / 2;
     const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.07, 0.42), accentMat);
@@ -624,7 +666,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     spinner.position.set(0, 0.14, -0.2);
     rotor = spinner;
     group.add(dart, wingL, wingR, spinner);
-  } else if (kind === 'turret') {
+  } else if (shape === 'turret') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.72, 0.34, 8), bodyMat);
     const dome = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), accentMat);
     dome.position.y = 0.26;
@@ -636,7 +678,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     barrelR.rotation.x = Math.PI / 2;
     barrelR.position.set(0.14, 0.2, 0.44);
     group.add(base, dome, barrelL, barrelR);
-  } else if (kind === 'carrier') {
+  } else if (shape === 'carrier') {
     const hull = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.38, 1.28), bodyMat);
     const finL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.92), accentMat);
     finL.position.set(-0.64, 0, 0);
@@ -650,7 +692,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     dishGroup.add(radarBar);
     rotor = dishGroup;
     group.add(hull, finL, finR, dishGroup);
-  } else if (kind === 'heavy') {
+  } else if (shape === 'heavy') {
     const hull = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.36, 1.18), bodyMat);
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.26, 0.56), accentMat);
     bridge.position.y = 0.26;
@@ -689,7 +731,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     interceptor: { at: [[0, 0, 0.66]], r: 0.09, len: 0.44 },
     heavy: { at: [[-0.84, 0, 0.53], [0.84, 0, 0.53]], r: 0.13, len: 0.5 },
   };
-  const spots = nozzleSpots[kind];
+  const spots = nozzleSpots[shape];
   if (spots) {
     const rig = new THREE.Group();
     rig.rotation.y = Math.PI;

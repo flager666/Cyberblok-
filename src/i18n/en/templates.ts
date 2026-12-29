@@ -12,6 +12,12 @@ export const templates: Dictionary = {
     'Shield: {0} of {1}',
   'Combo {0}, mnożnik {1}':
     'Combo {0}, multiplier {1}',
+  'UWAGA! {0}!':
+    'WARNING! {0}!',
+  '{0} — ZNISZCZENIE POTWIERDZONE':
+    '{0} — KILL CONFIRMED',
+  '{0}: {1}% wytrzymałości':
+    '{0}: {1}% hull',
   'WITEK-OMEGA: {0}% rdzenia, faza {1} z 3':
     'WITEK-OMEGA: {0}% core, phase {1} of 3',
   'ST {0} · {1}':

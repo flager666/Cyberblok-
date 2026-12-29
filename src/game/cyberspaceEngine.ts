@@ -1,11 +1,21 @@
 // Raiden (PC Engine) inspired 3-Stage Vertical Top-Down Shooter + WITEK-OMEGA (ship → mech) boss.
 // Pure, deterministic simulation module decoupled from Three.js/React for fast unit testing.
 
+import {
+  GUARDIAN_NAMES,
+  GUARDIAN_STATS,
+  guardianHealth,
+  guardianTelegraphs,
+  isGuardianKind,
+  stepGuardian,
+  type GuardianState,
+} from './cyberGuardians';
+
 export type StageNumber = 1 | 2 | 3;
 /** Picked before the flight; `normal` is the fight as it was tuned, the others scale it. */
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type WeaponKind = 'vulcan' | 'laser';
-export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'heavy' | 'carrier' | 'cruiser';
+export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'heavy' | 'carrier' | 'cruiser' | 'guardian' | 'hunter';
 export type PowerUpKind = 'weapon' | 'missile' | 'bomb' | 'shield' | 'speed' | 'shield_max';
 
 /** Ship speed multiplier while the speed capsule's drive boost is on (lost with the ship). */
@@ -63,6 +73,16 @@ export type AttackTelegraph =
       x2: number;
       halfWidth: number;
       halfHeight: number;
+      progress: number;
+    }
+  | {
+      /** The line a stage-2 hunter is about to dive along, from its nose off the screen. */
+      kind: 'dive';
+      x: number;
+      y: number;
+      x2: number;
+      y2: number;
+      halfWidth: number;
       progress: number;
     }
   | {
@@ -287,6 +307,9 @@ export interface ShmupSnapshot {
   bossAttackName: string;
   bossCannonState: BossCannonState;
   bossManeuver: BossManeuver;
+  /** the stage guardian on the field and its HP, 0..1 */
+  guardianName: string | null;
+  guardianHp: number;
   bossLeftAlive: boolean;
   bossRightAlive: boolean;
   goldenSilicon: boolean;
@@ -337,6 +360,8 @@ export interface CyberWorld {
     flagerAegisCharges: number;
   };
   boss: WitekBossShip;
+  /** the fight that closes stages 1 and 2; null until its warning */
+  guardian: GuardianState | null;
   enemies: ShmupEnemy[];
   bullets: ShmupBullet[];
   powerUps: ShmupPowerUp[];
@@ -453,10 +478,6 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('turret', 3, 'spread'),
       w('interceptor', 5, 'v_formation'),
       w('scout', 7, 'v_formation'),
-      w('heavy', 3, 'spread'),
-      w('cruiser', 1, 'center'),
-      w('scout', 5, 'left'),
-      w('scout', 5, 'right'),
     ])
   ),
   2: sortedWaves(
@@ -495,12 +516,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('interceptor', 7, 'v_formation'),
       w('heavy', 3, 'spread'),
       w('scout', 7, 'v_formation'),
-      w('cruiser', 1, 'center'),
       w('interceptor', 5, 'left'),
-      w('interceptor', 5, 'right'),
-      w('heavy', 2, 'spread'),
-      w('cruiser', 1, 'right'),
-      w('interceptor', 7, 'v_formation'),
     ]),
     [{ time: 100, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'bomb' }]
   ),
@@ -794,6 +810,7 @@ export function createCyberWorld(
       flagerAegisCharges,
     },
     boss: createBossShip(width),
+    guardian: null,
     enemies: [],
     bullets: [],
     powerUps: [],
@@ -895,7 +912,7 @@ function addScore(world: CyberWorld, points: number) {
  * Runs an attack's cooldown at the difficulty's pace. The last TELEGRAPH_TIME always runs in real
  * time, so the warning before the shot is as long on every difficulty.
  */
-function coolDown(world: CyberWorld, timer: number, dt: number): number {
+export function coolDown(world: CyberWorld, timer: number, dt: number): number {
   return timer > TELEGRAPH_TIME ? timer - dt / DIFFICULTY_TUNING[world.difficulty].fire : timer - dt;
 }
 
@@ -922,6 +939,7 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
   world.stageDuration = STAGE_DURATIONS[stage];
   world.waveCursor = 0;
   world.stageTransitionTimer = 0;
+  world.guardian = null;
   world.enemies = [];
   world.bullets = world.bullets.filter((b) => b.fromPlayer);
   // Reward shield top-up between stages
@@ -976,11 +994,13 @@ function enemyStatsFor(kind: EnemyKind) {
     heavy: { hp: 130, radius: 30, vy: 82, score: 750 },
     carrier: { hp: 44, radius: 24, vy: 112, score: 500 },
     cruiser: { hp: 230, radius: 36, vy: 64, score: 1200 },
+    guardian: { ...GUARDIAN_STATS.guardian, vy: 130 },
+    hunter: { ...GUARDIAN_STATS.hunter, vy: 130 },
   };
   return statsByKind[kind];
 }
 
-function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
+export function spawnEnemies(world: CyberWorld, ev: WaveDef) {
   const w = world.width;
   const cfg = enemyStatsFor(ev.kind);
   const diff = STAGE_DIFFICULTY[world.stage];
@@ -1278,7 +1298,18 @@ function destroyEnemy(world: CyberWorld, index: number) {
   world.combo += 1;
   world.comboTimer = COMBO_WINDOW;
   addScore(world, Math.round(e.scoreValue * comboMultiplier(world.combo)));
-  const isBig = e.kind === 'heavy' || e.kind === 'cruiser';
+  const guardian = isGuardianKind(e.kind);
+  const isBig = guardian || e.kind === 'heavy' || e.kind === 'cruiser';
+  if (guardian) {
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      world.pendingFx.push({
+        kind: 'big_explosion',
+        x: e.x + Math.cos(a) * e.radius * 0.7,
+        y: e.y + Math.sin(a) * e.radius * 0.7,
+      });
+    }
+  }
   world.pendingFx.push({ kind: isBig ? 'big_explosion' : 'explosion', x: e.x, y: e.y });
   spawnParticles(world, e.x, e.y, isBig ? 28 : 14, '#f97316', 70, isBig ? 280 : 190, isBig ? 4.5 : 3.0);
   spawnParticles(world, e.x, e.y, isBig ? 14 : 6, '#fde047', 40, 150, 2.6);
@@ -1597,7 +1628,7 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
 // WITEK-OMEGA helpers
 // ---------------------------------------------------------------------------------------------
 
-function pushEnemyBullet(
+export function pushEnemyBullet(
   world: CyberWorld,
   x: number,
   y: number,
@@ -1651,6 +1682,8 @@ export function getAttackTelegraphs(world: CyberWorld): AttackTelegraph[] {
     if (!m || !enemyCanFire(world, e) || e.fireCooldown > TELEGRAPH_TIME) continue;
     out.push({ kind: 'muzzle', x: e.x, y: e.y + m.dy, progress: charge(e.fireCooldown), size: m.size, tone: m.tone });
   }
+
+  guardianTelegraphs(world, out);
 
   const b = world.boss;
   if (!b.active || b.destroyed || b.entering) return out;
@@ -2361,15 +2394,18 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     world.stageTimer += dt;
     const waves = STAGE_WAVES[world.stage];
     while (world.waveCursor < waves.length && world.stageTimer >= waves[world.waveCursor].time) {
-      spawnWave(world, waves[world.waveCursor]);
+      spawnEnemies(world, waves[world.waveCursor]);
       world.waveCursor += 1;
     }
 
     // End of stage once the timer passes stageDuration, or the screen is clear near the end
-    const wavesDone = world.waveCursor >= waves.length;
+    // (stages 1 and 2 also wait for their guardian to go down)
+    const guarded = stepGuardian(world, dt);
+    const wavesDone = world.waveCursor >= waves.length && !guarded;
     if (
       wavesDone &&
-      (world.stageTimer >= world.stageDuration ||
+      (world.guardian !== null ||
+        world.stageTimer >= world.stageDuration ||
         (world.enemies.length === 0 && world.stageTimer >= world.stageDuration - 3))
     ) {
       if (world.stage < 3) {
@@ -2396,7 +2432,9 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     e.age += dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt);
 
-    if (e.sweepVx !== undefined) {
+    if (isGuardianKind(e.kind)) {
+      // flown by stepGuardian
+    } else if (e.sweepVx !== undefined) {
       // Diagonal side-entry stream with a slight weave
       e.x += e.sweepVx * dt;
       e.y += (e.vy + Math.sin(e.age * 3.4 + e.patternPhase) * 40) * dt;
@@ -2431,14 +2469,14 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       e.y += e.vy * dt;
     }
 
-    if (e.y > world.height + 65) {
+    if (e.y > world.height + 65 && e.kind !== 'hunter') {
       world.enemies.splice(i, 1);
       continue;
     }
 
     // Enemy firing logic (only while visible above bottom safety zone)
     const onScreen = e.x > 10 && e.x < world.width - 10 && e.y > 24 && e.y < world.height - 170;
-    if (e.kind !== 'carrier' && onScreen) {
+    if (e.kind !== 'carrier' && !isGuardianKind(e.kind) && onScreen) {
       e.fireCooldown -= dt;
       if (e.fireCooldown <= 0) {
         const dx = pl.x - e.x;
@@ -2544,7 +2582,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
           if (e.hp <= 0) {
             destroyEnemy(world, ei);
           }
-          if (bul.kind === 'laser' && passes < LASER_PIERCE.length - 1) {
+          if (bul.kind === 'laser' && !isGuardianKind(e.kind) && passes < LASER_PIERCE.length - 1) {
             // The beam goes on through, weaker with every hull
             (bul.pierced ??= []).push(e.id);
           } else {
@@ -2679,6 +2717,9 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     bossAttackName: world.boss.attackName,
     bossCannonState: world.boss.cannonState,
     bossManeuver: world.boss.maneuver,
+    guardianName:
+      world.guardian?.phase === 'fight' ? GUARDIAN_NAMES[world.guardian.stage] : null,
+    guardianHp: guardianHealth(world) ?? 0,
     bossLeftAlive: !world.boss.leftTurret.destroyed,
     bossRightAlive: !world.boss.rightTurret.destroyed,
     goldenSilicon: world.player.goldenSilicon,

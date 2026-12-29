@@ -51,6 +51,8 @@ export type GlbTargetSlot =
   | 'shmup_interceptor'
   | 'shmup_heavy'
   | 'shmup_turret'
+  | 'shmup_guardian'
+  | 'shmup_hunter'
   | 'witek_ship'
   | 'witek_mech';
 
@@ -258,6 +260,21 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Wróg: Czołg-wieżyczka (strzelanka)',
     locationHint: 'Cyberprzestrzeń',
     defaultHeight: 1.6,
+    celMode: 'prop',
+  },
+  // No files yet: until they are loaded the guardians borrow the bomber and the interceptor
+  {
+    slot: 'shmup_guardian',
+    label: 'Strażnik Zapory (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 4.3,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_hunter',
+    label: 'Łowca z pary (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 3.0,
     celMode: 'prop',
   },
   // WITEK-OMEGA: the battleship (13 loose segments, nose along +Y, so this is its length) and the

@@ -696,10 +696,14 @@ export function Cyberspace3DViewport({
       depthTest: false,
       toneMapped: false,
     });
-    const laneMesh = new THREE.Mesh(glowQuadGeo, laneMat);
-    laneMesh.renderOrder = 2;
-    laneMesh.visible = false;
-    scene.add(laneMesh);
+    // One lane for the mech's dash, two for a pair of diving hunters
+    const laneMeshes = [0, 1].map((i) => {
+      const mesh = new THREE.Mesh(glowQuadGeo, i === 0 ? laneMat : laneMat.clone());
+      mesh.renderOrder = 2;
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
+    });
 
     interface FxSprite {
       kind: 'hit' | 'fire' | 'ring' | 'puff' | 'ember';
@@ -1511,8 +1515,16 @@ export function Cyberspace3DViewport({
             ax = (mo.vx - prevVx) / vdt;
           }
           const speed = Math.hypot(mo.vx, mo.vy);
+          // The gunship faces down the screen; a hunter faces the ship, or its lane once it dives
+          const diving = world.guardian?.move !== 'volley';
           const targetYaw =
-            speed > 30 ? THREE.MathUtils.clamp(Math.atan2(mo.vx, mo.vy), -1.25, 1.25) : 0;
+            en.kind === 'guardian'
+              ? 0
+              : en.kind === 'hunter'
+                ? diving
+                  ? Math.atan2(en.vx, en.vy)
+                  : Math.atan2(world.player.x - en.x, world.player.y - en.y) * 0.6
+                : speed > 30 ? THREE.MathUtils.clamp(Math.atan2(mo.vx, mo.vy), -1.25, 1.25) : 0;
           const targetRoll = THREE.MathUtils.clamp(-ax * 0.0009, -0.6, 0.6);
           const steer = 1 - Math.exp(-vdt * 6);
           mo.yaw += (targetYaw - mo.yaw) * steer;
@@ -1774,7 +1786,8 @@ export function Cyberspace3DViewport({
 
       // Warnings: a muzzle glow swelling while a contracting ring closes in on it, and a red lane
       // across the arena before a mech dash.
-      laneMesh.visible = false;
+      let laneCount = 0;
+      for (const m of laneMeshes) m.visible = false;
       for (const tg of getAttackTelegraphs(world)) {
         if (tg.kind === 'muzzle') {
           const x = toX(tg.x, world.width);
@@ -1798,13 +1811,27 @@ export function Cyberspace3DViewport({
           tmpColor.setHex(0xff2d2d).multiplyScalar(0.25 + 0.45 * tg.progress);
           putGlow(x, 0.6, z, d * (0.25 + 0.5 * tg.progress), tmpColor);
         } else {
-          const x1 = toX(Math.min(tg.x, tg.x2) - tg.halfWidth, world.width);
-          const x2 = toX(Math.max(tg.x, tg.x2) + tg.halfWidth, world.width);
+          const laneMesh = laneMeshes[laneCount++];
+          if (!laneMesh) continue;
           laneMesh.visible = true;
-          laneMesh.position.set((x1 + x2) / 2, 0.6, toZ(tg.y, world.height));
-          // chevrons point the way the mech will dash
-          laneMesh.scale.set((x2 - x1) * (tg.x2 >= tg.x ? 1 : -1), 1, tg.halfHeight * 2 * SCALE);
-          laneMat.opacity = (0.25 + 0.6 * tg.progress) * (0.8 + 0.2 * Math.sin(world.elapsed * 40));
+          if (tg.kind === 'dive') {
+            const x1 = toX(tg.x, world.width);
+            const z1 = toZ(tg.y, world.height);
+            const dx = toX(tg.x2, world.width) - x1;
+            const dz = toZ(tg.y2, world.height) - z1;
+            laneMesh.position.set(x1 + dx / 2, 0.6, z1 + dz / 2);
+            laneMesh.rotation.y = -Math.atan2(dz, dx);
+            laneMesh.scale.set(Math.hypot(dx, dz), 1, tg.halfWidth * 2 * SCALE);
+          } else {
+            const x1 = toX(Math.min(tg.x, tg.x2) - tg.halfWidth, world.width);
+            const x2 = toX(Math.max(tg.x, tg.x2) + tg.halfWidth, world.width);
+            laneMesh.position.set((x1 + x2) / 2, 0.6, toZ(tg.y, world.height));
+            laneMesh.rotation.y = 0;
+            // chevrons point the way the mech will dash
+            laneMesh.scale.set((x2 - x1) * (tg.x2 >= tg.x ? 1 : -1), 1, tg.halfHeight * 2 * SCALE);
+          }
+          laneMesh.material.opacity =
+            (0.25 + 0.6 * tg.progress) * (0.8 + 0.2 * Math.sin(world.elapsed * 40));
         }
       }
       for (const [mesh, count] of [
@@ -2013,6 +2040,24 @@ export function Cyberspace3DViewport({
           )}
 
           <div className="flex-1 min-w-0 flex justify-center">
+            {hud?.guardianName && !hudHidden && (
+              <div
+                data-testid="guardian-hp-bar"
+                className="w-full max-w-md bg-[#090c14]/80 border border-[#22d3ee]/70 px-2.5 py-1.5"
+                role="img"
+                aria-label={t('{0}: {1}% wytrzymałości', t(hud.guardianName), Math.round(hud.guardianHp * 100))}
+              >
+                <div className="text-[10px] font-mono leading-none mb-1 font-bold tracking-widest truncate text-[#67e8f9]">
+                  {t(hud.guardianName)}
+                </div>
+                <div className="h-2 w-full bg-slate-950 border border-[#22d3ee]/40 overflow-hidden">
+                  <div
+                    className="h-full origin-left transition-transform bg-[#22d3ee]"
+                    style={{ transform: `scaleX(${hud.guardianHp})` }}
+                  />
+                </div>
+              </div>
+            )}
             {hud?.bossActive && !hud.frozen && !hudHidden && (
               <div
                 data-testid="boss-hp-bar"

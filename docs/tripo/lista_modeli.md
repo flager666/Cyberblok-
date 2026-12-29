@@ -110,11 +110,31 @@ Plik po gltfpack (meshopt) też się wczyta.
 | 8 | `shmup_heavy.glb` ✅ | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
 | 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
 | 10 | `shmup_cruiser.glb` | Cruiser z kilkoma lufami | 72 px | granat / pomarańcz | — |
+| 10a | `shmup_guardian.glb` | **Strażnik Zapory**, finał etapu 1. Do tego czasu gra powiększa bombowca | ok. 146 px długości | stal / turkus | — |
+| 10b | `shmup_hunter.glb` | **Łowca z pary**, finał etapu 2 (jeden plik na oba statki). Do tego czasu gra powiększa Interceptora | ok. 100 px długości | ciemna czerwień / pomarańcz | — |
 | 11 | `witek_ship.glb` ✅ | **WITEK-OMEGA, statek** (faza 1) | ok. 256 px długości | czerwono-pomarańczowe fasety, rdzeń | 13 segmentów `tripo_part_0…12`: kadłub 0, nos 5, działo 1, silniki 2/3, skrzydła 4/9, szczypce 6/10, działka 12/7 (lewe/prawe na ekranie, odpadają), kapsuła 8, ogon 11 |
 | 12 | `witek_mech.glb` ✅ | **WITEK-OMEGA, mech** (fazy 2–3) | ok. 210 px wysokości | jak statek | 11 części na szkielecie z klipem `walk`: tors 0, głowa 10, działo 1 (prawy bark), ręce 2/3, naramienniki 8/9, uda 7/6, podudzia 4/5 |
 | 13 | `shmup_capsules.glb` (opcjonalnie) | kapsuły ulepszeń: broń, rakiety, bomba, tarcza | ok. 28 px | — | 4 osobne obiekty |
 
 **Transformacja statek → mech** (`src/three/witekChoreography.ts`): kadłub 0 → tors 0, nos 5 → głowa 10, działo 1 → działo 1, szczypce 6/10 → ręce 2/3, skrzydła 4/9 → naramienniki 8/9, silniki 2/3 → podudzia 4/5, kapsuła 8 → udo 6, ogon 11 → udo 7. Działka 12/7 odpadają jako wraki.
+
+### Prompt: Strażnik Zapory (`shmup_guardian.glb`)
+
+```
+Top-down shmup mid-boss gunship shaped like a flying fortress gate, very wide and heavy, two thick side towers joined
+by an armoured crossbeam, a row of small cannon ports along the front edge, one large round cannon in the centre,
+cold steel-grey faceted plates with glowing turquoise edge lines, two big engine nozzles at the back. Low-poly stylised
+sci-fi, emissive accents, readable from directly above, no base, no background.
+```
+
+### Prompt: Łowca z pary (`shmup_hunter.glb`)
+
+```
+Top-down shmup hunter fighter, long narrow blade-like fuselage with two forward-swept knife wings, predatory pointed
+nose, twin needle guns under the wings, faceted dark crimson plates with glowing orange-red edge lines, twin engine
+nozzles at the back, single glowing red sensor eye. Low-poly stylised sci-fi, emissive accents, readable from directly
+above, no base, no background.
+```
 
 ### Prompt: WITEK-OMEGA, statek
 

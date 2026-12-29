@@ -1,4 +1,6 @@
+import { skipToGuardian } from './cyberGuardians';
 import {
+  advanceToStage,
   createCyberWorld,
   recordCheckpoint,
   setBossMechPhase,
@@ -16,10 +18,12 @@ import type { CoreStatKey, GameState } from './types';
  * tested; App.tsx only wires the modal to them.
  */
 
-export type BossTestStart = 'stage1' | 'boss1' | 'boss2' | 'boss3';
+export type BossTestStart = 'stage1' | 'guardian1' | 'guardian2' | 'boss1' | 'boss2' | 'boss3';
 export type BossTestGpu = 'none' | 'mounted' | 'gifted_flager';
 
 export interface BossStartConfig {
+  /** right before the guardian of this stage instead of WITEK-OMEGA */
+  guardian?: 1 | 2;
   phase: 1 | 2 | 3;
   weapon: WeaponKind;
   weaponLevel: number;
@@ -48,6 +52,8 @@ export interface BossTestConfig {
 
 export const BOSS_TEST_START_LABELS: Record<BossTestStart, string> = {
   stage1: 'Od początku cyberprzestrzeni (3 etapy + boss)',
+  guardian1: 'Strażnik Zapory (finał etapu 1)',
+  guardian2: 'Para Łowców (finał etapu 2)',
   boss1: 'Boss — faza 1 (100% HP)',
   boss2: 'Boss — faza 2 (55% HP)',
   boss3: 'Boss — faza 3 (25% HP)',
@@ -77,6 +83,8 @@ export function clampStat(value: number): number {
 export function getBossStartConfig(cfg: BossTestConfig): BossStartConfig | null {
   if (cfg.start === 'stage1') return null;
   return {
+    ...(cfg.start === 'guardian1' ? { guardian: 1 as const } : {}),
+    ...(cfg.start === 'guardian2' ? { guardian: 2 as const } : {}),
     phase: cfg.start === 'boss3' ? 3 : cfg.start === 'boss2' ? 2 : 1,
     weapon: cfg.weapon,
     weaponLevel: Math.max(1, Math.min(4, Math.round(cfg.weaponLevel))),
@@ -86,6 +94,14 @@ export function getBossStartConfig(cfg: BossTestConfig): BossStartConfig | null 
 
 /** Puts a fresh cyber world straight in front of WITEK-OMEGA at the requested phase. */
 export function applyBossStart(world: CyberWorld, start: BossStartConfig): void {
+  if (start.guardian) {
+    if (start.guardian === 2) advanceToStage(world, 2);
+    world.player.weapon = start.weapon;
+    world.player.weaponLevel = start.weaponLevel;
+    world.player.hasMissiles = start.missiles;
+    skipToGuardian(world);
+    return;
+  }
   spawnWitekBoss(world);
   world.boss.entering = false;
   world.boss.y = world.boss.targetY;
@@ -169,12 +185,14 @@ export function buildBossTestState(base: GameState, cfg: BossTestConfig): GameSt
   };
 }
 
-/** `?boss=1[&phase=2|3]` URL shortcut (kept for existing smoke tests). */
+/** `?boss=1[&phase=2|3][&guardian=1|2]` URL shortcut (kept for existing smoke tests). */
 export function readUrlBossStart(search: string): BossStartConfig | null {
   const params = new URLSearchParams(search);
   if (params.get('boss') !== '1') return null;
   const phase = Number(params.get('phase'));
+  const guardian = Number(params.get('guardian'));
   return {
+    ...(guardian === 1 || guardian === 2 ? { guardian } : {}),
     phase: phase === 2 ? 2 : phase === 3 ? 3 : 1,
     weapon: 'vulcan',
     weaponLevel: 3,
