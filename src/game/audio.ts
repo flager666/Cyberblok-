@@ -536,6 +536,16 @@ class SoundEngine {
     }, 70);
   }
 
+  private lastOrbBreak = 0;
+
+  /** An orange ball shot down: a short soft tick, at most every 50 ms however many break. */
+  public playOrbBreak() {
+    const now = performance.now();
+    if (now - this.lastOrbBreak < 50) return;
+    this.lastOrbBreak = now;
+    this.tone(1150, 0.06, 'triangle', 0.03, 420);
+  }
+
   /** WITEK-OMEGA's mech planting a foot or landing: a low thud with a rumble of grit. */
   public playMechStomp() {
     this.tone(78, 0.32, 'sine', 0.16, 34);

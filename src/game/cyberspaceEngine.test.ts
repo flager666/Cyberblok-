@@ -1142,3 +1142,59 @@ test('A stage intro holds the clock and the guns, ends by itself, and a bomb pre
   spawnWitekBoss(world);
   assert.equal(world.intro, 0);
 });
+
+/** One enemy ball in the way of one player shot, stepped until they have passed each other. */
+function shotAtBall(
+  shot: 'vulcan' | 'laser' | 'missile',
+  ball: 'enemy_orb' | 'enemy_needle' | 'boss_plasma',
+  dt: number,
+  y = 300
+) {
+  const world = createCyberWorld(4, false);
+  world.intro = 0;
+  world.player.x = 40;
+  const base = { damage: 10, life: 5, vx: 0 };
+  world.bullets = [
+    { ...base, id: 9001, x: 400, y: 500, vy: shot === 'laser' ? -940 : shot === 'vulcan' ? -760 : -560, radius: 6, fromPlayer: true, kind: shot },
+    { ...base, id: 9002, x: 404, y, vy: 250, radius: 6.5, fromPlayer: false, kind: ball },
+  ];
+  for (let t = 0; t < 0.4; t += dt) stepCyberWorld(world, dt, { ...IDLE_KEYS, fireHeld: false });
+  return {
+    world,
+    shot: world.bullets.some((b) => b.id === 9001),
+    ball: world.bullets.some((b) => b.id === 9002),
+  };
+}
+const IDLE_KEYS = { up: false, down: false, left: false, right: false, fireHeld: false, bombPressed: false };
+
+test('Orange balls can be shot down with every weapon at any frame rate; violet ones never', () => {
+  for (const shot of ['vulcan', 'laser', 'missile'] as const) {
+    for (const dt of [1 / 120, 1 / 60, 1 / 20]) {
+      for (const y of [300, 307, 315, 322]) {
+        const hit = shotAtBall(shot, 'enemy_orb', dt, y);
+        assert.equal(hit.ball, false, `${shot} at dt ${dt} from ${y}`);
+        assert.equal(hit.shot, shot === 'laser', `${shot}: only the laser flies on`);
+        assert.equal(hit.world.score, 0, 'no points for a ball');
+        assert.equal(hit.world.combo, 0);
+      }
+      for (const kind of ['enemy_needle', 'boss_plasma'] as const) {
+        const miss = shotAtBall(shot, kind, dt);
+        assert.ok(miss.ball && miss.shot, `${shot} passes ${kind}`);
+      }
+    }
+  }
+});
+
+test('A Vulcan round takes the nearest ball only', () => {
+  const world = createCyberWorld(4, false);
+  world.intro = 0;
+  world.player.x = 40;
+  const base = { damage: 10, life: 5, vx: 0, x: 400 };
+  world.bullets = [
+    { ...base, id: 1, y: 330, vy: -760, radius: 6, fromPlayer: true, kind: 'vulcan' },
+    { ...base, id: 2, y: 296, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
+    { ...base, id: 3, y: 305, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
+  ];
+  stepCyberWorld(world, 0.05, IDLE_KEYS);
+  assert.deepEqual(world.bullets.map((b) => b.id), [2]);
+});

@@ -15,8 +15,8 @@ export type ShmupBulletKind =
 /**
  * How one bullet is drawn: a bright core (a unit sphere scaled to w × h × len, so an elongated
  * tracer for player shots) and an additive glow quad lying flat on the play plane. Player glows
- * use the comet texture and stretch behind the shot as its trail; enemy glows are round halos
- * pulled a little back along the flight so the direction reads.
+ * use the comet texture and stretch behind the shot as its trail. For enemy balls `glow` is the
+ * opaque rim: the same sphere a little bigger, drawn from the inside.
  *
  * Lengths are world units. `yaw` follows the viewport's convention (atan2(vx, vy)): local +Z points
  * along the flight, and the glow's centre sits `back` units behind the bullet.
@@ -35,23 +35,50 @@ export interface BulletLook {
  */
 export const COMET_HEAD_OFFSET = 0.32;
 
-/** Old flat colours of each kind (also their glow colour); the cores are a white-hot version. */
+export type EnemyBulletKind = 'enemy_orb' | 'enemy_needle' | 'boss_plasma';
+
+/**
+ * Enemy shots are solid matte balls with a crisp rim and no glow, so a dense volley stays readable:
+ * orange ones can be shot down, dark violet ones cannot. The two also differ in brightness (a light
+ * ball in a dark rim, a dark ball in a light rim), so telling them apart does not hang on hue.
+ */
+export const ENEMY_BALL: Record<EnemyBulletKind, { body: number; rim: number; radius: number }> = {
+  enemy_orb: { body: 0xff9d3c, rim: 0x2a0f04, radius: 6.5 },
+  enemy_needle: { body: 0x3b1a63, rim: 0xf4eaff, radius: 5.8 },
+  boss_plasma: { body: 0x3b1a63, rim: 0xf4eaff, radius: 7.1 },
+};
+
+/** The pale middle of an orange ball, facing the camera. */
+export const ORB_HIGHLIGHT = 0xffe6cc;
+
+/** Balls are drawn this much bigger than their hit circle: still well short of touching the ship's own. */
+export const ENEMY_BALL_SCALE = 1.2;
+
+/** How far the rim stands out around an enemy ball, in world units. */
+export const ENEMY_RIM = 0.05;
+
+export function isEnemyBullet(kind: ShmupBulletKind): kind is EnemyBulletKind {
+  return kind in ENEMY_BALL;
+}
+
+/** Old flat colours of each kind (also their glow colour); the cores are a white-hot version.
+ *  For enemy balls these are the darker and the brightest colour on them. */
 export const BULLET_GLOW_COLORS: Record<ShmupBulletKind, number> = {
   vulcan: 0xfb923c,
   laser: 0x38bdf8,
   missile: 0x4ade80,
-  enemy_orb: 0xfb923c,
-  enemy_needle: 0xf472b6,
-  boss_plasma: 0xfef08a,
+  enemy_orb: ENEMY_BALL.enemy_orb.rim,
+  enemy_needle: ENEMY_BALL.enemy_needle.body,
+  boss_plasma: ENEMY_BALL.boss_plasma.body,
 };
 
 export const BULLET_CORE_COLORS: Record<ShmupBulletKind, number> = {
   vulcan: 0xffe2c2,
   laser: 0xe0f7ff,
   missile: 0xdcffe8,
-  enemy_orb: 0xffe6cc,
-  enemy_needle: 0xffe2f2,
-  boss_plasma: 0xfff6c8,
+  enemy_orb: ORB_HIGHLIGHT,
+  enemy_needle: ENEMY_BALL.enemy_needle.rim,
+  boss_plasma: ENEMY_BALL.boss_plasma.rim,
 };
 
 /** A trail spans this much of the shot's recent flight, capped so slow shots keep a stub and fast ones stay tidy. */
@@ -101,39 +128,19 @@ export function bulletLook(
         glow: { w: 0.66, len, back: len * COMET_HEAD_OFFSET, color: scaleHex(glowHex, flicker) },
       };
     }
-    case 'enemy_orb': {
-      const pulse = 1 + 0.12 * Math.sin(elapsed * 12 + id);
-      const w = 1.0 * pulse;
-      const len = w + trailLength(speed, 0, 0.03, 0.5);
-      return {
-        yaw,
-        y: 0.52,
-        core: { w: 0.32, h: 0.3, len: 0.32, color: coreHex },
-        glow: { w, len, back: (len - w) * 0.5, color: glowHex },
-      };
-    }
-    case 'enemy_needle': {
-      const pulse = 1 + 0.1 * Math.sin(elapsed * 14 + id);
-      const w = 0.78 * pulse;
-      const len = w * 1.4 + trailLength(speed, 0, 0.03, 0.5);
-      return {
-        yaw,
-        y: 0.52,
-        core: { w: 0.16, h: 0.15, len: 0.56, color: coreHex },
-        glow: { w, len, back: (len - w) * 0.5, color: glowHex },
-      };
-    }
+    case 'enemy_orb':
+    case 'enemy_needle':
     case 'boss_plasma': {
-      // A boiling ball: the core wobbles and the halo throbs faster than the small orbs.
-      const boil = Math.sin(elapsed * 20 + id * 2.3);
-      const pulse = 1 + 0.14 * Math.sin(elapsed * 16 + id);
-      const w = 1.35 * pulse;
-      const len = w + trailLength(speed, 0, 0.03, 0.5);
+      // About as big as what really hits; a needle is drawn out along its flight.
+      const ball = ENEMY_BALL[kind];
+      const d = 2 * ball.radius * PX * ENEMY_BALL_SCALE;
+      const w = kind === 'enemy_needle' ? d * 0.76 : d;
+      const len = kind === 'enemy_needle' ? d * 1.6 : d;
       return {
         yaw,
         y: 0.52,
-        core: { w: 0.44 * (1 + 0.08 * boil), h: 0.4, len: 0.44 * (1 - 0.08 * boil), color: coreHex },
-        glow: { w, len, back: (len - w) * 0.5, color: glowHex },
+        core: { w, h: w, len, color: ball.body },
+        glow: { w: w + 2 * ENEMY_RIM, len: len + 2 * ENEMY_RIM, back: 0, color: ball.rim },
       };
     }
   }
@@ -217,6 +224,46 @@ export function createLaneTexture(): THREE.CanvasTexture {
     const chevron = Math.abs(((x + Math.abs(v) * 0.5) % 1) - 0.5) < 0.12 ? 0.35 : 0;
     return Math.min(1, edge + 0.14 + chevron * (1 - Math.abs(v)));
   });
+}
+
+/** A flat disc with a crisp edge: where an enemy ball is over the floor. */
+export function createDiscTexture(): THREE.CanvasTexture {
+  return alphaTexture(64, 64, (u, t) => (0.96 - Math.hypot(u, t * 2 - 1)) * 16);
+}
+
+/** A unit sphere shaded in its vertex colours, lit from above: matte whatever the scene's lights do. */
+export function createMatteBallGeometry(): THREE.SphereGeometry {
+  const geo = new THREE.SphereGeometry(0.5, 16, 12);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const k = 0.62 + 0.38 * THREE.MathUtils.smoothstep(pos.getY(i), -0.35, 0.42);
+    colors.fill(k, i * 3, i * 3 + 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+/** Opaque material of the enemy balls: orange ones get a pale middle on the side facing the camera. */
+export function createEnemyBallMaterial(): THREE.MeshBasicMaterial {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false, toneMapped: false });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHighlight = { value: new THREE.Color(ORB_HIGHLIGHT) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vFacing;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvFacing = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal).z;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFacing;\nuniform vec3 uHighlight;')
+      .replace(
+        '#include <color_fragment>',
+        // (violet has next to no red in linear light, so it stays dark)
+        '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uHighlight, smoothstep(0.78, 0.94, vFacing) * step(0.3, diffuseColor.r));'
+      );
+  };
+  return mat;
 }
 
 /** The spot of the ship that takes hits: a bright dot in a thin dark-edged ring. */

@@ -36,8 +36,13 @@ import {
   shadowOffset,
 } from '../three/shmupGround';
 import {
+  ENEMY_BALL,
+  isEnemyBullet,
   bulletLook,
   createCometTexture,
+  createDiscTexture,
+  createEnemyBallMaterial,
+  createMatteBallGeometry,
   createHitMarkTexture,
   createGlowMaterial,
   createGlowQuadGeometry,
@@ -746,12 +751,18 @@ export function Cyberspace3DViewport({
     const playerGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(cometTex), MAX_BULLETS);
 
     const MAX_ENEMY_BULLETS = 360;
-    const enemyCoreMesh = makeBulletPool(
-      bulletCoreGeo,
-      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    // Enemy shots: opaque matte balls inside a crisp rim (the sphere again, seen from the inside).
+    const enemyBallGeo = createMatteBallGeometry();
+    const enemyBallMesh = makeBulletPool(
+      enemyBallGeo,
+      createEnemyBallMaterial(),
       MAX_ENEMY_BULLETS
     );
-    const enemyGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
+    const enemyRimMesh = makeBulletPool(
+      bulletCoreGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, fog: false, toneMapped: false }),
+      MAX_ENEMY_BULLETS
+    );
 
     // Aids of the views that are not from above: the spot that takes hits, and where each enemy
     // bullet is over the floor.
@@ -763,7 +774,9 @@ export function Cyberspace3DViewport({
     hitMark.renderOrder = 9;
     hitMark.visible = false;
     scene.add(hitMark);
-    const floorMarkMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
+    const discTex = createDiscTexture();
+    const floorMarkMat = new THREE.MeshBasicMaterial({ map: discTex, transparent: true, depthWrite: false, toneMapped: false });
+    const floorMarkMesh = makeBulletPool(glowQuadGeo, floorMarkMat, MAX_ENEMY_BULLETS);
     let markK = viewRef.current === 'top' ? 0 : 1;
 
     // Sparks: glowing streaks stretched along their flight (the engine's particle pool).
@@ -1328,6 +1341,8 @@ export function Cyberspace3DViewport({
           } else if (snd === 'hit') {
             sound.playHit();
             triggerGamepadRumble(0.75, 1.0, 220);
+          } else if (snd === 'orb_break') {
+            sound.playOrbBreak();
           } else if (snd === 'warning') {
             sound.playBossWarning();
             triggerGamepadRumble(0.6, 0.8, 250);
@@ -1967,6 +1982,7 @@ export function Cyberspace3DViewport({
       let pCount = 0;
       let eCount = 0;
       let floorCount = 0;
+      floorMarkMat.opacity = 0.3 * lowK;
       markK += ((viewShown === 'top' ? 0 : 1) - markK) * (1 - Math.exp(-8 * vdt));
       hitMark.visible = markK > 0.02 && !world.defeated && world.intro <= 0 && camCine < 0.3;
       if (hitMark.visible) {
@@ -1981,52 +1997,52 @@ export function Cyberspace3DViewport({
         const look = bulletLook(bul.kind, bul.vx, bul.vy, world.elapsed, bul.id);
         const bx = toX(bul.x, world.width);
         const bz = toZ(bul.y, world.height);
-        const core = fromPlayer ? playerCoreMesh : enemyCoreMesh;
-        const glow = fromPlayer ? playerGlowMesh : enemyGlowMesh;
+        const core = fromPlayer ? playerCoreMesh : enemyBallMesh;
+        const glow = fromPlayer ? playerGlowMesh : enemyRimMesh;
         const slot = fromPlayer ? pCount++ : eCount++;
-        // in the low views a bullet about to hit swells and turns white
+        // in the low views a ball about to hit swells and its rim turns white
         const threat =
           fromPlayer || lowK <= 0
             ? 0
             : lowK * bulletThreat(bul.x - world.player.x, bul.y - world.player.y, bul.vx, bul.vy, bul.radius + 9);
-        if (!fromPlayer && lowK > 0) {
+        if (isEnemyBullet(bul.kind) && lowK > 0) {
+          const ball = ENEMY_BALL[bul.kind];
           dummy.position.set(bx, SHADOW_PLANE_Y + LOW_FLOOR_LIFT + 0.02, bz);
           dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(look.glow.w * 0.95, 1, look.glow.w * 0.95);
+          dummy.scale.set(look.glow.w, 1, look.glow.w);
           dummy.updateMatrix();
           floorMarkMesh.setMatrixAt(floorCount, dummy.matrix);
-          floorMarkMesh.setColorAt(floorCount++, tmpColor.setHex(look.glow.color).multiplyScalar(0.4 * lowK));
+          floorMarkMesh.setColorAt(floorCount++, tmpColor.setHex(bul.kind === 'enemy_orb' ? ball.body : ball.rim));
         }
 
         dummy.position.set(bx, look.y, bz);
         dummy.rotation.set(0, look.yaw, 0);
-        const swell = 1 + 0.45 * threat;
-        dummy.scale.set(look.core.w * swell, look.core.h * swell, look.core.len * swell);
+        // (a ball right in front of the lens shrinks away instead of filling the screen)
+        const size = fromPlayer ? 1 : (1 + 0.45 * threat) * lensFade(bx, look.y, bz);
+        dummy.scale.set(look.core.w * size, look.core.h * size, look.core.len * size);
         dummy.updateMatrix();
         core.setMatrixAt(slot, dummy.matrix);
         core.setColorAt(slot, tmpColor.setHex(look.core.color));
 
         const fx = Math.sin(look.yaw);
         const fz = Math.cos(look.yaw);
-        if (fromPlayer || lowK < 0.5) {
+        if (fromPlayer) {
           dummy.position.set(bx - fx * look.glow.back, look.y - 0.06, bz - fz * look.glow.back);
           layStreak(look.yaw);
           dummy.scale.set(look.glow.w, 1, look.glow.len);
         } else {
-          // coming at the camera a streak would be seen end on: a round halo instead
-          dummy.position.set(bx, look.y, bz);
-          dummy.quaternion.copy(faceQuat);
-          dummy.scale.set(look.glow.w * swell, 1, look.glow.w * swell);
+          const rim = look.glow.w - look.core.w;
+          dummy.scale.set(look.glow.w * size, (look.core.h + rim) * size, look.glow.len * size);
         }
         dummy.updateMatrix();
         glow.setMatrixAt(slot, dummy.matrix);
-        glow.setColorAt(slot, tmpColor.setHex(look.glow.color).lerp(WHITE, 0.7 * threat).multiplyScalar(lensFade(bx, look.y, bz)));
+        glow.setColorAt(slot, tmpColor.setHex(look.glow.color).lerp(WHITE, threat).multiplyScalar(fromPlayer ? lensFade(bx, look.y, bz) : 1));
       }
       for (const [mesh, count] of [
         [playerCoreMesh, pCount],
         [playerGlowMesh, pCount],
-        [enemyCoreMesh, eCount],
-        [enemyGlowMesh, eCount],
+        [enemyBallMesh, eCount],
+        [enemyRimMesh, eCount],
         [floorMarkMesh, floorCount],
       ] as const) {
         mesh.count = count;
@@ -2295,6 +2311,7 @@ export function Cyberspace3DViewport({
       hazardsFx.dispose();
       puffTex.dispose();
       markTex.dispose();
+      discTex.dispose();
 
       deckTex.dispose();
       deckNormalTex.dispose();

@@ -1,4 +1,4 @@
-import type { CyberWorld } from './cyberspaceEngine';
+import { canShootDown, type CyberWorld } from './cyberspaceEngine';
 import type { RelationshipTier } from './types';
 
 /**
@@ -49,6 +49,8 @@ const line = (id: string, event: RadioEvent, speaker: RadioSpeaker, text: string
 export const RADIO_LINES: RadioLine[] = [
   line('s1c', 'stage1', 'flager', 'Jesteś w środku. Leć prosto i niczego nie dotykaj bez potrzeby.', 'cold'),
   line('s1w', 'stage1', 'flager', 'Jesteś w środku, młody. Ja trzymam kabel, ty trzymaj kurs.', 'warm'),
+  // the second word on stage 1, once the first orange shots are in the air
+  line('s1o', 'stage1', 'flager', 'Pomarańczowe zestrzelisz. Fioletowych nie ruszysz, omijaj.'),
   line('s2c', 'stage2', 'witek', 'Drugi sektor. Dalej nikt z waszych jeszcze nie doleciał.', 'cold'),
   line('s2w', 'stage2', 'witek', 'Dobrze latasz, Fagatka. Szkoda, że nie w moją stronę.', 'warm'),
   line('s3c', 'stage3', 'witek', 'Jesteś blisko rdzenia. Tutaj to ja ustalam reguły.', 'cold'),
@@ -161,6 +163,19 @@ function noticed(radio: CyberRadio, world: CyberWorld): RadioEvent | null {
   return event;
 }
 
+/** Flager's tip on what can be shot down waits for a quiet moment with orange balls on screen. */
+function orangeTip(radio: CyberRadio, world: CyberWorld): RadioEvent | null {
+  const due =
+    world.stage === 1 &&
+    !world.boss.active &&
+    !radio.waiting &&
+    !radio.used.has('s1o') &&
+    (radio.used.has('s1c') || radio.used.has('s1w')) &&
+    radio.time - radio.lastAt >= RADIO_GAP &&
+    world.bullets.some((b) => !b.fromPlayer && canShootDown(b.kind));
+  return due ? 'stage1' : null;
+}
+
 /** Advances the radio; returns the line that has just come on air, if any. */
 export function stepRadio(radio: CyberRadio, world: CyberWorld, dt: number): RadioLine | null {
   radio.time += dt;
@@ -168,7 +183,7 @@ export function stepRadio(radio: CyberRadio, world: CyberWorld, dt: number): Rad
     radio.left -= dt;
     if (radio.left <= 0) radio.current = null;
   }
-  const event = noticed(radio, world);
+  const event = noticed(radio, world) ?? orangeTip(radio, world);
   if (event && !(radio.waiting && REMARKS.has(event))) {
     radio.waiting = { event, until: radio.time + (PATIENT.has(event) ? RADIO_GAP : 4) };
   }

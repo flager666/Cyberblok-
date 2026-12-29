@@ -6,6 +6,13 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: kule wrogów jak w NieR: Automata
+- **Wygląd:** pełne, matowe kule z ostrym brzegiem zamiast rozmytej poświaty, we wszystkich czterech widokach. Wielkość jest zbliżona do tego, co naprawdę trafia. Ślad na podłodze to płaskie kółko.
+- **Pomarańczowe można zestrzelić** (zwiadowcy, czołgi, ciężkie statki, wachlarz Strażnika Zapory, działka WITKA, marsz mecha). Vulcan i rakiety zużywają na to pocisk, laser leci dalej. Bez punktów i combo.
+- **Ciemnofioletowych nie da się zestrzelić** (krążowniki, myśliwce, ściana Strażnika Zapory, Para Łowców, główne salwy WITKA).
+- Flager raz na lot podpowiada przez radio, które kule można zbić.
+- **Trudność:** pomarańczowych jest więcej (`ORB_PACE`, szerszy wachlarz, dodatkowe kule czołgów, działek WITKA i marszu mecha), żeby wyrównać zestrzeliwanie. Fioletowe i czas ostrzeżeń bez zmian.
+
 ### 2026-12-29 — Cyberprzestrzeń: cztery kamery do wyboru (`src/game/cyberCamera.ts`)
 - **Widoki:** z góry (jak dotąd), pochylony 3/4, TPP za statkiem i kokpit. Zmienia je [V], prawa gałka (R3) na padzie albo ikona kamery. Gra zaczyna od widoku z góry i pamięta wybór.
 - Zmienia się tylko obraz: trafienia, sterowanie, trudność i rekordy są takie same w każdym widoku.

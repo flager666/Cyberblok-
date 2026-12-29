@@ -75,3 +75,19 @@ test('WITEK answers his transformation and his fury', () => {
   setBossMechPhase(world, 3, 0.3);
   assert.equal(stepRadio(radio, world, 0.05)?.event, 'fury');
 });
+
+test('Flager tells once which shots can be shot down, when there are some to shoot', () => {
+  const world = createCyberWorld(4, false);
+  world.intro = 0;
+  const radio = createRadio({ flager: 'neutral', witek: 'neutral' });
+  assert.equal(stepRadio(radio, world, 0.05)?.id, 's1c');
+  radio.time += RADIO_GAP;
+  assert.equal(stepRadio(radio, world, 0.05), null);
+  const ball = { id: 1, x: 300, y: 300, vx: 0, vy: 0, radius: 6, damage: 1, fromPlayer: false, life: 9 };
+  world.bullets = [{ ...ball, kind: 'boss_plasma' }];
+  assert.equal(stepRadio(radio, world, 0.05), null);
+  world.bullets = [{ ...ball, kind: 'enemy_orb' }];
+  assert.equal(stepRadio(radio, world, 0.05)?.id, 's1o');
+  radio.time += 60;
+  assert.equal(stepRadio(radio, world, 0.05), null);
+});

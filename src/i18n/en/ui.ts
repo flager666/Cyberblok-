@@ -1786,6 +1786,8 @@ export const ui: Dictionary = {
     'Hunter from the pair (shooter)',
   'Jesteś w środku. Leć prosto i niczego nie dotykaj bez potrzeby.':
     'You\'re in. Fly straight and don\'t touch anything you don\'t have to.',
+  'Pomarańczowe zestrzelisz. Fioletowych nie ruszysz, omijaj.':
+    'You can shoot the orange ones down. Not the violet ones: dodge.',
   'Jesteś w środku, młody. Ja trzymam kabel, ty trzymaj kurs.':
     'You\'re in, kid. I\'ll hold the cable, you hold the course.',
   'Drugi sektor. Dalej nikt z waszych jeszcze nie doleciał.':

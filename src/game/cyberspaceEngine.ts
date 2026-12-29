@@ -105,6 +105,7 @@ export type ShmupSoundEvent =
   | 'powerup'
   | 'bomb'
   | 'hit'
+  | 'orb_break'
   | 'warning'
   | 'stage_clear'
   | 'transform'
@@ -674,7 +675,7 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonFire: 0.55,
     stepInterval: 0.55,
     steps: 4,
-    stompBullets: 5,
+    stompBullets: 7,
     leapCrouch: 0.45,
     leapAir: 0.7,
   },
@@ -689,7 +690,7 @@ export const MECH_TUNING: Record<2 | 3, MechTuning> = {
     cannonFire: 0.55,
     stepInterval: 0.4,
     steps: 4,
-    stompBullets: 7,
+    stompBullets: 9,
     leapCrouch: 0.32,
     leapAir: 0.55,
   },
@@ -1697,6 +1698,60 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
 // WITEK-OMEGA helpers
 // ---------------------------------------------------------------------------------------------
 
+/** Which enemy shots can be shot down: the orange balls. The dark violet ones have to be dodged. */
+export function canShootDown(kind: ShmupBullet['kind']): boolean {
+  return kind === 'enemy_orb';
+}
+
+/**
+ * Orange balls come this much more often than they did when nothing could be shot down: it makes up
+ * for the ones the player breaks (measured with a simulated player on all three difficulties).
+ */
+export const ORB_PACE = 0.75;
+
+/**
+ * Player shots meeting orange balls during this step. Both are followed along the whole step, so a
+ * fast shot cannot jump over a ball at a low frame rate. A Vulcan round or a missile is spent on
+ * the first ball in its way; the laser goes on at full strength. Worth no points and no combo.
+ */
+function shootDownOrbs(world: CyberWorld, dt: number) {
+  const orbs = world.bullets.filter((b) => !b.fromPlayer && canShootDown(b.kind));
+  if (orbs.length === 0) return;
+  const gone = new Set<ShmupBullet>();
+  for (const shot of world.bullets) {
+    if (!shot.fromPlayer) continue;
+    let first: ShmupBullet | null = null;
+    let firstAt = Infinity;
+    for (const orb of orbs) {
+      if (gone.has(orb)) continue;
+      const rx = orb.x - shot.x;
+      const ry = orb.y - shot.y;
+      const vx = (shot.vx - orb.vx) * dt;
+      const vy = (shot.vy - orb.vy) * dt;
+      const at = Math.max(0, Math.min(1, (rx * vx + ry * vy) / (vx * vx + vy * vy || 1)));
+      if (Math.hypot(rx - vx * at, ry - vy * at) >= shot.radius + orb.radius) continue;
+      if (shot.kind === 'laser') {
+        gone.add(orb);
+      } else if (at < firstAt) {
+        first = orb;
+        firstAt = at;
+      }
+    }
+    if (first) {
+      gone.add(first);
+      gone.add(shot);
+    }
+  }
+  if (gone.size === 0) return;
+  for (const b of gone) {
+    if (b.fromPlayer) continue;
+    world.pendingFx.push({ kind: 'hit', x: b.x, y: b.y, color: 0xfb923c });
+    spawnParticles(world, b.x, b.y, 3, '#ff9d3c', 50, 130, 1.8);
+  }
+  world.pendingSounds.push('orb_break');
+  world.bullets = world.bullets.filter((b) => !gone.has(b));
+}
+
 export function pushEnemyBullet(
   world: CyberWorld,
   x: number,
@@ -1940,10 +1995,10 @@ function updateBossShipPhase(world: CyberWorld, dt: number) {
       const aimX = Math.max(40, Math.min(world.width - 40, pl.x + pl.vx * 0.3));
       const aimY = pl.y + pl.vy * 0.2;
       const a = Math.atan2(aimY - ty, aimX - tx);
-      for (const spread of [-0.14, 0.14]) {
+      for (const spread of [-0.14, 0, 0.14]) {
         pushEnemyBullet(world, tx, ty + 14, a + spread, 250, 'enemy_orb', 6.5, 4.5);
       }
-      turret.fireCooldown = 1.6;
+      turret.fireCooldown = 1.6 * ORB_PACE;
     }
   }
 
@@ -2564,14 +2619,16 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
 
         if (e.kind === 'scout' || e.kind === 'turret') {
           const base = e.kind === 'turret' ? 250 : 235;
-          const spreads = world.stage === 3 ? [-0.12, 0.12] : [0];
+          // (tanks keep their pace, tied to the scrolling deck, and get a second ball instead)
+          const balls = world.stage === 3 || e.kind === 'turret' ? 2 : 1;
+          const spreads = balls === 1 ? [0] : balls === 2 ? [-0.12, 0.12] : [-0.2, 0, 0.2];
           for (const s of spreads) {
             pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, base * spd, 'enemy_orb', 6, 4.5);
           }
           e.fireCooldown =
             e.kind === 'turret'
               ? 1.85 * (TURRET_DESIGN_VY / groundUnitSpeed(scrollSpeed)) * diff.fire
-              : 1.95 * diff.fire;
+              : 1.95 * diff.fire * ORB_PACE;
         } else if (e.kind === 'interceptor') {
           for (const s of [-0.14, 0.14]) {
             pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, 270 * spd, 'enemy_needle', 5.5, 4.2);
@@ -2582,7 +2639,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
           for (const s of spreads) {
             pushEnemyBullet(world, e.x, e.y + 18, aimAngle + s, 240 * spd, 'enemy_orb', 6.5, 4.5);
           }
-          e.fireCooldown = 1.8 * diff.fire;
+          e.fireCooldown = 1.8 * diff.fire * ORB_PACE;
         } else if (e.kind === 'cruiser') {
           const half = world.stage === 3 ? 3 : 2;
           for (let k = -half; k <= half; k++) {
@@ -2625,6 +2682,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   }
 
   stepHazards(world, dt);
+
+  shootDownOrbs(world, dt);
 
   // --- Update Bullets & Collisions ---
   for (let i = world.bullets.length - 1; i >= 0; i--) {

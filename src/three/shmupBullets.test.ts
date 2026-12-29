@@ -4,6 +4,7 @@ import {
   BULLET_CORE_COLORS,
   BULLET_GLOW_COLORS,
   bulletLook,
+  ENEMY_BALL,
   type ShmupBulletKind,
 } from './shmupBullets';
 import { backdropTheme } from './shmupBackdrop';
@@ -104,5 +105,32 @@ test('Cores are white-hot: brighter than the old flat colours and well above the
       const ratio = (core + 0.05) / (luminance(line) + 0.05);
       assert.ok(ratio >= 7, `${kind} core vs line ${line.toString(16)}: ${ratio.toFixed(2)}`);
     }
+  }
+});
+
+test('Enemy balls are as big as what hits, without pulsing or a trail', () => {
+  for (const kind of ['enemy_orb', 'enemy_needle', 'boss_plasma'] as const) {
+    const a = bulletLook(kind, 40, SPEED[kind], 0, 1);
+    const b = bulletLook(kind, 40, SPEED[kind], 1.37, 9);
+    assert.deepEqual(a, b);
+    assert.equal(a.glow.back, 0);
+    const hit = (2 * ENEMY_BALL[kind].radius) / 34;
+    const drawn = kind === 'enemy_needle' ? Math.sqrt(a.core.w * a.core.len) : a.core.w;
+    assert.ok(Math.abs(drawn / hit - 1) < 0.35, `${kind}: ${drawn} vs ${hit}`);
+    assert.ok(a.glow.w - a.core.w < 0.12, `${kind}: a thin rim, not a halo`);
+  }
+});
+
+test('Orange and violet balls stand off every deck and differ in brightness, not only in hue', () => {
+  const contrast = (a: number, b: number) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const { enemy_orb: orb, boss_plasma: plasma, enemy_needle: needle } = ENEMY_BALL;
+  assert.ok(contrast(orb.body, plasma.body) >= 4.5);
+  assert.ok(contrast(orb.body, needle.body) >= 4.5);
+  for (const ball of [orb, plasma, needle]) assert.ok(contrast(ball.body, ball.rim) >= 4.5);
+  for (const deck of [1, 2, 3].map((s) => backdropTheme(s, false).deck).concat(backdropTheme(3, true).deck)) {
+    for (const bright of [orb.body, plasma.rim, needle.rim]) assert.ok(contrast(bright, deck) >= 4.5);
   }
 });

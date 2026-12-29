@@ -182,9 +182,9 @@ function runGate(world: CyberWorld, g: GuardianState, e: ShmupEnemy, dt: number)
   if (e.fireCooldown > 0) return;
   if (g.cycle % 2 === 0) {
     const aim = Math.atan2(pl.y - e.y, pl.x - e.x);
-    const n = wounded ? 9 : 7;
+    const n = wounded ? 11 : 9;
     for (let i = 0; i < n; i++) {
-      pushEnemyBullet(world, e.x, e.y + 40, aim + (i - (n - 1) / 2) * 0.17, 230, 'enemy_orb', 6.5, 5);
+      pushEnemyBullet(world, e.x, e.y + 40, aim + (i - (n - 1) / 2) * 0.14, 230, 'enemy_orb', 6.5, 5);
     }
     // The next curtain opens to one side of the ship, never straight over it, never far
     const at = Math.round(((pl.x - 40) / (world.width - 80)) * (CURTAIN_COLS - 1));
