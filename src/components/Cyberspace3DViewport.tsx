@@ -1043,6 +1043,7 @@ export function Cyberspace3DViewport({
     let prevGpAutoFire = false;
     let prevGpFire = false;
     let introBlend = 0;
+    let camPan = 0;
     const calmCamera = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
     const tick = () => {
@@ -1897,6 +1898,13 @@ export function Cyberspace3DViewport({
       if (camCine < 1e-3) camCine = 0;
       camPos.copy(baseCamPos);
       camLook.copy(camTargetPos);
+      // A narrow (portrait) screen shows only the middle of the arena: slide sideways with the ship
+      const seenHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * baseCamPos.distanceTo(camTargetPos) * camera.aspect;
+      const reach = Math.max(0, arenaW / 2 + 0.4 - seenHalf * 0.92);
+      const panGoal = (toX(world.player.x, world.width) / (arenaW / 2)) * reach;
+      camPan += (panGoal - camPan) * (1 - Math.exp(-6 * vdt));
+      camPos.x += camPan;
+      camLook.x += camPan;
       if (camCine > 0) {
         const fx = toX(world.boss.x, world.width);
         const fz = toZ(world.boss.y, world.height);

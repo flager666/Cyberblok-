@@ -20,6 +20,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 - **Etap 1, zapory danych:** poziome bariery z jedną luką, od drugiej połowy etapu luka się przesuwa. Zatrzymują pociski obu stron.
 - **Etap 2, złom orbitalny:** płyty, za którymi można się schować przed ostrzałem. Pękają po kilku trafieniach albo od EMP, a te z żółtym kryształem dają punkty.
 - **Etap 3, ingerencja WITKA:** wiązki w poprzek pola i krótkie zakłócenia przy brzegach ekranu („ogranicz ruch” wyłącza zakłócenia).
+- Na zaporze strzałki płyną w stronę luki. Na wąskim ekranie telefonu kamera przesuwa się teraz w bok za statkiem, bo wcześniej brzegi pola walki były niewidoczne.
 - Każde zagrożenie ostrzega ponad sekundę, zostawia przejście i zabiera najwyżej jeden segment tarczy. W falach są na nie krótkie przerwy.
 
 ### 2026-12-29 — Cyberprzestrzeń: strażnicy etapów 1 i 2 (`src/game/cyberGuardians.ts`)

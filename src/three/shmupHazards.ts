@@ -30,6 +30,7 @@ const WALL_FRAGMENT = /* glsl */ `
 uniform float uTime;
 uniform float uAlpha;
 uniform float uWidth;
+uniform float uDir;
 uniform vec3 uColor;
 varying vec2 vUv;
 float h(float n) { return fract(sin(n * 91.7) * 43758.5); }
@@ -40,7 +41,11 @@ void main() {
   float rails = exp(-pow((v - 0.72) / 0.1, 2.0));
   float body = (0.3 + 0.4 * bit) * step(v, 0.66);
   float glow = exp(-v * v * 1.6) * 0.22;
+  // arrows running toward the gap, for when it is out of sight
+  float run = fract((vUv.x * uWidth * uDir + v * 0.42) * 0.55 - uTime * 1.6);
+  float arrow = smoothstep(0.0, 0.06, run) * (1.0 - smoothstep(0.2, 0.28, run)) * step(v, 0.6);
   vec3 col = uColor * (body + glow) + mix(uColor, vec3(1.0), 0.55) * rails;
+  col += vec3(1.0, 0.82, 0.78) * arrow * 0.6;
   gl_FragColor = vec4(col * uAlpha, 1.0);
 }`;
 
@@ -176,13 +181,13 @@ export class ShmupHazardsFx {
       return m;
     };
     for (let i = 0; i < WALLS; i++) {
-      const mat = () =>
+      const mat = (dir: 1 | -1) =>
         additive(
-          { uTime: { value: 0 }, uAlpha: { value: 1 }, uWidth: { value: 1 }, uColor: { value: new THREE.Color(0xff3b5c) } },
+          { uTime: { value: 0 }, uAlpha: { value: 1 }, uWidth: { value: 1 }, uDir: { value: dir }, uColor: { value: new THREE.Color(0xff3b5c) } },
           UV_VERTEX,
           WALL_FRAGMENT
         );
-      const mats: Wall['mats'] = [mat(), mat()];
+      const mats: Wall['mats'] = [mat(1), mat(-1)];
       this.walls.push({
         mats,
         sides: [add(quad, mats[0], 5), add(quad, mats[1], 5)],
