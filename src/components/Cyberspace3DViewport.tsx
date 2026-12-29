@@ -2047,7 +2047,7 @@ export function Cyberspace3DViewport({
                 role="img"
                 aria-label={t('{0}: {1}% wytrzymałości', t(hud.guardianName), Math.round(hud.guardianHp * 100))}
               >
-                <div className="text-[10px] font-mono leading-none mb-1 font-bold tracking-widest truncate text-[#67e8f9]">
+                <div className="text-[10px] font-mono leading-[1.5] mb-0.5 font-bold tracking-widest truncate text-[#67e8f9]">
                   {t(hud.guardianName)}
                 </div>
                 <div className="h-2 w-full bg-slate-950 border border-[#22d3ee]/40 overflow-hidden">

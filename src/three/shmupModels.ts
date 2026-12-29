@@ -596,8 +596,9 @@ export function buildEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
       group,
       kind,
       fromGlb: true,
-      setAccent: (hex, flash) => 
-        setCraftEmissive(craft.materials, flash ? hex : glow.color, flash ? 0.65 : glow.intensity),
+      // a guardian is under fire all the time: a full white flash would hide the model
+      setAccent: (hex, flash) =>
+        setCraftEmissive(craft.materials, flash ? hex : glow.color, flash ? (spec.own ? 0.2 : 0.65) : glow.intensity),
       flames,
       setBurn: makeBurner(craft.materials),
       motion: newEnemyMotion(),

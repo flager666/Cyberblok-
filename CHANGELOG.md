@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: strażnicy etapów 1 i 2 (`src/game/cyberGuardians.ts`)
+- Etap 1 kończy **Strażnik Zapory**: na zmianę wachlarz pocisków w gracza i zasłona z przejściem. Od połowy wytrzymałości wzywa dwa myśliwce.
+- Etap 2 kończy **Para Łowców**: ostrzał z dwóch stron, potem nalot po torach zaznaczonych na 1,1 s. Gdy jeden ginie, drugi przyspiesza.
+- Wchodzą po 105 s zamiast ostatnich fal, a etap kończy się po ich zniszczeniu. Wszystkie kapsuły zostały.
+- Wytrzymałość zależy od poziomu broni i trudności, więc walka trwa zwykle 25–60 s (symulowany gracz).
+- Pasek z nazwą i wytrzymałością u góry ekranu.
+- Na razie to powiększony bombowiec i Interceptor. Sloty `shmup_guardian` i `shmup_hunter` czekają na własne modele, prompty są w `docs/tripo/lista_modeli.md`.
+- Skrót DEV do obu walk: w oknie testu albo `?shooter=1&boss=1&guardian=1|2`.
+
 ### 2026-12-29 — Cyberprzestrzeń: laser przebija, rakiety skręcają, wybór trudności
 - **Laser** przechodzi przez 3 zwykłych wrogów i z każdym słabnie (100 / 75 / 50%, `LASER_PIERCE`). Każdego rani raz. Vulcan bez zmian.
 - **Rakiety** skręcają za najbliższym celem przed sobą (`steerMissile`), a nie lecą tam, gdzie wróg był przy strzale.
