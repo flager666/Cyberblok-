@@ -4,6 +4,7 @@ import {
   setBossMechPhase,
   spawnWitekBoss,
   type CyberWorld,
+  type Difficulty,
   type WeaponKind,
 } from './cyberspaceEngine';
 import { ABSOLUTE_STAT_CAP, CORE_STATS_ORDER, KARTOFEL_CHARGED_ITEM } from './rules';
@@ -42,6 +43,7 @@ export interface BossTestConfig {
   weapon: WeaponKind;
   weaponLevel: number;
   missiles: boolean;
+  difficulty: Difficulty;
 }
 
 export const BOSS_TEST_START_LABELS: Record<BossTestStart, string> = {
@@ -63,6 +65,7 @@ export function createDefaultBossTestConfig(stats: Record<CoreStatKey, number>):
     weapon: 'vulcan',
     weaponLevel: 3,
     missiles: true,
+    difficulty: 'normal',
   };
 }
 
@@ -112,6 +115,7 @@ export function previewBossLoadout(cfg: BossTestConfig): {
   const world = createCyberWorld(cfg.stats.skrypty, cfg.firewall, cfg.serverCooled, cfg.biologicalReset, {
     goldenSilicon: cfg.gpu === 'mounted',
     flagerGpuAegis: cfg.gpu === 'gifted_flager',
+    difficulty: cfg.difficulty,
   });
   const start = getBossStartConfig(cfg);
   if (start) applyBossStart(world, start);

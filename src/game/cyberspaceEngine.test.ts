@@ -9,6 +9,9 @@ import {
   createCyberWorld,
   cyberScrollSpeed,
   destroyPlayerShip,
+  DIFFICULTY_TUNING,
+  LASER_PIERCE,
+  setCyberDifficulty,
   GROUND_UNIT_SCROLL_FACTOR,
   groundUnitSpeed,
   getBossCannonLine,
@@ -1040,4 +1043,84 @@ test('Plating: off-core hull shots spark off without damage, shots in front of t
   assert.ok(isBossArmorHit(b, b.x + 45, b.y - 50, 2));
   assert.ok(isBossArmorHit(b, b.x - 20, b.y + 108, 2), 'the feet');
   assert.ok(!isBossArmorHit(b, b.x + 110, b.y, 2));
+});
+
+function putEnemy(world: CyberWorld, x: number, y: number, hp = 1000, vx = 0): CyberWorld['enemies'][number] {
+  const e = {
+    id: world.nextId++, kind: 'carrier' as const, x, y, vx, vy: 0, radius: 20, hp, maxHp: hp, age: 0,
+    fireCooldown: 99, patternPhase: 0, scoreValue: 100, hitFlash: 0,
+  };
+  world.enemies.push(e);
+  return e;
+}
+
+function putShot(world: CyberWorld, kind: 'laser' | 'vulcan' | 'missile', x: number, y: number, vx: number, vy: number) {
+  world.bullets.push({ id: world.nextId++, x, y, vx, vy, radius: 7, damage: 20, fromPlayer: true, kind, life: 3 });
+}
+
+test('Laser goes through three enemies, hurting each once and less every time; Vulcan stops at the first', () => {
+  for (const kind of ['laser', 'vulcan'] as const) {
+    const world = createCyberWorld(4, false);
+    world.stageTimer = 0.1;
+    world.waveCursor = STAGE_WAVES[1].length;
+    const column = [600, 480, 360, 240].map((y) => putEnemy(world, 340, y));
+    putShot(world, kind, 340, 700, 0, -940);
+    for (let i = 0; i < 90; i++) stepCyberWorld(world, 1 / 120, IDLE_INPUT);
+    const lost = column.map((e) => 1000 - e.hp);
+    assert.deepEqual(lost, kind === 'laser' ? [...LASER_PIERCE.map((k) => 20 * k), 0] : [20, 0, 0, 0]);
+  }
+});
+
+test('Missiles steer after a moving target instead of flying where it was', () => {
+  const world = createCyberWorld(4, false);
+  world.waveCursor = STAGE_WAVES[1].length;
+  const target = putEnemy(world, 160, 200);
+  putShot(world, 'missile', 340, 700, 0, -560);
+  for (let i = 0; i < 180 && target.hp === 1000; i++) {
+    target.x += 170 / 60;
+    stepCyberWorld(world, 1 / 60, IDLE_INPUT);
+  }
+  assert.ok(target.hp < 1000, 'the missile should catch a target crossing the screen');
+});
+
+test('Difficulty: normal changes nothing, easy and hard scale HP, pace, bullets, shield and score', () => {
+  assert.deepEqual(DIFFICULTY_TUNING.normal, { hp: 1, fire: 1, speed: 1, shield: 0, score: 1 });
+  const run = (difficulty?: 'easy' | 'normal' | 'hard') => {
+    const world = createCyberWorld(4, false, false, false, { difficulty });
+    world.player.invulnTimer = 999;
+    let shots = 0;
+    let speed = 0;
+    const seen = new Set<number>();
+    for (let i = 0; i < 60 * 20; i++) {
+      stepCyberWorld(world, 1 / 60, IDLE_INPUT);
+      for (const b of world.bullets) {
+        if (seen.has(b.id)) continue;
+        seen.add(b.id);
+        shots++;
+        speed = Math.max(speed, Math.hypot(b.vx, b.vy));
+      }
+    }
+    return { shots, speed: Math.round(speed), shield: world.player.maxShield };
+  };
+  const plain = run();
+  assert.deepEqual(run('normal'), plain);
+  const easy = run('easy');
+  const hard = run('hard');
+  assert.ok(easy.shots < plain.shots && plain.shots < hard.shots, `${easy.shots} < ${plain.shots} < ${hard.shots}`);
+  assert.ok(easy.speed < plain.speed && plain.speed < hard.speed);
+  assert.equal(easy.shield, plain.shield + 1);
+  assert.equal(hard.shield, plain.shield);
+});
+
+test('Changing the difficulty before a retry rescales the boss and the shield, and back again', () => {
+  const world = createCyberWorld(4, false);
+  spawnWitekBoss(world);
+  const hp = world.boss.hp;
+  const shield = world.player.maxShield;
+  setCyberDifficulty(world, 'hard');
+  assert.equal(world.boss.maxHp, hp * 1.25);
+  setCyberDifficulty(world, 'easy');
+  assert.equal(world.player.maxShield, shield + 1);
+  setCyberDifficulty(world, 'normal');
+  assert.deepEqual([world.boss.hp, world.player.maxShield], [hp, shield]);
 });

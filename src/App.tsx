@@ -122,8 +122,10 @@ import {
   type BossStartConfig,
   type BossTestConfig,
 } from './game/bossTest';
-import type { CyberCheckpoint } from './game/cyberspaceEngine';
+import type { CyberCheckpoint, Difficulty } from './game/cyberspaceEngine';
 import { BossTestModal } from './components/BossTestModal';
+import { CyberDifficultyModal, CyberDifficultyRow } from './components/CyberDifficultyModal';
+import { loadDifficulty, saveDifficulty } from './game/cyberRecords';
 import {
   isTouchGhostClickBlocked,
   persistTouchControlsPreference,
@@ -475,6 +477,14 @@ export default function App() {
   const [bossTestOpen, setBossTestOpen] = useState(false);
   // „Ponów” after a cyberspace defeat restarts at the stage (or boss) reached, with that loadout
   const [cyberCheckpoint, setCyberCheckpoint] = useState<CyberCheckpoint | null>(null);
+  // Difficulty of the flight: asked for before each new dive (the dev shortcuts skip the question)
+  const [cyberDifficulty, setCyberDifficulty] = useState<Difficulty>(loadDifficulty);
+  const [cyberReady, setCyberReady] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      /[?&](boss|shooter)=1/.test(window.location.search) &&
+      !/[?&]difficulty=ask/.test(window.location.search)
+  );
   const devRunRef = useRef(false);
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(() =>
     resolveInitialTouchControls()
@@ -722,6 +732,7 @@ export default function App() {
     devRunRef.current = false;
     setBossStart(null);
     setCyberCheckpoint(null);
+    setCyberReady(false);
     setActiveVisualFx(null);
     setSaveModal((prev) => ({ ...prev, open: false }));
     if (loaded.mode === 'cyberspace') {
@@ -1047,10 +1058,13 @@ export default function App() {
     openCharacterCreation,
   ]);
 
+  const askDifficulty = state.mode === 'cyberspace' && state.shell === 'playing' && !cyberReady;
+
   useGlobalGamepadNavigation({
     shell: state.shell,
     activeModal: state.activeModal,
     hasActiveDialogue: Boolean(state.activeDialogueId) || saveModal.open,
+    hasOverlayMenu: askDifficulty,
     onTogglePause: () => {
       if (saveModal.open) {
         closeSaveSlotsModal();
@@ -1890,6 +1904,25 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    if (state.mode !== 'cyberspace') setCyberReady(false);
+  }, [state.mode]);
+
+  const changeCyberDifficulty = useCallback((d: Difficulty) => {
+    sound.playUiClick();
+    setCyberDifficulty(d);
+    saveDifficulty(d);
+  }, []);
+
+  const handlePickDifficulty = useCallback(
+    (d: Difficulty) => {
+      changeCyberDifficulty(d);
+      setCyberReady(true);
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    },
+    [changeCyberDifficulty]
+  );
+
   const handleBossClimax = useCallback(() => {
     sound.playGlitch();
     setCyberCheckpoint(null);
@@ -1968,6 +2001,8 @@ export default function App() {
     }
     devRunRef.current = true;
     setCyberCheckpoint(null);
+    setCyberDifficulty(cfg.difficulty);
+    setCyberReady(true);
     setBossTestOpen(false);
     setBossStart(getBossStartConfig(cfg));
     setBossRunKey((k) => k + 1);
@@ -2112,10 +2147,12 @@ export default function App() {
               resumeFrom={cyberCheckpoint}
               paused={
                 state.shell !== 'playing' ||
+                askDifficulty ||
                 Boolean(activeDialogue) ||
                 saveModal.open ||
                 driveModalOpen
               }
+              difficulty={cyberDifficulty}
               touchControlsEnabled={touchControlsEnabled}
               onUseKartofelPowerbank={handleUseKartofelPowerbank}
               onPause={openPause}
@@ -2263,6 +2300,10 @@ export default function App() {
             />
           )}
 
+          {askDifficulty && !activeDialogue && !saveModal.open && (
+            <CyberDifficultyModal initial={cyberDifficulty} onPick={handlePickDifficulty} />
+          )}
+
           {state.shell === 'gameover' && state.snapshot && (
             <GameOverModal
               snapshot={state.snapshot}
@@ -2272,6 +2313,7 @@ export default function App() {
                   ? 'Powtórz walkę z WITEK-OMEGA'
                   : `Ponów od poziomu ${cyberCheckpoint.stage}`
               }
+              retryOptions={<CyberDifficultyRow value={cyberDifficulty} onChange={changeCyberDifficulty} />}
               onReplayEpilogue={
                 state.snapshot.outcome === 'victory' &&
                 isGoodEndingId(state.snapshot.flags.endingId)

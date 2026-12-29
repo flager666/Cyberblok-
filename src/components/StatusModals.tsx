@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   BRIGHTNESS_MAX,
   BRIGHTNESS_MIN,
@@ -188,6 +188,8 @@ interface GameOverModalProps {
   onRetryBoss?: () => void;
   /** label of the retry button (the cyberspace checkpoint decides where it restarts) */
   retryLabel?: string;
+  /** extra choices above the buttons (the cyberspace difficulty) */
+  retryOptions?: ReactNode;
   onReplayEpilogue?: () => void;
   onRestart: () => void;
   onTitle: () => void;
@@ -197,6 +199,7 @@ export function GameOverModal({
   snapshot,
   onRetryBoss,
   retryLabel = 'Powtórz walkę z WITEK-OMEGA',
+  retryOptions,
   onReplayEpilogue,
   onRestart,
   onTitle,
@@ -290,6 +293,8 @@ export function GameOverModal({
             </div>
           </div>
         </div>
+
+        {!isVictory && onRetryBoss && retryOptions}
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {!isVictory && onRetryBoss && (

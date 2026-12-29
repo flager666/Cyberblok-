@@ -1770,6 +1770,22 @@ export const ui: Dictionary = {
     'straightened out',
   'czeka':
     'waiting',
+  'Poziom trudności':
+    'Difficulty',
+  'POŁĄCZENIE Z RDZENIEM':
+    'CORE UPLINK',
+  'ŁATWY':
+    'EASY',
+  'NORMALNY':
+    'NORMAL',
+  'TRUDNY':
+    'HARD',
+  'Słabsi wrogowie, wolniejsze pociski, +1 tarcza':
+    'Weaker enemies, slower shots, +1 shield',
+  'Walka tak, jak ją zaplanowano':
+    'The fight as it was meant to be',
+  'Twardsi i szybsi wrogowie, wynik ×1,5':
+    'Tougher, faster enemies, score ×1.5',
   'NUGGETSY (-20%)':
     'NUGGETS (-20%)',
 };

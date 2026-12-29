@@ -47,6 +47,7 @@ import {
   applyCheckpoint,
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
+  setCyberDifficulty,
   cyberScrollSpeed,
   getAttackTelegraphs,
   getBossCannonLine,
@@ -61,6 +62,7 @@ import {
   type CyberCheckpoint,
   type CyberFx,
   type CyberWorld,
+  type Difficulty,
   type EnemyKind,
   type ShmupSnapshot,
 } from '../game/cyberspaceEngine';
@@ -87,6 +89,7 @@ interface Cyberspace3DViewportProps {
   kartofelCharged?: boolean;
   goldenSilicon?: boolean;
   flagerGpuAegis?: boolean;
+  difficulty?: Difficulty;
   /** start in front of WITEK-OMEGA with this loadout (dev shortcut); null = from stage 1 */
   bossStart?: BossStartConfig | null;
   /** „Ponów” after a defeat: restart at this stage / the boss with the loadout held there */
@@ -129,6 +132,7 @@ export function Cyberspace3DViewport({
   kartofelCharged = false,
   goldenSilicon = false,
   flagerGpuAegis = false,
+  difficulty = 'normal',
   bossStart = null,
   resumeFrom = null,
   paused,
@@ -175,6 +179,16 @@ export function Cyberspace3DViewport({
     onDefeat,
   };
 
+  // The level is picked over the waiting, paused flight: no need to rebuild the scene for it
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    setCyberDifficulty(w, difficulty);
+    setHud(getCyberSnapshot(w));
+  }, [difficulty]);
+
   const handleKartofelPowerbank = useCallback((): boolean => {
     const w = worldRef.current;
     if (!w || !callbacksRef.current.kartofelCharged || callbacksRef.current.paused) {
@@ -201,6 +215,7 @@ export function Cyberspace3DViewport({
     const world = createCyberWorld(skrypty, boughtFirewall, serverCooled, biologicalReset, {
       goldenSilicon,
       flagerGpuAegis,
+      difficulty: difficultyRef.current,
     });
     if (bossStart) applyBossStart(world, bossStart);
     else if (resumeFrom) applyCheckpoint(world, resumeFrom);

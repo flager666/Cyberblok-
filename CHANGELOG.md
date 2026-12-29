@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: laser przebija, rakiety skręcają, wybór trudności
+- **Laser** przechodzi przez 3 zwykłych wrogów i z każdym słabnie (100 / 75 / 50%, `LASER_PIERCE`). Każdego rani raz. Vulcan bez zmian.
+- **Rakiety** skręcają za najbliższym celem przed sobą (`steerMissile`), a nie lecą tam, gdzie wróg był przy strzale.
+- **Poziom trudności** wybiera się po wpięciu kabla, przed startem (`CyberDifficultyModal`): łatwy, normalny, trudny.
+  - Skaluje wytrzymałość wrogów i bossa, przerwy między strzałami, prędkość pocisków, tarczę i wynik (`DIFFICULTY_TUNING`). „Normalny” to dokładnie dotychczasowe liczby.
+  - Ostrzeżenie przed strzałem trwa tyle samo na każdym poziomie.
+  - Gra pamięta wybór, a po porażce można go zmienić przy „Ponów”.
+- **Skrót DEV** ma wybór trudności. Adres `?shooter=1` pomija pytanie, a `&difficulty=ask` je pokazuje.
+
 ### 2026-12-29 — Fagatka łapie równowagę (`src/three/balance.ts`, `playerReactions.ts`, `playerBody.ts`, `pedestrians.ts`)
 - Ostre hamowanie po co najmniej sekundzie biegu: kolana się uginają, tułów leci w przód i wraca, stopa wychodzi do przodu, ręce idą lekko na boki. Po krótszym biegu wystarcza dawne ugięcie nóg.
 - Wbiegnięcie w ścianę: do podparcia rękami dochodzi krok w tył. Stopa zatrzymuje się na ścianie, a wcześniej na chwilę w nią wchodziła.

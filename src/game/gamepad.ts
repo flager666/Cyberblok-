@@ -356,6 +356,8 @@ export interface GlobalGamepadOptions {
   shell: ShellState;
   activeModal: ActiveModal;
   hasActiveDialogue: boolean;
+  /** a dialog of buttons over the running game (e.g. the cyberspace difficulty) */
+  hasOverlayMenu?: boolean;
   onTogglePause: () => void;
   onToggleInventory: () => void;
   onCancelModal: () => void;
@@ -394,6 +396,7 @@ export function useGlobalGamepadNavigation(options: GlobalGamepadOptions): void 
         shell,
         activeModal,
         hasActiveDialogue,
+        hasOverlayMenu,
         onTogglePause,
         onToggleInventory,
         onCancelModal,
@@ -425,7 +428,7 @@ export function useGlobalGamepadNavigation(options: GlobalGamepadOptions): void 
         }
 
         // Modal & Menu navigation (when not in free 3D world or DialogueBox)
-        const inMenuOrModal = shell !== 'playing' || activeModal !== null;
+        const inMenuOrModal = shell !== 'playing' || activeModal !== null || Boolean(hasOverlayMenu);
         if (inMenuOrModal) {
           const dir = extractDirection(gp);
           const shouldNavigate =

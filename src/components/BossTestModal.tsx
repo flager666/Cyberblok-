@@ -9,6 +9,7 @@ import {
   type BossTestStart,
 } from '../game/bossTest';
 import { ABSOLUTE_STAT_CAP, CORE_STATS_META, CORE_STATS_ORDER } from '../game/rules';
+import { DIFFICULTIES, DIFFICULTY_LABELS } from '../game/cyberRecords';
 import type { CoreStatKey } from '../game/types';
 
 interface BossTestModalProps {
@@ -163,6 +164,26 @@ export function BossTestModal({ initialStats, onConfirm, onCancel }: BossTestMod
                     />
                     <span className="text-sm text-slate-100">{BOSS_TEST_START_LABELS[id]}</span>
                   </label>
+                ))}
+              </div>
+            </Section>
+
+            <Section title="Poziom trudności">
+              <div className="grid grid-cols-3 gap-1.5">
+                {DIFFICULTIES.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    data-testid={`boss-difficulty-${d}`}
+                    onClick={() => set('difficulty', d)}
+                    className={`min-h-[44px] border text-xs font-mono cursor-pointer ${
+                      cfg.difficulty === d
+                        ? 'border-amber-400 bg-amber-500/15 text-amber-100'
+                        : 'border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`}
+                  >
+                    {DIFFICULTY_LABELS[d].name}
+                  </button>
                 ))}
               </div>
             </Section>

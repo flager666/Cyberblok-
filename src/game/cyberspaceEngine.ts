@@ -2,6 +2,8 @@
 // Pure, deterministic simulation module decoupled from Three.js/React for fast unit testing.
 
 export type StageNumber = 1 | 2 | 3;
+/** Picked before the flight; `normal` is the fight as it was tuned, the others scale it. */
+export type Difficulty = 'easy' | 'normal' | 'hard';
 export type WeaponKind = 'vulcan' | 'laser';
 export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'heavy' | 'carrier' | 'cruiser';
 export type PowerUpKind = 'weapon' | 'missile' | 'bomb' | 'shield' | 'speed' | 'shield_max';
@@ -118,6 +120,8 @@ export interface ShmupBullet {
   fromPlayer: boolean;
   kind: 'vulcan' | 'laser' | 'missile' | 'enemy_orb' | 'enemy_needle' | 'boss_plasma';
   life: number;
+  /** enemies a laser bolt has already gone through (each is hurt once) */
+  pierced?: number[];
 }
 
 export interface ShmupPowerUp {
@@ -292,6 +296,7 @@ export interface ShmupSnapshot {
 }
 
 export interface CyberWorld {
+  difficulty: Difficulty;
   width: number;
   height: number;
   elapsed: number;
@@ -378,6 +383,19 @@ export const STAGE_DIFFICULTY: Record<StageNumber, { hp: number; fire: number; s
   1: { hp: 1.0, fire: 0.8, speed: 1.0 },
   2: { hp: 1.25, fire: 0.68, speed: 1.1 },
   3: { hp: 1.5, fire: 0.58, speed: 1.2 },
+};
+
+/**
+ * What the chosen difficulty does on top of the stage: enemy and boss HP, the pause between shots,
+ * bullet speed, extra shield segments and score. `normal` must stay all ones.
+ */
+export const DIFFICULTY_TUNING: Record<
+  Difficulty,
+  { hp: number; fire: number; speed: number; shield: number; score: number }
+> = {
+  easy: { hp: 0.8, fire: 1.3, speed: 0.88, shield: 1, score: 1 },
+  normal: { hp: 1, fire: 1, speed: 1, shield: 0, score: 1 },
+  hard: { hp: 1.25, fire: 0.8, speed: 1.1, shield: 0, score: 1.5 },
 };
 
 type WaveDef = Omit<StageWaveEvent, 'time'>;
@@ -710,6 +728,7 @@ export function createCyberWorld(
   options?: {
     goldenSilicon?: boolean;
     flagerGpuAegis?: boolean;
+    difficulty?: Difficulty;
   }
 ): CyberWorld {
   const width = 680;
@@ -726,13 +745,16 @@ export function createCyberWorld(
     color: '#38bdf8',
   }));
 
+  const difficulty = options?.difficulty ?? 'normal';
   const maxShield =
-    2 + (boughtFirewall ? 1 : 0) + (serverCooled ? 1 : 0) + (biologicalReset ? 1 : 0);
+    2 +
+    DIFFICULTY_TUNING[difficulty].shield + (boughtFirewall ? 1 : 0) + (serverCooled ? 1 : 0) + (biologicalReset ? 1 : 0);
   const startBombs = 3 + (boughtFirewall ? 1 : 0);
   const goldenSilicon = Boolean(options?.goldenSilicon);
   const flagerAegisCharges = options?.flagerGpuAegis ? 1 : 0;
 
   return {
+    difficulty,
     width,
     height,
     elapsed: 0,
@@ -865,6 +887,35 @@ export function spawnParticles(
   }
 }
 
+function addScore(world: CyberWorld, points: number) {
+  world.score += Math.round(points * DIFFICULTY_TUNING[world.difficulty].score);
+}
+
+/**
+ * Runs an attack's cooldown at the difficulty's pace. The last TELEGRAPH_TIME always runs in real
+ * time, so the warning before the shot is as long on every difficulty.
+ */
+function coolDown(world: CyberWorld, timer: number, dt: number): number {
+  return timer > TELEGRAPH_TIME ? timer - dt / DIFFICULTY_TUNING[world.difficulty].fire : timer - dt;
+}
+
+/** Switches a run to another difficulty: shield segments and the boss's HP follow. */
+export function setCyberDifficulty(world: CyberWorld, difficulty: Difficulty) {
+  if (difficulty === world.difficulty) return;
+  const from = DIFFICULTY_TUNING[world.difficulty];
+  const to = DIFFICULTY_TUNING[difficulty];
+  world.difficulty = difficulty;
+  const pl = world.player;
+  pl.maxShield += to.shield - from.shield;
+  pl.shield = Math.max(0, Math.min(pl.maxShield, pl.shield + to.shield - from.shield));
+  if (world.boss.active) {
+    for (const part of [world.boss, world.boss.leftTurret, world.boss.rightTurret]) {
+      part.maxHp = Math.round((part.maxHp * to.hp) / from.hp);
+      part.hp = Math.round((part.hp * to.hp) / from.hp);
+    }
+  }
+}
+
 export function advanceToStage(world: CyberWorld, stage: StageNumber) {
   world.stage = stage;
   world.stageTimer = 0;
@@ -883,6 +934,11 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
 export function spawnWitekBoss(world: CyberWorld) {
   world.stage = 3;
   world.boss = createBossShip(world.width);
+  const hpScale = DIFFICULTY_TUNING[world.difficulty].hp;
+  for (const part of [world.boss, world.boss.leftTurret, world.boss.rightTurret]) {
+    part.maxHp = Math.round(part.maxHp * hpScale);
+    part.hp = part.maxHp;
+  }
   world.boss.active = true;
   world.boss.entering = true;
   world.warningTimer = 2.6;
@@ -928,7 +984,8 @@ function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
   const w = world.width;
   const cfg = enemyStatsFor(ev.kind);
   const diff = STAGE_DIFFICULTY[world.stage];
-  const hp = Math.round(cfg.hp * diff.hp);
+  const tuning = DIFFICULTY_TUNING[world.difficulty];
+  const hp = Math.round(cfg.hp * diff.hp * tuning.hp);
 
   for (let i = 0; i < ev.count; i++) {
     let x = w / 2;
@@ -970,7 +1027,7 @@ function spawnWave(world: CyberWorld, ev: StageWaveEvent) {
       hp,
       maxHp: hp,
       age: 0,
-      fireCooldown: (0.75 + i * 0.22) * diff.fire,
+      fireCooldown: (0.75 + i * 0.22) * diff.fire * tuning.fire,
       patternPhase: i * 1.1,
       scoreValue: cfg.score,
       hitFlash: 0,
@@ -1086,6 +1143,42 @@ function pickNearestTarget(world: CyberWorld, px: number, py: number): { x: numb
   return best;
 }
 
+/** Damage a laser bolt deals to the 1st, 2nd and 3rd enemy it goes through; the 3rd stops it. */
+export const LASER_PIERCE = [1, 0.75, 0.5];
+/** How fast a homing missile can turn (rad/s), and how far off its nose it can still see a target. */
+const MISSILE_TURN = 6.5;
+const MISSILE_VIEW = Math.cos((110 * Math.PI) / 180);
+
+/** Turns a missile towards the nearest target ahead of it; one that has overshot flies on. */
+function steerMissile(world: CyberWorld, m: ShmupBullet, dt: number) {
+  const speed = Math.hypot(m.vx, m.vy) || 1;
+  let bestX = 0;
+  let bestY = 0;
+  let bestDist = Infinity;
+  const consider = (x: number, y: number) => {
+    const dx = x - m.x;
+    const dy = y - m.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1 || d >= bestDist || (dx * m.vx + dy * m.vy) / (d * speed) < MISSILE_VIEW) return;
+    bestDist = d;
+    bestX = dx;
+    bestY = dy;
+  };
+  for (const e of world.enemies) {
+    if (e.y >= 0 && e.y <= world.height && e.x >= 0 && e.x <= world.width) consider(e.x, e.y);
+  }
+  if (bestDist === Infinity && world.boss.active && !world.boss.destroyed) {
+    consider(world.boss.x, world.boss.y);
+  }
+  if (bestDist === Infinity) return;
+  const heading = Math.atan2(m.vy, m.vx);
+  let turn = Math.atan2(bestY, bestX) - heading;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const next = heading + Math.max(-MISSILE_TURN * dt, Math.min(MISSILE_TURN * dt, turn));
+  m.vx = Math.cos(next) * speed;
+  m.vy = Math.sin(next) * speed;
+}
+
 export function triggerSmartBomb(world: CyberWorld): boolean {
   const pl = world.player;
   if (pl.bombs <= 0 || pl.bombWaveTimer > 0) return false;
@@ -1102,7 +1195,7 @@ export function triggerSmartBomb(world: CyberWorld): boolean {
   // Clear ALL enemy bullets immediately (authentic Raiden bomb!)
   const clearedCount = world.bullets.filter((b) => !b.fromPlayer).length;
   world.bullets = world.bullets.filter((b) => b.fromPlayer);
-  world.score += clearedCount * 25;
+  addScore(world, clearedCount * 25);
 
   spawnParticles(world, pl.x, pl.y, 44, '#38bdf8', 140, 440, 4.5);
   spawnParticles(world, pl.x, pl.y, 28, '#f59e0b', 90, 320, 4.0);
@@ -1169,7 +1262,7 @@ export function triggerKartofelPowerbank(world: CyberWorld): boolean {
     }
     return true;
   });
-  world.score += cleared * 25;
+  addScore(world, cleared * 25);
 
   spawnParticles(world, pl.x, pl.y, 34, '#22c55e', 110, 340, 4.2);
   spawnParticles(world, pl.x, pl.y, 20, '#f59e0b', 80, 260, 3.6);
@@ -1184,7 +1277,7 @@ function destroyEnemy(world: CyberWorld, index: number) {
   const e = world.enemies[index];
   world.combo += 1;
   world.comboTimer = COMBO_WINDOW;
-  world.score += Math.round(e.scoreValue * comboMultiplier(world.combo));
+  addScore(world, Math.round(e.scoreValue * comboMultiplier(world.combo)));
   const isBig = e.kind === 'heavy' || e.kind === 'cruiser';
   world.pendingFx.push({ kind: isBig ? 'big_explosion' : 'explosion', x: e.x, y: e.y });
   spawnParticles(world, e.x, e.y, isBig ? 28 : 14, '#f97316', 70, isBig ? 280 : 190, isBig ? 4.5 : 3.0);
@@ -1218,7 +1311,7 @@ function checkTurretDestroyed(world: CyberWorld, turret: BossTurret) {
   if (turret.destroyed || turret.hp > 0) return;
   turret.destroyed = true;
   turret.hp = 0;
-  world.score += 2500;
+  addScore(world, 2500);
   world.trauma = Math.min(1, world.trauma + 0.45);
   world.hitstop = 0.05;
   world.pendingSounds.push('big_explosion');
@@ -1336,7 +1429,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
     b.cannonState = 'idle';
     b.dashState = 'none';
     b.explosionTimer = 0;
-    world.score += 15000;
+    addScore(world, 15000);
     for (const eb of world.bullets) {
       if (!eb.fromPlayer) eb.life = -1;
     }
@@ -1446,7 +1539,7 @@ export function destroyPlayerShip(world: CyberWorld): boolean {
 
 function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
   const pl = world.player;
-  world.score += 500;
+  addScore(world, 500);
   world.pendingSounds.push('powerup');
   spawnParticles(world, pu.x, pu.y, 16, '#38bdf8', 60, 180, 3.0);
 
@@ -1479,7 +1572,7 @@ function collectPowerUp(world: CyberWorld, pu: ShmupPowerUp) {
     world.bannerTimer = 2.2;
   } else if (pu.kind === 'speed') {
     if (pl.speedBoost) {
-      world.score += 500;
+      addScore(world, 500);
       world.statusBanner = 'NAPĘD JUŻ NA MAKSIMUM — +500 PKT';
     } else {
       pl.speedBoost = true;
@@ -1514,6 +1607,7 @@ function pushEnemyBullet(
   radius: number,
   life = 4.8
 ) {
+  speed *= DIFFICULTY_TUNING[world.difficulty].speed;
   world.bullets.push({
     id: world.nextId++,
     x,
@@ -1737,7 +1831,7 @@ function updateBossShipPhase(world: CyberWorld, dt: number) {
   // Wing cannons: predictive 2-orb pincer shells
   for (const turret of [b.leftTurret, b.rightTurret]) {
     if (turret.destroyed) continue;
-    turret.fireCooldown -= dt;
+    turret.fireCooldown = coolDown(world, turret.fireCooldown, dt);
     if (turret.fireCooldown <= 0) {
       const tx = b.x + turret.offsetX;
       const ty = b.y + turret.offsetY;
@@ -1765,7 +1859,7 @@ function updateBossShipPhase(world: CyberWorld, dt: number) {
     }
   }
 
-  b.attackTimer -= dt;
+  b.attackTimer = coolDown(world, b.attackTimer, dt);
   if (b.attackTimer <= 0) {
     const pat = b.patternIndex;
     b.patternIndex += 1;
@@ -1788,7 +1882,7 @@ function updateBossShipPhase(world: CyberWorld, dt: number) {
           x: bx,
           y: b.y + 46,
           vx: (bx - b.x) * 0.18,
-          vy: 225,
+          vy: 225 * DIFFICULTY_TUNING[world.difficulty].speed,
           radius: 7.2,
           damage: 1,
           fromPlayer: false,
@@ -1855,7 +1949,7 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
     b.vy = Math.max(-110, Math.min(110, (desiredY - b.y) * 4.2));
     b.y += b.vy * dt;
 
-    b.dashCooldown -= dt;
+    b.dashCooldown = coolDown(world, b.dashCooldown, dt);
     const chaining = b.dashChainLeft > 0;
     if (b.cannonState === 'idle' && (b.dashCooldown <= 0 || chaining)) {
       const order = MECH_MOVE_ORDER[fury ? 3 : 2];
@@ -1926,7 +2020,7 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
 
   // --- Heavy back cannon: track → lock → one-shot beam ---
   if (b.cannonState === 'idle') {
-    b.cannonCooldown -= dt;
+    b.cannonCooldown = coolDown(world, b.cannonCooldown, dt);
     if (b.cannonCooldown <= 0 && b.dashState === 'none' && b.dashChainLeft === 0 && b.maneuver === 'none') {
       b.cannonState = 'tracking';
       b.cannonTimer = t.cannonTrack;
@@ -1990,7 +2084,7 @@ function updateBossMechPhase(world: CyberWorld, dt: number) {
       }
     }
   }
-  b.attackTimer -= dt;
+  b.attackTimer = coolDown(world, b.attackTimer, dt);
   // the march and the leap are attacks of their own: no needles on top of them
   if (b.attackTimer <= 0 && b.dashState === 'none' && b.maneuver === 'none' && b.cannonState !== 'firing') {
     if (fury) {
@@ -2280,7 +2374,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     ) {
       if (world.stage < 3) {
         world.stageTransitionTimer = 2.6;
-        world.score += 1500 * world.stage;
+        addScore(world, 1500 * world.stage);
         world.statusBanner = `POZIOM ${world.stage} UKOŃCZONY! PRZELOT DO SEKTORA ${world.stage + 1}...`;
         world.bannerTimer = 2.6;
         world.pendingSounds.push('stage_clear');
@@ -2291,7 +2385,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   }
 
   // --- Update Enemies ---
-  const diff = STAGE_DIFFICULTY[world.stage];
+  // (bullet speed gets its difficulty scale in pushEnemyBullet)
+  const stageDiff = STAGE_DIFFICULTY[world.stage];
+  const diff = {
+    speed: stageDiff.speed,
+    fire: stageDiff.fire * DIFFICULTY_TUNING[world.difficulty].fire,
+  };
   for (let i = world.enemies.length - 1; i >= 0; i--) {
     const e = world.enemies[i];
     e.age += dt;
@@ -2413,6 +2512,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   for (let i = world.bullets.length - 1; i >= 0; i--) {
     const bul = world.bullets[i];
     if (!bul) continue;
+    if (bul.kind === 'missile') steerMissile(world, bul, dt);
     bul.x += bul.vx * dt;
     bul.y += bul.vy * dt;
     bul.life -= dt;
@@ -2434,15 +2534,22 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       // Hit regular enemies
       for (let ei = world.enemies.length - 1; ei >= 0; ei--) {
         const e = world.enemies[ei];
+        if (bul.pierced?.includes(e.id)) continue;
         if (Math.hypot(bul.x - e.x, bul.y - e.y) < e.radius + bul.radius) {
-          e.hp -= bul.damage;
+          const passes = bul.pierced?.length ?? 0;
+          e.hp -= bul.damage * LASER_PIERCE[passes];
           e.hitFlash = 0.08;
           world.pendingFx.push({ kind: 'hit', x: bul.x, y: bul.y, color: impactColor(bul.kind) });
           spawnParticles(world, bul.x, bul.y, 4, bul.kind === 'laser' ? '#38bdf8' : '#fbbf24', 40, 120, 2.0);
           if (e.hp <= 0) {
             destroyEnemy(world, ei);
           }
-          consumed = true;
+          if (bul.kind === 'laser' && passes < LASER_PIERCE.length - 1) {
+            // The beam goes on through, weaker with every hull
+            (bul.pierced ??= []).push(e.id);
+          } else {
+            consumed = true;
+          }
           break;
         }
       }
