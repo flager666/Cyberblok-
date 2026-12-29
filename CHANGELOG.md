@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: każdy etap ma własny pomysł (`src/game/cyberHazards.ts`, `src/three/shmupHazards.ts`)
+- **Etap 1, zapory danych:** poziome bariery z jedną luką, od drugiej połowy etapu luka się przesuwa. Zatrzymują pociski obu stron.
+- **Etap 2, złom orbitalny:** płyty, za którymi można się schować przed ostrzałem. Pękają po kilku trafieniach albo od EMP, a te z żółtym kryształem dają punkty.
+- **Etap 3, ingerencja WITKA:** wiązki w poprzek pola i krótkie zakłócenia przy brzegach ekranu („ogranicz ruch” wyłącza zakłócenia).
+- Każde zagrożenie ostrzega ponad sekundę, zostawia przejście i zabiera najwyżej jeden segment tarczy. W falach są na nie krótkie przerwy.
+
 ### 2026-12-29 — Cyberprzestrzeń: strażnicy etapów 1 i 2 (`src/game/cyberGuardians.ts`)
 - Etap 1 kończy **Strażnik Zapory**: na zmianę wachlarz pocisków w gracza i zasłona z przejściem. Od połowy wytrzymałości wzywa dwa myśliwce.
 - Etap 2 kończy **Para Łowców**: ostrzał z dwóch stron, potem nalot po torach zaznaczonych na 1,1 s. Gdy jeden ginie, drugi przyspiesza.

@@ -77,6 +77,8 @@ import {
   transformCameraPunch,
   transformTimeScale,
 } from '../three/witekChoreography';
+import { BEAM_FIRE, BEAM_WARN } from '../game/cyberHazards';
+import { ShmupHazardsFx } from '../three/shmupHazards';
 import { createPuffTexture, createScreenFlash } from '../three/witekFx';
 import { WitekLaserFx, type LaserFrame } from '../three/witekLaser';
 import { getLocale, t } from '../i18n';
@@ -686,6 +688,8 @@ export function Cyberspace3DViewport({
       maxZ: arenaD / 2,
     });
     scene.add(laserFx.root);
+    const hazardsFx = new ShmupHazardsFx(arenaW, arenaD);
+    scene.add(hazardsFx.root);
     const laneMat = new THREE.MeshBasicMaterial({
       map: laneTex,
       color: 0xff2d2d,
@@ -1087,6 +1091,13 @@ export function Cyberspace3DViewport({
           } else if (snd === 'dash') {
             sound.playFirewall();
             triggerGamepadRumble(0.3, 0.5, 120);
+          } else if (snd === 'hazard') {
+            sound.playFirewall();
+          } else if (snd === 'beam_charge') {
+            sound.playLaserCharge(BEAM_WARN);
+          } else if (snd === 'beam_fire') {
+            sound.playLaserBeam(BEAM_FIRE);
+            triggerGamepadRumble(0.4, 0.5, 200);
           } else if (snd === 'stomp') {
             sound.playMechStomp();
             triggerGamepadRumble(0.5, 0.75, 140);
@@ -1464,6 +1475,8 @@ export function Cyberspace3DViewport({
           triggerGamepadRumble(0.9, 1.0, 420);
         }
       }
+
+      hazardsFx.update(world, vdt);
 
       // --- Sync Enemy Ship Meshes & Animated Rotors ---
       const activeIds = new Set<number>();
@@ -1910,6 +1923,8 @@ export function Cyberspace3DViewport({
         scene.remove(laserFx.root);
         laserFx.dispose();
       }
+      scene.remove(hazardsFx.root);
+      hazardsFx.dispose();
       puffTex.dispose();
 
       deckTex.dispose();

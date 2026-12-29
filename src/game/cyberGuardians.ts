@@ -318,5 +318,6 @@ export function guardianTelegraphs(world: CyberWorld, out: AttackTelegraph[]) {
 export function skipToGuardian(world: CyberWorld) {
   world.stageTimer = GUARDIAN_TIME - GUARDIAN_WARNING;
   world.waveCursor = Infinity;
+  world.hazardCursor = Infinity;
 }
 

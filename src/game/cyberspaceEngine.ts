@@ -11,6 +11,8 @@ import {
   type GuardianState,
 } from './cyberGuardians';
 
+import { hazardStopsBullet, scheduleHazards, stepHazards, type CyberHazard } from './cyberHazards';
+
 export type StageNumber = 1 | 2 | 3;
 /** Picked before the flight; `normal` is the fight as it was tuned, the others scale it. */
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -107,6 +109,9 @@ export type ShmupSoundEvent =
   | 'dash'
   | 'cannon_charge'
   | 'cannon_fire'
+  | 'hazard'
+  | 'beam_charge'
+  | 'beam_fire'
   | 'stomp';
 
 export interface ShmupEnemy {
@@ -362,6 +367,11 @@ export interface CyberWorld {
   boss: WitekBossShip;
   /** the fight that closes stages 1 and 2; null until its warning */
   guardian: GuardianState | null;
+  /** firewalls, scrap and beams on the field (cyberHazards.ts) and the next one on the schedule */
+  hazards: CyberHazard[];
+  hazardCursor: number;
+  /** seconds left of WITEK's interference at the edges of the screen */
+  glitch: number;
   enemies: ShmupEnemy[];
   bullets: ShmupBullet[];
   powerUps: ShmupPowerUp[];
@@ -425,9 +435,9 @@ export const DIFFICULTY_TUNING: Record<
 
 type WaveDef = Omit<StageWaveEvent, 'time'>;
 
-/** One wave every `every` seconds starting at `start`. */
-function waveSeq(start: number, every: number, defs: WaveDef[]): StageWaveEvent[] {
-  return defs.map((d, i) => ({ ...d, time: Math.round((start + i * every) * 10) / 10 }));
+/** One wave every `every` seconds starting at `start`; null leaves a pause for a hazard. */
+function waveSeq(start: number, every: number, defs: (WaveDef | null)[]): StageWaveEvent[] {
+  return defs.flatMap((d, i) => (d ? [{ ...d, time: Math.round((start + i * every) * 10) / 10 }] : []));
 }
 
 function w(kind: EnemyKind, count: number, xPattern: WavePattern, dropKind?: PowerUpKind): WaveDef {
@@ -450,7 +460,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('scout', 5, 'v_formation'),
       w('scout', 4, 'sweep_right'),
       w('heavy', 1, 'center'),
-      w('scout', 5, 'left'),
+      null,
       w('scout', 5, 'right'),
       w('turret', 3, 'spread'),
     ]),
@@ -459,7 +469,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('scout', 5, 'v_formation'),
       w('heavy', 2, 'spread'),
       w('scout', 5, 'sweep_left'),
-      w('turret', 3, 'spread'),
+      null,
       w('scout', 5, 'sweep_right'),
       w('interceptor', 3, 'left'),
       w('scout', 7, 'v_formation'),
@@ -474,7 +484,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
     waveSeq(86, 3.4, [
       w('scout', 5, 'sweep_left'),
       w('scout', 5, 'sweep_right'),
-      w('heavy', 2, 'spread'),
+      null,
       w('turret', 3, 'spread'),
       w('interceptor', 5, 'v_formation'),
       w('scout', 7, 'v_formation'),
@@ -488,7 +498,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('turret', 3, 'spread'),
       w('heavy', 2, 'spread'),
       w('interceptor', 5, 'v_formation'),
-      w('scout', 6, 'sweep_right'),
+      null,
       w('cruiser', 1, 'center'),
       w('interceptor', 5, 'left'),
       w('turret', 3, 'spread'),
@@ -497,7 +507,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
     waveSeq(41, 3.4, [
       w('interceptor', 5, 'sweep_right'),
       w('heavy', 2, 'spread'),
-      w('interceptor', 7, 'v_formation'),
+      null,
       w('cruiser', 1, 'left'),
       w('scout', 6, 'sweep_left'),
       w('turret', 4, 'spread'),
@@ -512,7 +522,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('interceptor', 5, 'sweep_left'),
       w('interceptor', 5, 'sweep_right'),
       w('cruiser', 2, 'spread'),
-      w('turret', 4, 'spread'),
+      null,
       w('interceptor', 7, 'v_formation'),
       w('heavy', 3, 'spread'),
       w('scout', 7, 'v_formation'),
@@ -529,7 +539,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('interceptor', 6, 'sweep_right'),
       w('turret', 4, 'spread'),
       w('heavy', 3, 'spread'),
-      w('interceptor', 5, 'left'),
+      null,
       w('interceptor', 5, 'right'),
       w('cruiser', 2, 'spread'),
     ]),
@@ -547,7 +557,7 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('scout', 7, 'sweep_right'),
       w('heavy', 3, 'spread'),
       w('cruiser', 1, 'left'),
-      w('cruiser', 1, 'right'),
+      null,
       w('turret', 4, 'spread'),
       w('interceptor', 6, 'sweep_left'),
       w('interceptor', 6, 'sweep_right'),
@@ -557,12 +567,12 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('turret', 4, 'spread'),
       w('interceptor', 5, 'left'),
       w('interceptor', 5, 'right'),
-      w('heavy', 3, 'spread'),
+      null,
       w('cruiser', 2, 'spread'),
       w('interceptor', 7, 'v_formation'),
       w('scout', 7, 'v_formation'),
       w('interceptor', 6, 'sweep_left'),
-      w('interceptor', 6, 'sweep_right'),
+      null,
       w('cruiser', 2, 'spread'),
       w('heavy', 3, 'spread'),
       w('interceptor', 7, 'v_formation'),
@@ -811,6 +821,9 @@ export function createCyberWorld(
     },
     boss: createBossShip(width),
     guardian: null,
+    hazards: [],
+    hazardCursor: 0,
+    glitch: 0,
     enemies: [],
     bullets: [],
     powerUps: [],
@@ -904,7 +917,7 @@ export function spawnParticles(
   }
 }
 
-function addScore(world: CyberWorld, points: number) {
+export function addScore(world: CyberWorld, points: number) {
   world.score += Math.round(points * DIFFICULTY_TUNING[world.difficulty].score);
 }
 
@@ -940,6 +953,9 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
   world.waveCursor = 0;
   world.stageTransitionTimer = 0;
   world.guardian = null;
+  world.hazards = [];
+  world.hazardCursor = 0;
+  world.glitch = 0;
   world.enemies = [];
   world.bullets = world.bullets.filter((b) => b.fromPlayer);
   // Reward shield top-up between stages
@@ -950,6 +966,7 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
 }
 
 export function spawnWitekBoss(world: CyberWorld) {
+  world.hazards = [];
   world.stage = 3;
   world.boss = createBossShip(world.width);
   const hpScale = DIFFICULTY_TUNING[world.difficulty].hp;
@@ -1229,6 +1246,8 @@ export function triggerSmartBomb(world: CyberWorld): boolean {
       destroyEnemy(world, i);
     }
   }
+
+  for (const h of world.hazards) if (h.kind === 'debris' && h.y > -h.radius) h.hp = 0;
 
   // Heavy damage to WITEK-OMEGA, its turrets — and it cancels a charging heavy cannon
   const b = world.boss;
@@ -1534,7 +1553,7 @@ function breakCombo(world: CyberWorld) {
   world.comboTimer = 0;
 }
 
-function damagePlayer(world: CyberWorld) {
+export function damagePlayer(world: CyberWorld) {
   const pl = world.player;
   if (pl.invulnTimer > 0) return;
   if (absorbWithAegis(world)) return;
@@ -2398,6 +2417,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       world.waveCursor += 1;
     }
 
+    scheduleHazards(world);
+
     // End of stage once the timer passes stageDuration, or the screen is clear near the end
     // (stages 1 and 2 also wait for their guardian to go down)
     const guarded = stepGuardian(world, dt);
@@ -2546,6 +2567,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     }
   }
 
+  stepHazards(world, dt);
+
   // --- Update Bullets & Collisions ---
   for (let i = world.bullets.length - 1; i >= 0; i--) {
     const bul = world.bullets[i];
@@ -2560,7 +2583,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       bul.x < -30 ||
       bul.x > world.width + 30 ||
       bul.y < -30 ||
-      bul.y > world.height + 30
+      bul.y > world.height + 30 ||
+      (world.hazards.length > 0 && hazardStopsBullet(world, bul))
     ) {
       world.bullets.splice(i, 1);
       continue;
