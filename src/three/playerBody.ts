@@ -111,8 +111,14 @@ const GIVE_DAMPING = 0.8;
 const BRAKES_MOST = 13;
 
 /** From here on a leg gets straight ever more slowly, so that the knee neither locks nor snaps (share of its length). */
-const SOFT_FROM = 0.9865;
+const SOFT_FROM = 0.99;
 const SOFT_MOST = 0.998;
+
+/**
+ * Out of a straight leg a hair's breadth at the foot is a hand's breadth at the knee. Off the ground
+ * the knee does not set off any faster than this (tiles/s²): the foot comes along a frame later.
+ */
+const KNEE_STARTS = 190;
 
 /** How far the clip's knee must stand out of the line of the leg to be trusted (leg lengths). */
 const KNEE_CLEAR = 0.12;
@@ -205,6 +211,8 @@ interface Foot {
   /** The foot as it was shown, against the body, and how it rolls (rad/s). */
   shown: THREE.Quaternion;
   rolling: THREE.Vector3;
+  /** How far the knee is out of the line from hip to ankle (tiles), and how fast that grows. */
+  bend: { out: number; speed: number } | null;
   /** Taken over in mid-step just now, and what is left of the roll it had, in body space. */
   handed: boolean;
   rolled: THREE.Quaternion | null;
@@ -328,6 +336,7 @@ export class PlayerBody {
         last: new THREE.Vector3(),
         shown: new THREE.Quaternion(),
         rolling: new THREE.Vector3(),
+        bend: null,
         handed: false,
         rolled: null,
         heel: 0,
@@ -471,6 +480,7 @@ export class PlayerBody {
         f.stood = 0;
         f.moving.set(0, 0, 0);
         f.rolling.set(0, 0, 0);
+        f.bend = null;
         f.heel = 0;
         f.last.copy(f.ball);
         // Nothing is left of the place she was in: neither where the foot was going nor how fast.
@@ -840,6 +850,9 @@ export class PlayerBody {
 
   private beginStep(f: Foot, dur: number, lift: number, open: number): Step {
     const speed = f.planted ? new THREE.Vector3() : f.moving.clone().clampLength(0, 6);
+    // Coming down in full swing it does not brush the floor on its way: the motion it had takes it
+    // at most half of the way down (see `run` in stepOnTheSpot, 4/27 at its peak).
+    speed.y = Math.max(speed.y, (-0.5 * Math.max(0, f.at.y - f.restBallY)) / ((4 / 27) * dur));
     f.flat = 0;
     f.step = {
       t: 0,
@@ -935,7 +948,7 @@ export class PlayerBody {
     need = Math.min(need, 0.2 * this.legLength);
     this.drop = need > this.drop ? this.drop + (need - this.drop) * (1 - Math.exp(-40 * dt)) : this.drop + (need - this.drop) * (1 - Math.exp(-12 * dt));
     this.lowerHips(this.drop);
-    this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn, lengths[i]));
+    this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn, lengths[i], dt));
   }
 
   /** A foot taken over in mid-step keeps its roll and lets go of it bit by bit. */
@@ -1008,7 +1021,7 @@ export class PlayerBody {
     return way.applyAxisAngle(UP, f.heading * 0.5);
   }
 
-  private placeLeg(f: Foot, ankle: THREE.Vector3, turn: THREE.Quaternion, longest: number): void {
+  private placeLeg(f: Foot, ankle: THREE.Vector3, turn: THREE.Quaternion, longest: number, dt: number): void {
     const { thigh, calf, foot } = f.bones;
     const way = this.kneeWay(f);
     // The knee points between the hips and the foot.
@@ -1021,7 +1034,8 @@ export class PlayerBody {
     const w = this.target.subVectors(end, knee);
     const a = u.length();
     const b = w.length();
-    const d = THREE.MathUtils.clamp(ankle.distanceTo(hip), Math.abs(a - b) + 1e-4, Math.max(longest, SOFT_FROM * (a + b)));
+    const wanted = THREE.MathUtils.clamp(ankle.distanceTo(hip), Math.abs(a - b) + 1e-4, Math.max(longest, SOFT_FROM * (a + b)));
+    const d = this.easeKnee(f, a, b, wanted, dt);
     const want = Math.acos(THREE.MathUtils.clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
     const now = u.angleTo(w);
     const hinge = u.cross(w);
@@ -1047,6 +1061,20 @@ export class PlayerBody {
     foot.quaternion.copy(this.q1.invert()).multiply(turn);
     foot.updateMatrix();
     foot.updateMatrixWorld(true);
+  }
+
+  /** The length of a leg (thigh `a`, calf `b`) that is to be `d` long, its knee not jerked out of straight. */
+  private easeKnee(f: Foot, a: number, b: number, d: number, dt: number): number {
+    if (dt <= 0) return d;
+    const bent = (long: number) => a * Math.sqrt(Math.max(0, 1 - ((a * a + long * long - b * b) / (2 * a * long)) ** 2));
+    const out = bent(d);
+    const was = f.bend;
+    f.bend = { out, speed: was ? (out - was.out) / dt : 0 };
+    if (!was || f.planted || f.bend.speed <= was.speed + KNEE_STARTS * dt) return d;
+    f.bend.speed = was.speed + KNEE_STARTS * dt;
+    const eased = Math.max(bent(SOFT_MOST * (a + b)), was.out + f.bend.speed * dt);
+    f.bend.out = eased;
+    return Math.sqrt(a * a - eased * eased) + Math.sqrt(b * b - eased * eased);
   }
 
   private refresh(...chain: THREE.Object3D[]): void {

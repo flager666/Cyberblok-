@@ -35,6 +35,8 @@ const NEAR_END_FROM = 40;
 /** How much slower or faster than recorded a take may play. */
 const RATE_MIN = 0.72;
 const RATE_MAX = 1.6;
+/** Worn out she drags herself along; made to hurry she takes more steps, not longer ones. */
+const RATE_MAX_TIRED = 2.1;
 /** On the spot the actors take their time; she does not. */
 const RATE_MAX_TURNING = 2.4;
 /** Half-life of the difference to the old pose after a jump, seconds. */
@@ -510,7 +512,7 @@ export class RecordedMotion {
   }
 
   /** Plays the recording as fast as she moves; what is still between them the body gives way by. */
-  private follow(dt: number, { loco }: MotionWish): void {
+  private follow(dt: number, { loco, tired }: MotionWish): void {
     const lib = this.library!;
     const f = Math.floor(this.frame) * 3;
     const side = this.mirror ? -1 : 1;
@@ -519,7 +521,7 @@ export class RecordedMotion {
     const hers = Math.hypot(speed, loco.yawRate * SPIN_IN_LEGS);
     const onTheSpot = loco.mode === 'turn' || loco.mode === 'pivot' || (loco.mode === 'stand' && speed < 1);
     // Next to nothing against next to nothing plays as recorded.
-    const want = THREE.MathUtils.clamp((hers + 0.25) / (own + 0.25), RATE_MIN, onTheSpot ? RATE_MAX_TURNING : RATE_MAX);
+    const want = THREE.MathUtils.clamp((hers + 0.25) / (own + 0.25), RATE_MIN, onTheSpot ? RATE_MAX_TURNING : tired ? RATE_MAX_TIRED : RATE_MAX);
     this.rate += (want - this.rate) * (1 - Math.exp(-14 * dt));
 
     const s = Math.sin(loco.yaw);

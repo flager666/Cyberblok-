@@ -6,6 +6,13 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Bieg Fagatki pochylony i z pracą rąk (`scripts/mocap/takes.ts`, `playerBody.ts`, `motionMatching.ts`)
+- Fagatka biegnie pochylona o ok. 9° zamiast 5–6° i mocno pracuje rękami. W obu strojach biega tak samo: gra korzysta z tych samych nagrań jednego aktora.
+- Z paczki wypadły trzy biegi innego aktora, który prawie nie ruszał rękami. Doszedł `jog_2` (CMU 104_06), spis jest w `docs/ruch/zrodla.md`.
+- Kolano nie szarpie już, gdy stopa odrywa się z wyprostowanej nogi, a przy zatrzymaniu stopa nie szoruje po podłodze.
+- Osłabiony Fagatka robi szybsze kroki zamiast coraz dłuższych.
+- Nowy test (oba stroje): pochylenie, praca rąk i te same nagrania.
+
 ### 2026-12-29 — Nogi i ciężar w chodzie Fagatki (`scripts/mocap/retarget.ts`, `playerBody.ts`, `motionLibrary.ts`, `motionMatching.ts`)
 - Fagatka chodzi na wyprostowanych nogach. Kolano przy kontakcie ma ok. 159° zamiast 141°, a noga podporowa ok. 166° zamiast 157°. Najpierw ląduje pięta, potem palce.
 - Stopa z tyłu przetacza się na palce, więc biodra nie zapadają się już przy długim kroku. Paczka `fagatka_ruch.glb` jest zbudowana od nowa z tych samych nagrań.

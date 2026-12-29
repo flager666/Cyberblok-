@@ -282,7 +282,7 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
   const floors: number[] = [];
   down.forEach((d, i) => ([0, 1] as const).forEach((k) => d[k] && floors.push(ball(i, k).y)));
   floors.sort((a, b) => a - b);
-  const floor = floors.length ? floors[Math.floor(floors.length * 0.06)] : 0;
+  const floor = floors.length ? floors[Math.floor(floors.length * 0.03)] : 0;
   hips.forEach((h, i) => {
     h.y += sk.ballHeight - floor;
     pos[i] = fk(sk, turns[i], h);

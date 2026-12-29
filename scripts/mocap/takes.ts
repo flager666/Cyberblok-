@@ -34,8 +34,11 @@ const HURRY = 1.7;
 /** This subject was recorded at 60 frames a second, not at the 120 his files say; and a bit faster. */
 const FIGURE_EIGHT = 0.5 * 1.25;
 const BRISK: Partial<Style> = { chestLean: 7, headLean: 0 };
-const JOG: Partial<Style> = { chestLean: 9, headLean: -1 };
-const RUN: Partial<Style> = { chestLean: 13, headLean: 0 };
+const JOG: Partial<Style> = { chestLean: 17, headLean: 2 };
+const RUN: Partial<Style> = { chestLean: 18, headLean: 2 };
+/** He runs faster than she does: with these her full run is his. */
+const EASY = 0.92;
+const EASIER = 0.85;
 
 /**
  * Fagatka's movement: almost all of it one actor (CMU subject 104), so that any frame may follow
@@ -54,15 +57,13 @@ export const TAKES: TakeSource[] = [
   { name: 'walk_brisk_eight', tag: 'walk', actor: 'cmu', file: '104_33', from: 2.6, to: 11.4, pace: 0.9, style: BRISK },
   { name: 'walk_brisk_corners', tag: 'walk', actor: 'cmu', file: '104_32', from: 1.2, to: 13, pace: 0.9, style: BRISK },
   { name: 'jog', tag: 'jog', actor: 'cmu', loop: true, file: '104_04', style: JOG },
-  { name: 'jog_2', tag: 'jog', actor: 'cmu', loop: true, file: '16_35', pace: 1.1, style: JOG },
-  { name: 'jog_3', tag: 'jog', actor: 'cmu', loop: true, file: '16_36', pace: 1.15, style: JOG },
-  { name: 'jog_4', tag: 'jog', actor: 'cmu', loop: true, file: '16_46', pace: 0.85, style: RUN },
+  { name: 'jog_2', tag: 'jog', actor: 'cmu', loop: true, file: '104_06', from: 1.4, pace: 1.1, style: { ...JOG, chestLean: 20 } },
   { name: 'jog_start', tag: 'jog', actor: 'cmu', file: '104_06', style: { chestLean: 11, headLean: 0 } },
   { name: 'jog_start_2', tag: 'jog', actor: 'cmu', file: '104_08', from: 0.3, style: { chestLean: 11, headLean: 0 } },
   { name: 'jog_stop', tag: 'jog', actor: 'cmu', file: '104_09', style: { chestLean: 4, headLean: -3 } },
   { name: 'jog_stop_2', tag: 'jog', actor: 'cmu', file: '104_10', style: { chestLean: 4, headLean: -3 } },
-  { name: 'run', tag: 'run', actor: 'cmu', loop: true, file: '104_37', style: RUN },
-  { name: 'run_2', tag: 'run', actor: 'cmu', loop: true, file: '104_48', style: RUN },
+  { name: 'run', tag: 'run', actor: 'cmu', loop: true, file: '104_37', pace: EASY, style: RUN },
+  { name: 'run_2', tag: 'run', actor: 'cmu', loop: true, file: '104_48', pace: EASIER, style: RUN },
   { name: 'run_start', tag: 'run', actor: 'cmu', file: '104_53', from: 0.3, style: { chestLean: 19, headLean: 6 } },
   { name: 'run_start_2', tag: 'run', actor: 'cmu', file: '104_54', style: { chestLean: 23, headLean: 8 } },
   { name: 'run_start_3', tag: 'run', actor: 'cmu', file: '104_55', from: 1.2, to: 3.4, style: { chestLean: 21, headLean: 7 } },

@@ -32,15 +32,13 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `walk_brisk_eight` | chód | `cmu:104_33` | Unknown | 2,6–11,4 s | 0,9× |
 | `walk_brisk_corners` | chód | `cmu:104_32` | SternWalkRightAngleTurns | 1,2–13 s | 0,9× |
 | `jog` | trucht | `cmu:104_04` | JogThrough | całość | 1× |
-| `jog_2` | trucht | `cmu:16_35` | run/jog | całość | 1,1× |
-| `jog_3` | trucht | `cmu:16_36` | run/jog | całość | 1,15× |
-| `jog_4` | trucht | `cmu:16_46` | run/jog | całość | 0,85× |
+| `jog_2` | trucht | `cmu:104_06` | StartJog | 1,4–koniec s | 1,1× |
 | `jog_start` | trucht | `cmu:104_06` | StartJog | całość | 1× |
 | `jog_start_2` | trucht | `cmu:104_08` | StartJog | 0,3–koniec s | 1× |
 | `jog_stop` | trucht | `cmu:104_09` | JogStop | całość | 1× |
 | `jog_stop_2` | trucht | `cmu:104_10` | JogStop | całość | 1× |
-| `run` | bieg | `cmu:104_37` | RunThrough | całość | 1× |
-| `run_2` | bieg | `cmu:104_48` | RunThrough | całość | 1× |
+| `run` | bieg | `cmu:104_37` | RunThrough | całość | 0,92× |
+| `run_2` | bieg | `cmu:104_48` | RunThrough | całość | 0,85× |
 | `run_start` | bieg | `cmu:104_53` | StartRun | 0,3–koniec s | 1× |
 | `run_start_2` | bieg | `cmu:104_54` | StartRun | całość | 1× |
 | `run_start_3` | bieg | `cmu:104_55` | StartRun | 1,2–3,4 s | 1× |
@@ -59,7 +57,7 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `tired_eight` | chód osłabiony | `cmu:104_36` | SlowWalk8 | 1,2–13,2 s | 1× |
 | `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
 
-Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`–`jog_4`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
+Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`, `jog_2`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
 
 W nagraniach biegu osoby 104 stopa co krok na ok. 0,2 s odwraca się tyłem do przodu, a kolano się za nią przestawia. To błąd samych plików. Skrypt znajduje te miejsca i prowadzi przez nie nogę płynnie (`scripts/mocap/mend.ts`).
 

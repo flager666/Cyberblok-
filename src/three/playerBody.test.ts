@@ -2,7 +2,7 @@ import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { addLivingRunClip, addLivingWalkClips, graftAnimationClipBetweenSlots } from './customGlbRegistry';
 import { setMotionLibrary } from './motionLibrary';
-import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, slides, type Leg, type Moment } from './playerTestKit';
+import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, slides, spread, type Leg, type Moment } from './playerTestKit';
 import { computeTargetSpeed } from '../game/locomotion';
 import { BASE_MOVE_SPEED } from '../game/rules';
 
@@ -174,6 +174,21 @@ for (const slot of PLAYERS) {
     }
   });
 }
+
+test('playerBody: she runs leaning into it and with her arms, the same way in both outfits', () => {
+  loadRecordings();
+  const played = PLAYERS.map((slot) => {
+    const track = perform(slot, [go(0, run, 9)]).filter((m) => m.t > 2);
+    const lean = mean(track.map(({ joints: { head, hips } }) => Math.atan2(head.z - hips.z, head.y - hips.y))) * DEG;
+    assert.ok(lean > 8 && lean < 13, `${slot} leans by ${lean.toFixed(1)}°`);
+    for (const hand of ['leftHand', 'rightHand']) {
+      const swing = spread(track.map(({ joints }) => joints[hand].z - joints.hips.z));
+      assert.ok(swing > 0.4, `${slot}: ${hand} swings by ${swing.toFixed(2)}`);
+    }
+    return [...new Set(track.map((m) => m.playing.replace('*', '')))].sort();
+  });
+  assert.deepEqual(played[0], played[1]);
+});
 
 test('playerBody: a figurine on a turntable does not pass', () => {
   for (const what of ['turns right round', 'turns by 90°', 'runs', 'turns right round while running']) {
