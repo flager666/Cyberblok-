@@ -222,3 +222,48 @@ test('an evening goes the same way at 30 and 60 frames a second', () => {
   assert.ok(Math.abs(a.out - b.out) / a.out < 0.08);
   assert.ok(a.pace > 0.95 && a.pace < 1.3);
 });
+
+/** One of them on the way of somebody who comes along z = `z` from the west. */
+function meeting(from: 'front' | 'behind', beside: number, speed: number, z = 6.5) {
+  const crowd = new StreetWalkers(1, 3);
+  const player: Player = { x: 2.5, z, vx: speed, vz: 0 };
+  crowd.spread({ player, free });
+  const w = crowd.walkers[0];
+  const yaw = from === 'front' ? -Math.PI / 2 : Math.PI / 2;
+  Object.assign(w, { out: true, x: from === 'front' ? 6 : 4.4, z: z + beside, way: 0, s: 0, pace: 1.1, think: 99 });
+  Object.assign(w.loco, { yaw, mode: 'move', speed: 1.1 });
+  w.input = { dirX: Math.sin(yaw), dirZ: 0, targetSpeed: 1.1 };
+  const hits: Array<{ way: number; hard: number; apart: number }> = [];
+  let least = Infinity;
+  for (let i = 0; i < 60 * 2.2; i++) {
+    player.x += player.vx / 60;
+    crowd.step(1 / 60, { player, free });
+    const apart = Math.hypot(w.x - player.x, w.z - player.z);
+    least = Math.min(least, apart);
+    assert.ok(open(w.x, w.z), `knocked into a wall at ${w.x.toFixed(2)}, ${w.z.toFixed(2)}`);
+    if (w.hit) hits.push({ ...w.hit, apart });
+  }
+  return { hits, least };
+}
+
+test('run into, they are knocked out of her way, once', () => {
+  for (const from of ['front', 'behind'] as const) {
+    for (const beside of [-0.3, 0.05, 0.3]) {
+      const { hits, least } = meeting(from, beside, 2.884);
+      const what = `from ${from}, ${beside} beside`;
+      assert.equal(hits.length, 1, `${what}: ${hits.length} times`);
+      assert.ok(hits[0].apart > 0.5 && hits[0].apart < 0.8, `${what}: at ${hits[0].apart.toFixed(2)}`);
+      assert.ok(Math.sin(hits[0].way) > 0.7 && hits[0].hard > 0.9, `${what}: thrown back at her`);
+      assert.ok(least > 0.5, `${what}: she goes through them, ${least.toFixed(2)} apart`);
+    }
+    // On the pavement along the houses as well.
+    assert.ok(meeting(from, 0.1, 2.884, 3.6).least > 0.45);
+  }
+});
+
+test('they make way for a walker, and nobody is hit in passing', () => {
+  for (const from of ['front', 'behind'] as const) {
+    assert.equal(meeting(from, 0.05, 1.276).hits.length, 0, `${from}, at a walk`);
+    assert.equal(meeting(from, 0.75, 2.884).hits.length, 0, `${from}, in passing`);
+  }
+});

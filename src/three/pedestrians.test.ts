@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { normalizeAngle } from '../game/locomotion';
 import { isTileWalkable, MAPS } from '../game/maps';
 import { instantiateCustomGlb, registerCustomGlbFromBuffer } from './customGlbRegistry';
+import { streetIsOpen, type Walker } from '../game/pedestrians';
 import { inTheWay, LOOKS, StreetCrowd } from './pedestrians';
 import { setMotionLibrary } from './motionLibrary';
 import { DEG, loadRecordings, mean, modelBuffer } from './playerTestKit';
@@ -45,10 +46,23 @@ interface Shot {
   joints: THREE.Vector3[];
   /** From the wrist to where the umbrella is held. */
   grip: number;
+  /** She has just run into them. */
+  hit: boolean;
+  /** Where the middle of them is, on the ground, and the trunk off the upright (degrees). */
+  mid: { x: number; z: number };
+  lean: number;
+  /** Shoulders against the way they walk (degrees, + to the left). */
+  chest: number;
 }
 
 /** Plays the Street and looks at one walker, frame by frame. */
-function watch(index: number, seconds: number, fps: number, each?: (group: THREE.Object3D, frame: number) => void): Shot[] {
+function watch(
+  index: number,
+  seconds: number,
+  fps: number,
+  each?: (group: THREE.Object3D, frame: number) => void,
+  move?: (player: { x: number; z: number; vx: number; vz: number }, walker: Walker, dt: number) => void
+): Shot[] {
   const look = LOOKS[index];
   const rest = instantiateCustomGlb(look.slot, null, look.height, { ambientGestures: null })!;
   rest.root.updateMatrixWorld(true);
@@ -64,6 +78,7 @@ function watch(index: number, seconds: number, fps: number, each?: (group: THREE
   const walker = crowd.walkers.walkers[index];
   let was = false;
   for (let i = 0; i < seconds * fps; i++) {
+    move?.(now.player, walker, 1 / fps);
     crowd.update(1 / fps, now, camera, null);
     if (!walker.out) {
       was = false;
@@ -94,6 +109,13 @@ function watch(index: number, seconds: number, fps: number, each?: (group: THREE
       knees: sides.map((s) => bend(s.thigh, s.calf, s.foot)),
       elbows: sides.map((s) => bend(s.upperarm, s.forearm, s.hand)),
       joints: [rig.hips, rig.head, rig.left.hand, rig.right.hand, rig.left.calf, rig.right.calf, umbrella].map(at),
+      hit: walker.hit !== null && crowd.people().includes(crowd.bumped!),
+      mid: { x: walker.x, z: walker.z },
+      lean: at(rig.head).sub(at(rig.hips)).angleTo(new THREE.Vector3(0, 1, 0)) * DEG,
+      chest: (() => {
+        const across = at(rig.left.upperarm).sub(at(rig.right.upperarm));
+        return normalizeAngle(Math.atan2(-across.z, across.x) - walker.loco.yaw) * DEG;
+      })(),
       grip: at(look.side === 1 ? rig.left.hand : rig.right.hand).distanceTo(at(umbrella)),
     });
     each?.(group, i);
@@ -218,6 +240,47 @@ function headsOf(group: THREE.Object3D, head: THREE.Object3D): Array<{ mesh: THR
   assert.ok(out.length > 0, 'no head');
   return out;
 }
+
+test('pedestrians: run into, they stagger and keep hold of the umbrella', () => {
+  for (const [index, look] of LOOKS.entries()) {
+    // Every few seconds she comes running at them, from the front and from behind by turns.
+    let until = 2;
+    let from = 1;
+    const shots = watch(index, 60, 60, undefined, (player, w, dt) => {
+      until -= dt;
+      const ahead = { x: Math.sin(w.loco.yaw) * from, z: Math.cos(w.loco.yaw) * from };
+      if (until <= 0 && w.out && w.speed > 0.9 && streetIsOpen(w.x + ahead.x * 1.6, w.z + ahead.z * 1.6)) {
+        Object.assign(player, { x: w.x + ahead.x * 1.6, z: w.z + ahead.z * 1.6, vx: -ahead.x * 2.884, vz: -ahead.z * 2.884 });
+        from = -from;
+        until = 5;
+      } else if (until < 3.6) Object.assign(player, { x: 5, z: 3.6, vx: 0, vz: 0 });
+      player.x += player.vx * dt;
+      player.z += player.vz * dt;
+    });
+    const hits = shots.flatMap((s, i) => (s.hit ? [i] : []));
+    const what = `${look.slot} no. ${index}`;
+    assert.ok(hits.length >= 2, `${what}: hit ${hits.length} times`);
+    let jerk = 0;
+    for (const at of hits) {
+      const then = shots.slice(at, at + 60);
+      if (then.length < 60 || then.some((s, i) => i > 0 && s.fresh)) continue;
+      const chest = then.map((s) => s.chest);
+      const swing = Math.max(...chest) - Math.min(...chest);
+      assert.ok(swing > 15 && swing < 75, `${what}: the shoulders swing by ${swing.toFixed(0)}°`);
+      assert.ok(Math.max(...then.map((s) => s.lean)) < 35, `${what}: falls over`);
+      assert.ok(Math.hypot(then[40].mid.x - then[0].mid.x, then[40].mid.z - then[0].mid.z) > 0.15, `${what}: does not make way`);
+      assert.ok(then.every((s) => s.grip < 0.12), `${what}: lets go of the umbrella`);
+      for (let i = Math.max(2, at); i < at + 60; i++) {
+        shots[i].joints.forEach((j, k) => {
+          const v1 = shots[i - 1].joints[k].clone().sub(shots[i - 2].joints[k]);
+          jerk = Math.max(jerk, j.clone().sub(shots[i - 1].joints[k]).distanceTo(v1) * 60);
+        });
+      }
+    }
+    if (process.env.MEASURE) console.log(`@ ${what}: hits ${hits.length} jerk ${jerk.toFixed(1)}`);
+    assert.ok(jerk > 0 && jerk < 8.5, `${what} jerks by ${jerk.toFixed(1)} tiles/s`);
+  }
+});
 
 test('pedestrians: nobody is there without the recordings, in another room or in a scene', () => {
   const crowd = new StreetCrowd(3, false, 2);

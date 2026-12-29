@@ -8,6 +8,7 @@ import {
   type LocomotionState,
 } from '../game/locomotion';
 import type { Manner } from '../game/manner';
+import type { Sway } from './balance';
 import type { CustomGlbAnimator } from './customGlbRegistry';
 import { HEEL_FIRST } from './motionLibrary';
 import { RecordedMotion, type ActWish } from './motionMatching';
@@ -155,6 +156,8 @@ export interface PlayerBodyInput {
   /** Hands against a wall, and how she carries herself (see PlayerReactions). */
   brace?: readonly ReachInput[];
   posture?: Posture | null;
+  /** Out of balance: her hips are off their place, and a foot goes after them (see Balance). */
+  sway?: Sway | null;
   /** Something she looks at, whatever else goes on, and how much (0..1). */
   watch?: { point: THREE.Vector3; weight: number } | null;
   /** A gesture or a scene drives head and trunk. */
@@ -162,6 +165,10 @@ export interface PlayerBodyInput {
   /** A full-body clip (looking around) drives the feet as well. */
   feetBusy: boolean;
 }
+
+/** From the ball of the foot to the tip of the toes, and how gently a wall stops them (tiles). */
+const TOE_ROOM = 0.07;
+const WALL_SOFT = 0.05;
 
 /** Speed below which she counts as standing (tiles/s). */
 export const MOVING_SPEED = 0.08;
@@ -279,6 +286,8 @@ export class PlayerBody {
   private headPitch = 0;
   private chestYaw = 0;
   private gaveUp = false;
+  /** The foot that catches her, and how far from its place it does (tiles, world). */
+  private readonly caught = { foot: null as Foot | null, x: 0, z: 0 };
   /** Seconds she has stood still. */
   private still = 0;
   private stepSound = false;
@@ -501,6 +510,8 @@ export class PlayerBody {
     this.aimFeet(dt, input);
     this.leanAgainst(dt, input);
     this.bearWeight(dt, input);
+    if (input.sway) this.moveHips(input.sway.x, 0, input.sway.z);
+    this.catchWith(input);
     this.turnTrunk(dt, input);
     if (input.feetBusy) this.followClip(dt);
     else if (this.onTheSpot(input)) this.stepOnTheSpot(dt, turned, input);
@@ -510,7 +521,7 @@ export class PlayerBody {
       if (dt > 0) f.moving.subVectors(f.at, f.last).divideScalar(dt);
       f.last.copy(f.at);
     }
-    this.placeLegs(dt);
+    this.placeLegs(dt, input);
     this.hands?.apply(dt, yaw, [...(input.reach ? [input.reach] : []), ...(input.brace ?? [])], input.posture);
   }
 
@@ -704,6 +715,8 @@ export class PlayerBody {
         want.set(n.ball.x - f.side * across, 0, n.ball.z).applyAxisAngle(UP, turn).add(way);
         want.sub(this.v2.copy(n.place).setY(0)).applyAxisAngle(UP, input.loco.yaw);
         want.y = THREE.MathUtils.clamp(turn - n.turn, -OPEN_MAX, OPEN_MAX);
+        // Thrown to a side she steps there.
+        if (input.sway) want.add(this.v2.set(input.sway.x, 0, input.sway.z));
         want.multiplyScalar(smooth(n.progress));
       }
       if (f.planted) {
@@ -845,6 +858,26 @@ export class PlayerBody {
     }
   }
 
+  /** Which foot goes after her hips: the one on that side or further back; ahead the one that is off the ground or has stood longer. */
+  private catchWith({ sway, loco, feetBusy }: PlayerBodyInput): void {
+    const { caught } = this;
+    if (!sway?.foot || feetBusy) {
+      caught.foot = null;
+      return;
+    }
+    const { x, z } = sway.foot;
+    caught.x = x;
+    caught.z = z;
+    if (caught.foot) return;
+    const far = Math.max(1e-6, Math.hypot(x, z));
+    const left = (x * Math.cos(loco.yaw) - z * Math.sin(loco.yaw)) / far;
+    const ahead = (x * Math.sin(loco.yaw) + z * Math.cos(loco.yaw)) / far;
+    const [l, r] = this.feet;
+    if (Math.abs(left) > 0.5) caught.foot = left > 0 ? l : r;
+    else if (ahead < 0) caught.foot = (l.stance ?? l.restBall).z < (r.stance ?? r.restBall).z ? l : r;
+    else caught.foot = this.nextFoot === 'left' ? l : r;
+  }
+
   private digIn(step: Step, { slideX, slideZ }: LocomotionState): void {
     step.past.set(slideX, 0, slideZ).setLength(PLANT_AHEAD);
   }
@@ -909,11 +942,15 @@ export class PlayerBody {
     const stop = stoppingOffset(loco);
     out.x += this.pos.x + stop.x;
     out.z += this.pos.z + stop.z;
+    if (this.caught.foot === f) {
+      out.x += this.caught.x;
+      out.z += this.caught.z;
+    }
     return out;
   }
 
   /** Bends both legs to their feet; the hips sink when a leg would not reach. */
-  private placeLegs(dt: number): void {
+  private placeLegs(dt: number, { brace }: PlayerBodyInput): void {
     const goals = this.feet.map((f) => {
       const flatTurn = this.q2.copy(this.yawQ).multiply(f.restTurn);
       const turn = f.turn.clone();
@@ -932,7 +969,7 @@ export class PlayerBody {
       turn.premultiply(spin);
       // Ball to ankle goes with the foot, however it is rolled.
       const arm = f.restAnkle.clone().applyQuaternion(this.q2.copy(f.restTurn).invert().premultiply(turn));
-      return { ankle: f.at.clone().add(arm), turn, arm };
+      return { ankle: this.beforeWall(f.at.clone(), brace).add(arm), turn, arm };
     });
 
     let need = 0;
@@ -950,6 +987,16 @@ export class PlayerBody {
     this.drop = need > this.drop ? this.drop + (need - this.drop) * (1 - Math.exp(-40 * dt)) : this.drop + (need - this.drop) * (1 - Math.exp(-12 * dt));
     this.lowerHips(this.drop);
     this.feet.forEach((f, i) => this.placeLeg(f, goals[i].ankle, goals[i].turn, lengths[i], dt));
+  }
+
+  /** The wall under her hands stops her toes as well, however long the stride was. */
+  private beforeWall(ball: THREE.Vector3, brace: PlayerBodyInput['brace']): THREE.Vector3 {
+    const hand = brace?.[0];
+    if (!hand?.into) return ball;
+    const over = this.v1.subVectors(ball, hand.point).dot(hand.into) + TOE_ROOM;
+    const back = over >= WALL_SOFT ? over : over <= -WALL_SOFT ? 0 : (over + WALL_SOFT) ** 2 / (4 * WALL_SOFT);
+    // (She lets go with her hands: by then the feet stand clear of it.)
+    return ball.addScaledVector(hand.into, -back * Math.min(1, 2 * hand.weight));
   }
 
   /** A foot taken over in mid-step keeps its roll and lets go of it bit by bit. */
@@ -1092,8 +1139,12 @@ export class PlayerBody {
   }
 
   private lowerHips(by: number): void {
-    if (Math.abs(by) < 1e-4) return;
-    this.v1.set(0, -by, 0);
+    this.moveHips(0, -by, 0);
+  }
+
+  private moveHips(x: number, y: number, z: number): void {
+    if (Math.abs(x) + Math.abs(y) + Math.abs(z) < 1e-4) return;
+    this.v1.set(x, y, z);
     this.rig.hips.parent!.matrixWorld.decompose(this.v2, this.q1, this.s1);
     this.v1.applyQuaternion(this.q1.invert()).divide(this.s1);
     this.rig.hips.position.add(this.v1);

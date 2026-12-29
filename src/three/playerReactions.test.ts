@@ -3,7 +3,7 @@ import { before, test } from 'node:test';
 import * as THREE from 'three';
 import { createLocomotionState } from '../game/locomotion';
 import { PlayerReactions, type Person, type Surroundings } from './playerReactions';
-import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, spread } from './playerTestKit';
+import { DEG, jerk, loadPlayers, loadRecordings, mean, perform, PLAYERS, slides, spread, type Moment } from './playerTestKit';
 
 const WALK = 1.276;
 const RUN = 2.884;
@@ -238,4 +238,122 @@ test('playerReactions: looks only, she goes where she went', () => {
   for (const [i, m] of plain.entries()) {
     assert.ok(Math.hypot(m.x - reacting[i].x, m.z - reacting[i].z) < 1e-9, `at ${m.t.toFixed(2)} s`);
   }
+});
+
+/** Somebody solid across her way at z = 3, a little to one side. */
+const somebody = (left: number) => ({
+  walkable: (_x: number, z: number) => z < 2.5,
+  people: [{ id: 'a', head: new THREE.Vector3(left, 1.42, 3.28) }] as Person[],
+});
+const leanOf = ({ joints: { head, hips } }: Moment) => Math.atan2(head.z - hips.z, head.y - hips.y) * DEG;
+
+test('playerReactions: a sudden stop after a run takes her a moment to get over, after a few steps it does not', () => {
+  for (const slot of PLAYERS) {
+    for (const [ran, thrown] of [[1.8, true], [0.7, false]] as const) {
+      const legs = [{ seconds: ran, speed: RUN }, { seconds: 2.6 }];
+      const plain = perform(slot, legs);
+      const track = perform(slot, legs, { around: {} });
+      const after = track.filter((m) => m.t > ran);
+      const more = after.map((m, i) => leanOf(m) - leanOf(plain[track.length - after.length + i]));
+      const what = `${slot}, ran for ${ran} s`;
+      if (!thrown) {
+        assert.ok(Math.max(...more.map(Math.abs)) < 0.5, `${what}: thrown by ${Math.max(...more).toFixed(0)}°`);
+        continue;
+      }
+      const peak = more.indexOf(Math.max(...more));
+      assert.ok(more[peak] > 9 && more[peak] < 24, `${what}: the trunk goes over by ${more[peak].toFixed(0)}°`);
+      assert.ok(after[peak].t - ran > 0.35 && after[peak].t - ran < 0.75, `${what}: at ${(after[peak].t - ran).toFixed(2)} s`);
+      assert.ok(Math.min(...more.slice(peak)) < -0.5, `${what}: and does not swing back`);
+      // One foot goes out to catch her and comes back.
+      const ahead = after.map((m) => Math.max(...m.under.map((u) => u.ahead)) - Math.max(...plain[track.indexOf(m)].under.map((u) => u.ahead)));
+      assert.ok(Math.max(...ahead) > 0.12, `${what}: a step of ${Math.max(...ahead).toFixed(2)}`);
+      const hands = (m: Moment) => m.joints.leftHand.distanceTo(m.joints.rightHand);
+      assert.ok(Math.max(...after.map(hands)) > Math.max(...plain.filter((m) => m.t > ran).map(hands)) + 0.08, `${what}: hands not out`);
+      const end = track.at(-1)!;
+      assert.ok(Math.abs(more.at(-1)!) < 0.5 && end.speed === 0, `${what}: still leaning`);
+      const { size, what: which } = jerk(after);
+      assert.ok(size < Math.max(4, jerk(plain.filter((m) => m.t > ran)).size + 0.5), `${what}: ${which} by ${size.toFixed(1)}`);
+      assert.ok(mean(slides(after)) < 0.06, `${what}: feet slide at ${mean(slides(after)).toFixed(3)}`);
+    }
+  }
+});
+
+test('playerReactions: thrown back by a wall she takes a step back, by somebody a step to the other side', () => {
+  for (const slot of PLAYERS) {
+    const legs = [{ seconds: 0.5 }, { seconds: 2.4, speed: RUN }, { seconds: 1.4 }];
+    const track = perform(slot, legs, { around: wall() });
+    const hit = track.find((m) => m.t > 1 && m.loco.speed <= 0.5)!.t;
+    // (The wall is at z = 3.03.)
+    const deep = Math.max(...track.flatMap((m) => m.toes.map((toe) => toe.p.z))) - 3.03;
+    assert.ok(deep < -0.02, `${slot}: a foot ${deep.toFixed(2)} into the wall`);
+    const soon = track.filter((m) => m.t > hit + 0.4 && m.t < hit + 1);
+    const back = Math.min(...soon.flatMap((m) => m.under.map((u) => u.ahead)));
+    assert.ok(back < -0.1, `${slot}: a step back of ${back.toFixed(2)}`);
+    assert.ok(track.at(-1)!.under.every((u) => u.ahead > -0.08), `${slot}: stays there`);
+
+    for (const side of [1, -1]) {
+      const people = perform(slot, legs, { around: somebody(0.12 * side) });
+      const alone = perform(slot, legs, { around: { walkable: somebody(0).walkable } });
+      assert.ok(people.every((m) => m.brace.length === 0), 'nobody puts their hands on people');
+      const at = people.find((m) => m.t > 1 && m.loco.speed <= 0.5)!.t;
+      const then = people.map((m, i) => ({ m, was: alone[i] })).filter(({ m }) => m.t > at && m.t < at + 0.7);
+      const shoulder = Math.max(...then.map(({ m, was }) => (m.chest - was.chest) * DEG * side));
+      assert.ok(shoulder > 12 && shoulder < 45, `${slot}, side ${side}: the shoulder goes back by ${shoulder.toFixed(0)}°`);
+      const foot = side === 1 ? 1 : 0;
+      const over = Math.max(...then.map(({ m, was }) => side * (was.under[foot].left - m.under[foot].left)));
+      assert.ok(over > 0.12, `${slot}, side ${side}: a step of ${over.toFixed(2)} aside`);
+      const { size, what } = jerk(people.filter((m) => m.t > 0.7));
+      assert.ok(size < Math.max(4.5, jerk(alone.filter((m) => m.t > 0.7)).size + 0.5), `${slot}, side ${side}: ${what} by ${size.toFixed(1)}`);
+    }
+  }
+});
+
+test('playerReactions: spent she stumbles now and then, never in a scene, at a walk or when she is well', () => {
+  const stumbles = (options: NonNullable<Parameters<typeof perform>[2]>, speed: number, seconds = 34) => {
+    const track = perform('player', [{ seconds, speed }], options);
+    const plain = perform('player', [{ seconds, speed }], { tired: options.tired });
+    const more = track.map((m, i) => leanOf(m) - leanOf(plain[i]));
+    assert.ok(track.every((m, i) => m.x === plain[i].x && m.z === plain[i].z), 'another way');
+    assert.ok(jerk(track.filter((m) => m.t > 1)).size < jerk(plain.filter((m) => m.t > 1)).size + 0.5, 'jerks');
+    return track.filter((_, i) => i > 0 && more[i] > 9 && more[i - 1] <= 9).map((m) => m.t);
+  };
+  const weak = stumbles({ tired: true, around: {} }, 2.04);
+  assert.ok(weak.length >= 2 && weak.length <= 3, `weak: at ${weak.map((t) => t.toFixed(1)).join()} s`);
+  for (const [i, t] of weak.entries()) assert.ok(i === 0 || t - weak[i - 1] > 11.5, `again after ${(t - weak[i - 1]).toFixed(1)} s`);
+  const late = stumbles({ around: {} }, RUN, 24);
+  assert.ok(late.length === 1 && late[0] > 13, `well: at ${late.map((t) => t.toFixed(1)).join()} s`);
+  assert.deepEqual(stumbles({ tired: true, around: { busy: true } }, 2.04, 20), []);
+  assert.deepEqual(stumbles({ tired: true, around: {} }, WALK, 20), []);
+});
+
+test('playerReactions: whatever throws her, she goes where she would have gone, and the next move ends it', () => {
+  const settled = (track: Moment[], plain: Moment[], from: number, what: string) => {
+    for (const [i, m] of track.entries()) {
+      assert.ok(m.x === plain[i].x && m.z === plain[i].z && m.loco.yaw === plain[i].loco.yaw, `${what}: another way at ${m.t.toFixed(2)} s`);
+      // (The feet may be in another place by now, what is above them is not.)
+      if (m.t > from) assert.ok(Math.abs(leanOf(m) - leanOf(plain[i])) < 4, `${what}: ${(leanOf(m) - leanOf(plain[i])).toFixed(1)}° at ${m.t.toFixed(2)} s`);
+    }
+    const size = jerk(track.filter((m) => m.t > 0.7)).size;
+    assert.ok(size < Math.max(5, jerk(plain.filter((m) => m.t > 0.7)).size + 0.8), `${what}: jerks by ${size.toFixed(1)}`);
+  };
+  for (const slot of PLAYERS) {
+    for (const go of [0, 90, 180]) {
+      for (const speed of [WALK, RUN]) {
+        // In the middle of it, the trunk over her feet.
+        const legs = [{ seconds: 1.8, speed: RUN }, { seconds: 0.5 }, { seconds: 1.6, speed, go }];
+        settled(perform(slot, legs, { around: {} }), perform(slot, legs), 1.8 + 0.5 + 0.55, `${slot} ${go}° at ${speed}`);
+      }
+    }
+  }
+  const r = new PlayerReactions();
+  const loco = { ...createLocomotionState(0), mode: 'move' as const, speed: RUN };
+  live(r, 2, still({ speed: RUN, goYaw: 0, loco }));
+  const stop = still({ speed: 1, loco: { ...loco, mode: 'stand' } });
+  live(r, 0.5, stop);
+  const { posture, sway } = r.update(1 / 60, stop);
+  assert.ok(posture.stoop > 0.3 && posture.wide > 0.3 && sway.foot !== null, 'she catches her balance');
+  r.update(1 / 60, still({ speed: 1, goYaw: 1, loco }));
+  assert.equal(sway.foot, null, 'the step is off at once');
+  live(r, 0.45, still({ speed: 1, goYaw: 1, loco }));
+  assert.ok(Math.abs(posture.stoop) < 0.06 && posture.wide < 0.06, `still ${posture.stoop.toFixed(2)}, ${posture.wide.toFixed(2)}`);
 });

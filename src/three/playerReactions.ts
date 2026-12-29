@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, type LocomotionState } from '../game/locomotion';
 import type { Manner } from '../game/manner';
+import { Balance, type Sway } from './balance';
 import { Eased } from './eased';
 import type { Posture, ReachInput } from './reach';
 
 /**
  * How Fagatka answers to what is around her and to what she has been through: hands against a wall
  * she runs into, a shoulder drawn back beside people and a glance at them, breath after a long run,
- * a hunch in the rain, and the manner the story gives her. Looks only: nothing here changes where or how fast she goes. Everything
- * draws back while a scene, a gesture or a thing in her hand needs her body (`busy`).
+ * a hunch in the rain, her balance lost and caught again, and the manner the story gives her. Looks
+ * only: nothing here changes where or how fast she goes. Everything draws back while a scene, a
+ * gesture or a thing in her hand needs her body (`busy`).
  */
 
 export interface Person {
@@ -26,6 +28,8 @@ export interface Surroundings {
   /** Where the controls send her, as a yaw, or null. */
   goYaw: number | null;
   people: readonly Person[];
+  /** Somebody she has just run into. */
+  bumped?: Person | null;
   rain: boolean;
   weak: boolean;
   manner: Manner;
@@ -39,6 +43,7 @@ export interface Surroundings {
 export interface Reaction {
   brace: readonly ReachInput[];
   posture: Posture;
+  sway: Sway;
   watch: { point: THREE.Vector3; weight: number } | null;
 }
 
@@ -109,6 +114,19 @@ const BRACE_FAR = 0.62;
 /** How far she tips towards the wall, running into it flat out (radians). */
 const BRACE_GIVE = 0.17;
 
+/** So long at a full run (seconds, tiles/s) and a sudden stop takes a moment to get over. */
+const FULL_RUN = 1.95;
+const RAN_FOR = 1;
+/** Running into a wall or somebody at this speed she is thrown back (tiles/s). */
+const THROWN_FROM = 1.9;
+/** This close to where the way ends somebody stands there, not a wall (tiles). */
+const IN_THE_WAY = 0.85;
+/** Out of breath or weak, running, she stumbles after this long (seconds), and not again for so long. */
+const STUMBLE_AFTER = [2.5, 7] as const;
+const STUMBLE_AGAIN = 12;
+const STUMBLE_SPENT = 0.97;
+const STUMBLE_SPENT_WEAK = 0.4;
+
 const smooth = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
@@ -150,9 +168,18 @@ export class PlayerReactions {
   private nextAside: number = ASIDE_EVERY[0];
   private asides = 0;
 
+  private readonly balance = new Balance();
+  /** Seconds she has been running flat out, and how fast that was. */
+  private ranFor = 0;
+  private ranAt = 0;
+  private stumbleIn: number = STUMBLE_AFTER[0];
+  private stumbles = 0;
+
   private brace: Brace | null = null;
   /** The wall ahead has had its answer; the next one comes when the way has been free again. */
   private braced = false;
+  /** Somebody stands where she is running: who, and how fast she comes. */
+  private meets: { who: Person; speed: number; t: number } | null = null;
 
   private clock = 0;
   private glance: { id: string; until: number } | null = null;
@@ -161,6 +188,7 @@ export class PlayerReactions {
   private readonly watched = new THREE.Vector3();
 
   private readonly out: Reaction = {
+    sway: this.balance.sway,
     brace: [],
     posture: { stoop: 0, nod: 0, turn: 0, tilt: 0, shrug: 0, guard: 0, wide: 0, crouch: 0 },
     watch: null,
@@ -176,12 +204,16 @@ export class PlayerReactions {
     this.nextGlance = this.clock + 0.6;
     this.nextAside = this.clock + 1.2;
     this.wetFor = 0;
+    this.ranFor = 0;
+    this.meets = null;
+    this.balance.reset();
     for (const e of [this.pass, this.give, this.watching]) e.reset();
   }
 
   update(dt: number, around: Surroundings): Reaction {
     this.clock += dt;
     this.updateBrace(dt, around);
+    this.updateBalance(dt, around);
     this.updateGlance(dt, around);
     this.updatePosture(dt, around);
     return this.out;
@@ -223,13 +255,67 @@ export class PlayerReactions {
     const [stoop, nod, shrug, guard, crouch] = MANNER_KEYS.map((key, i) => this.manner[i].to(own[key] * share[key], dt));
 
     const { posture } = this.out;
-    posture.stoop = breath * (0.23 - 0.065 * air) + wet * 0.17 + slump * 0.09 + this.give.value + stoop;
-    posture.nod = breath * (0.14 - 0.07 * air) + wet * 0.24 + slump * 0.09 - this.give.value * 0.4 + nod;
+    const { lean } = this.balance;
+    posture.stoop = breath * (0.23 - 0.065 * air) + wet * 0.17 + slump * 0.09 + this.give.value + stoop + lean.stoop;
+    posture.nod = breath * (0.14 - 0.07 * air) + wet * 0.24 + slump * 0.09 - this.give.value * 0.4 + nod + lean.nod;
     posture.shrug = breath * (0.06 + 0.11 * air) + wet * 0.24 - slump * 0.04 + shrug;
-    posture.guard = guard;
-    posture.crouch = crouch;
-    posture.turn = pass * PASS_TURN;
-    posture.tilt = -pass * PASS_TILT;
+    posture.guard = Math.max(guard, lean.guard);
+    posture.wide = lean.wide;
+    posture.crouch = crouch + lean.crouch;
+    posture.turn = pass * PASS_TURN + lean.turn;
+    posture.tilt = -pass * PASS_TILT + lean.tilt;
+  }
+
+  private updateBalance(dt: number, s: Surroundings): void {
+    const { balance } = this;
+    if (s.busy) balance.drop();
+    else {
+      if (s.bumped && s.speed > THROWN_FROM && balance.playing !== 'bump') this.bumpInto(s.bumped, s, s.speed);
+      this.runOn(dt, s);
+    }
+    if (this.meets) {
+      const { who, speed } = this.meets;
+      this.meets.t += dt;
+      const there = s.goYaw !== null && s.loco.speed <= 0.5 && s.loco.mode === 'move';
+      if (there && speed > THROWN_FROM && !s.busy) this.bumpInto(who, s, speed);
+      if (there || s.busy || this.meets.t > 0.5) this.meets = null;
+    }
+    balance.update(dt, s.goYaw);
+  }
+
+  /** What a run may end in: a sudden stop, or a toe that catches when she is spent. */
+  private runOn(dt: number, s: Surroundings): void {
+    const { loco, speed, goYaw } = s;
+    if (speed > FULL_RUN && loco.mode === 'move') {
+      this.ranFor += dt;
+      this.ranAt = speed;
+    } else if (this.ranFor > 0) {
+      if (this.ranFor > RAN_FOR && goYaw === null && loco.mode === 'stand' && !this.brace && !this.balance.playing) {
+        this.balance.lose('brake', loco.yaw, this.ranAt / 2.9, this.stumbles % 2 ? 1 : -1, null);
+      }
+      this.ranFor = 0;
+    }
+    const spent = this.spent >= (s.weak ? STUMBLE_SPENT_WEAK : STUMBLE_SPENT);
+    if (!spent || this.ranFor < RAN_FOR || Math.abs(loco.yawRate) > 0.8 || this.brace || this.balance.playing) return;
+    this.stumbleIn -= dt;
+    if (this.stumbleIn > 0) return;
+    this.stumbles += 1;
+    const chance = Math.abs(Math.sin(this.stumbles * 12.9898));
+    this.stumbleIn = STUMBLE_AGAIN + (STUMBLE_AFTER[1] - STUMBLE_AFTER[0]) * chance;
+    this.balance.lose('stumble', loco.yaw, 1, this.stumbles % 2 ? 1 : -1, goYaw);
+  }
+
+  /** The shoulder on that side springs back and she goes to the other one. */
+  private bumpInto({ id, head }: Person, s: Surroundings, speed: number): void {
+    const { yaw } = s.loco;
+    const dx = head.x - s.x;
+    const dz = head.z - s.z;
+    const side = dx * Math.cos(yaw) - dz * Math.sin(yaw) >= 0 ? 1 : -1;
+    // Mostly to the side, a little back.
+    // ...and looks at them.
+    this.glance = { id, until: this.clock + 1 };
+    this.watched.copy(head);
+    this.balance.lose('bump', yaw - side * 1.95, speed / 2.9, side, s.goYaw);
   }
 
   private updateGlance(dt: number, s: Surroundings): void {
@@ -307,7 +393,10 @@ export class PlayerReactions {
     b.t += dt;
     const into = s.goYaw !== null && Math.abs(normalizeAngle(s.goYaw - b.way)) < 1.05;
     const away = (b.x - s.x) * Math.sin(b.way) + (b.z - s.z) * Math.cos(b.way);
-    if (b.hit === null && (away < 0.07 || (s.speed < 0.6 && b.t > 0.1))) b.hit = b.t;
+    if (b.hit === null && (away < 0.07 || (s.speed < 0.6 && b.t > 0.1))) {
+      b.hit = b.t;
+      if (b.speed > THROWN_FROM && away < 0.2 && !s.busy) this.balance.lose('rebound', b.way + Math.PI, b.speed / 2.9, 1, s.goYaw);
+    }
     const held = b.hit === null ? 0 : b.t - b.hit;
     const along = Math.abs((s.x - b.x) * Math.cos(b.way) - (s.z - b.z) * Math.sin(b.way));
     const left = b.hit !== null && (away > 0.3 || along > BRACE_ALONG);
@@ -346,6 +435,13 @@ export class PlayerReactions {
     if (dx * way.x + dz * way.z < BRACE_SQUARE || Math.abs(normalizeAngle(s.goYaw - yaw)) > 0.8) return null;
 
     const at = new THREE.Vector3(s.x + dx * Math.max(0, stop - 0.04), BRACE_HEIGHT, s.z + dz * Math.max(0, stop - 0.04));
+    const who = s.people.find(({ head }) => Math.hypot(head.x - at.x, head.z - at.z) < IN_THE_WAY && (head.x - at.x) * way.x + (head.z - at.z) * way.z > 0.3);
+    if (who) {
+      // Nobody puts their hands on people.
+      this.braced = true;
+      this.meets = { who, speed, t: 0 };
+      return null;
+    }
     const hands = ([-1, 1] as const).flatMap((side): ReachInput[] => {
       const from = at.clone();
       from.x += way.z * BRACE_APART * side;

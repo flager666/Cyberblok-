@@ -71,4 +71,5 @@ Osoba 143 była nagrana w 60, a nie 120 klatkach na sekundę, stąd jej małe te
 - **AttitudeWalk i AttitudeWalkRightAngleTurns** (`104_44`, `104_46`): pierwsze zgarbione, a w drugim ręce wylatują przed siebie.
 - **SternWalk** (`104_28`–`104_33`) na pewny krok: w tempie Fagatki wygląda na wściekły marsz.
 - **CarefulWalk** (`91_18`) na ostrożny krok: inny aktor i ponad dwa razy za wolny. Ostrożność dodaje kod (`src/three/playerReactions.ts`).
+- **StumbleWalk** (`104_13`) na potknięcie: za wolny do biegu (ok. 1,4 kroku/s) i aktor cały czas skręca. Potknięcie robi kod (`src/three/balance.ts`).
 - **Bandai Namco Research Motion Dataset**: licencja CC BY-NC 4.0 (tylko niekomercyjnie), a bieg ma inny styl niż reszta.

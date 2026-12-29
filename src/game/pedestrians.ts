@@ -3,7 +3,8 @@ import { createLocomotionState, normalizeAngle, stepLocomotion, type LocomotionI
 /**
  * People who pass through the Street. They come from behind one house and leave behind another,
  * keep to the pavements and the zebra crossing, and make way: for the heroine first, then for each
- * other. They are company, not obstacles: nothing in the game waits for them or bumps into them.
+ * other. They are company, not obstacles: nothing in the game waits for them. Run into, they stagger
+ * out of the way, and she goes on as she was going.
  *
  * Positions are tiles, as on the map (x to the east, z to the south).
  */
@@ -109,6 +110,8 @@ export interface Walker {
   /** 0..1: how close somebody passes, and on which side (+ to the left). */
   passing: number;
   passingSide: number;
+  /** She ran into them in this step: which way that throws them (yaw), and how hard (0..1). */
+  hit: { way: number; hard: number } | null;
 }
 
 export interface StreetNow {
@@ -136,6 +139,16 @@ const SHOVE = 0.58;
 const SHOVE_SPEED = 3.2;
 /** So much further away for every tile/s the other one comes at them with. */
 const SHOVE_SOONER = 0.13;
+/** Running at them this fast (tiles/s), and this close to straight, she runs into them; not twice in a row (seconds). */
+const HIT_FROM = 1.9;
+const HIT_BESIDE = 0.42;
+const HIT_AGAIN = 2.5;
+/** So close they touch (tiles, middle to middle). */
+const HIT_AT = 0.7;
+/** They are knocked out of her way, this far to the side of it, and stand for a moment (seconds). */
+const HIT_ASIDE = 0.6;
+const HIT_THROWS = 0.4;
+const HIT_HALTS = 0.75;
 const SIDESTEPS = [0, 0.6, -0.6, 1.1, -1.1, 1.57, -1.57] as const;
 /** How far ahead they look for people, seconds. */
 const FORESIGHT = 1.7;
@@ -193,6 +206,12 @@ interface Mind extends Walker {
   pace: number;
   wait: number;
   held: number;
+  /** Seconds until she can run into them again. */
+  spared: number;
+  /** Knocked aside: for how many more seconds, and which way (a unit vector). */
+  thrown: number;
+  throwX: number;
+  throwZ: number;
   patience: number;
   think: number;
 }
@@ -215,6 +234,11 @@ export class StreetWalkers {
       input: { dirX: 0, dirZ: 1, targetSpeed: 0 },
       passing: 0,
       passingSide: 0,
+      hit: null,
+      spared: 0,
+      thrown: 0,
+      throwX: 0,
+      throwZ: 0,
       way: 0,
       s: 0,
       pace: 1.1,
@@ -278,6 +302,7 @@ export class StreetWalkers {
     m.way = way;
     m.pace = PACE[0] + (PACE[1] - PACE[0]) * this.random();
     m.out = true;
+    m.hit = null;
     m.held = 0;
     this.place(m, 0);
   }
@@ -394,6 +419,9 @@ export class StreetWalkers {
 
   private walk(m: Mind, dt: number, now: StreetNow): void {
     const { player } = now;
+    m.hit = null;
+    m.spared = Math.max(0, m.spared - dt);
+    m.thrown = Math.max(0, m.thrown - dt);
     stepLocomotion(m.loco, m.input, dt);
     let px = m.x + m.loco.vx * dt;
     let pz = m.z + m.loco.vz * dt;
@@ -405,6 +433,20 @@ export class StreetWalkers {
       const dx = px - o.x;
       const dz = pz - o.z;
       const d = Math.max(1e-3, Math.hypot(dx, dz));
+      const pace = Math.hypot(vx, vz);
+      const beside = (dx * vz - dz * vx) / Math.max(1e-3, pace);
+      if (o === player && m.spared === 0 && pace > HIT_FROM && vx * dx + vz * dz > 0 && Math.abs(beside) < HIT_BESIDE) {
+        // She has not looked, and nor have they: they notice each other as they touch.
+        if (d >= HIT_AT) continue;
+        m.hit = { way: Math.atan2(dx, dz), hard: Math.min(1, pace / 2.9) };
+        m.spared = HIT_AGAIN;
+        m.thrown = HIT_THROWS;
+        m.throwX = ((beside < 0 ? -1 : 1) * vz) / pace;
+        m.throwZ = ((beside < 0 ? 1 : -1) * vx) / pace;
+        m.think = HIT_HALTS;
+        m.input = { ...m.input, targetSpeed: 0 };
+      }
+      const aside = o === player && m.thrown > 0 && d > 0.5 && dx * m.throwX + dz * m.throwZ < HIT_ASIDE;
       // The faster the other one comes, the sooner.
       const room = SHOVE + SHOVE_SOONER * Math.max(0, (vx * dx + vz * dz) / d);
       if (d >= room) continue;
@@ -415,10 +457,15 @@ export class StreetWalkers {
       const away = Math.atan2(dx, dz);
       let most = d;
       let to: Point | null = null;
+      const soon = 0.2 * Math.min(1, d / SHOVE);
       for (const side of SIDESTEPS) {
         const x = px + Math.sin(away + side) * by;
         const z = pz + Math.cos(away + side) * by;
-        const left = Math.hypot(x + Math.sin(away + side) * 0.3 - o.x - vx * 0.2, z + Math.cos(away + side) * 0.3 - o.z - vz * 0.2);
+        // Knocked aside, out of her way counts most.
+        const left =
+          Math.hypot(x + Math.sin(away + side) * 0.3 - o.x - vx * soon, z + Math.cos(away + side) * 0.3 - o.z - vz * soon) +
+          // Chased, they do not dance round her: straight on, as long as there is room.
+          (aside ? 30 * ((x - o.x) * m.throwX + (z - o.z) * m.throwZ + 1) : 0.25 * Math.cos(side));
         if ((to && left <= most) || !this.open(now, x, z)) continue;
         most = left;
         to = { x, z };

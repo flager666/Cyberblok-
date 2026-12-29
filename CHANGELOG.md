@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Fagatka łapie równowagę (`src/three/balance.ts`, `playerReactions.ts`, `playerBody.ts`, `pedestrians.ts`)
+- Ostre hamowanie po co najmniej sekundzie biegu: kolana się uginają, tułów leci w przód i wraca, stopa wychodzi do przodu, ręce idą lekko na boki. Po krótszym biegu wystarcza dawne ugięcie nóg.
+- Wbiegnięcie w ścianę: do podparcia rękami dochodzi krok w tył. Stopa zatrzymuje się na ścianie, a wcześniej na chwilę w nią wchodziła.
+- Wbiegnięcie w osobę: bark odskakuje, Fagatka robi krok w bok i spogląda na tę osobę. Przechodzień też się zachwieje, odskakuje z drogi i na chwilę przystaje, a parasol zostaje mu w dłoni.
+- Potknięcie: tylko w biegu, gdy Fagatka jest osłabiony albo bez tchu, najwyżej raz na 12 s. Nigdy w rozmowie ani w cutscence.
+- To tylko wygląd. Droga, prędkość i czasy sterowania są takie same, a ruch gracza od razu przerywa reakcję.
+- Goniony przechodzień nie kręci się już wokół Fagatki, tylko ucieka prosto przed siebie.
+- Nowe testy: wszystkie reakcje w obu strojach, ta sama droga z reakcją i bez niej, przerywanie ruchem, zderzenia z przechodniami. Progi starych testów bez zmian.
+
 ### 2026-12-29 — Krok Fagatki zależy od fabuły (`src/game/manner.ts`, `motionMatching.ts`, `playerReactions.ts`, `reach.ts`)
 - Cztery style: swobodny (domyślnie), ospały (akt I, kapsuła, przed założeniem kurtki), ostrożny (piwnica, serwerownia, zaułek i dziupla Danka do aktu III) i pewny (od aktu IV). Osłabienie po nuggetsach ma pierwszeństwo.
 - Ospały i pewny mają własne nagrania tego samego aktora (CMU 104_35 i 104_45, spis w `docs/ruch/zrodla.md`). Ostrożny robi kod: Fagatka co kilka sekund zerka na boki, trzyma ręce bliżej ciała i ciszej stawia stopy.

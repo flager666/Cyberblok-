@@ -192,7 +192,7 @@ export function perform(
     tired = false,
     manner = 'free' as Manner,
     /** What is around her; without it she does not react to anything. */
-    around = null as Partial<Pick<Surroundings, 'people' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
+    around = null as Partial<Pick<Surroundings, 'people' | 'bumped' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
   } = {}
 ): Moment[] {
   if (!figurine) assert.ok(addLivingWalkClips(slot));
@@ -281,6 +281,7 @@ export function perform(
           held,
           brace: reaction?.brace,
           posture: reaction?.posture,
+          sway: reaction?.sway,
           watch: doing.watch ?? reaction?.watch,
           loco,
           goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,

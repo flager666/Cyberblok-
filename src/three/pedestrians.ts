@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { normalizeAngle } from '../game/locomotion';
 import { StreetWalkers, type StreetNow, type Walker } from '../game/pedestrians';
+import { Balance } from './balance';
 import { instantiateCustomGlb, type CustomGlbAnimator, type GlbTargetSlot } from './customGlbRegistry';
 import { findHeadBone } from './conversationActors';
 import { getMotionLibrary } from './motionLibrary';
@@ -88,6 +90,7 @@ interface Body {
   swingSpeed: THREE.Vector2;
   reach: ReachInput;
   hipsWere: THREE.Vector3;
+  balance: Balance;
   shaft: Shaft;
   veil: Veil;
 }
@@ -157,6 +160,8 @@ export class StreetCrowd {
   private readonly m1 = new THREE.Matrix4();
   private readonly v1 = new THREE.Vector3();
   private readonly seen: Person[] = [];
+  /** Whom she has just run into. */
+  private hit: Person | null = null;
   private here = false;
   /** A scene sent them away, or their models came late: they (re)appear out of the camera's sight. */
   private unseen = false;
@@ -173,12 +178,18 @@ export class StreetCrowd {
     return this.seen;
   }
 
+  /** Whom she ran into in this frame. */
+  get bumped(): Person | null {
+    return this.hit;
+  }
+
   /** Nobody is on the Street: another room, or (`forScene`) a scene that is not theirs. */
   leave(forScene = false): void {
     if (this.here) this.unseen = forScene;
     this.here = false;
     this.root.visible = false;
     this.seen.length = 0;
+    this.hit = null;
   }
 
   update(dt: number, now: StreetNow, camera: THREE.Camera, tex: TextureBank | null): void {
@@ -194,6 +205,7 @@ export class StreetCrowd {
     }
     this.walkers.step(dt, now);
     this.seen.length = 0;
+    this.hit = null;
     for (const b of this.bodies) if (b) this.show(b, dt, camera, now.player);
   }
 
@@ -214,7 +226,10 @@ export class StreetCrowd {
     const veil = inTheWay(eye, her, w) ? VEIL : 0;
     b.veil.value += (veil - b.veil.value) * (1 - Math.exp(-VEIL_RATE * dt));
     if (b.veil.value < 0.02 && veil === 0) b.veil.value = 0;
-    if (!group.visible) b.body.reset();
+    if (!group.visible) {
+      b.body.reset();
+      b.balance.reset();
+    }
     group.visible = true;
 
     group.position.set(w.x, 0, w.z);
@@ -222,6 +237,14 @@ export class StreetCrowd {
     group.updateMatrixWorld(true);
     this.placeHand(b);
     const go = w.input.targetSpeed > 0;
+    if (w.hit) {
+      // The shoulder she runs into is the one on the far side of where it throws them.
+      const side = normalizeAngle(w.hit.way - w.loco.yaw) > 0 ? -1 : 1;
+      b.balance.lose('bump', w.hit.way, w.hit.hard, side, null);
+      this.hit = b.person;
+    }
+    b.balance.update(dt, null);
+    const { lean, sway } = b.balance;
     b.body.animate(b.animator, dt, {
       loco: w.loco,
       goYaw: go ? Math.atan2(w.input.dirX, w.input.dirZ) : null,
@@ -230,7 +253,8 @@ export class StreetCrowd {
       speed: w.speed,
       headBusy: false,
       reach: b.reach,
-      posture: { stoop: 0.05, nod: 0.12, turn: 0, tilt: 0, shrug: 0.08, guard: 0, wide: 0, crouch: 0 },
+      posture: { ...lean, stoop: 0.05 + lean.stoop, nod: 0.12 + lean.nod, shrug: 0.08 },
+      sway,
     });
     group.updateMatrixWorld(true);
     b.hipsWere.setFromMatrixPosition(b.hips.matrixWorld).sub(group.position);
@@ -317,6 +341,7 @@ export class StreetCrowd {
       reach: { side: look.side, point: new THREE.Vector3(), onTop: false, grip: 'grip', weight: 1, pole: true },
       shaft,
       veil,
+      balance: new Balance(),
       hipsWere: new THREE.Vector3().setFromMatrixPosition(hips.matrixWorld),
     };
   }
