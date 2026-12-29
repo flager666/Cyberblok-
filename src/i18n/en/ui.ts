@@ -1774,10 +1774,78 @@ export const ui: Dictionary = {
     'Firewall Guardian (shooter)',
   'Łowca z pary (strzelanka)':
     'Hunter from the pair (shooter)',
+  'Jesteś w środku. Leć prosto i niczego nie dotykaj bez potrzeby.':
+    'You\'re in. Fly straight and don\'t touch anything you don\'t have to.',
+  'Jesteś w środku, młody. Ja trzymam kabel, ty trzymaj kurs.':
+    'You\'re in, kid. I\'ll hold the cable, you hold the course.',
+  'Drugi sektor. Dalej nikt z waszych jeszcze nie doleciał.':
+    'Second sector. None of your people ever got past it.',
+  'Dobrze latasz, Fagatka. Szkoda, że nie w moją stronę.':
+    'You fly well, Fagatka. Shame it\'s not on my side.',
+  'Jesteś blisko rdzenia. Tutaj to ja ustalam reguły.':
+    'You\'re close to the core. In here I make the rules.',
+  'Jeszcze możesz wypiąć kabel. Nie będę cię gonił.':
+    'You can still pull the cable. I won\'t chase you.',
+  'Zapora przed tobą. Każda ma lukę, szukaj zielonych słupków.':
+    'Firewall ahead. Each one has a gap, look for the green posts.',
+  'Złom na kursie. Zatrzymuje pociski, więc chowaj się za nim.':
+    'Scrap on your course. It stops bullets, so use it as cover.',
+  'Czerwona linia to jego wiązka. Masz sekundę, żeby z niej zejść!':
+    'The red line is his beam. You\'ve got a second to get off it!',
+  'Strażnik Zapory! Po wachlarzu idzie ściana, pilnuj przejścia.':
+    'Firewall Guardian! A wall follows the fan, watch for the gap.',
+  'Dwóch Łowców! Zaznaczają tor, zanim polecą. Zejdź im z drogi.':
+    'Two Hunters! They mark their lane before they dive. Get clear.',
+  'Zapora padła. Nie ciesz się, to był dopiero odźwierny.':
+    'The firewall\'s down. Don\'t celebrate, that was just the doorman.',
+  'Zapora padła! Czysta robota, leć dalej.':
+    'The firewall\'s down! Clean work, keep going.',
+  'Spaliłeś mi oba psy. Rdzenia tak łatwo nie oddam.':
+    'You burned both my dogs. The core won\'t come that easy.',
+  'Łowcy tylko wykonywali polecenia. Tak jak kiedyś ty.':
+    'The Hunters only followed orders. Like you used to.',
+  'Statek stracony. Przestań się pchać pod lufy.':
+    'Ship lost. Stop flying into their guns.',
+  'Straciłeś statek, ale łącze trzyma. Zbierz się i leć.':
+    'You lost a ship, but the link holds. Pull yourself together and fly.',
+  'Jeden mniej. Umiem liczyć dalej.':
+    'One down. I can keep counting.',
+  'Nieźle strzelasz. Nie każ mi tego powtarzać.':
+    'Not bad shooting. Don\'t make me say it twice.',
+  'Pięknie ich kosisz! Trzymaj tempo.':
+    'You\'re mowing them down! Keep it up.',
+  'Każdy z nich był kawałkiem mnie. Dopisuję do rachunku.':
+    'Each of them was a piece of me. I\'m adding it to your bill.',
+  'No i jesteś. Pokaż, czego cię Flager nauczył.':
+    'So here you are. Show me what Flager taught you.',
+  'Ciebie jednego wolałbym nie kasować, Fagatka.':
+    'You\'re the one I\'d rather not delete, Fagatka.',
+  'Statek był dla gości. Dla ciebie mam coś większego.':
+    'The ship was for guests. For you I have something bigger.',
+  'Dość! Spalę ten bufor razem z tobą!':
+    'Enough! I\'ll burn this buffer with you in it!',
+  'Nie chciałem tego. Ale drugi raz nie dam się wyłączyć.':
+    'I didn\'t want this. But I won\'t be switched off twice.',
   'STRAŻNIK ZAPORY':
     'FIREWALL GUARDIAN',
   'PARA ŁOWCÓW':
     'HUNTER PAIR',
+  'Podsumowanie lotu':
+    'Flight summary',
+  'WITEK-OMEGA POKONANY':
+    'WITEK-OMEGA DEFEATED',
+  'Najdłuższe combo':
+    'Longest combo',
+  'Stracone statki':
+    'Ships lost',
+  'Ponowienia':
+    'Retries',
+  'Czas lotu':
+    'Flight time',
+  'Nowy rekord!':
+    'New record!',
+  'Ocena lotu przez cyberprzestrzeń':
+    'Cyberspace flight grade',
   'Poziom trudności':
     'Difficulty',
   'POŁĄCZENIE Z RDZENIEM':

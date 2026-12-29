@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: podsumowanie lotu i rekordy
+- Po pokonaniu WITKA-OMEGA, a przed jego ostatnią sceną, pojawia się ekran z oceną S/A/B/C, wynikiem, najdłuższym combo, straconymi statkami, ponowieniami, czasem i trudnością.
+- Ocena zależy od strat: S wymaga czystego lotu, a każde „Ponów” ją obniża. Pierwsze A lub S daje jednorazowo +25 XP.
+- Rekord jest osobny dla każdej trudności i zapisany na urządzeniu. Liczy się najłatwiejszy poziom użyty po drodze. Walki ze skrótów DEV nie zapisują rekordów.
+- „Ponów” wraca z wynikiem z początku etapu zamiast od zera.
+
+### 2026-12-29 — Cyberprzestrzeń: radio i wejścia w etapy (`src/game/cyberRadio.ts`)
+- **Radio:** 26 krótkich kwestii Flagera i WITKA jako napisy u dołu ekranu. Ton zależy od relacji. Najwyżej jedna na 12 s i bez powtórek w jednym podejściu. [H] chowa też napisy.
+- **Wejście w etap:** przez 2,6 s kamera zniża się za statek i wraca, a na ekranie jest numer i nazwa etapu. Nic wtedy nie strzela. Strzał, dotknięcie lub EMP pomija ujęcie i nie zużywa bomby. „Ogranicz ruch” zostawia sam napis.
+
 ### 2026-12-29 — Cyberprzestrzeń: każdy etap ma własny pomysł (`src/game/cyberHazards.ts`, `src/three/shmupHazards.ts`)
 - **Etap 1, zapory danych:** poziome bariery z jedną luką, od drugiej połowy etapu luka się przesuwa. Zatrzymują pociski obu stron.
 - **Etap 2, złom orbitalny:** płyty, za którymi można się schować przed ostrzałem. Pękają po kilku trafieniach albo od EMP, a te z żółtym kryształem dają punkty.

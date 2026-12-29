@@ -319,5 +319,6 @@ export function skipToGuardian(world: CyberWorld) {
   world.stageTimer = GUARDIAN_TIME - GUARDIAN_WARNING;
   world.waveCursor = Infinity;
   world.hazardCursor = Infinity;
+  world.intro = 0;
 }
 

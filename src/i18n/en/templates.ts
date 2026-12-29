@@ -12,6 +12,12 @@ export const templates: Dictionary = {
     'Shield: {0} of {1}',
   'Combo {0}, mnożnik {1}':
     'Combo {0}, multiplier {1}',
+  'Ocena {0}':
+    'Grade {0}',
+  'Rekord: {0}':
+    'Record: {0}',
+  'Premia za ocenę: +{0} XP':
+    'Grade bonus: +{0} XP',
   'UWAGA! {0}!':
     'WARNING! {0}!',
   '{0} — ZNISZCZENIE POTWIERDZONE':

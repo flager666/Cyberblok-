@@ -29,6 +29,8 @@ export const SHIELD_BONUS_MAX = 2;
 
 /** Seconds after a kill within which the next kill keeps the combo going. */
 export const COMBO_WINDOW = 2.5;
+/** The camera dips behind the ship and returns while the stage's name shows. */
+export const STAGE_INTRO_TIME = 2.6;
 /** Kills per +0.5 step of the score multiplier, which tops out at COMBO_MAX_MULT. */
 export const COMBO_STEP = 4;
 export const COMBO_MAX_MULT = 4;
@@ -271,6 +273,19 @@ export interface ShmupInput {
   moveY?: number;
   fireHeld: boolean;
   bombPressed: boolean;
+  /** a fresh press or tap: cuts the stage intro short */
+  skipIntro?: boolean;
+}
+
+/** How the flight is going, for the summary at its end. Carried over a „Ponów”. */
+export interface CyberRun {
+  bestCombo: number;
+  shipsLost: number;
+  retries: number;
+  /** seconds in flight, failed attempts included */
+  time: number;
+  /** the easiest level used on the way: the record counts there */
+  easiest: Difficulty;
 }
 
 /** Where „Ponów” restarts after a defeat: the stage (or the boss) and the loadout held on entry. */
@@ -283,6 +298,9 @@ export interface CyberCheckpoint {
   /** Optional so checkpoints saved before these capsules existed still load. */
   speedBoost?: boolean;
   bonusShield?: number;
+  /** score on entering the stage, and the flight so far */
+  score?: number;
+  run?: CyberRun;
 }
 
 export interface ShmupSnapshot {
@@ -315,6 +333,8 @@ export interface ShmupSnapshot {
   /** the stage guardian on the field and its HP, 0..1 */
   guardianName: string | null;
   guardianHp: number;
+  /** the stage's number and name are on screen */
+  intro: boolean;
   bossLeftAlive: boolean;
   bossRightAlive: boolean;
   goldenSilicon: boolean;
@@ -370,6 +390,9 @@ export interface CyberWorld {
   /** firewalls, scrap and beams on the field (cyberHazards.ts) and the next one on the schedule */
   hazards: CyberHazard[];
   hazardCursor: number;
+  /** seconds left of the stage intro: the stage clock and all guns wait for it */
+  intro: number;
+  introsEnabled: boolean;
   /** seconds left of WITEK's interference at the edges of the screen */
   glitch: number;
   enemies: ShmupEnemy[];
@@ -396,6 +419,7 @@ export interface CyberWorld {
   combo: number;
   comboTimer: number;
   checkpoint: CyberCheckpoint;
+  run: CyberRun;
 }
 
 export const STAGE_NAMES: Record<StageNumber, string> = {
@@ -755,6 +779,8 @@ export function createCyberWorld(
     goldenSilicon?: boolean;
     flagerGpuAegis?: boolean;
     difficulty?: Difficulty;
+    /** show each stage's name over a short camera move before it starts */
+    intros?: boolean;
   }
 ): CyberWorld {
   const width = 680;
@@ -824,6 +850,8 @@ export function createCyberWorld(
     hazards: [],
     hazardCursor: 0,
     glitch: 0,
+    intro: options?.intros ? STAGE_INTRO_TIME : 0,
+    introsEnabled: Boolean(options?.intros),
     enemies: [],
     bullets: [],
     powerUps: [],
@@ -851,7 +879,19 @@ export function createCyberWorld(
       hasMissiles: false,
       bombs: startBombs,
     },
+    run: { bestCombo: 0, shipsLost: 0, retries: 0, time: 0, easiest: difficulty },
   };
+}
+
+const DIFFICULTY_ORDER: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+function easierOf(a: Difficulty, b: Difficulty): Difficulty {
+  return DIFFICULTY_ORDER.indexOf(a) <= DIFFICULTY_ORDER.indexOf(b) ? a : b;
+}
+
+/** What „Ponów” restarts with: the stage's loadout and score, but all the losses so far. */
+export function retryCheckpoint(world: CyberWorld): CyberCheckpoint {
+  return { ...world.checkpoint, run: { ...world.run, retries: world.run.retries + 1 } };
 }
 
 /** Stores the current loadout as the „Ponów” checkpoint for the given stage (or the boss). */
@@ -865,6 +905,7 @@ export function recordCheckpoint(world: CyberWorld, stage: StageNumber | 'boss')
     bombs: pl.bombs,
     speedBoost: pl.speedBoost,
     bonusShield: pl.bonusShield,
+    ...(world.score > 0 ? { score: world.score } : {}),
   };
 }
 
@@ -880,6 +921,8 @@ export function applyCheckpoint(world: CyberWorld, cp: CyberCheckpoint) {
   pl.maxShield += bonus - pl.bonusShield;
   pl.bonusShield = bonus;
   pl.shield = pl.maxShield;
+  world.score = Math.max(0, Math.round(cp.score ?? 0));
+  if (cp.run) world.run = { ...cp.run, easiest: easierOf(cp.run.easiest, world.difficulty) };
   if (cp.stage === 'boss') {
     advanceToStage(world, 3);
     spawnWitekBoss(world);
@@ -935,6 +978,9 @@ export function setCyberDifficulty(world: CyberWorld, difficulty: Difficulty) {
   const from = DIFFICULTY_TUNING[world.difficulty];
   const to = DIFFICULTY_TUNING[difficulty];
   world.difficulty = difficulty;
+  // Picking the level before take-off is free; later only an easier one counts
+  const { run } = world;
+  run.easiest = run.time === 0 && run.retries === 0 ? difficulty : easierOf(run.easiest, difficulty);
   const pl = world.player;
   pl.maxShield += to.shield - from.shield;
   pl.shield = Math.max(0, Math.min(pl.maxShield, pl.shield + to.shield - from.shield));
@@ -956,6 +1002,7 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
   world.hazards = [];
   world.hazardCursor = 0;
   world.glitch = 0;
+  world.intro = world.introsEnabled ? STAGE_INTRO_TIME : 0;
   world.enemies = [];
   world.bullets = world.bullets.filter((b) => b.fromPlayer);
   // Reward shield top-up between stages
@@ -967,6 +1014,7 @@ export function advanceToStage(world: CyberWorld, stage: StageNumber) {
 
 export function spawnWitekBoss(world: CyberWorld) {
   world.hazards = [];
+  world.intro = 0;
   world.stage = 3;
   world.boss = createBossShip(world.width);
   const hpScale = DIFFICULTY_TUNING[world.difficulty].hp;
@@ -1315,6 +1363,7 @@ export function triggerKartofelPowerbank(world: CyberWorld): boolean {
 function destroyEnemy(world: CyberWorld, index: number) {
   const e = world.enemies[index];
   world.combo += 1;
+  world.run.bestCombo = Math.max(world.run.bestCombo, world.combo);
   world.comboTimer = COMBO_WINDOW;
   addScore(world, Math.round(e.scoreValue * comboMultiplier(world.combo)));
   const guardian = isGuardianKind(e.kind);
@@ -1500,6 +1549,7 @@ function damageBossCore(world: CyberWorld, amount: number) {
 function loseShip(world: CyberWorld) {
   const pl = world.player;
   pl.lives -= 1;
+  world.run.shipsLost += 1;
   world.pendingFx.push({ kind: 'big_explosion', x: pl.x, y: pl.y });
   spawnParticles(world, pl.x, pl.y, 36, '#f97316', 90, 300, 4.4);
   world.pendingSounds.push('big_explosion');
@@ -2366,12 +2416,13 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   }
 
   world.elapsed += dt;
+  world.run.time += dt;
   const scrollSpeed = cyberScrollSpeed(world);
   world.scrollDistance += scrollSpeed * dt;
 
   // --- Player movement & firing ---
   const pl = world.player;
-  pl.invulnTimer = Math.max(0, pl.invulnTimer - dt);
+  if (world.intro <= 0) pl.invulnTimer = Math.max(0, pl.invulnTimer - dt);
   pl.fireCooldown = Math.max(0, pl.fireCooldown - dt);
   pl.missileCooldown = Math.max(0, pl.missileCooldown - dt);
 
@@ -2396,15 +2447,21 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
   const targetBank = -mx * 0.42;
   pl.bankAngle += (targetBank - pl.bankAngle) * Math.min(1, dt * 11);
 
-  if (input.bombPressed) {
+  const introducing = world.intro > 0;
+  if (introducing) {
+    // The press that skips the intro does nothing else, so it never costs a bomb
+    world.intro = input.skipIntro || input.bombPressed ? 0 : Math.max(0, world.intro - dt);
+  } else if (input.bombPressed) {
     triggerSmartBomb(world);
   }
-  if (input.fireHeld && pl.fireCooldown <= 0) {
+  if (input.fireHeld && pl.fireCooldown <= 0 && !introducing) {
     firePlayerWeapons(world);
   }
 
   // --- Stage Progression & Wave Spawning ---
-  if (world.stageTransitionTimer > 0) {
+  if (introducing) {
+    // the stage starts once the camera is back
+  } else if (world.stageTransitionTimer > 0) {
     world.stageTransitionTimer -= dt;
     if (world.stageTransitionTimer <= 0) {
       advanceToStage(world, (world.stage + 1) as StageNumber);
@@ -2744,6 +2801,7 @@ export function getCyberSnapshot(world: CyberWorld): ShmupSnapshot {
     guardianName:
       world.guardian?.phase === 'fight' ? GUARDIAN_NAMES[world.guardian.stage] : null,
     guardianHp: guardianHealth(world) ?? 0,
+    intro: world.intro > 0,
     bossLeftAlive: !world.boss.leftTurret.destroyed,
     bossRightAlive: !world.boss.rightTurret.destroyed,
     goldenSilicon: world.player.goldenSilicon,

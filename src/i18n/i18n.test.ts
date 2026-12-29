@@ -71,7 +71,7 @@ test('komunikaty sklejane w logice gry tłumaczą się bez braków', () => {
   const skip = /^\[danekQuest\]|\(\?:|^(św|inż|śr)$/;
   const files = [
     'src/App.tsx', 'src/game/rules.ts', 'src/game/danekQuest.ts', 'src/game/cyberspaceEngine.ts',
-    'src/game/cyberRecords.ts', 'src/game/cyberGuardians.ts',
+    'src/game/cyberRecords.ts', 'src/game/cyberGuardians.ts', 'src/game/cyberRadio.ts',
     'src/game/saveSlots.ts', 'src/game/relationships.ts', 'src/game/epilogue.ts', 'src/game/narrator.ts',
     'src/three/customGlbRegistry.ts', 'src/services/googleDriveModels.ts', 'src/services/googleDriveAuth.ts',
     ...fs

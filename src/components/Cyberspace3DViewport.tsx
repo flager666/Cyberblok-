@@ -48,6 +48,7 @@ import {
   BOSS_TRANSFORM_TIME,
   createCyberWorld,
   setCyberDifficulty,
+  retryCheckpoint,
   cyberScrollSpeed,
   getAttackTelegraphs,
   getBossCannonLine,
@@ -55,6 +56,7 @@ import {
   GROUND_UNIT_SCROLL_FACTOR,
   MECH_TUNING,
   SHIP_MODEL_SHIFT,
+  STAGE_INTRO_TIME,
   getCyberSnapshot,
   stepCyberWorld,
   triggerKartofelPowerbank,
@@ -77,6 +79,8 @@ import {
   transformCameraPunch,
   transformTimeScale,
 } from '../three/witekChoreography';
+import type { FlightResult } from '../game/cyberRecords';
+import { createRadio, stepRadio, type RadioLine, type RadioTiers } from '../game/cyberRadio';
 import { BEAM_FIRE, BEAM_WARN } from '../game/cyberHazards';
 import { ShmupHazardsFx } from '../three/shmupHazards';
 import { createPuffTexture, createScreenFlash } from '../three/witekFx';
@@ -101,11 +105,14 @@ interface Cyberspace3DViewportProps {
   onUseKartofelPowerbank?: () => void;
   /** opens the game's pause menu (the fight shows no App-level HUD) */
   onPause?: () => void;
-  onClimaxReached: () => void;
+  /** how Flager and WITEK feel about Fagatka: sets their tone on the radio */
+  radioTiers?: RadioTiers;
+  onClimaxReached: (result: FlightResult) => void;
   onDefeat: (stageReached: number, hpRemaining: number, checkpoint: CyberCheckpoint) => void;
 }
 
 const SCALE = 1 / 34;
+const NEUTRAL_RADIO: RadioTiers = { flager: 'neutral', witek: 'neutral' };
 
 /** Persisted „hide the HUD completely” choice for the Act IV fight [H]. */
 const HUD_HIDDEN_KEY = 'cyberblok4_cyber_hud_hidden_v1';
@@ -141,6 +148,7 @@ export function Cyberspace3DViewport({
   touchControlsEnabled = false,
   onUseKartofelPowerbank,
   onPause,
+  radioTiers = NEUTRAL_RADIO,
   onClimaxReached,
   onDefeat,
 }: Cyberspace3DViewportProps) {
@@ -150,6 +158,10 @@ export function Cyberspace3DViewport({
   const [hud, setHud] = useState<ShmupSnapshot | null>(null);
   const [hudHidden, setHudHidden] = useState<boolean>(readHudHidden);
   const autoFireRef = useRef<boolean>(true);
+  const [radioLine, setRadioLine] = useState<RadioLine | null>(null);
+  const radioTiersRef = useRef(radioTiers);
+  radioTiersRef.current = radioTiers;
+  const skipIntroRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -218,7 +230,12 @@ export function Cyberspace3DViewport({
       goldenSilicon,
       flagerGpuAegis,
       difficulty: difficultyRef.current,
+      intros: true,
     });
+    const radio = createRadio(radioTiersRef.current);
+    let radioShown: RadioLine | null = null;
+    skipIntroRef.current = false;
+    setRadioLine(null);
     if (bossStart) applyBossStart(world, bossStart);
     else if (resumeFrom) applyCheckpoint(world, resumeFrom);
     worldRef.current = world;
@@ -946,6 +963,9 @@ export function Cyberspace3DViewport({
     const tmpCamV = new THREE.Vector3();
     let defeatFired = false;
 
+    const skipIntro = () => {
+      if (!callbacksRef.current.paused) skipIntroRef.current = true;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'z'].includes(k)) {
@@ -956,6 +976,7 @@ export function Cyberspace3DViewport({
         e.preventDefault();
         bombEdge = true;
       }
+      if ((k === ' ' || k === 'z' || k === 'enter') && !e.repeat) skipIntro();
       if (k === 'f' && !e.repeat) {
         toggleAutoFire();
       }
@@ -993,6 +1014,7 @@ export function Cyberspace3DViewport({
 
     canvas.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointerdown', skipIntro);
     canvas.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -1019,6 +1041,9 @@ export function Cyberspace3DViewport({
     let hudTimer = 0;
     let prevGpBomb = false;
     let prevGpAutoFire = false;
+    let prevGpFire = false;
+    let introBlend = 0;
+    const calmCamera = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
     const tick = () => {
       if (disposed) return;
@@ -1060,8 +1085,16 @@ export function Cyberspace3DViewport({
             gp.rb ||
             gp.rt,
           bombPressed: bombEdge || gpBombEdge,
+          skipIntro: skipIntroRef.current || (gp.a && !prevGpFire),
         });
         bombEdge = false;
+        skipIntroRef.current = false;
+        prevGpFire = gp.a;
+        if (stepRadio(radio, world, Math.min(rawDt, 0.05))) sound.playRadioChirp();
+        if (radio.current !== radioShown) {
+          radioShown = radio.current;
+          setRadioLine(radioShown);
+        }
         drainKills();
 
         for (const snd of world.pendingSounds) {
@@ -1114,7 +1147,7 @@ export function Cyberspace3DViewport({
 
         if (world.climaxReported && !climaxFired) {
           climaxFired = true;
-          callbacksRef.current.onClimaxReached();
+          callbacksRef.current.onClimaxReached({ ...world.run, score: world.score });
         }
         if (world.defeated && !defeatFired) {
           defeatFired = true;
@@ -1122,7 +1155,7 @@ export function Cyberspace3DViewport({
           callbacksRef.current.onDefeat(
             world.stage,
             world.boss.active ? Math.round((world.boss.hp / world.boss.maxHp) * 100) : 100,
-            world.checkpoint
+            retryCheckpoint(world)
           );
         }
 
@@ -1217,8 +1250,9 @@ export function Cyberspace3DViewport({
         fl.scale.set(1, 1, flamePulse);
         fl.rotation.y = THREE.MathUtils.clamp(-pvx * 0.3, -0.3, 0.3);
       }
-      const invulnPulse = world.player.invulnTimer > 0;
-      playerVis.shieldRing.visible = world.player.shield > 1 || invulnPulse;
+      // (no dome during the stage intro: the camera is right behind the ship)
+      const invulnPulse = world.player.invulnTimer > 0 && introBlend < 0.05 && world.intro <= 0;
+      playerVis.shieldRing.visible = (world.player.shield > 1 && world.intro <= 0 && introBlend < 0.05) || invulnPulse;
       playerVis.shieldMat.opacity = invulnPulse
         ? 0.45 + Math.sin(world.elapsed * 26) * 0.35
         : 0.34;
@@ -1875,6 +1909,20 @@ export function Cyberspace3DViewport({
         camLook.lerp(tmpCamV.set(fx, PLAY_Y, fz + 0.4), camCine);
       }
 
+      // Stage intro: down behind the ship and back up (the caption alone with reduced motion)
+      const introT = 1 - world.intro / STAGE_INTRO_TIME;
+      const introGoal =
+        world.intro > 0 && !calmCamera
+          ? THREE.MathUtils.smoothstep(introT, 0, 0.3) * (1 - THREE.MathUtils.smoothstep(introT, 0.55, 1))
+          : 0;
+      introBlend += (introGoal - introBlend) * (1 - Math.exp(-12 * vdt));
+      if (introBlend > 1e-3) {
+        const sx = toX(world.player.x, world.width);
+        const sz = toZ(world.player.y, world.height);
+        camPos.lerp(tmpCamV.set(sx * 0.8, 5.2, sz + 8.5), introBlend);
+        camLook.lerp(tmpCamV.set(sx * 0.9, 0.4, sz - 7), introBlend);
+      }
+
       // Camera Trauma Shake
       const shake = world.trauma * world.trauma * 0.75;
       camera.position.set(
@@ -1908,6 +1956,7 @@ export function Cyberspace3DViewport({
 
       canvas.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('pointerdown', skipIntro);
       canvas.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
@@ -1950,6 +1999,10 @@ export function Cyberspace3DViewport({
 
   const handleBombClick = (): boolean => {
     const w = worldRef.current;
+    if (w && w.intro > 0) {
+      skipIntroRef.current = true;
+      return false;
+    }
     if (w && triggerSmartBomb(w)) {
       sound.playSmartBomb();
       return true;
@@ -2169,6 +2222,42 @@ export function Cyberspace3DViewport({
           </div>
         </div>
       </div>
+
+      {hud?.intro && !hudHidden && !paused && (
+        <div
+          data-testid="stage-intro"
+          className="fixed inset-0 z-20 flex flex-col items-center justify-start pt-[24vh] px-4 pointer-events-none select-none text-center font-mono"
+        >
+          <div className="text-[12px] sm:text-sm tracking-[0.35em] text-[#67e8f9]">{t(hud.stageName).split(' · ')[0]}</div>
+          <div className="mt-2 text-xl sm:text-3xl font-bold tracking-wider text-slate-50 [text-shadow:0_2px_12px_rgba(0,0,0,0.9)]">
+            {t(hud.stageName).split(' · ')[1]}
+          </div>
+        </div>
+      )}
+
+      {/* Radio: a small caption low in the middle, between the joystick and the EMP button */}
+      {radioLine && !hudHidden && !paused && (
+        <div
+          data-testid="cyber-radio"
+          className="fixed inset-x-0 z-20 flex justify-center pointer-events-none select-none"
+          style={{
+            bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
+            paddingLeft: touchControlsEnabled ? 'clamp(118px, 17vw, 144px)' : '1rem',
+            paddingRight: touchControlsEnabled ? 'clamp(80px, 12vw, 100px)' : '1rem',
+          }}
+        >
+          <div
+            className={`max-w-xl bg-[#070c14]/65 border-l-2 px-2 py-1 font-mono text-[10px] sm:text-xs leading-snug text-slate-100 ${
+              radioLine.speaker === 'witek' ? 'border-[#ff5522]' : 'border-[#38bdf8]'
+            }`}
+          >
+            <span className={`font-bold mr-1.5 ${radioLine.speaker === 'witek' ? 'text-[#ff8a5c]' : 'text-[#7dd3fc]'}`}>
+              {radioLine.speaker === 'witek' ? 'WITEK' : 'FLAGER'}
+            </span>
+            {t(radioLine.text)}
+          </div>
+        </div>
+      )}
 
       {/* One-shot Kartofel-Bank: a control, not a readout — on touch it stays above the EMP button even
           with the HUD hidden; with a keyboard it is [Q]. */}

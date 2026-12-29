@@ -1124,3 +1124,21 @@ test('Changing the difficulty before a retry rescales the boss and the shield, a
   setCyberDifficulty(world, 'normal');
   assert.deepEqual([world.boss.hp, world.player.maxShield], [hp, shield]);
 });
+
+test('A stage intro holds the clock and the guns, ends by itself, and a bomb press only skips it', () => {
+  assert.equal(createCyberWorld(4, false).intro, 0, 'off unless asked for');
+  const world = createCyberWorld(4, false, false, false, { intros: true });
+  const bombs = world.player.bombs;
+  for (let i = 0; i < 60; i++) stepCyberWorld(world, 1 / 60, { ...IDLE_INPUT, fireHeld: true });
+  assert.equal(world.stageTimer, 0);
+  assert.equal(world.bullets.length, 0);
+  for (let i = 0; i < 120; i++) stepCyberWorld(world, 1 / 60, { ...IDLE_INPUT, fireHeld: true });
+  assert.ok(world.stageTimer > 0 && world.bullets.length > 0);
+  advanceToStage(world, 2);
+  assert.ok(world.intro > 0);
+  stepCyberWorld(world, 1 / 60, { ...IDLE_INPUT, bombPressed: true });
+  assert.equal(world.intro, 0);
+  assert.equal(world.player.bombs, bombs);
+  spawnWitekBoss(world);
+  assert.equal(world.intro, 0);
+});

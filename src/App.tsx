@@ -96,6 +96,7 @@ import {
   spendSkillPoint,
   tradeDdr4ForPotato,
 } from './game/rules';
+import { getNpcRelationship } from './game/relationships';
 import {
   buildDefaultSlotLabel,
   deleteSaveSlot,
@@ -125,7 +126,18 @@ import {
 import type { CyberCheckpoint, Difficulty } from './game/cyberspaceEngine';
 import { BossTestModal } from './components/BossTestModal';
 import { CyberDifficultyModal, CyberDifficultyRow } from './components/CyberDifficultyModal';
-import { loadDifficulty, saveDifficulty } from './game/cyberRecords';
+import { CyberResultModal } from './components/CyberResultModal';
+import {
+  flightGrade,
+  GRADE_XP,
+  GRADE_XP_SOURCE,
+  gradeEarnsXp,
+  loadDifficulty,
+  loadRecords,
+  saveDifficulty,
+  submitFlight,
+  type FlightResult,
+} from './game/cyberRecords';
 import {
   isTouchGhostClickBlocked,
   persistTouchControlsPreference,
@@ -486,6 +498,8 @@ export default function App() {
       !/[?&]difficulty=ask/.test(window.location.search)
   );
   const devRunRef = useRef(false);
+  // The flight's summary, shown between WITEK-OMEGA's fall and his last words
+  const [flight, setFlight] = useState<{ result: FlightResult; previous: number; isRecord: boolean } | null>(null);
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(() =>
     resolveInitialTouchControls()
   );
@@ -1059,12 +1073,13 @@ export default function App() {
   ]);
 
   const askDifficulty = state.mode === 'cyberspace' && state.shell === 'playing' && !cyberReady;
+  const showFlight = state.mode === 'cyberspace' && state.shell === 'playing' && flight !== null;
 
   useGlobalGamepadNavigation({
     shell: state.shell,
     activeModal: state.activeModal,
     hasActiveDialogue: Boolean(state.activeDialogueId) || saveModal.open,
-    hasOverlayMenu: askDifficulty,
+    hasOverlayMenu: askDifficulty || showFlight,
     onTogglePause: () => {
       if (saveModal.open) {
         closeSaveSlotsModal();
@@ -1905,7 +1920,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (state.mode !== 'cyberspace') setCyberReady(false);
+    if (state.mode === 'cyberspace') return;
+    setCyberReady(false);
+    setFlight(null);
   }, [state.mode]);
 
   const changeCyberDifficulty = useCallback((d: Difficulty) => {
@@ -1923,12 +1940,27 @@ export default function App() {
     [changeCyberDifficulty]
   );
 
-  const handleBossClimax = useCallback(() => {
+  const handleBossClimax = useCallback((result: FlightResult) => {
     sound.playGlitch();
     setCyberCheckpoint(null);
+    // Flights started from a dev shortcut show the summary but leave the records alone
+    const dev = devRunRef.current || /[?&](boss|shooter)=1/.test(window.location.search);
+    const outcome = dev
+      ? { previous: loadRecords()[result.easiest]?.score ?? 0, isRecord: false }
+      : submitFlight(result);
+    setFlight({ result, ...outcome });
+    if (outcome.isRecord) sound.playVictory();
+  }, []);
+
+  const handleFlightContinue = useCallback(() => {
+    if (!flight) return;
+    sound.playUiClick();
+    setFlight(null);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const earned = gradeEarnsXp(flightGrade(flight.result));
     setState((prev) => {
       const prevLevel = prev.level;
-      const next = grantXp(
+      const beaten = grantXp(
         {
           ...prev,
           act: 5,
@@ -1941,12 +1973,15 @@ export default function App() {
           label: 'Pokonanie WITEK-OMEGA',
         }
       );
+      const next = earned
+        ? grantXp(beaten, GRADE_XP, { sourceId: GRADE_XP_SOURCE, label: 'Ocena lotu przez cyberprzestrzeń' })
+        : beaten;
       if (next.level > prevLevel) {
         sound.playLevelUp();
       }
       return next;
     });
-  }, []);
+  }, [flight]);
 
   const handleBossDefeat = useCallback(
     (phaseReached: number, hpRemaining: number, checkpoint: CyberCheckpoint) => {
@@ -2148,6 +2183,7 @@ export default function App() {
               paused={
                 state.shell !== 'playing' ||
                 askDifficulty ||
+                showFlight ||
                 Boolean(activeDialogue) ||
                 saveModal.open ||
                 driveModalOpen
@@ -2156,6 +2192,10 @@ export default function App() {
               touchControlsEnabled={touchControlsEnabled}
               onUseKartofelPowerbank={handleUseKartofelPowerbank}
               onPause={openPause}
+              radioTiers={{
+                flager: getNpcRelationship('flager', state.flags, state.stats).tier,
+                witek: getNpcRelationship('witek', state.flags, state.stats).tier,
+              }}
               onClimaxReached={handleBossClimax}
               onDefeat={handleBossDefeat}
             />
@@ -2302,6 +2342,16 @@ export default function App() {
 
           {askDifficulty && !activeDialogue && !saveModal.open && (
             <CyberDifficultyModal initial={cyberDifficulty} onPick={handlePickDifficulty} />
+          )}
+
+          {showFlight && flight && !saveModal.open && (
+            <CyberResultModal
+              result={flight.result}
+              previous={flight.previous}
+              isRecord={flight.isRecord}
+              xpAvailable={!state.claimedXpSources[GRADE_XP_SOURCE]}
+              onContinue={handleFlightContinue}
+            />
           )}
 
           {state.shell === 'gameover' && state.snapshot && (
