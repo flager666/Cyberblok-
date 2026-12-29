@@ -281,6 +281,10 @@ export function TitleScreen({
               <span className="font-mono text-slate-100">{t('V / Pad X · Prawy Analog · Pad Y')}</span>
             </div>
             <div className="flex justify-between gap-4">
+              <span className="text-slate-400">{t('Kamera w cyberprzestrzeni')}</span>
+              <span className="font-mono text-slate-100">{t('V / Pad R3')}</span>
+            </div>
+            <div className="flex justify-between gap-4">
               <span className="text-slate-400">{t('Ekwipunek i Karta / Pauza')}</span>
               <span className="font-mono text-slate-100">I (Select) · Esc / P (Start)</span>
             </div>

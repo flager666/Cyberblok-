@@ -86,6 +86,16 @@ export const ui: Dictionary = {
     'Show HUD [H]',
   'Schowaj HUD [H]':
     'Hide HUD [H]',
+  'Kamera [V]':
+    'Camera [V]',
+  'Z GÓRY':
+    'FROM ABOVE',
+  'KOKPIT':
+    'COCKPIT',
+  'V / Pad R3':
+    'V / Pad R3',
+  'Kamera w cyberprzestrzeni':
+    'Cyberspace camera',
   'Pauza [P]':
     'Pause [P]',
   'Kartofel-Bank: 100% tarcz i EMP [Q]':

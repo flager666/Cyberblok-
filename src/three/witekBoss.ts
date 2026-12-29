@@ -60,6 +60,9 @@ const PLAY_Y = 0.35;
 const SHIP_LENGTH = 7.5;
 /** about 210 px tall, so the mech stands as big on screen as the battleship it was built from */
 const MECH_HEIGHT = 6.2;
+/** standing up for the low cameras: not quite upright, and this far behind the lying mech's feet */
+const STAND_ANGLE = 1.5;
+const STAND_BACK = 1.2;
 /** size of the mech against the 4.4-unit model the effects below were first tuned on */
 const MK = MECH_HEIGHT / 4.4;
 /** Right after the cannon (the last part) locks, the skinned mech takes over from the loose parts. */
@@ -206,6 +209,13 @@ export interface WitekFrame {
   coreHex: number;
   /** where the camera is (the arcs of energy turn to face it) */
   cameraPosition: THREE.Vector3;
+  /**
+   * 0..1: how far the mech stands up on its feet. It is posed lying in the play plane, facing the
+   * camera above; seen from behind the ship it has to stand on the floor, facing the ship.
+   */
+  stand?: number;
+  /** height of the floor it stands on */
+  floorY?: number;
 }
 
 export type WitekFxKind =
@@ -678,6 +688,11 @@ function throttleTo(cur: number, target: number, dt: number): number {
 /** WITEK-OMEGA from its GLB models; null from `build` until both files have loaded. */
 export class WitekBossGlb {
   readonly root = new THREE.Group();
+  /** the standing pose, applied to the finished frame (everything is worked out lying down) */
+  private readonly standM = new THREE.Matrix4();
+  private standing = false;
+  private readonly flatAim = new THREE.Quaternion();
+  private readonly standAim = new THREE.Quaternion();
   private readonly ship: ShipParts;
   private readonly mech: MechParts;
   private readonly plans: (SegmentPlan & { shipName: string; mechName: string })[];
@@ -772,6 +787,7 @@ export class WitekBossGlb {
     this.mech = mech;
     this.glowTex = glowTex;
     this.root.name = 'WitekBossGlb';
+    this.root.matrixAutoUpdate = false;
     this.root.add(ship.group, mech.group);
     ship.group.visible = false;
     mech.group.visible = false;
@@ -823,6 +839,73 @@ export class WitekBossGlb {
   }
 
   update(f: WitekFrame): WitekFrameResult {
+    this.layDown();
+    const r = this.posed(f);
+    const k = f.stand ?? 0;
+    if (k > 1e-3 && this.mech.group.visible) this.standUp(f, r, k);
+    return r;
+  }
+
+  private layDown() {
+    if (!this.standing) return;
+    this.standing = false;
+    this.root.matrix.identity();
+    this.root.updateMatrixWorld(true);
+    this.mech.cannonAim?.quaternion.copy(this.flatAim);
+  }
+
+  /** Turns the finished, lying frame up about the soles of the feet, with its sparks and shadows. */
+  private standUp(f: WitekFrame, r: WitekFrameResult, k: number) {
+    const { mech } = this;
+    const at = mech.group.position;
+    const px = at.x;
+    const py = at.y;
+    const pz = at.z + MECH_HEIGHT / 2;
+    const back = STAND_BACK * k;
+    this.standM
+      .makeTranslation(px, py + ((f.floorY ?? PLAY_Y) - PLAY_Y) * k, pz - back)
+      .multiply(tmpM.makeRotationX(k * STAND_ANGLE))
+      .multiply(tmpM.makeTranslation(-px, -py, -pz));
+    if (!this.standing) this.standing = true;
+    this.root.matrix.copy(this.standM);
+    this.root.updateMatrixWorld(true);
+    for (const p of r.fx) {
+      tmpV.set(p.x, p.y, p.z).applyMatrix4(this.standM);
+      p.x = tmpV.x;
+      p.y = tmpV.y;
+      p.z = tmpV.z;
+    }
+    r.shadow.z += (pz - back - r.shadow.z) * k;
+    r.shadow.h *= 1 - 0.55 * k;
+    for (const s of r.footShadows) s.z -= back;
+    const aim = mech.cannonAim;
+    if (!aim) return;
+    // the barrel, swung down the screen for the view from above, now points out at its target
+    this.flatAim.copy(aim.quaternion);
+    if (r.muzzle) {
+      aim.getWorldPosition(tmpV);
+      tmpV2.set(f.cannonTarget.x - tmpV.x, 0, f.cannonTarget.z - tmpV.z);
+      if (tmpV2.z < 0.5) tmpV2.z = 0.5;
+      tmpV2.normalize();
+      tmpV2.y = -0.22;
+      tmpV2.normalize();
+      aim.parent!.getWorldQuaternion(tmpQ).invert();
+      tmpV2.applyQuaternion(tmpQ);
+      tmpQ.setFromUnitVectors(mech.cannonRestDir, tmpV2);
+      this.standAim.slerp(tmpQ, 1 - Math.exp(-(f.cannonLine ? 14 : 4) * f.dt));
+      aim.quaternion.slerp(this.standAim, k);
+      aim.updateMatrixWorld(true);
+      r.muzzle.copy(mech.cannonMuzzle);
+      aim.localToWorld(r.muzzle);
+    }
+  }
+
+  /** Where a point of the lying mech (world, as the engine sees it) is once it stands. */
+  standPoint(p: THREE.Vector3): THREE.Vector3 {
+    return this.standing ? p.applyMatrix4(this.standM) : p;
+  }
+
+  private posed(f: WitekFrame): WitekFrameResult {
     const r = this.result;
     r.fx.length = 0;
     r.muzzle = null;

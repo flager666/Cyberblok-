@@ -219,6 +219,32 @@ export function createLaneTexture(): THREE.CanvasTexture {
   });
 }
 
+/** The spot of the ship that takes hits: a bright dot in a thin dark-edged ring. */
+export function createHitMarkTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const disc = (r: number, style: string) => {
+    ctx.fillStyle = style;
+    ctx.beginPath();
+    ctx.arc(32, 32, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(4,12,18,0.75)';
+  ctx.beginPath();
+  ctx.arc(32, 32, 25, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#7df9ff';
+  ctx.stroke();
+  disc(12, 'rgba(4,12,18,0.75)');
+  disc(9, '#ffffff');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /** A unit quad lying flat on the XZ plane (normal +Y); texture top → -Z, bottom → +Z. */
 export function createGlowQuadGeometry(): THREE.PlaneGeometry {
   const geo = new THREE.PlaneGeometry(1, 1);

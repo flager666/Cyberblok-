@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-29 — Cyberprzestrzeń: cztery kamery do wyboru (`src/game/cyberCamera.ts`)
+- **Widoki:** z góry (jak dotąd), pochylony 3/4, TPP za statkiem i kokpit. Zmienia je [V], prawa gałka (R3) na padzie albo ikona kamery. Gra zaczyna od widoku z góry i pamięta wybór.
+- Zmienia się tylko obraz: trafienia, sterowanie, trudność i rekordy są takie same w każdym widoku.
+- **Niskie widoki (TPP i kokpit):** podłoga podnosi się pod pole walki, mech WITKA staje na nogach i celuje przed siebie, poświaty obracają się do kamery, a zapory, wiązki i tory nalotów mają pionowe ścianki.
+- **Pomoce:** znacznik miejsca, które obrywa, ślad pocisków na podłodze, jaśniejsze pociski lecące prosto w statek, strzałki do wrogów poza ekranem, a w kokpicie rozbłysk od strony trafienia. [H] chowa strzałki razem z HUD-em.
+- „Ogranicz ruch” zmienia widok od razu i wyłącza przechylanie kamery w zakrętach.
+- Naprawione: na telefonie w pionie czołgi i cienie były narysowane obok miejsca trafienia, gdy kamera przesunęła się w bok.
+- Podłoga ma jedną siatkę na materiał w segmencie, więc rysuje się w mniejszej liczbie wywołań.
+
 ### 2026-12-29 — Cyberprzestrzeń: podsumowanie lotu i rekordy
 - Po pokonaniu WITKA-OMEGA, a przed jego ostatnią sceną, pojawia się ekran z oceną S/A/B/C, wynikiem, najdłuższym combo, straconymi statkami, ponowieniami, czasem i trudnością.
 - Ocena zależy od strat: S wymaga czystego lotu, a każde „Ponów” ją obniża. Pierwsze A lub S daje jednorazowo +25 XP.

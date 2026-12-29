@@ -41,6 +41,8 @@ export interface LaserFrame {
   aimZ: number;
   /** how far the deck scrolled this frame (world z) */
   drift: number;
+  /** 0 seen from above, 1 from behind the ship: the beam gets a second face and starts at the muzzle */
+  low: number;
 }
 
 export interface LaserFrameResult {
@@ -66,6 +68,8 @@ const SCORCH_LIFE = 1.7;
 const MOTES = 10;
 const SIGHT_Y = 0.6;
 const BEAM_Y = 0.64;
+const LINK_Z = new THREE.Vector3(0, 0, 1);
+const LINK_DIR = new THREE.Vector3();
 
 export class WitekLaserFx {
   readonly root = new THREE.Group();
@@ -74,6 +78,11 @@ export class WitekLaserFx {
   private readonly beamMat = createLaserBeamMaterial();
   private readonly sight: THREE.Mesh;
   private readonly beam: THREE.Mesh;
+  private readonly sightEdge: THREE.Mesh;
+  private readonly beamEdge: THREE.Mesh;
+  /** from the standing mech's high muzzle down to the line across the arena */
+  private readonly link = new THREE.Group();
+  private readonly linkMeshes: THREE.Mesh[] = [];
   private readonly reticleTex = createReticleTexture();
   private readonly streakTex = createStreakTexture();
   private readonly reticle: THREE.Mesh;
@@ -103,6 +112,23 @@ export class WitekLaserFx {
     this.beam = new THREE.Mesh(this.strip, this.beamMat);
     this.beam.renderOrder = 7;
     this.beam.frustumCulled = false;
+    const edge = (mat: THREE.Material, order: number) => {
+      const m = new THREE.Mesh(this.strip, mat);
+      m.renderOrder = order;
+      m.frustumCulled = false;
+      m.visible = false;
+      return m;
+    };
+    this.sightEdge = edge(this.sightMat, 6);
+    this.beamEdge = edge(this.beamMat, 7);
+    for (const turn of [0, Math.PI / 2]) {
+      const m = edge(this.sightMat, 6);
+      m.visible = true;
+      m.rotation.z = turn;
+      this.linkMeshes.push(m);
+      this.link.add(m);
+    }
+    this.link.visible = false;
 
     const reticleMat = new THREE.MeshBasicMaterial({
       map: this.reticleTex,
@@ -142,13 +168,16 @@ export class WitekLaserFx {
       this.motes.push(m);
       this.root.add(m);
     }
-    this.root.add(this.sight, this.beam, this.reticle, this.glowOuter, this.glowCore, this.streak, this.chargeRing, this.shock);
+    this.root.add(this.sight, this.beam, this.sightEdge, this.beamEdge, this.link, this.reticle, this.glowOuter, this.glowCore, this.streak, this.chargeRing, this.shock);
     this.hideLive();
   }
 
   private hideLive() {
     this.sight.visible = false;
     this.beam.visible = false;
+    this.sightEdge.visible = false;
+    this.beamEdge.visible = false;
+    this.link.visible = false;
     this.reticle.visible = false;
     this.glowOuter.visible = false;
     this.glowCore.visible = false;
@@ -265,6 +294,8 @@ export class WitekLaserFx {
       rm.opacity = locked ? blink : 0.45 + 0.45 * f.progress;
     }
 
+    this.lowBeam(f);
+
     // --- muzzle: glow growing with the charge, motes spiralling in, a closing ring, a streak ---
     const m = f.muzzle;
     const firing = f.state === 'firing';
@@ -309,6 +340,35 @@ export class WitekLaserFx {
       mote.material.opacity = Math.sin(ph * Math.PI) * (0.35 + 0.65 * c);
     }
     return r;
+  }
+
+  /** Seen from behind the ship: turn a copy of the beam on edge and lead it down from the muzzle. */
+  private lowBeam(f: LaserFrame) {
+    const on = f.low > 0.02;
+    const firing = f.state === 'firing';
+    const main = firing ? this.beam : this.sight;
+    const edge = firing ? this.beamEdge : this.sightEdge;
+    this.beamEdge.visible = this.sightEdge.visible = this.link.visible = false;
+    if (!on) return;
+    // the line itself starts a little way out; the link covers the first stretch
+    const start = Math.min(4.5, f.length * 0.4) * f.low;
+    main.position.x += f.dx * start;
+    main.position.z += f.dz * start;
+    main.scale.z = f.length - start;
+    edge.visible = true;
+    edge.position.copy(main.position);
+    edge.rotation.set(0, main.rotation.y, Math.PI / 2, 'YXZ');
+    edge.scale.set(main.scale.x * 0.6 * f.low, 1, main.scale.z);
+    this.link.visible = true;
+    this.link.position.copy(f.muzzle);
+    LINK_DIR.copy(main.position).sub(f.muzzle);
+    const len = LINK_DIR.length();
+    if (len > 1e-3) this.link.quaternion.setFromUnitVectors(LINK_Z, LINK_DIR.divideScalar(len));
+    for (const m of this.linkMeshes) {
+      m.material = main.material;
+      m.renderOrder = main.renderOrder;
+      m.scale.set(main.scale.x * 0.8, 1, len);
+    }
   }
 
   private updateShock(dt: number) {

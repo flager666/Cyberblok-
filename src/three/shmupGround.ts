@@ -20,6 +20,11 @@ export const DECK_RIDGE_TOP_Y = -3.925;
  */
 export const SHADOW_PLANE_Y = -3.9;
 
+/** How far the whole floor comes up in the views from behind the ship, to just under the play field. */
+export const LOW_FLOOR_LIFT = 3.2;
+/** Height of a tank's origin on the raised floor. */
+export const LOW_GROUND_UNIT_Y = -0.55;
+
 /**
  * Where to draw a ground unit whose hitbox sits at (`px`, `planeY`, `pz`) in the play plane.
  * The point slides back along the camera ray through the hitbox, so on screen it stays exactly

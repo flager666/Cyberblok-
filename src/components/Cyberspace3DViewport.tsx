@@ -18,6 +18,7 @@ import {
   createDeckPlateTexture,
   type EnemyVisualEntry,
 } from '../three/shmupModels';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hasCustomGlbSlot, subscribeCustomGlbRegistry } from '../three/customGlbRegistry';
 import {
   backdropTheme,
@@ -28,6 +29,8 @@ import {
 import {
   createCraftShadowPool,
   groundUnitTransform,
+  LOW_FLOOR_LIFT,
+  LOW_GROUND_UNIT_Y,
   projectAlongCameraRay,
   SHADOW_PLANE_Y,
   shadowOffset,
@@ -35,6 +38,7 @@ import {
 import {
   bulletLook,
   createCometTexture,
+  createHitMarkTexture,
   createGlowMaterial,
   createGlowQuadGeometry,
   createGlowTexture,
@@ -79,6 +83,23 @@ import {
   transformCameraPunch,
   transformTimeScale,
 } from '../three/witekChoreography';
+import {
+  bulletThreat,
+  cameraPose,
+  copyPose,
+  createCameraPose,
+  CYBER_VIEW_LABELS,
+  edgeArrow,
+  hitSide,
+  lerpPose,
+  loadCyberView,
+  nextCyberView,
+  saveCyberView,
+  VIEW_BLEND_TIME,
+  VIEW_LABEL_TIME,
+  viewLowness,
+  type CyberView,
+} from '../game/cyberCamera';
 import type { FlightResult } from '../game/cyberRecords';
 import { createRadio, stepRadio, type RadioLine, type RadioTiers } from '../game/cyberRadio';
 import { BEAM_FIRE, BEAM_WARN } from '../game/cyberHazards';
@@ -162,6 +183,13 @@ export function Cyberspace3DViewport({
   const radioTiersRef = useRef(radioTiers);
   radioTiersRef.current = radioTiers;
   const skipIntroRef = useRef(false);
+  // The camera of the fight [V / R3]; the name of the view shows for a moment after a change
+  const [view, setView] = useState<CyberView>(loadCyberView);
+  const viewRef = useRef(view);
+  /** arrows at the rim for what is out of view, and the glow on the side a hit came from (driven per frame) */
+  const arrowsRef = useRef<HTMLDivElement | null>(null);
+  const hitGlowRef = useRef<HTMLDivElement | null>(null);
+  const [viewLabel, setViewLabel] = useState<CyberView | null>(null);
 
   useEffect(() => {
     try {
@@ -172,6 +200,20 @@ export function Cyberspace3DViewport({
   }, [hudHidden]);
 
   const toggleHudHidden = useCallback(() => setHudHidden((prev) => !prev), []);
+
+  const cycleView = useCallback(() => {
+    const next = nextCyberView(viewRef.current);
+    viewRef.current = next;
+    saveCyberView(next);
+    setView(next);
+    setViewLabel(next);
+  }, []);
+
+  useEffect(() => {
+    if (!viewLabel) return;
+    const id = window.setTimeout(() => setViewLabel(null), VIEW_LABEL_TIME * 1000);
+    return () => window.clearTimeout(id);
+  }, [viewLabel]);
 
   const handleTouchMove = useCallback((x: number, y: number) => {
     touchMoveRef.current.x = x;
@@ -312,7 +354,9 @@ export function Cyberspace3DViewport({
     scene.add(envDeckGroup);
 
     const CHUNK_LEN = 12;
-    const CHUNK_COUNT = 5;
+    // Five round the arena are enough from above; the views from behind the ship see further ahead
+    const CHUNK_COUNT = 9;
+    const CHUNK_AHEAD = 5;
     const deckTex = createDeckPlateTexture();
     const deckNormalTex = createDeckNormalTexture();
     // Matte, low-contrast graphite: no environment glints, no neon in the bullets' colours
@@ -355,70 +399,62 @@ export function Cyberspace3DViewport({
     const wallGeo = new THREE.BoxGeometry(3.2, 1.8, CHUNK_LEN - 0.4);
     const crossGeo = new THREE.BoxGeometry(arenaW + 4, 0.35, 0.9);
 
-    const terrainChunks: THREE.Group[] = [];
-    for (let c = 0; c < CHUNK_COUNT; c++) {
-      const chunk = new THREE.Group();
-
-      const slab = new THREE.Mesh(slabGeo, deckMat);
-      slab.rotation.x = -Math.PI / 2;
-      slab.position.y = -4.4;
-      chunk.add(slab);
-
-      // Data lanes along the deck
-      for (const laneX of [-5.8, -2.6, 2.6, 5.8]) {
-        const lane = new THREE.Mesh(laneGeo, lineMat);
-        lane.position.set(laneX, -4.22, 0);
-        chunk.add(lane);
-      }
-
-      // Lateral intersecting data highway cross-bus lines
-      for (const crossZ of [-3.6, 0.4, 4.2]) {
-        const busLine = new THREE.Mesh(busGeo, lineMat);
-        busLine.position.set(0, -4.2, crossZ);
-        chunk.add(busLine);
-      }
+    // One chunk of deck, merged into a mesh per material; the towers come in three heights, so
+    // chunks repeat every third one.
+    const buildChunkParts = (pattern: number) => {
+      const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, flat = false) => {
+        const g = geo.clone();
+        if (flat) g.rotateX(-Math.PI / 2);
+        g.translate(x, y, z);
+        const list = parts.get(mat);
+        if (list) list.push(g);
+        else parts.set(mat, [g]);
+      };
+      put(slabGeo, deckMat, 0, -4.4, 0, true);
+      // Data lanes along the deck and lateral cross-bus lines
+      for (const laneX of [-5.8, -2.6, 2.6, 5.8]) put(laneGeo, lineMat, laneX, -4.22, 0);
+      for (const crossZ of [-3.6, 0.4, 4.2]) put(busGeo, lineMat, 0, -4.2, crossZ);
 
       // Flanking Dark Monolithic Server Skyscrapers with Glowing Cyan & Red-Orange Window Grids
       for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(wallGeo, ridgeMat);
-        wall.position.set(side * (arenaW / 2 + 2.6), -3.5, 0);
-        chunk.add(wall);
-
+        put(wallGeo, ridgeMat, side * (arenaW / 2 + 2.6), -3.5, 0);
         for (let t = 0; t < 2; t++) {
-          const towerH = 6.5 + ((c + t) % 3) * 2.2;
+          const towerH = 6.5 + ((pattern + t) % 3) * 2.2;
           const towerX = side * (arenaW / 2 + 4.4 + t * 2.6);
           const towerZ = -3.0 + t * 5.8;
-          const tower = new THREE.Mesh(new THREE.BoxGeometry(2.1, towerH, 2.2), towerMat);
-          tower.position.set(towerX, -4.4 + towerH / 2, towerZ);
-          chunk.add(tower);
-
+          const towerGeo = new THREE.BoxGeometry(2.1, towerH, 2.2);
+          put(towerGeo, towerMat, towerX, -4.4 + towerH / 2, towerZ);
+          towerGeo.dispose();
           const ledMat =
             (side > 0 && t === 0) || (side < 0 && t === 1)
               ? towerOrangeLedMat
               : towerCyanLedMat;
+          const ledGeo = new THREE.BoxGeometry(0.1, towerH - 0.8, 0.08);
           for (const stripOffset of [-0.55, 0, 0.55]) {
-            const ledStrip = new THREE.Mesh(
-              new THREE.BoxGeometry(0.1, towerH - 0.8, 0.08),
-              ledMat
-            );
-            ledStrip.position.set(
-              towerX - side * 1.06,
-              -4.4 + towerH / 2,
-              towerZ + stripOffset
-            );
-            chunk.add(ledStrip);
+            put(ledGeo, ledMat, towerX - side * 1.06, -4.4 + towerH / 2, towerZ + stripOffset);
           }
+          ledGeo.dispose();
         }
       }
-
-      const cross = new THREE.Mesh(crossGeo, ridgeMat);
-      cross.position.set(0, -4.1, 1.8);
-      chunk.add(cross);
-
-      chunk.position.z = (c - 2) * CHUNK_LEN;
+      put(crossGeo, ridgeMat, 0, -4.1, 1.8);
+      return [...parts].map(([mat, list]) => {
+        const geo = mergeGeometries(list)!;
+        for (const g of list) g.dispose();
+        return { mat, geo };
+      });
+    };
+    const chunkParts = [0, 1, 2].map(buildChunkParts);
+    const terrainChunks: THREE.Group[] = [];
+    for (let i = 0; i < CHUNK_COUNT; i++) {
+      const chunk = new THREE.Group();
+      for (const { mat, geo } of chunkParts[i % 3]) chunk.add(new THREE.Mesh(geo, mat));
+      chunk.position.z = (i - CHUNK_AHEAD) * CHUNK_LEN;
+      chunk.visible = Math.abs(i - CHUNK_AHEAD) <= 2;
       envDeckGroup.add(chunk);
       terrainChunks.push(chunk);
     }
+    for (const g of [slabGeo, laneGeo, busGeo, wallGeo, crossGeo]) g.dispose();
 
     // Parallax 3D Deep-Space Starfield (InstancedMesh in 1 draw call), only beside the arena:
     // streaks over the play field read as bullets
@@ -464,6 +500,20 @@ export function Cyberspace3DViewport({
         contactShadows.mesh,
       ];
     }
+    // The chosen view: following the ship on a smoothed point, easing over from the previous view
+    const viewPose = createCameraPose();
+    const viewFrom = createCameraPose();
+    const viewNow = createCameraPose();
+    let viewShown = viewRef.current;
+    let viewBlend = 1;
+    let followX = toX(world.player.x, world.width);
+    let followZ = toZ(world.player.y, world.height);
+    /** 0 from above … 1 from behind the ship: raises the floor and turns the flat effects round */
+    let lowK = viewLowness(viewShown);
+    let lowFrom = lowK;
+    /** the point shadows and tanks are lined up with: the camera of the view */
+    const refCam = baseCamPos.clone();
+    const refFrom = baseCamPos.clone();
     // Shadow offset away from the key light, measured in the play plane; every shadow is then
     // pushed down the camera ray to the deck, so the offset looks the same all over the screen.
     const flyerShadowOff = shadowOffset(dirKey.position, PLAY_Y - SHADOW_PLANE_Y, 0.3);
@@ -472,10 +522,12 @@ export function Cyberspace3DViewport({
         x + flyerShadowOff.x,
         PLAY_Y,
         z + flyerShadowOff.z,
-        baseCamPos,
+        refCam,
         SHADOW_PLANE_Y
       );
-      craftShadows.add(sp.x, sp.z, sx * sp.scale, sz * sp.scale, yaw);
+      // from behind the ship the shadow lies straight below: it shows how far away the craft is
+      const k = 1 + (sp.scale - 1) * (1 - lowK);
+      craftShadows.add(sp.x + (x - sp.x) * lowK, sp.z + (z - sp.z) * lowK, sx * k, sz * k, yaw);
     };
     // Visual-only banking spring for the player (the engine's bankAngle stays the gameplay value)
     const playerTilt = { roll: 0, rollVel: 0, yaw: 0, pitch: 0, thrust: 0 };
@@ -561,6 +613,7 @@ export function Cyberspace3DViewport({
       aimX: 0,
       aimZ: 0,
       drift: 0,
+      low: 0,
     };
     const beamLight = new THREE.PointLight(0xff3322, 0, 18, 1.6);
     scene.add(beamLight);
@@ -639,6 +692,35 @@ export function Cyberspace3DViewport({
     const dummy = new THREE.Object3D();
     const tmpColor = new THREE.Color();
 
+    // The glows are quads lying in the play plane. Seen from behind the ship they turn to the camera:
+    // round ones face it, streaks turn about their own axis.
+    const FLAT = new THREE.Quaternion();
+    const WHITE = new THREE.Color(0xffffff);
+    const QUAD_TO_CAMERA = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    const faceQuat = new THREE.Quaternion();
+    const axisQuat = new THREE.Quaternion();
+    const axisX = new THREE.Vector3();
+    const axisY = new THREE.Vector3();
+    const axisZ = new THREE.Vector3();
+    const axes = new THREE.Matrix4();
+    const spinQuat = new THREE.Quaternion();
+    const UP = new THREE.Vector3(0, 1, 0);
+    const layStreak = (yaw: number) => {
+      if (lowK <= 0) {
+        dummy.rotation.set(0, yaw, 0);
+        return;
+      }
+      axisZ.set(Math.sin(yaw), 0, Math.cos(yaw));
+      axisY.copy(camera.position).sub(dummy.position).normalize().multiplyScalar(lowK);
+      axisY.y += 1 - lowK + 0.05;
+      axisY.addScaledVector(axisZ, -axisY.dot(axisZ)).normalize();
+      axisX.crossVectors(axisY, axisZ);
+      dummy.quaternion.setFromRotationMatrix(axes.makeBasis(axisX, axisY, axisZ));
+    };
+    /** Glows right in front of the lens fade instead of filling the screen. */
+    const lensFade = (x: number, y: number, z: number) =>
+      lowK <= 0 ? 1 : 1 - lowK * (1 - THREE.MathUtils.smoothstep(camera.position.distanceTo(axisX.set(x, y, z)), 1.2, 3.4));
+
     // Bullets: an opaque white-hot core plus an additive glow quad lying on the play plane (a comet
     // stretched behind player shots as their trail, a soft halo around enemy shots).
     const makeBulletPool = (geo: THREE.BufferGeometry, mat: THREE.Material, max: number) => {
@@ -670,6 +752,19 @@ export function Cyberspace3DViewport({
       MAX_ENEMY_BULLETS
     );
     const enemyGlowMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
+
+    // Aids of the views that are not from above: the spot that takes hits, and where each enemy
+    // bullet is over the floor.
+    const markTex = createHitMarkTexture();
+    const hitMark = new THREE.Mesh(
+      glowQuadGeo,
+      new THREE.MeshBasicMaterial({ map: markTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })
+    );
+    hitMark.renderOrder = 9;
+    hitMark.visible = false;
+    scene.add(hitMark);
+    const floorMarkMesh = makeBulletPool(glowQuadGeo, createGlowMaterial(haloTex), MAX_ENEMY_BULLETS);
+    let markK = viewRef.current === 'top' ? 0 : 1;
 
     // Sparks: glowing streaks stretched along their flight (the engine's particle pool).
     const MAX_PARTICLES = 180;
@@ -726,10 +821,37 @@ export function Cyberspace3DViewport({
       return mesh;
     });
 
+    // From behind the ship the lanes also get glowing edges that stand up
+    const laneEdgeGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+    laneEdgeGeo.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], 3)
+    );
+    const laneEdges = laneMeshes.map((lane) => {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xff3a2d,
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      return [-0.5, 0.5].map((z) => {
+        const edge = new THREE.Mesh(laneEdgeGeo, mat);
+        edge.position.z = z;
+        edge.visible = false;
+        lane.add(edge);
+        return edge;
+      });
+    });
+
     interface FxSprite {
       kind: 'hit' | 'fire' | 'ring' | 'puff' | 'ember';
       x: number;
       z: number;
+      /** height, where it is not on the play plane (the standing mech) */
+      y?: number;
       /** drift (world units per second), for smoke, dust and embers */
       vx?: number;
       vz?: number;
@@ -750,8 +872,19 @@ export function Cyberspace3DViewport({
     };
     const spawnFx = (fx: CyberFx) => {
       const x = toX(fx.x, world.width);
-      const z = toZ(fx.y, world.height);
-      const push = pushFxSprite;
+      let z = toZ(fx.y, world.height);
+      let y: number | undefined;
+      const b = world.boss;
+      if (witekGlb && (witekFrame.stand ?? 0) > 0.05 && b.active && fx.kind !== 'stomp') {
+        // a hit on the lying mech lands on the same spot of the standing one
+        const bz = toZ(b.y, world.height);
+        if (Math.abs(x - toX(b.x, world.width)) < 3 && Math.abs(z - bz) < 3.2) {
+          witekGlb.standPoint(axisX.set(x, 0.85, z));
+          y = axisX.y;
+          z = axisX.z + 0.5;
+        }
+      }
+      const push = (s: FxSprite) => pushFxSprite(y === undefined ? s : { ...s, y });
       if (fx.kind === 'stomp') {
         // a mech foot (or the whole mech) hitting the deck: dust ring and a few sparks
         push({ kind: 'ring', x, z, age: 0, life: 0.45, size: 3.4, color: 0x9ca3af });
@@ -789,8 +922,10 @@ export function Cyberspace3DViewport({
         witekSounds.add(key);
         play();
       };
-      const push = pushFxSprite;
-      for (const fx of list) {
+      const stand = witekFrame.stand ?? 0;
+      const push = (s: FxSprite) => pushFxSprite(stand > 0.05 ? { ...s, y: fx.y } : s);
+      let fx = list[0];
+      for (fx of list) {
         const { x, z } = fx;
         const rnd = () => Math.random() - 0.5;
         switch (fx.kind) {
@@ -922,6 +1057,8 @@ export function Cyberspace3DViewport({
       f.climax = climax;
       f.coreHex = coreHex;
       f.cameraPosition = camera.position;
+      f.stand = b.form === 'ship' ? 0 : lowK * (1 - camCine);
+      f.floorY = SHADOW_PLANE_Y + LOW_FLOOR_LIFT;
       const out = glb.update(f);
       if (out.visible && out.shadow.w > 0.05) {
         addFlyerShadow(out.shadow.x, out.shadow.z, out.shadow.w, out.shadow.h, 0);
@@ -955,6 +1092,7 @@ export function Cyberspace3DViewport({
     let bombEdge = false;
     let climaxFired = false;
     let lastScroll = world.scrollDistance;
+    let deckScroll = world.scrollDistance;
     let visScroll = world.scrollDistance;
     let camCine = 0;
     let flashAmount = 0;
@@ -986,6 +1124,9 @@ export function Cyberspace3DViewport({
       }
       if (k === 'h' && !e.repeat) {
         toggleHudHidden();
+      }
+      if (k === 'v' && !e.repeat && !callbacksRef.current.paused) {
+        cycleView();
       }
     };
 
@@ -1042,9 +1183,80 @@ export function Cyberspace3DViewport({
     let prevGpBomb = false;
     let prevGpAutoFire = false;
     let prevGpFire = false;
+    let prevGpView = false;
     let introBlend = 0;
-    let camPan = 0;
     const calmCamera = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    // Arrows for what is beside or behind the low cameras, and the side the last hit came from
+    const ARROWS = 6;
+    const MAX_ARROW_DIST = 430;
+    interface Unseen {
+      x: number;
+      y: number;
+      d: number;
+      color: string;
+    }
+    const unseen: Unseen[] = [];
+    const threatFrom = { x: 0, y: -1 };
+    let prevHitFlash = 0;
+    const syncAids = () => {
+      const pl = world.player;
+      const host = arrowsRef.current;
+      const low = lowK > 0.6 && !world.defeated && world.intro <= 0 && camCine < 0.3;
+      if (pl.hitFlash > prevHitFlash + 0.01 && viewShown === 'cockpit' && hitGlowRef.current) {
+        const side = hitSide(threatFrom.x, threatFrom.y);
+        const to = side === 'left' ? 'right' : side === 'right' ? 'left' : side === 'front' ? 'bottom' : 'top';
+        const el = hitGlowRef.current;
+        el.dataset.side = side;
+        el.style.background = `linear-gradient(to ${to}, rgba(255,60,50,0.75), rgba(255,60,50,0) 26%)`;
+        el.getAnimations().forEach((a) => a.cancel());
+        el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' });
+      }
+      prevHitFlash = pl.hitFlash;
+      // whatever is nearest now is what hits next
+      let nearest = 150;
+      threatFrom.x = 0;
+      threatFrom.y = -1;
+      unseen.length = 0;
+      const note = (x: number, y: number, color: string, always: boolean) => {
+        const d = Math.hypot(x - pl.x, y - pl.y);
+        if (d < nearest) {
+          nearest = d;
+          threatFrom.x = x - pl.x;
+          threatFrom.y = y - pl.y;
+        }
+        if (low && (always || d < MAX_ARROW_DIST)) unseen.push({ x, y, d: always ? 0 : d, color });
+      };
+      for (const en of world.enemies) {
+        const chief = en.kind === 'guardian' || en.kind === 'hunter';
+        note(en.x, en.y, chief ? '#ff5a4a' : '#fb923c', chief);
+      }
+      if (world.boss.active && !world.boss.destroyed) note(world.boss.x, world.boss.y, '#ff5a4a', true);
+      for (const b of world.bullets) {
+        if (b.fromPlayer) continue;
+        const closing = (b.x - pl.x) * b.vx + (b.y - pl.y) * b.vy < 0;
+        if (closing) note(b.x, b.y, '#fde047', false);
+      }
+      if (!host) return;
+      unseen.sort((a, b) => a.d - b.d);
+      let n = 0;
+      if (low) {
+        for (const u of unseen) {
+          if (n >= ARROWS) break;
+          const a = edgeArrow(viewNow, camera.aspect, toX(u.x, world.width), toZ(u.y, world.height));
+          if (!a) continue;
+          const el = host.children[n++] as HTMLElement;
+          el.style.left = `calc(${((a.nx + 1) * 50).toFixed(1)}% + ${(-a.nx * 26).toFixed(1)}px)`;
+          el.style.top = `calc(${((1 - a.ny) * 50).toFixed(1)}% + ${(a.ny > 0 ? a.ny * 74 : a.ny * 26).toFixed(1)}px)`;
+          el.style.transform = `translate(-50%,-50%) rotate(${a.angle.toFixed(2)}rad)`;
+          el.style.color = u.color;
+          el.style.opacity = u.d === 0 ? '1' : (1 - 0.65 * (u.d / MAX_ARROW_DIST)).toFixed(2);
+        }
+      }
+      for (let i = 0; i < host.children.length; i++) {
+        (host.children[i] as HTMLElement).style.display = i < n ? '' : 'none';
+      }
+    };
 
     const tick = () => {
       if (disposed) return;
@@ -1063,6 +1275,8 @@ export function Cyberspace3DViewport({
           toggleAutoFire();
         }
         prevGpAutoFire = gp.y;
+        if (gp.r3 && !prevGpView) cycleView();
+        prevGpView = gp.r3;
 
         const tx = touchMoveRef.current.x;
         const ty = touchMoveRef.current.y;
@@ -1193,10 +1407,26 @@ export function Cyberspace3DViewport({
       envDeckGroup.visible = true;
 
       // Scroll terrain deck smoothly downward (+Z)
-      const scrollZ = (visScroll * SCALE) % CHUNK_LEN;
-      for (let c = 0; c < CHUNK_COUNT; c++) {
-        terrainChunks[c].position.z = (c - 2) * CHUNK_LEN + scrollZ;
+      // (raised to the play field, it passes under the ship at the tanks' own speed)
+      deckScroll =
+        scrollStep < 0 || scrollStep > 400
+          ? world.scrollDistance
+          : deckScroll + scrollStep * timeScale * (1 - (1 - GROUND_UNIT_SCROLL_FACTOR) * lowK);
+      const scrollZ = (deckScroll * SCALE) % CHUNK_LEN;
+      const far = lowK > 0.001;
+      // from above the same five chunks slide and snap back; looking ahead, the row really moves on
+      const turn = far ? Math.floor((deckScroll * SCALE) / CHUNK_LEN) % CHUNK_COUNT : 0;
+      for (let i = 0; i < CHUNK_COUNT; i++) {
+        const slot = ((i + turn) % CHUNK_COUNT) - CHUNK_AHEAD;
+        terrainChunks[i].visible = far || Math.abs(slot) <= 2;
+        terrainChunks[i].position.z = slot * CHUNK_LEN + scrollZ;
       }
+      const lift = LOW_FLOOR_LIFT * lowK;
+      envDeckGroup.position.y = lift;
+      starMesh.position.y = lift;
+      craftShadows.mesh.position.y = lift;
+      contactShadows.mesh.position.y = lift;
+      if (scene.fog instanceof THREE.FogExp2) scene.fog.density = 0.02 + 0.011 * lowK;
 
       // Scroll 3D Deep-Space Stars
       const streak = world.stage === 3 ? 2.4 : 1.1;
@@ -1213,12 +1443,29 @@ export function Cyberspace3DViewport({
 
       // Frame time for visual smoothing; frozen while paused, capped after a stall
       const vdt = callbacksRef.current.paused ? 0 : Math.min(rawDt, 0.05);
+      const outside = lowK * (1 - camCine); // the mech stands up once its show is over
       craftShadows.begin();
       contactShadows.begin();
 
       // --- Sync Player Raiden Fighter (always visible; pulses cyan hexagonal dome shield!) ---
       const px = toX(world.player.x, world.width);
       const pz = toZ(world.player.y, world.height);
+      if (viewRef.current !== viewShown) {
+        viewShown = viewRef.current;
+        copyPose(viewFrom, viewNow);
+        lowFrom = lowK;
+        refFrom.copy(refCam);
+        viewBlend = calmCamera ? 1 : 0;
+      }
+      viewBlend = Math.min(1, viewBlend + vdt / VIEW_BLEND_TIME);
+      followX += (px - followX) * (1 - Math.exp(-(viewShown === 'cockpit' ? 14 : 6) * vdt));
+      followZ += (pz - followZ) * (1 - Math.exp(-(viewShown === 'cockpit' ? 14 : 6) * vdt));
+      cameraPose(viewPose, viewShown, followX, followZ, camera.aspect, arenaW, arenaD);
+            const viewEase = THREE.MathUtils.smoothstep(viewBlend, 0, 1);
+      lerpPose(viewNow, viewFrom, viewPose, viewEase);
+      lowK = lowFrom + (viewLowness(viewShown) - lowFrom) * viewEase;
+      refCam.set(viewPose.x, viewPose.y, viewPose.z);
+      refCam.lerpVectors(refFrom, refCam, viewEase);
       playerVis.group.position.set(px, PLAY_Y, pz);
       // Bank on an under-damped spring (a small overshoot when reversing), nose turns into the move
       // and dips when flying forward.
@@ -1231,7 +1478,9 @@ export function Cyberspace3DViewport({
       playerTilt.yaw += (-pvx * 0.14 - playerTilt.yaw) * tiltBlend;
       playerTilt.pitch += (pvy * 0.08 - playerTilt.pitch) * tiltBlend;
       playerVis.group.rotation.set(playerTilt.pitch, playerTilt.yaw, playerTilt.roll, 'YXZ');
-      playerVis.group.visible = !world.defeated;
+      // from the cockpit your own hull would fill the screen
+      const inCockpit = viewShown === 'cockpit' && viewBlend > 0.55 && introBlend < 0.3 && camCine < 0.3;
+      playerVis.group.visible = !world.defeated && !inCockpit;
       if (!world.defeated) {
         addFlyerShadow(px, pz, 1.9, 2.3, playerTilt.yaw);
       }
@@ -1257,6 +1506,14 @@ export function Cyberspace3DViewport({
       playerVis.shieldMat.opacity = invulnPulse
         ? 0.45 + Math.sin(world.elapsed * 26) * 0.35
         : 0.34;
+      // right behind the ship the dome would cover what is coming
+      if (lowK > 0) playerVis.shieldMat.opacity *= 1 - 0.6 * lowK;
+      for (const o of playerVis.shieldRing.children) {
+        const m = (o as THREE.Mesh).material as THREE.Material;
+        if (m === playerVis.shieldMat) continue;
+        m.userData.opacity ??= m.opacity;
+        m.opacity = (m.userData.opacity as number) * (1 - 0.72 * lowK);
+      }
       playerVis.setTint(
         world.player.hitFlash > 0
           ? 0xffffff
@@ -1365,7 +1622,7 @@ export function Cyberspace3DViewport({
         // Procedural fallback: mech (phases 2–3)
         mechVis.group.visible = mechScale > 0.01;
         if (mechVis.group.visible) {
-          mechVis.group.position.set(bx, 0.35, bz);
+          mechVis.group.position.set(bx, 0.35 + 1.3 * outside, bz + 1.4 * outside);
           mechVis.group.scale.setScalar(Math.max(0.01, mechScale));
           addFlyerShadow(
             bx,
@@ -1379,7 +1636,7 @@ export function Cyberspace3DViewport({
           const windup = boss.dashState === 'windup';
           const targetRoll = THREE.MathUtils.clamp(-boss.vx * 0.0005, -0.5, 0.5);
           mechVis.group.rotation.z += (targetRoll - mechVis.group.rotation.z) * 0.25;
-          mechVis.group.rotation.x = windup ? -0.12 : 0;
+          mechVis.group.rotation.x = (windup ? -0.12 : 0) + 1.45 * outside;
 
           mechVis.coreMesh.rotation.y = world.elapsed * 2.4 * spinMult;
           mechVis.coreMesh.rotation.x = world.elapsed * 1.5 * spinMult;
@@ -1436,6 +1693,7 @@ export function Cyberspace3DViewport({
           lf.halfWidth = line.halfWidth * SCALE;
           if (witekOut?.muzzle) lf.muzzle.copy(witekOut.muzzle);
           else lf.muzzle.set(lf.ox, 1.2, lf.oz);
+          lf.low = outside;
           lf.aimX = toX(boss.cannonAimX, world.width);
           lf.aimZ = toZ(boss.cannonAimY, world.height);
           laserLive = lf;
@@ -1511,7 +1769,7 @@ export function Cyberspace3DViewport({
         }
       }
 
-      hazardsFx.update(world, vdt);
+      hazardsFx.update(world, vdt, lowK);
 
       // --- Sync Enemy Ship Meshes & Animated Rotors ---
       const activeIds = new Set<number>();
@@ -1528,7 +1786,12 @@ export function Cyberspace3DViewport({
         if (en.kind === 'turret') {
           // A tank on the deck: drawn down the camera ray through its hitbox (same spot and size on
           // screen) and riding the scrolling floor, still turning to face the player.
-          const g = groundUnitTransform(ex, ez, baseCamPos, PLAY_Y, GROUND_UNIT_SCROLL_FACTOR);
+          const g = groundUnitTransform(ex, ez, refCam, PLAY_Y, GROUND_UNIT_SCROLL_FACTOR);
+          // on the raised floor it stands right where it can be hit
+          g.x += (ex - g.x) * lowK;
+          g.y += (LOW_GROUND_UNIT_Y - g.y) * lowK;
+          g.z += (ez - g.z) * lowK;
+          g.scale += (1 - g.scale) * lowK;
           const aim = Math.atan2(world.player.x - en.x, world.player.y - en.y);
           entry.group.position.set(g.x, g.y, g.z);
           entry.group.scale.setScalar(g.scale);
@@ -1537,11 +1800,11 @@ export function Cyberspace3DViewport({
             g.x + flyerShadowOff.x * 0.18 * g.scale,
             g.y,
             g.z + flyerShadowOff.z * 0.18 * g.scale,
-            baseCamPos,
+            refCam,
             SHADOW_PLANE_Y
           );
-          const ts = g.scale * sp.scale;
-          contactShadows.add(sp.x, sp.z, 1.3 * ts, 1.8 * ts, aim);
+          const ts = g.scale * (1 + (sp.scale - 1) * (1 - lowK));
+          contactShadows.add(sp.x + (ex - sp.x) * lowK, sp.z + (ez - sp.z) * lowK, 1.3 * ts, 1.8 * ts, aim);
         } else {
           // Heading follows the measured flight path, bank follows its sideways acceleration
           // (turning toward screen-right banks to -Z roll, as the craft face +Z).
@@ -1699,8 +1962,19 @@ export function Cyberspace3DViewport({
       }
 
       // --- Sync Player & Enemy Pooled Instanced Bullets (core + glow/trail) ---
+      if (lowK > 0) faceQuat.copy(FLAT).slerp(axisQuat.copy(camera.quaternion).multiply(QUAD_TO_CAMERA), lowK);
+      else faceQuat.copy(FLAT);
       let pCount = 0;
       let eCount = 0;
+      let floorCount = 0;
+      markK += ((viewShown === 'top' ? 0 : 1) - markK) * (1 - Math.exp(-8 * vdt));
+      hitMark.visible = markK > 0.02 && !world.defeated && world.intro <= 0 && camCine < 0.3;
+      if (hitMark.visible) {
+        hitMark.position.set(px, PLAY_Y + 0.35 * lowK, pz);
+        hitMark.quaternion.copy(faceQuat);
+        hitMark.scale.setScalar(viewShown === 'tilt' ? 0.8 : inCockpit ? 0.4 : 0.62);
+        (hitMark.material as THREE.MeshBasicMaterial).opacity = markK;
+      }
       for (const bul of world.bullets) {
         const fromPlayer = bul.fromPlayer;
         if (fromPlayer ? pCount >= MAX_BULLETS : eCount >= MAX_ENEMY_BULLETS) continue;
@@ -1710,27 +1984,50 @@ export function Cyberspace3DViewport({
         const core = fromPlayer ? playerCoreMesh : enemyCoreMesh;
         const glow = fromPlayer ? playerGlowMesh : enemyGlowMesh;
         const slot = fromPlayer ? pCount++ : eCount++;
+        // in the low views a bullet about to hit swells and turns white
+        const threat =
+          fromPlayer || lowK <= 0
+            ? 0
+            : lowK * bulletThreat(bul.x - world.player.x, bul.y - world.player.y, bul.vx, bul.vy, bul.radius + 9);
+        if (!fromPlayer && lowK > 0) {
+          dummy.position.set(bx, SHADOW_PLANE_Y + LOW_FLOOR_LIFT + 0.02, bz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(look.glow.w * 0.95, 1, look.glow.w * 0.95);
+          dummy.updateMatrix();
+          floorMarkMesh.setMatrixAt(floorCount, dummy.matrix);
+          floorMarkMesh.setColorAt(floorCount++, tmpColor.setHex(look.glow.color).multiplyScalar(0.4 * lowK));
+        }
 
         dummy.position.set(bx, look.y, bz);
         dummy.rotation.set(0, look.yaw, 0);
-        dummy.scale.set(look.core.w, look.core.h, look.core.len);
+        const swell = 1 + 0.45 * threat;
+        dummy.scale.set(look.core.w * swell, look.core.h * swell, look.core.len * swell);
         dummy.updateMatrix();
         core.setMatrixAt(slot, dummy.matrix);
         core.setColorAt(slot, tmpColor.setHex(look.core.color));
 
         const fx = Math.sin(look.yaw);
         const fz = Math.cos(look.yaw);
-        dummy.position.set(bx - fx * look.glow.back, look.y - 0.06, bz - fz * look.glow.back);
-        dummy.scale.set(look.glow.w, 1, look.glow.len);
+        if (fromPlayer || lowK < 0.5) {
+          dummy.position.set(bx - fx * look.glow.back, look.y - 0.06, bz - fz * look.glow.back);
+          layStreak(look.yaw);
+          dummy.scale.set(look.glow.w, 1, look.glow.len);
+        } else {
+          // coming at the camera a streak would be seen end on: a round halo instead
+          dummy.position.set(bx, look.y, bz);
+          dummy.quaternion.copy(faceQuat);
+          dummy.scale.set(look.glow.w * swell, 1, look.glow.w * swell);
+        }
         dummy.updateMatrix();
         glow.setMatrixAt(slot, dummy.matrix);
-        glow.setColorAt(slot, tmpColor.setHex(look.glow.color));
+        glow.setColorAt(slot, tmpColor.setHex(look.glow.color).lerp(WHITE, 0.7 * threat).multiplyScalar(lensFade(bx, look.y, bz)));
       }
       for (const [mesh, count] of [
         [playerCoreMesh, pCount],
         [playerGlowMesh, pCount],
         [enemyCoreMesh, eCount],
         [enemyGlowMesh, eCount],
+        [floorMarkMesh, floorCount],
       ] as const) {
         mesh.count = count;
         mesh.instanceMatrix.needsUpdate = true;
@@ -1753,7 +2050,7 @@ export function Cyberspace3DViewport({
           0.7 + (1 - frac) * 0.6,
           toZ(p.y, world.height) - Math.cos(yaw) * back
         );
-        dummy.rotation.set(0, yaw, 0);
+        layStreak(yaw);
         dummy.scale.set(0.22 * k, 1, len);
         dummy.updateMatrix();
         partMesh.setMatrixAt(activeParts, dummy.matrix);
@@ -1772,32 +2069,32 @@ export function Cyberspace3DViewport({
       const putGlow = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
         if (glowCount >= MAX_FX_GLOWS) return;
         dummy.position.set(x, y, z);
-        dummy.rotation.set(0, 0, 0);
+        dummy.quaternion.copy(faceQuat);
         dummy.scale.set(size, 1, size);
         dummy.updateMatrix();
         fxGlowMesh.setMatrixAt(glowCount, dummy.matrix);
-        fxGlowMesh.setColorAt(glowCount, color);
+        fxGlowMesh.setColorAt(glowCount, color.multiplyScalar(lensFade(x, y, z)));
         glowCount++;
       };
-      const putRing = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
+      const putRing = (x: number, y: number, z: number, size: number, color: THREE.Color, onFloor = false) => {
         if (ringCount >= MAX_FX_RINGS) return;
         dummy.position.set(x, y, z);
-        dummy.rotation.set(0, 0, 0);
+        dummy.quaternion.copy(onFloor ? FLAT : faceQuat);
         dummy.scale.set(size, 1, size);
         dummy.updateMatrix();
         fxRingMesh.setMatrixAt(ringCount, dummy.matrix);
-        fxRingMesh.setColorAt(ringCount, color);
+        fxRingMesh.setColorAt(ringCount, color.multiplyScalar(lensFade(x, y, z)));
         ringCount++;
       };
       let puffCount = 0;
-      const putPuff = (x: number, z: number, size: number, color: THREE.Color) => {
+      const putPuff = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
         if (puffCount >= MAX_FX_PUFFS) return;
-        dummy.position.set(x, 0.9, z);
-        dummy.rotation.set(0, (x * 7.3 + z * 3.1) % (Math.PI * 2), 0);
+        dummy.position.set(x, y, z);
+        dummy.quaternion.copy(faceQuat).multiply(spinQuat.setFromAxisAngle(UP, (x * 7.3 + z * 3.1) % (Math.PI * 2)));
         dummy.scale.set(size, 1, size);
         dummy.updateMatrix();
         fxPuffMesh.setMatrixAt(puffCount, dummy.matrix);
-        fxPuffMesh.setColorAt(puffCount, color);
+        fxPuffMesh.setColorAt(puffCount, color.multiplyScalar(lensFade(x, y, z)));
         puffCount++;
       };
       const drift = cyberScrollSpeed(world) * SCALE * 0.35 * vdt * timeScale;
@@ -1815,20 +2112,20 @@ export function Cyberspace3DViewport({
         const t = f.age / f.life;
         const ease = 1 - (1 - t) * (1 - t);
         if (f.kind === 'puff') {
-          putPuff(f.x, f.z, f.size * (0.4 + 0.9 * ease), tmpColor.setHex(f.color).multiplyScalar(0.7 * Math.pow(1 - t, 1.3)));
+          putPuff(f.x, f.y ?? 0.9, f.z, f.size * (0.4 + 0.9 * ease), tmpColor.setHex(f.color).multiplyScalar(0.7 * Math.pow(1 - t, 1.3)));
         } else if (f.kind === 'ember') {
           const flick = 0.7 + 0.3 * Math.sin(f.age * 40 + f.x * 9);
-          putGlow(f.x, 0.95, f.z, f.size * (1 - 0.5 * t), tmpColor.setHex(f.color).multiplyScalar((1 - t) * flick));
+          putGlow(f.x, f.y ?? 0.95, f.z, f.size * (1 - 0.5 * t), tmpColor.setHex(f.color).multiplyScalar((1 - t) * flick));
         } else if (f.kind === 'hit') {
-          putGlow(f.x, 0.8, f.z, f.size * (1 - 0.45 * t), tmpColor.setHex(f.color).multiplyScalar(1 - t));
+          putGlow(f.x, f.y ?? 0.8, f.z, f.size * (1 - 0.45 * t), tmpColor.setHex(f.color).multiplyScalar(1 - t));
         } else if (f.kind === 'fire') {
           // White-hot flash → orange → deep red, swelling and fading out.
           if (t < 0.35) tmpColor.lerpColors(FX_FIRE_HOT, FX_FIRE_MID, t / 0.35);
           else tmpColor.lerpColors(FX_FIRE_MID, FX_FIRE_END, (t - 0.35) / 0.65);
           tmpColor.multiplyScalar(Math.pow(1 - t, 1.8));
-          putGlow(f.x, 0.85, f.z, f.size * (0.45 + 0.75 * ease), tmpColor);
+          putGlow(f.x, f.y ?? 0.85, f.z, f.size * (0.45 + 0.75 * ease), tmpColor);
         } else {
-          putRing(f.x, 0.75, f.z, f.size * (0.15 + 0.85 * ease), tmpColor.setHex(f.color).multiplyScalar(0.9 * Math.pow(1 - t, 1.5)));
+          putRing(f.x, f.y ?? 0.75, f.z, f.size * (0.15 + 0.85 * ease), tmpColor.setHex(f.color).multiplyScalar(0.9 * Math.pow(1 - t, 1.5)));
         }
       }
 
@@ -1839,12 +2136,18 @@ export function Cyberspace3DViewport({
       for (const tg of getAttackTelegraphs(world)) {
         if (tg.kind === 'muzzle') {
           const x = toX(tg.x, world.width);
-          const z = toZ(tg.y, world.height);
+          let z = toZ(tg.y, world.height);
+          let y = 0.7;
+          if (witekGlb && (witekFrame.stand ?? 0) > 0.05 && Math.abs(z - toZ(world.boss.y, world.height)) < 3.2) {
+            witekGlb.standPoint(axisX.set(x, 1.2, z)); // it charges on the standing mech's chest
+            y = axisX.y;
+            z = axisX.z;
+          }
           const flicker = tg.progress > 0.75 ? 0.75 + 0.25 * Math.sin(world.elapsed * 60) : 1;
           tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar((0.35 + 0.65 * tg.progress) * flicker);
-          putGlow(x, 0.7, z, tg.size * (0.3 + 0.6 * tg.progress), tmpColor);
+          putGlow(x, y, z, tg.size * (0.3 + 0.6 * tg.progress), tmpColor);
           tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar(0.7 * tg.progress);
-          putRing(x, 0.7, z, tg.size * (2.2 - 1.5 * tg.progress), tmpColor);
+          putRing(x, y, z, tg.size * (2.2 - 1.5 * tg.progress), tmpColor);
         } else if (tg.kind === 'landing') {
           // The spot the leaping mech comes down on: a steady red circle the size of the blast,
           // a second ring closing in on it and a glow swelling in the middle.
@@ -1853,9 +2156,9 @@ export function Cyberspace3DViewport({
           const d = tg.radius * 2 * SCALE;
           const flicker = tg.progress > 0.7 ? 0.7 + 0.3 * Math.sin(world.elapsed * 55) : 1;
           tmpColor.setHex(0xff2d2d).multiplyScalar((0.5 + 0.5 * tg.progress) * flicker);
-          putRing(x, 0.62, z, d, tmpColor);
+          putRing(x, 0.62, z, d, tmpColor, true);
           tmpColor.setHex(0xff5a3d).multiplyScalar(0.4 + 0.5 * tg.progress);
-          putRing(x, 0.62, z, d * (2.1 - 1.1 * tg.progress), tmpColor);
+          putRing(x, 0.62, z, d * (2.1 - 1.1 * tg.progress), tmpColor, true);
           tmpColor.setHex(0xff2d2d).multiplyScalar(0.25 + 0.45 * tg.progress);
           putGlow(x, 0.6, z, d * (0.25 + 0.5 * tg.progress), tmpColor);
         } else {
@@ -1878,6 +2181,11 @@ export function Cyberspace3DViewport({
             // chevrons point the way the mech will dash
             laneMesh.scale.set((x2 - x1) * (tg.x2 >= tg.x ? 1 : -1), 1, tg.halfHeight * 2 * SCALE);
           }
+          for (const edge of laneEdges[laneCount - 1]) {
+            edge.visible = lowK > 0.02;
+            edge.scale.y = 0.7 * lowK;
+            edge.material.opacity = 0.15 + 0.4 * tg.progress;
+          }
           laneMesh.material.opacity =
             (0.25 + 0.6 * tg.progress) * (0.8 + 0.2 * Math.sin(world.elapsed * 40));
         }
@@ -1896,15 +2204,12 @@ export function Cyberspace3DViewport({
       const cineGoal = tfVis >= 0 ? transformCameraBlend(tfVis) : 0;
       camCine += (cineGoal - camCine) * (1 - Math.exp(-6 * vdt));
       if (camCine < 1e-3) camCine = 0;
-      camPos.copy(baseCamPos);
-      camLook.copy(camTargetPos);
-      // A narrow (portrait) screen shows only the middle of the arena: slide sideways with the ship
-      const seenHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * baseCamPos.distanceTo(camTargetPos) * camera.aspect;
-      const reach = Math.max(0, arenaW / 2 + 0.4 - seenHalf * 0.92);
-      const panGoal = (toX(world.player.x, world.width) / (arenaW / 2)) * reach;
-      camPan += (panGoal - camPan) * (1 - Math.exp(-6 * vdt));
-      camPos.x += camPan;
-      camLook.x += camPan;
+      camPos.set(viewNow.x, viewNow.y, viewNow.z);
+      camLook.set(viewNow.lx, viewNow.ly, viewNow.lz);
+      if (camera.fov !== viewNow.fov) {
+        camera.fov = viewNow.fov;
+        camera.updateProjectionMatrix();
+      }
       if (camCine > 0) {
         const fx = toX(world.boss.x, world.width);
         const fz = toZ(world.boss.y, world.height);
@@ -1931,6 +2236,8 @@ export function Cyberspace3DViewport({
         camLook.lerp(tmpCamV.set(sx * 0.9, 0.4, sz - 7), introBlend);
       }
 
+      syncAids();
+
       // Camera Trauma Shake
       const shake = world.trauma * world.trauma * 0.75;
       camera.position.set(
@@ -1939,6 +2246,10 @@ export function Cyberspace3DViewport({
         camPos.z + (Math.random() - 0.5) * shake
       );
       camera.lookAt(camLook);
+      // from behind the ship the horizon leans a little into the turn
+      if (lowK > 0 && !calmCamera) {
+        camera.rotateZ(playerTilt.roll * (viewShown === 'cockpit' ? 0.2 : 0.1) * lowK * (1 - camCine) * (1 - introBlend));
+      }
 
       renderer.render(scene, camera);
 
@@ -1983,6 +2294,7 @@ export function Cyberspace3DViewport({
       scene.remove(hazardsFx.root);
       hazardsFx.dispose();
       puffTex.dispose();
+      markTex.dispose();
 
       deckTex.dispose();
       deckNormalTex.dispose();
@@ -2021,6 +2333,30 @@ export function Cyberspace3DViewport({
   return (
     <div className="relative w-full h-full bg-[#030711] overflow-hidden">
       <div ref={mountRef} className="w-full h-full" />
+
+      {/* Cockpit: a thin dark canopy frame at the edges, and a glow on the side a hit came from */}
+      {view === 'cockpit' && !hud?.intro && (
+        <svg
+          data-testid="cyber-cockpit"
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="fixed inset-0 z-10 w-full h-full pointer-events-none"
+        >
+          <path d="M0 0H100V100H0Z M4 0 L1.2 62 L9 97 H91 L98.8 62 L96 0Z" fill="#05080d" fillOpacity="0.88" fillRule="evenodd" />
+          <path d="M4 0 L1.2 62 L9 97 H91 L98.8 62 L96 0" fill="none" stroke="#38505f" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
+      <div ref={hitGlowRef} data-testid="cyber-hit-glow" className="fixed inset-0 z-10 pointer-events-none opacity-0" />
+      {(view === 'chase' || view === 'cockpit') && !hudHidden && !paused && (
+        <div ref={arrowsRef} data-testid="cyber-arrows" aria-hidden="true" className="fixed inset-0 z-10 pointer-events-none">
+          {Array.from({ length: 6 }, (_, i) => (
+            <svg key={i} viewBox="0 0 24 24" className="absolute w-7 h-7" style={{ display: 'none' }} fill="currentColor">
+              <path d="M12 3 L21 19 L12 14.5 L3 19Z" stroke="#05080d" strokeWidth="1.5" />
+            </svg>
+          ))}
+        </div>
+      )}
 
       {/* Minimal fight HUD for the whole level: ships + shield (left), WITEK-OMEGA core (centre),
           HUD toggle + pause (right). [H] / the eye button hides it completely. */}
@@ -2184,7 +2520,7 @@ export function Cyberspace3DViewport({
             )}
           </div>
 
-          <div className="pointer-events-auto shrink-0 flex items-center gap-1.5">
+          <div className="pointer-events-auto shrink-0 grid grid-flow-col grid-rows-2 landscape:grid-rows-1 gap-1.5">
             <button
               type="button"
               tabIndex={-1}
@@ -2208,6 +2544,26 @@ export function Cyberspace3DViewport({
                 {hudHidden && <path d="M4 4l16 16" />}
               </svg>
             </button>
+            {!hudHidden && (
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="cyber-view-toggle"
+                data-view={view}
+                aria-label={t('Kamera [V]')}
+                title={t('Kamera [V]')}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  cycleView();
+                }}
+                className={`${touchControlsEnabled ? 'w-[44px] h-[44px]' : 'w-9 h-9'} bg-[#070c14]/85 hover:bg-[#17212e] border border-slate-700 text-slate-200 flex items-center justify-center cursor-pointer transition-colors`}
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <path d="M4 8h3l2-2h6l2 2h3v10H4V8z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              </button>
+            )}
             {!hudHidden && onPause && (
               <button
                 type="button"
@@ -2230,6 +2586,17 @@ export function Cyberspace3DViewport({
           </div>
         </div>
       </div>
+
+      {viewLabel && !hudHidden && !paused && (
+        <div
+          data-testid="cyber-view-label"
+          className="fixed inset-x-0 top-[16vh] z-20 flex justify-center pointer-events-none select-none"
+        >
+          <div className="bg-[#070c14]/75 border border-slate-700 px-3 py-1 font-mono text-xs tracking-[0.25em] text-slate-100">
+            {t(CYBER_VIEW_LABELS[viewLabel])}
+          </div>
+        </div>
+      )}
 
       {hud?.intro && !hudHidden && !paused && (
         <div

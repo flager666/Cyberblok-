@@ -109,6 +109,8 @@ interface Wall {
   sides: [THREE.Mesh, THREE.Mesh];
   mats: [THREE.ShaderMaterial, THREE.ShaderMaterial];
   posts: [THREE.Mesh, THREE.Mesh];
+  /** the same wall standing up, for the views from behind the ship */
+  fences: [THREE.Mesh, THREE.Mesh];
 }
 interface Plate {
   group: THREE.Group;
@@ -122,6 +124,9 @@ interface Beam {
   lane: THREE.Mesh;
   beam: THREE.Mesh;
   beamMat: THREE.ShaderMaterial;
+  /** sight and beam again, turned on edge, for the views from behind the ship */
+  sightEdge: THREE.Mesh;
+  beamEdge: THREE.Mesh;
 }
 
 export class ShmupHazardsFx {
@@ -153,6 +158,8 @@ export class ShmupHazardsFx {
     typeof window !== 'undefined' &&
     Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   private time = 0;
+  /** 0 seen from above, 1 from behind the ship */
+  private low = 0;
 
   constructor(
     private readonly arenaW: number,
@@ -160,6 +167,7 @@ export class ShmupHazardsFx {
   ) {
     this.root.name = 'ShmupHazardsFx';
     const quad = this.own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+    const upright = this.own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0));
     const post = this.own(new THREE.BoxGeometry(0.16, 0.5, 0.95));
     const strip = this.own(createStripGeometry());
     const mark = this.own(new THREE.ConeGeometry(0.28, 0.5, 3).rotateX(Math.PI / 2));
@@ -192,6 +200,7 @@ export class ShmupHazardsFx {
         mats,
         sides: [add(quad, mats[0], 5), add(quad, mats[1], 5)],
         posts: [add(post, this.postMat, 5), add(post, this.postMat, 5)],
+        fences: [add(upright, mats[0], 5), add(upright, mats[1], 5)],
       });
     }
     for (let i = 0; i < PLATES; i++) {
@@ -227,6 +236,8 @@ export class ShmupHazardsFx {
         lane: add(strip, this.laneMat, 5),
         sight: add(strip, sightMat, 6),
         beam: add(strip, beamMat, 7),
+        sightEdge: add(strip, sightMat, 6),
+        beamEdge: add(strip, beamMat, 7),
       });
     }
     this.glitchMat = additive(
@@ -242,7 +253,8 @@ export class ShmupHazardsFx {
     return geo;
   }
 
-  update(world: CyberWorld, dt: number) {
+  update(world: CyberWorld, dt: number, low = 0) {
+    this.low = low;
     this.time = (this.time + dt) % 1000;
     let w = 0;
     let p = 0;
@@ -252,14 +264,17 @@ export class ShmupHazardsFx {
       else if (h.kind === 'debris' && p < PLATES) this.drawPlate(this.plates[p++], h, world);
       else if (h.kind === 'beam' && b < BEAMS) this.drawBeam(this.beams[b++], h, world);
     }
-    for (; w < WALLS; w++) for (const m of [...this.walls[w].sides, ...this.walls[w].posts]) m.visible = false;
+    for (; w < WALLS; w++) {
+      const v = this.walls[w];
+      for (const m of [...v.sides, ...v.posts, ...v.fences]) m.visible = false;
+    }
     for (; p < PLATES; p++) {
       this.plates[p].group.visible = false;
       this.plates[p].mark.visible = false;
     }
     for (; b < BEAMS; b++) {
       const v = this.beams[b];
-      v.lane.visible = v.sight.visible = v.beam.visible = false;
+      v.lane.visible = v.sight.visible = v.beam.visible = v.sightEdge.visible = v.beamEdge.visible = false;
     }
     const glitch = this.calm ? 0 : Math.min(1, world.glitch * 3);
     this.glitch.visible = glitch > 0;
@@ -294,6 +309,13 @@ export class ShmupHazardsFx {
       post.visible = true;
       post.position.set(i === 0 ? left : right, Y, z);
       post.scale.setScalar(waiting ? 0.6 : 1);
+      const fence = v.fences[i];
+      fence.visible = this.low > 0.02;
+      if (fence.visible) {
+        fence.position.set((a + c) / 2, Y - 0.75, z);
+        fence.scale.set(width, 1.5 * this.low, 1);
+        post.scale.y = (waiting ? 0.6 : 1) * (1 + 2.4 * this.low);
+      }
     });
   }
 
@@ -325,17 +347,20 @@ export class ShmupHazardsFx {
     const yaw = Math.atan2(h.dx, h.dy);
     const len = BEAM_LENGTH * PX;
     const waiting = h.warn > 0;
-    for (const m of [v.lane, v.sight, v.beam]) {
+    for (const m of [v.lane, v.sight, v.beam, v.sightEdge, v.beamEdge]) {
       m.position.set(x, Y + 0.08, z);
-      m.rotation.y = yaw;
+      m.rotation.set(0, yaw, m === v.sightEdge || m === v.beamEdge ? Math.PI / 2 : 0, 'YXZ');
     }
     v.lane.visible = v.sight.visible = waiting;
     v.beam.visible = !waiting;
+    v.sightEdge.visible = waiting && this.low > 0.02;
+    v.beamEdge.visible = !waiting && this.low > 0.02;
     if (waiting) {
       const k = 1 - h.warn / BEAM_WARN;
       const hot = k > 0.7;
       v.lane.scale.set(BEAM_HALF_WIDTH * 2 * PX, 1, len);
       v.sight.scale.set(hot ? 0.36 : 0.2, 1, len);
+      v.sightEdge.scale.set((hot ? 0.36 : 0.2) * this.low, 1, len);
       const u = v.sightMat.uniforms;
       u.uTime.value = this.time % 50;
       u.uLength.value = len;
@@ -346,6 +371,8 @@ export class ShmupHazardsFx {
       const end = Math.min(1, h.fire / 0.14);
       const surge = 1 + 0.35 * Math.exp(-age * 11);
       v.beam.scale.set(BEAM_HALF_WIDTH * 2 * 2.8 * PX * surge * (0.25 + 0.75 * end), 1, len);
+      v.beamEdge.scale.copy(v.beam.scale);
+      v.beamEdge.scale.x *= 0.6 * this.low;
       const u = v.beamMat.uniforms;
       u.uTime.value = this.time % 50;
       u.uLength.value = len;
