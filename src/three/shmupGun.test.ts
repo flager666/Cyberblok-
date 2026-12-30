@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { detachGun, splitGunIndices, traverseGun, type GunCut } from './shmupGun';
+import { detachGun, detachGunParts, splitGunIndices, traverseGun, type GunCut } from './shmupGun';
 
 const CUT: GunCut = { pivotY: 0.4, pivotZ: 0, reach: 0.2, minUp: 0.05, barrelHalfWidth: 0.08 };
 
@@ -59,6 +59,31 @@ test('a model with nothing to detach is left alone', () => {
   root.add(mesh);
   assert.equal(detachGun(root, CUT), null);
   assert.equal(mesh.geometry, before);
+});
+
+test('a gun made of named parts turns the same way, about the top (+Z) of the model', () => {
+  const root = new THREE.Group();
+  const frame = new THREE.Group();
+  root.add(frame);
+  for (const name of ['hull', 'turret', 'barrel']) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
+    part.name = name;
+    part.position.set(0, name === 'barrel' ? 1 : 0.4, 0.1);
+    part.scale.setScalar(0.5);
+    frame.add(part);
+  }
+  const pivot = detachGunParts(root, { nodes: ['turret', 'barrel'], pivotX: 0, pivotY: 0.4 });
+  assert.ok(pivot);
+  const at = (name: string) => {
+    root.updateMatrixWorld(true);
+    return new THREE.Vector3().setFromMatrixPosition(root.getObjectByName(name)!.matrixWorld);
+  };
+  assert.ok(at('barrel').distanceTo(new THREE.Vector3(0, 1, 0.1)) < 1e-6, 'nothing moves until it turns');
+  pivot.rotation.x = 0.5;
+  const whole = new THREE.Vector3(0, 0.6, 0.1).applyAxisAngle(new THREE.Vector3(0, 0, 1), 0.5);
+  assert.ok(at('barrel').distanceTo(whole.add(new THREE.Vector3(0, 0.4, 0))) < 1e-6);
+  assert.ok(at('hull').distanceTo(new THREE.Vector3(0, 0.4, 0.1)) < 1e-6);
+  assert.equal(detachGunParts(root, { nodes: ['missing'], pivotX: 0, pivotY: 0 }), null);
 });
 
 test('the gun takes the short way round', () => {

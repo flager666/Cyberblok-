@@ -17,7 +17,7 @@ export type StageNumber = 1 | 2 | 3;
 /** Picked before the flight; `normal` is the fight as it was tuned, the others scale it. */
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type WeaponKind = 'vulcan' | 'laser';
-export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'heavy' | 'carrier' | 'cruiser' | 'guardian' | 'hunter';
+export type EnemyKind = 'scout' | 'interceptor' | 'turret' | 'battery' | 'heavy' | 'carrier' | 'cruiser' | 'guardian' | 'hunter';
 export type PowerUpKind = 'weapon' | 'missile' | 'bomb' | 'shield' | 'speed' | 'shield_max';
 
 /** Ship speed multiplier while the speed capsule's drive boost is on (lost with the ship). */
@@ -372,6 +372,8 @@ export interface CyberWorld {
     speedBoost: boolean;
     invulnTimer: number;
     hitFlash: number;
+    /** Seconds the shield is still seen: it lights up only where it stops an enemy shot. */
+    shieldFlash: number;
     weapon: WeaponKind;
     weaponLevel: number; // 1..4
     hasMissiles: boolean;
@@ -489,7 +491,11 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('scout', 5, 'right'),
       w('turret', 3, 'spread'),
     ]),
-    [{ time: 40, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' }],
+    [
+      { time: 37, kind: 'battery', count: 1, xPattern: 'left' },
+      { time: 40, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
+      { time: 72, kind: 'battery', count: 1, xPattern: 'right' },
+    ],
     waveSeq(44, 3.6, [
       w('scout', 5, 'v_formation'),
       w('heavy', 2, 'spread'),
@@ -528,7 +534,11 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
       w('interceptor', 5, 'left'),
       w('turret', 3, 'spread'),
     ]),
-    [{ time: 38, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' }],
+    [
+      { time: 34, kind: 'battery', count: 1, xPattern: 'right' },
+      { time: 38, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
+      { time: 68, kind: 'battery', count: 1, xPattern: 'left' },
+    ],
     waveSeq(41, 3.4, [
       w('interceptor', 5, 'sweep_right'),
       w('heavy', 2, 'spread'),
@@ -570,6 +580,8 @@ export const STAGE_WAVES: Record<StageNumber, StageWaveEvent[]> = {
     ]),
     [
       { time: 30, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'weapon' },
+      { time: 40, kind: 'battery', count: 1, xPattern: 'left' },
+      { time: 86, kind: 'battery', count: 1, xPattern: 'right' },
       { time: 45, kind: 'carrier', count: 1, xPattern: 'right', dropKind: 'speed' },
       { time: 60, kind: 'carrier', count: 1, xPattern: 'left', dropKind: 'shield' },
       { time: 75, kind: 'carrier', count: 1, xPattern: 'center', dropKind: 'shield_max' },
@@ -832,6 +844,7 @@ export function createCyberWorld(
       speedBoost: false,
       invulnTimer: 2.0,
       hitFlash: 0,
+      shieldFlash: 0,
       weapon: 'vulcan',
       // Everyone starts with a single forward shot; upgrades come only from capsules.
       weaponLevel: 1,
@@ -1042,6 +1055,11 @@ export const GROUND_UNIT_SCROLL_FACTOR = 0.89;
 /** The turret's designed crossing speed; its fire rate scales with the real one to keep its shots per pass. */
 const TURRET_DESIGN_VY = 95;
 
+/** Tanks and gun batteries stand on the deck instead of flying. */
+export function isGroundUnit(kind: EnemyKind): boolean {
+  return kind === 'turret' || kind === 'battery';
+}
+
 /** Speed of a ground unit (px/s) for the current scroll speed. */
 export function groundUnitSpeed(scrollSpeed: number): number {
   return scrollSpeed * GROUND_UNIT_SCROLL_FACTOR;
@@ -1057,6 +1075,7 @@ function enemyStatsFor(kind: EnemyKind) {
     scout: { hp: 22, radius: 18, vy: 170, score: 150 },
     interceptor: { hp: 34, radius: 19, vy: 220, score: 250 },
     turret: { hp: 60, radius: 22, vy: TURRET_DESIGN_VY, score: 350 },
+    battery: { hp: 90, radius: 26, vy: TURRET_DESIGN_VY, score: 500 },
     heavy: { hp: 130, radius: 30, vy: 82, score: 750 },
     carrier: { hp: 44, radius: 24, vy: 112, score: 500 },
     cruiser: { hp: 230, radius: 36, vy: 64, score: 1200 },
@@ -1578,6 +1597,9 @@ function loseShip(world: CyberWorld) {
   world.bannerTimer = 2.4;
 }
 
+/** How long the shield stays in sight after it stops a shot. */
+export const SHIELD_FLASH_TIME = 0.45;
+
 /** Flager's 1080 Ti uplink absorbs the first hit of any kind completely. */
 function absorbWithAegis(world: CyberWorld): boolean {
   const pl = world.player;
@@ -1780,6 +1802,7 @@ export function pushEnemyBullet(
 const ENEMY_MUZZLE: Partial<Record<EnemyKind, { dy: number; size: number; tone: 'orb' | 'needle' | 'plasma' }>> = {
   scout: { dy: 12, size: 0.8, tone: 'orb' },
   turret: { dy: 12, size: 0.9, tone: 'orb' },
+  battery: { dy: 14, size: 1.1, tone: 'plasma' },
   interceptor: { dy: 12, size: 0.8, tone: 'needle' },
   heavy: { dy: 18, size: 1.15, tone: 'orb' },
   cruiser: { dy: 24, size: 1.3, tone: 'plasma' },
@@ -2430,6 +2453,7 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
     if (world.comboTimer <= 0) breakCombo(world);
   }
   world.player.hitFlash = Math.max(0, world.player.hitFlash - dt);
+  world.player.shieldFlash = Math.max(0, world.player.shieldFlash - dt);
   world.boss.hitFlash = Math.max(0, world.boss.hitFlash - dt);
   world.boss.leftTurret.hitFlash = Math.max(0, world.boss.leftTurret.hitFlash - dt);
   world.boss.rightTurret.hitFlash = Math.max(0, world.boss.rightTurret.hitFlash - dt);
@@ -2593,8 +2617,8 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
         e.vx = Math.sin(e.age * 1.8 + e.patternPhase) * 90;
         e.x = Math.max(65, Math.min(world.width - 65, e.x + e.vx * dt));
       }
-    } else if (e.kind === 'turret') {
-      // A tank on the deck: rides the scrolling floor instead of flying its own speed
+    } else if (isGroundUnit(e.kind)) {
+      // A tank or a battery on the deck: rides the scrolling floor instead of flying its own speed
       e.vy = groundUnitSpeed(scrollSpeed);
       e.y += e.vy * dt;
     } else {
@@ -2629,6 +2653,12 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
             e.kind === 'turret'
               ? 1.85 * (TURRET_DESIGN_VY / groundUnitSpeed(scrollSpeed)) * diff.fire
               : 1.95 * diff.fire * ORB_PACE;
+        } else if (e.kind === 'battery') {
+          // A tight salvo of violet balls, which cannot be shot down: sidestep it
+          for (const s of [-0.16, 0, 0.16]) {
+            pushEnemyBullet(world, e.x, e.y + 14, aimAngle + s, 225 * spd, 'boss_plasma', 7, 4.8);
+          }
+          e.fireCooldown = 2.7 * (TURRET_DESIGN_VY / groundUnitSpeed(scrollSpeed)) * diff.fire;
         } else if (e.kind === 'interceptor') {
           for (const s of [-0.14, 0.14]) {
             pushEnemyBullet(world, e.x, e.y + 12, aimAngle + s, 270 * spd, 'enemy_needle', 5.5, 4.2);
@@ -2786,7 +2816,9 @@ export function stepCyberWorld(world: CyberWorld, rawDt: number, input: ShmupInp
       // Enemy bullet vs Player (fair Raiden small core hitbox)
       if (Math.hypot(pl.x - bul.x, pl.y - bul.y) < bul.radius + PLAYER_HITBOX) {
         world.bullets.splice(i, 1);
+        const held = pl.shield > 0 || pl.invulnTimer > 0 || pl.flagerAegisCharges > 0;
         damagePlayer(world);
+        if (held) pl.shieldFlash = SHIELD_FLASH_TIME;
       }
     }
   }

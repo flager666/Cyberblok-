@@ -14,6 +14,8 @@ export const TANK_GREEN_HUE = 112;
 export const BUNKER_PURPLE_HUE = 285;
 
 export function enemyLook(kind: string, id: number, stage: number): EnemyLook {
+  // violet lights announce the violet salvo
+  if (kind === 'battery') return { bunker: false, lightHue: BUNKER_PURPLE_HUE };
   if (kind !== 'turret') return { bunker: false, lightHue: null };
   const bunker = id % 2 === 0;
   return { bunker, lightHue: stage === 1 ? (bunker ? BUNKER_PURPLE_HUE : TANK_GREEN_HUE) : null };

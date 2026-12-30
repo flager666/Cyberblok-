@@ -83,4 +83,4 @@ Plik: `public/models/danek_jar.glb`, wysokość ok. 0,55 m razem ze stołkiem. S
 | Stos monitorów CRT    | `public/models/crt_stack.glb`       | `crt_stack`           |
 | Słoik z grzałką       | `public/models/danek_jar.glb`       | `danek_jar`           |
 
-Skrytki z Mapy Anomalii już używają istniejącego `vent_stash.glb`, więc nie trzeba dla nich nowego modelu.
+Skrytki z Mapy Anomalii już używają istniejącego `floor_vent.glb`, więc nie trzeba dla nich nowego modelu.

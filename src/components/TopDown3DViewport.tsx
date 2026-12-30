@@ -32,7 +32,7 @@ import {
 import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { MOVING_SPEED } from '../three/playerBody';
 import { PlayerReactions } from '../three/playerReactions';
-import { StreetCrowd } from '../three/pedestrians';
+import { LOOKS as PASSERS_BY, StreetCrowd } from '../three/pedestrians';
 import { findTouchFor, TOUCH_LATEST, USE_MOTIONS, UseAction } from '../three/useActions';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
@@ -414,7 +414,7 @@ export function TopDown3DViewport({
       );
       builtWorld = recorded.result;
       worldGlbSlots = [...recorded.slots];
-      prioritizeBundledGlbSlots(worldGlbSlots);
+      prioritizeBundledGlbSlots(curMapId === 'street' ? [...worldGlbSlots, ...PASSERS_BY.map((l) => l.slot)] : worldGlbSlots);
       liveCustomGlbVer = getCustomGlbSlotsVersion(worldGlbSlots);
       scene.add(builtWorld.root);
       // Signature of what was actually built (the slot set may differ from the previous room's)

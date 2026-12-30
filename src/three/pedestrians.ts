@@ -2,19 +2,20 @@ import * as THREE from 'three';
 import { normalizeAngle } from '../game/locomotion';
 import { StreetWalkers, type StreetNow, type Walker } from '../game/pedestrians';
 import { Balance } from './balance';
-import { instantiateCustomGlb, type CustomGlbAnimator, type GlbTargetSlot } from './customGlbRegistry';
+import { hasCustomGlbSlot, instantiateCustomGlb, type CustomGlbAnimator, type GlbTargetSlot } from './customGlbRegistry';
 import { findHeadBone } from './conversationActors';
 import { getMotionLibrary } from './motionLibrary';
 import { PlayerBody } from './playerBody';
 import type { Person } from './playerReactions';
 import type { ReachInput } from './reach';
+import { resolveHumanoidRig, type HumanoidRig } from './proceduralGait';
 import type { TextureBank } from './textures';
 import { UMBRELLA_RADIUS, UMBRELLA_SHAFT, UmbrellaMaker, VEIL_HEAD, VEIL_TEST, type Veil } from './umbrella';
 
 /**
- * The people of game/pedestrians.ts to look at. There are no models of passers-by yet (prompts for
- * two are in docs/tripo/lista_modeli.md), so they borrow the build and the clothes of people from
- * the game, dyed, and keep their faces under an umbrella. They walk by the same recordings as the
+ * The people of game/pedestrians.ts to look at. One has a model of her own; the others (prompts for
+ * two are in docs/tripo/lista_modeli.md) borrow the build and the clothes of people from the game,
+ * dyed, and keep their faces under an umbrella. They walk by the same recordings as the
  * heroine.
  */
 
@@ -30,13 +31,25 @@ interface Look {
   light: number;
   /** Hand with the umbrella: 1 left, -1 right. */
   side: 1 | -1;
+  /** Holds the umbrella this much higher and further ahead (metres): tall hair, longer arms. */
+  lift?: number;
+  ahead?: number;
+  /** Modelled with dead straight arms: the free one never locks at the elbow. */
+  softElbow?: boolean;
 }
 
 export const LOOKS: readonly Look[] = [
-  { slot: 'npc', height: 1.6, dye: 0xc9a988, brighter: 1.9, fade: 0.45, cloth: 0x10151d, light: 0x7dd3fc, side: 1 },
+  { slot: 'passer_girl', height: 1.52, dye: 0xffffff, brighter: 1, fade: 0, cloth: 0x2a0d12, light: 0xfca5a5, side: 1, lift: 0.01, ahead: 0.04, softElbow: true },
   { slot: 'hologram', height: 1.55, dye: 0x9fb0d6, brighter: 2.4, fade: 0.5, cloth: 0x2a1220, light: 0xf472b6, side: -1 },
   { slot: 'npc', height: 1.5, dye: 0x9db0a4, brighter: 1.7, fade: 0.6, cloth: 0x0d2226, light: 0xfbbf24, side: -1 },
 ];
+
+/** Walks in place of the passer-by with her own model until that file comes. */
+export const STAND_IN: Look = {
+  slot: 'npc', height: 1.6, dye: 0xc9a988, brighter: 1.9, fade: 0.45, cloth: 0x10151d, light: 0x7dd3fc, side: 1,
+};
+/** How long the others wait for her (seconds on the Street). */
+const WAIT_FOR_HER = 6;
 
 /** Where the hand holds the umbrella, seen from the hips: to its own side, up, ahead (tiles at 1.54 tall). */
 const HOLD = { side: 0.09, up: 0.19, ahead: 0.21 } as const;
@@ -46,6 +59,7 @@ const LEAN_AWAY = 0.2;
 const LIFT_FOR_OTHERS = 0.05;
 /** How strongly the shaft lights up its owner. */
 const SHINE = 2.2;
+const SOFT_ELBOW = (155 * Math.PI) / 180;
 /** Drawn while within this of the picture (tiles): their shadows and umbrellas reach further than they do. */
 const MARGIN = 1.3;
 /** So much of whoever walks between the camera and her is left out of the picture. */
@@ -80,6 +94,7 @@ interface Body {
   group: THREE.Group;
   pivot: THREE.Group;
   body: PlayerBody;
+  rig: HumanoidRig;
   animator: CustomGlbAnimator;
   hips: THREE.Object3D;
   head: THREE.Object3D;
@@ -159,12 +174,17 @@ export class StreetCrowd {
   private readonly frustum = new THREE.Frustum();
   private readonly m1 = new THREE.Matrix4();
   private readonly v1 = new THREE.Vector3();
+  private readonly v2 = new THREE.Vector3();
+  private readonly v3 = new THREE.Vector3();
+  private readonly q1 = new THREE.Quaternion();
+  private readonly q2 = new THREE.Quaternion();
   private readonly seen: Person[] = [];
   /** Whom she has just run into. */
   private hit: Person | null = null;
   private here = false;
   /** A scene sent them away, or their models came late: they (re)appear out of the camera's sight. */
   private unseen = false;
+  private waited = 0;
 
   constructor(count: number, private readonly shadows: boolean, seed?: number) {
     this.root.name = 'street_crowd';
@@ -194,6 +214,7 @@ export class StreetCrowd {
 
   update(dt: number, now: StreetNow, camera: THREE.Camera, tex: TextureBank | null): void {
     if (!this.build(tex)) {
+      this.waited += dt;
       this.unseen = true;
       return;
     }
@@ -206,7 +227,11 @@ export class StreetCrowd {
     this.walkers.step(dt, now);
     this.seen.length = 0;
     this.hit = null;
-    for (const b of this.bodies) if (b) this.show(b, dt, camera, now.player);
+    this.bodies.forEach((b, i) => {
+      if (!b) return;
+      if (b.look === STAND_IN && !b.group.visible && hasCustomGlbSlot('passer_girl')) this.relieve(b, i, tex);
+      else this.show(b, dt, camera, now.player);
+    });
   }
 
   private inView(x: number, z: number): boolean {
@@ -215,7 +240,7 @@ export class StreetCrowd {
   }
 
   private show(b: Body, dt: number, camera: THREE.Camera, her: Point): void {
-    const { walker: w, group, pivot, umbrella } = b;
+    const { walker: w, look, group, pivot, umbrella } = b;
     // The chase camera can end up under somebody's umbrella: then it looks through them.
     const eye = this.v1.setFromMatrixPosition(camera.matrixWorld);
     const under = eye.y < 2 && Math.hypot(eye.x - w.x, eye.z - w.z) < UMBRELLA_RADIUS + 0.12;
@@ -257,6 +282,7 @@ export class StreetCrowd {
       sway,
     });
     group.updateMatrixWorld(true);
+    if (look.softElbow) this.softenElbow(b);
     b.hipsWere.setFromMatrixPosition(b.hips.matrixWorld).sub(group.position);
     this.placeUmbrella(b, dt);
     umbrella.updateMatrixWorld(true);
@@ -266,16 +292,35 @@ export class StreetCrowd {
     this.seen.push(b.person);
   }
 
+  /** Past 155 degrees the free elbow opens only half as far; the forearm swings forward for it. */
+  private softenElbow(b: Body): void {
+    const { upperarm, forearm, hand } = b.look.side === 1 ? b.rig.right : b.rig.left;
+    const elbow = this.v1.setFromMatrixPosition(forearm.matrixWorld);
+    const up = this.v2.setFromMatrixPosition(upperarm.matrixWorld).sub(elbow);
+    const down = this.v3.setFromMatrixPosition(hand.matrixWorld).sub(elbow).normalize();
+    const over = up.angleTo(down) - SOFT_ELBOW;
+    if (over <= 0) return;
+    const { yaw } = b.walker.loco;
+    const axis = up.set(Math.sin(yaw), 0, Math.cos(yaw));
+    axis.crossVectors(down, axis).normalize();
+    // turn about a world axis, carried into the frame of the upper arm
+    const parent = forearm.parent!.getWorldQuaternion(this.q1);
+    axis.applyQuaternion(parent.invert());
+    forearm.quaternion.premultiply(this.q2.setFromAxisAngle(axis, over / 2));
+    forearm.updateMatrixWorld(true);
+  }
+
   private placeHand(b: Body): void {
     const { walker: w, look } = b;
     const size = look.height / 1.54;
     const sin = Math.sin(w.loco.yaw);
     const cos = Math.cos(w.loco.yaw);
     const side = HOLD.side * look.side * size;
+    const ahead = HOLD.ahead * size + (look.ahead ?? 0);
     b.reach.point.copy(b.group.position).add(b.hipsWere);
-    b.reach.point.x += cos * side + sin * HOLD.ahead * size;
-    b.reach.point.z += -sin * side + cos * HOLD.ahead * size;
-    b.reach.point.y += (HOLD.up + LIFT_FOR_OTHERS * w.passing) * size;
+    b.reach.point.x += cos * side + sin * ahead;
+    b.reach.point.z += -sin * side + cos * ahead;
+    b.reach.point.y += (HOLD.up + LIFT_FOR_OTHERS * w.passing) * size + (look.lift ?? 0);
   }
 
   private placeUmbrella(b: Body, dt: number): void {
@@ -301,9 +346,21 @@ export class StreetCrowd {
     let all = true;
     this.bodies.forEach((made, i) => {
       if (!made) this.bodies[i] = this.make(this.walkers.walkers[i], LOOKS[i % LOOKS.length], tex);
+      if (!this.bodies[i] && this.waited > WAIT_FOR_HER && LOOKS[i % LOOKS.length].slot === 'passer_girl') {
+        this.bodies[i] = this.make(this.walkers.walkers[i], STAND_IN, tex);
+      }
       all &&= this.bodies[i] !== null;
     });
     return all;
+  }
+
+  /** Her model has come and nobody is looking: she takes the walk over from her stand-in. */
+  private relieve(b: Body, i: number, tex: TextureBank | null): void {
+    const her = this.make(b.walker, LOOKS[i % LOOKS.length], tex);
+    if (!her) return;
+    this.bodies[i] = her;
+    this.root.remove(b.group);
+    this.release(b.group);
   }
 
   private make(walker: Walker, look: Look, tex: TextureBank | null): Body | null {
@@ -316,7 +373,8 @@ export class StreetCrowd {
     group.updateMatrixWorld(true);
     const body = PlayerBody.create(pivot, inst.root);
     const head = findHeadBone(inst.root);
-    if (!body?.hands || !head) return null;
+    const rig = resolveHumanoidRig(inst.root);
+    if (!body?.hands || !head || !rig) return null;
     const shaft: Shaft = { low: new THREE.Vector3(), high: new THREE.Vector3(0, 1, 0), light: new THREE.Color(look.light).multiplyScalar(SHINE) };
     const veil: Veil = { value: 0 };
     inst.root.traverse((o) => {
@@ -333,7 +391,7 @@ export class StreetCrowd {
     this.root.add(group);
     const { hips } = body;
     return {
-      walker, look, group, pivot, body, hips, head, umbrella,
+      walker, look, group, pivot, body, rig, hips, head, umbrella,
       animator: inst.animator,
       person: { id: walker.id, head: new THREE.Vector3() },
       swing: new THREE.Vector2(LEAN, 0),
@@ -346,15 +404,19 @@ export class StreetCrowd {
     };
   }
 
-  dispose(): void {
-    this.leave();
-    this.root.removeFromParent();
-    this.root.traverse((o) => {
+  private release(root: THREE.Object3D): void {
+    root.traverse((o) => {
       if (o.name === 'umbrella' || o.parent?.name === 'umbrella') return;
       const mesh = o as THREE.Mesh;
       // (The shape belongs to the registry's template.)
       if (mesh.isMesh) for (const m of [mesh.material].flat()) m.dispose();
     });
+  }
+
+  dispose(): void {
+    this.leave();
+    this.root.removeFromParent();
+    this.release(this.root);
     this.umbrellas.dispose();
     this.bodies.fill(null);
   }

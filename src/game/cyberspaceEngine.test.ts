@@ -1198,3 +1198,59 @@ test('A Vulcan round takes the nearest ball only', () => {
   stepCyberWorld(world, 0.05, IDLE_KEYS);
   assert.deepEqual(world.bullets.map((b) => b.id), [2]);
 });
+
+test('Battery: warns in violet, then fires three balls at once that no weapon can shoot down', () => {
+  const world = createCyberWorld(3, false);
+  world.player.invulnTimer = 99;
+  const battery = addEnemy(world, { kind: 'battery' as never, x: 200, y: 200, radius: 26, hp: 999, maxHp: 999, fireCooldown: TELEGRAPH_TIME / 2 });
+  const warning = getAttackTelegraphs(world).find((t) => t.kind === 'muzzle' && t.x === battery.x);
+  assert.ok(warning && warning.kind === 'muzzle' && warning.tone === 'plasma');
+  battery.fireCooldown = 0.001;
+  stepCyberWorld(world, 0.02, IDLE_INPUT);
+  assert.ok(Math.abs(battery.y - (200 + groundUnitSpeed(cyberScrollSpeed(world)) * 0.02)) < 1e-9, 'rides the deck');
+  const salvo = world.bullets.filter((b) => !b.fromPlayer);
+  assert.deepEqual(salvo.map((b) => b.kind), ['boss_plasma', 'boss_plasma', 'boss_plasma']);
+  const mid = salvo[1];
+  shoot(world, mid.x, mid.y);
+  stepCyberWorld(world, 0.001, IDLE_INPUT);
+  assert.equal(world.bullets.filter((b) => !b.fromPlayer).length, 3);
+  // slower to reload than a tank
+  const tankReload = 1.85 * (95 / groundUnitSpeed(cyberScrollSpeed(world))) * STAGE_DIFFICULTY[1].fire;
+  assert.ok(battery.fireCooldown > tankReload);
+});
+
+test('Batteries come one at a time, twice in every stage', () => {
+  for (const s of [1, 2, 3] as const) {
+    assert.deepEqual(STAGE_WAVES[s].filter((wv) => wv.kind === 'battery').map((wv) => wv.count), [1, 1]);
+  }
+});
+
+test('The shield shows only when it stops an enemy shot, and fades away', () => {
+  const world = createCyberWorld(3, false);
+  const pl = world.player;
+  const hit = () => {
+    world.bullets.push({ id: world.nextId++, x: pl.x, y: pl.y, vx: 0, vy: 0, radius: 6, damage: 1, fromPlayer: false, kind: 'enemy_orb', life: 1 });
+    stepCyberWorld(world, 0.001, IDLE_INPUT);
+  };
+  world.intro = 0;
+  pl.invulnTimer = 0;
+  stepCyberWorld(world, 0.02, IDLE_INPUT);
+  assert.equal(pl.shieldFlash, 0, 'a full shield alone is not seen');
+  hit();
+  assert.ok(pl.shieldFlash > 0);
+  for (let i = 0; i < 60; i++) stepCyberWorld(world, 0.02, IDLE_INPUT);
+  assert.equal(pl.shieldFlash, 0);
+  // rammed: the shield pays, but no shot has hit it
+  pl.invulnTimer = 0;
+  const shield = pl.shield;
+  addEnemy(world, { x: pl.x, y: pl.y, hp: 999, maxHp: 999 });
+  stepCyberWorld(world, 0.001, IDLE_INPUT);
+  assert.equal(pl.shield, shield - 1);
+  assert.equal(pl.shieldFlash, 0);
+  // no shield left: the ship is lost without one lighting up
+  world.enemies.length = 0;
+  pl.shield = 0;
+  pl.invulnTimer = 0;
+  hit();
+  assert.equal(pl.shieldFlash, 0);
+});

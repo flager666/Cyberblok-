@@ -4,11 +4,11 @@ Stan na 2026-12-12.
 
 ## Co już jest
 
-W `public/models/` jest 29 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+W `public/models/` są 33 pliki GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
 
-- **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek.
-- **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, schowek pod kratką, drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
-- **Cyberprzestrzeń (strzelanka):** statek gracza (`shmup_player.glb`), Interceptor (`shmup_interceptor.glb`), Heavy, czyli bombowiec (`shmup_heavy.glb`), Turret, czyli czołg (`shmup_turret.glb`), kwadratowa wieżyczka (`shmup_bunker.glb`), Cruiser (`shmup_cruiser.glb`) i Strażnik Zapory (`shmup_guardian.glb`).
+- **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek, przechodząca dziewczyna (`passer_girl.glb`, Ulica).
+- **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, kratka wentylacyjna (`floor_vent.glb`: podłogi i schowki), puszki po piwie (`beer_cans.glb`), drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
+- **Cyberprzestrzeń (strzelanka):** statek gracza (`shmup_player.glb`), Interceptor (`shmup_interceptor.glb`), Heavy, czyli bombowiec (`shmup_heavy.glb`), Turret, czyli czołg (`shmup_turret.glb`), kwadratowa wieżyczka (`shmup_bunker.glb`), Bateria (`shmup_battery.glb`), Cruiser (`shmup_cruiser.glb`), Strażnik Zapory (`shmup_guardian.glb`) i Łowca z pary (`shmup_hunter.glb`).
 
 Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
 - `src/three/models.ts` (`buildPropModel`);
@@ -110,11 +110,12 @@ Plik po gltfpack (meshopt) też się wczyta.
 | 6 | `shmup_interceptor.glb` ✅ | Interceptor, smukły i ostry | 38 px | indygo / róż | — |
 | 7 | `shmup_turret.glb` ✅ | Turret, czołg z obrotową wieżą | 44 px | oliwka / czerwień (etap 1: zieleń) | — |
 | 7a | `shmup_bunker.glb` ✅ | co drugi Turret: kwadratowa wieżyczka z obrotowym działem | 44 px | grafit / czerwień (etap 1: fiolet) | — |
+| 7b | `shmup_battery.glb` ✅ | Bateria: wieżyczka z obrotowym działem, salwa trzech fioletowych kul | 52 px | oliwka / fiolet | — |
 | 8 | `shmup_heavy.glb` ✅ | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
 | 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
 | 10 | `shmup_cruiser.glb` ✅ | Cruiser | 72 px | oliwka / zieleń | — |
 | 10a | `shmup_guardian.glb` ✅ | **Strażnik Zapory**, finał etapu 1: forteca z obrotową wieżą | ok. 146 px długości | oliwka / czerwień | — |
-| 10b | `shmup_hunter.glb` | **Łowca z pary**, finał etapu 2 (jeden plik na oba statki). Do tego czasu gra powiększa Interceptora | ok. 100 px długości | ciemna czerwień / pomarańcz | — |
+| 10b | `shmup_hunter.glb` ✅ | **Łowca z pary**, finał etapu 2 (jeden plik na oba statki) | ok. 100 px długości | granat / błękit | — |
 | 11 | `witek_ship.glb` ✅ | **WITEK-OMEGA, statek** (faza 1) | ok. 256 px długości | czerwono-pomarańczowe fasety, rdzeń | 13 segmentów `tripo_part_0…12`: kadłub 0, nos 5, działo 1, silniki 2/3, skrzydła 4/9, szczypce 6/10, działka 12/7 (lewe/prawe na ekranie, odpadają), kapsuła 8, ogon 11 |
 | 12 | `witek_mech.glb` ✅ | **WITEK-OMEGA, mech** (fazy 2–3) | ok. 210 px wysokości | jak statek | 11 części na szkielecie z klipem `walk`: tors 0, głowa 10, działo 1 (prawy bark), ręce 2/3, naramienniki 8/9, uda 7/6, podudzia 4/5 |
 | 13 | `shmup_capsules.glb` (opcjonalnie) | kapsuły ulepszeń: broń, rakiety, bomba, tarcza | ok. 28 px | — | 4 osobne obiekty |

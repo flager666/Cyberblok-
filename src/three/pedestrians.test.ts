@@ -3,7 +3,7 @@ import test, { before } from 'node:test';
 import * as THREE from 'three';
 import { normalizeAngle } from '../game/locomotion';
 import { isTileWalkable, MAPS } from '../game/maps';
-import { instantiateCustomGlb, registerCustomGlbFromBuffer } from './customGlbRegistry';
+import { clearCustomGlbSlot, graftAnimationClipBetweenSlots, instantiateCustomGlb, registerCustomGlbFromBuffer } from './customGlbRegistry';
 import { streetIsOpen, type Walker } from '../game/pedestrians';
 import { inTheWay, LOOKS, StreetCrowd } from './pedestrians';
 import { setMotionLibrary } from './motionLibrary';
@@ -11,11 +11,18 @@ import { DEG, loadRecordings, mean, modelBuffer } from './playerTestKit';
 import { resolveHumanoidRig } from './proceduralGait';
 import { canopyAt } from './umbrella';
 
+const options = { scale: 1, rotationYDeg: 0, applyCelShading: false, lockRootMotion: true, animationMode: 'loop' as const };
+
+async function registerGirl(): Promise<void> {
+  await registerCustomGlbFromBuffer('passer_girl', 't', 'passer_girl.glb', modelBuffer('passer_girl.glb'), options);
+  graftAnimationClipBetweenSlots('npc', 'passer_girl', /^wait$/); // like the loader
+}
+
 before(async () => {
   (globalThis as { self?: unknown }).self ??= globalThis;
-  const options = { scale: 1, rotationYDeg: 0, applyCelShading: false, lockRootMotion: true, animationMode: 'loop' as const };
   await registerCustomGlbFromBuffer('npc', 't', 'sasiad.glb', modelBuffer('sasiad.glb'), options);
   await registerCustomGlbFromBuffer('hologram', 't', 'kondzio.glb', modelBuffer('kondzio.glb'), options);
+  await registerGirl();
   loadRecordings();
 });
 
@@ -80,6 +87,7 @@ function watch(
   for (let i = 0; i < seconds * fps; i++) {
     move?.(now.player, walker, 1 / fps);
     crowd.update(1 / fps, now, camera, null);
+    assert.ok(crowd.root.visible, 'everybody is there at once, no stand-in for her');
     if (!walker.out) {
       was = false;
       continue;
@@ -280,6 +288,31 @@ test('pedestrians: run into, they stagger and keep hold of the umbrella', () => 
     if (process.env.MEASURE) console.log(`@ ${what}: hits ${hits.length} jerk ${jerk.toFixed(1)}`);
     assert.ok(jerk > 0 && jerk < 8.5, `${what} jerks by ${jerk.toFixed(1)} tiles/s`);
   }
+});
+
+test('pedestrians: while her model is on its way somebody else walks, then she takes over unseen', async () => {
+  clearCustomGlbSlot('passer_girl');
+  const crowd = new StreetCrowd(3, false, 4);
+  const camera = overhead();
+  const now = { player: { x: 5, z: 3.6, vx: 0, vz: 0 }, free };
+  const step = (seconds: number) => {
+    for (let i = 0; i < seconds * 30; i++) crowd.update(1 / 30, now, camera, null);
+  };
+  step(1);
+  assert.ok(!crowd.root.visible);
+  step(9);
+  assert.ok(crowd.root.visible && crowd.root.children.length === 3);
+  const first = crowd.root.children.find((g) => g.name === 'pedestrian_0');
+  await registerGirl();
+  let changed = false;
+  for (let i = 0; i < 90 * 30 && !changed; i++) {
+    const seen = first!.visible;
+    crowd.update(1 / 30, now, camera, null);
+    changed = !crowd.root.children.includes(first!);
+    assert.ok(!changed || !seen, 'not before anybody\'s eyes');
+  }
+  assert.ok(changed && crowd.root.children.length === 3);
+  crowd.dispose();
 });
 
 test('pedestrians: nobody is there without the recordings, in another room or in a scene', () => {

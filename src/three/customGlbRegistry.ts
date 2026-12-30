@@ -39,7 +39,9 @@ export type GlbTargetSlot =
   | 'router'
   | 'bed'
   | 'camera'
-  | 'vent_stash'
+  | 'floor_vent'
+  | 'beer_cans'
+  | 'passer_girl'
   | 'door'
   | 'crypto_miner'
   | 'ewaste_pile'
@@ -52,6 +54,7 @@ export type GlbTargetSlot =
   | 'shmup_heavy'
   | 'shmup_turret'
   | 'shmup_bunker'
+  | 'shmup_battery'
   | 'shmup_cruiser'
   | 'shmup_guardian'
   | 'shmup_hunter'
@@ -180,11 +183,25 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     celMode: 'prop',
   },
   {
-    slot: 'vent_stash',
-    label: 'Kratka Wentylacyjna (Schowek)',
-    locationHint: 'Kapsuła 4A',
-    defaultHeight: 0.72,
+    slot: 'floor_vent',
+    label: 'Kratka Wentylacyjna',
+    locationHint: 'Podłogi wszystkich lokacji i schowek w kapsule',
+    defaultHeight: 0.11,
     celMode: 'prop',
+  },
+  {
+    slot: 'beer_cans',
+    label: 'Puszki po piwie',
+    locationHint: 'Kapsuła / Zaułek / Dziupla Danka',
+    defaultHeight: 0.34,
+    celMode: 'prop',
+  },
+  {
+    slot: 'passer_girl',
+    label: 'Przechodząca dziewczyna',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 1.62,
+    celMode: 'character',
   },
   {
     slot: 'door',
@@ -269,6 +286,13 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Wróg: Wieżyczka kwadratowa (strzelanka)',
     locationHint: 'Cyberprzestrzeń',
     defaultHeight: 1.5,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_battery',
+    label: 'Wróg: Bateria (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.9,
     celMode: 'prop',
   },
   {

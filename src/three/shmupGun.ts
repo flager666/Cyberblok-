@@ -119,6 +119,32 @@ export function detachGun(root: THREE.Object3D, cut: GunCut): THREE.Object3D | n
   return pivot;
 }
 
+/** A model made of separate parts, with its top facing +Z: the gun is the named ones. */
+export interface GunParts {
+  nodes: readonly string[];
+  /** the point the gun turns about, in the parts' common frame */
+  pivotX: number;
+  pivotY: number;
+}
+
+/** Like `detachGun`, for a model whose turret and barrels are nodes of their own. */
+export function detachGunParts(root: THREE.Object3D, { nodes, pivotX, pivotY }: GunParts): THREE.Object3D | null {
+  const parts = nodes.map((name) => root.getObjectByName(name));
+  const frame = parts[0]?.parent;
+  if (!frame || parts.some((p) => p?.parent !== frame)) return null;
+  // the mount's x axis is the model's up (+Z), so this gun turns with rotation.x as well
+  const mount = new THREE.Group();
+  mount.position.set(pivotX, pivotY, 0);
+  mount.rotation.y = -Math.PI / 2;
+  const pivot = new THREE.Group();
+  pivot.name = 'gun';
+  mount.add(pivot);
+  frame.add(mount);
+  root.updateMatrixWorld(true);
+  for (const part of parts) pivot.attach(part!);
+  return pivot;
+}
+
 /** Eases a gun's bearing toward its target the short way round. */
 export function traverseGun(from: number, to: number, dt: number, rate = 9): number {
   const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));

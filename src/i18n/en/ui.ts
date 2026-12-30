@@ -1738,8 +1738,16 @@ export const ui: Dictionary = {
     'Network Basement',
   'Koja / Łóżko':
     'Bunk / Bed',
-  'Kratka Wentylacyjna (Schowek)':
-    'Vent Grate (Stash)',
+  'Kratka Wentylacyjna':
+    'Vent Grate',
+  'Podłogi wszystkich lokacji i schowek w kapsule':
+    'Floors of every location and the capsule stash',
+  'Puszki po piwie':
+    'Beer Cans',
+  'Kapsuła / Zaułek / Dziupla Danka':
+    'Capsule / Alley / Danek\'s Den',
+  'Przechodząca dziewczyna':
+    'Passing Girl',
   'Drzwi Żelazne':
     'Iron Door',
   'Kapsuła / Korytarz / Piwnica / Ulica':
@@ -1764,6 +1772,8 @@ export const ui: Dictionary = {
     'Enemy: Turret Tank (shooter)',
   'Wróg: Wieżyczka kwadratowa (strzelanka)':
     'Enemy: Square turret (shooter)',
+  'Wróg: Bateria (strzelanka)':
+    'Enemy: Battery (shooter)',
   'Wróg: Krążownik (strzelanka)':
     'Enemy: Cruiser (shooter)',
   'Boss: WITEK-OMEGA, statek (strzelanka)':

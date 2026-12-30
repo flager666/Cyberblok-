@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-30 — Pięć nowych modeli i osłona widoczna tylko przy trafieniu
+- **Osłona statku gracza** pokazuje się tylko wtedy, gdy zatrzyma pocisk, i gaśnie w pół sekundy. Stan tarczy pokazuje HUD, zasady się nie zmieniły.
+- **Nowy wróg, Bateria** (`battery`): wieżyczka na podłodze z obrotowym działem. Strzela trzema fioletowymi kulami naraz, których nie da się zestrzelić, rzadziej niż czołg. W każdym etapie pojawia się dwa razy, zawsze sama.
+- **Para Łowców** (finał etapu 2) ma własny, niebieski statek zamiast powiększonego myśliwca.
+- **Ulica:** jedną z przechodzących osób jest nowa dziewczyna z parasolem. Do wczytania jej modelu idzie dotychczasowa osoba, a podmiana dzieje się poza kadrem.
+- **Kratki wentylacyjne** w podłogach wszystkich lokacji mają prawdziwy model. W kapsule i w skrytkach Danka kratka leży odsunięta przy kasetce.
+- **Puszki po piwie** leżą w kapsule, w zaułku przy Ryśku i w dziupli Danka.
+
 ### 2026-12-29 — Cyberprzestrzeń: nowi wrogowie z rysunków
 - **Cztery modele z Tripo:** Strażnik Zapory (forteca z dwoma działami), nowy czołg, Cruiser (dotąd proste bryły) i kwadratowa wieżyczka, którą jest co drugi czołg-działko.
 - **Obrotowe działa:** kadłub czołgu, wieżyczki i Strażnika Zapory stoi, a w gracza celuje sama wieża (`src/three/shmupGun.ts`).

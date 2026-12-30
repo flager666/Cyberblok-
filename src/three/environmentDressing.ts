@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ActNumber, StoryFlags, TileMapDef } from '../game/types';
+import { instantiateCustomGlb } from './customGlbRegistry';
 import { createContactShadow } from './models';
 import type { TextureBank } from './textures';
 import { getRugTexture } from './kit/kitTextures';
@@ -759,6 +760,23 @@ function buildHazmatDrumCluster(mats: DressingMats, tex: TextureBank): THREE.Gro
  * Adds architectural pilasters, baseboards, ceiling cable trays, and room-specific
  * 3D environmental storytelling models to every CyberBlok 4 interior.
  */
+/** A pile of empty cans, on the floor against a wall. Shows up once its model is loaded. */
+function addBeerCans(root: THREE.Group, tex: TextureBank, x: number, z: number, yaw: number, height = 0.32): void {
+  const cans = instantiateCustomGlb('beer_cans', tex, height);
+  if (!cans) return;
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(height * 2.1, height * 1.9),
+    new THREE.MeshBasicMaterial({ map: tex.contactShadow, transparent: true, opacity: 0.6, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.016;
+  const pile = new THREE.Group();
+  pile.position.set(x, 0, z);
+  pile.rotation.y = yaw;
+  pile.add(shadow, cans.root);
+  root.add(pile);
+}
+
 export function addInteriorArchitectureDressing(
   root: THREE.Group,
   map: TileMapDef,
@@ -1258,9 +1276,11 @@ export function addInteriorArchitectureDressing(
     // Wet floor by the leaking drying-room drain, catching the violet and the CRT red
     addPuddle(2.6, 4.2, 1.6, 1.1, NEON.violet);
     addPuddle(6.0, 4.4, 1.2, 0.85, NEON.red);
+    addBeerCans(root, tex, 6.62, 5.7, Math.PI - 0.08);
   }
 
   if (map.id === 'capsule') {
+    addBeerCans(root, tex, 7.62, 5.7, Math.PI + 0.1);
     // Magenta under-bed LED glow along the north wall (the capsule's second accent, visible in ISO)
     const bedGlow = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.02, 0.03), mats.magentaEmissive);
     bedGlow.position.set(6.9, 0.06, northWallFaceZ + 0.04);
@@ -2184,6 +2204,9 @@ export function addAlleyEnvironmentDressing(
       root.add(scrapPsu);
     }
   });
+
+  // Empties beside Rysiek's stall
+  addBeerCans(root, tex, 8.45, 2.32, 0.08);
 
   // 3b. Smoldering Street Burn Barrel ("Cyber-Koksownik") tucked in the dark SE dead-end corner (x = 10.48, z = 4.56)
   const burnBarrel = new THREE.Group();

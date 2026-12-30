@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { EnemyKind } from '../game/cyberspaceEngine';
 import { hasCustomGlbSlot, instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
-import { detachGun, type GunCut } from './shmupGun';
+import { detachGun, detachGunParts, type GunCut, type GunParts } from './shmupGun';
 import { gradeDrawnTexels, type EnemyLook } from './shmupLooks';
 
 /** A shooter craft from a bundled GLB, laid flat for the top-down camera and centred on its origin. */
@@ -510,7 +510,9 @@ interface EnemyGlbSpec {
   /** generated from a drawing: its texture is graded for the shooter's light (an `own` model always is) */
   drawn?: boolean;
   /** where the traversing gun sits on the model (on `own` when there is one) */
-  gun?: GunCut;
+  gun?: GunCut | GunParts;
+  /** the `own` model needs no grading, and burns and flashes in this colour */
+  ownLight?: number;
   /** hull colour multiplier and a standing glow that set a guardian apart from the craft it borrows */
   tint?: number;
   glow?: { color: number; intensity: number };
@@ -527,6 +529,14 @@ const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
     drawn: true,
     gun: { pivotY: 0.4, pivotZ: 0, reach: 0.23, minUp: 0.08, barrelHalfWidth: 0.08 },
   },
+  // five separate parts, top facing +Z
+  battery: {
+    slot: 'shmup_battery',
+    length: 1.9,
+    rollY: 0,
+    drawn: true,
+    gun: { nodes: ['tripo_part_1', 'tripo_part_2', 'tripo_part_4'], pivotX: 0, pivotY: 0.42 },
+  },
   cruiser: { slot: 'shmup_cruiser', length: 2.2, rollY: -Math.PI / 2, drawn: true },
   // The stage guardians borrow the bomber and the interceptor, enlarged, until they get their own
   guardian: {
@@ -542,6 +552,8 @@ const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
   hunter: {
     slot: 'shmup_interceptor',
     own: 'shmup_hunter',
+    ownRollY: -Math.PI / 2,
+    ownLight: 0x38bdf8,
     length: 3.0,
     rollY: -Math.PI / 2,
     tint: 0xffb09a,
@@ -619,6 +631,9 @@ function makeBurner(materials: THREE.MeshStandardMaterial[], emberScale = 0.9) {
   };
 }
 
+const detach = (root: THREE.Object3D, gun: GunCut | GunParts) =>
+  'nodes' in gun ? detachGunParts(root, gun) : detachGun(root, gun);
+
 export function buildEnemyMesh3D(kind: EnemyKind, look?: EnemyLook): EnemyVisualEntry {
   // the square turret needs its own file; without it the tank takes its place
   const spec = look?.bunker && hasCustomGlbSlot(BUNKER_GLB.slot) ? BUNKER_GLB : ENEMY_GLB[kind];
@@ -629,8 +644,8 @@ export function buildEnemyMesh3D(kind: EnemyKind, look?: EnemyLook): EnemyVisual
     const glow = (!own && spec.glow) || { color: 0x000000, intensity: 0 };
     if (!own && spec.tint !== undefined) for (const m of craft.materials) m.color.multiply(new THREE.Color(spec.tint));
     setCraftEmissive(craft.materials, glow.color, glow.intensity);
-    if (own || spec.drawn) gradeDrawnTextures(craft.materials, look?.lightHue ?? null, own ? 1024 : 512);
-    const gun = spec.gun && (own || !spec.own) ? detachGun(craft.root, spec.gun) : null;
+    if ((own && !spec.ownLight) || spec.drawn) gradeDrawnTextures(craft.materials, look?.lightHue ?? null, own ? 1024 : 512);
+    const gun = spec.gun && (own || !spec.own) ? detach(craft.root, spec.gun) : null;
     const group = new THREE.Group();
     // Enemies fly down the screen (+Z) and turrets aim their +Z at the player.
     craft.root.rotation.y = Math.PI;
@@ -648,7 +663,7 @@ export function buildEnemyMesh3D(kind: EnemyKind, look?: EnemyLook): EnemyVisual
           z,
           nozzles.radius,
           nozzles.len,
-          nozzles.color
+          (own && spec.ownLight) || nozzles.color
         );
         craft.root.add(plume);
         flames.push(plume);
@@ -663,7 +678,7 @@ export function buildEnemyMesh3D(kind: EnemyKind, look?: EnemyLook): EnemyVisual
       setAccent: (hex, flash) => {
         if (!spec.glow) return setCraftEmissive(craft.materials, flash ? hex : 0x000000, flash ? 0.65 : 0);
         const lit = flash ? spec.glow.intensity * 2.4 : glow.intensity;
-        setCraftEmissive(craft.materials, flash ? spec.glow.color : glow.color, lit);
+        setCraftEmissive(craft.materials, flash ? (own && spec.ownLight) || spec.glow.color : glow.color, lit);
       },
       flames,
       setBurn: makeBurner(craft.materials),
@@ -680,6 +695,7 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
     scout: { body: 0x475569, accent: 0xf97316 },
     interceptor: { body: 0x312e81, accent: 0xe879f9 },
     turret: { body: 0x334155, accent: 0xef4444 },
+    battery: { body: 0x3b3f2c, accent: 0xa855f7 },
     heavy: { body: 0x3f2e24, accent: 0xf59e0b },
     carrier: { body: 0x991b1b, accent: 0xfde047 },
     cruiser: { body: 0x1e293b, accent: 0xea580c },
@@ -703,8 +719,9 @@ function buildProceduralEnemyMesh3D(kind: EnemyKind): EnemyVisualEntry {
   let rotor: THREE.Object3D | undefined;
 
   // The guardians' stand-ins are the bomber's and the interceptor's hulls, enlarged
-  const shape = kind === 'guardian' ? 'heavy' : kind === 'hunter' ? 'interceptor' : kind;
-  if (shape !== kind) group.scale.setScalar(2.05);
+  const shape =
+    kind === 'guardian' ? 'heavy' : kind === 'hunter' ? 'interceptor' : kind === 'battery' ? 'turret' : kind;
+  if (shape !== kind) group.scale.setScalar(kind === 'battery' ? 1.18 : 2.05);
   if (shape === 'scout') {
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.98, 5), bodyMat);
     nose.rotation.x = Math.PI / 2;

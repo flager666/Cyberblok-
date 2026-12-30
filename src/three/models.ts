@@ -9,6 +9,7 @@ import {
 } from './customGlbRegistry';
 import { getPrintoutMaterial } from './kit/interiorDetail';
 import { PlayerBody } from './playerBody';
+import { buildVentGrate } from './floorVent';
 import type { TextureBank } from './textures';
 
 export interface CharacterRig {
@@ -581,6 +582,31 @@ function getDistrictMapTexture(): THREE.CanvasTexture {
 
 /** Top of the mattress in Danek's den (`dressDanekDen`), where his seated pose rests. */
 const DANEK_MATTRESS_TOP = 0.16;
+
+/** A strongbox with a violet lock light in the open shaft, its vent grate pushed aside against it. */
+function buildVentStash(tex: TextureBank, steel: THREE.Material, lidMetal: THREE.Material) {
+  const stash = new THREE.Group();
+  const grate =
+    buildVentGrate(tex, 0.76, 0.06) ?? new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.045, 0.74), lidMetal);
+  const lid = new THREE.Group();
+  lid.add(grate);
+  // one edge on the floor, the other on the strongbox
+  lid.position.set(-0.24, 0.1, -0.16);
+  lid.rotation.z = 0.28;
+  stash.add(lid);
+
+  const strongbox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.25, 0.36), steel);
+  strongbox.position.set(0.1, 0.125, 0.12);
+  stash.add(strongbox);
+
+  const led = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.065, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0xa78bfa, emissive: 0x8b5cf6, emissiveIntensity: 3.0 })
+  );
+  led.position.set(0.1, 0.17, 0.31);
+  stash.add(led);
+  return { stash, led };
+}
 
 export function buildPropModel(
   obj: MapInteractable,
@@ -2398,15 +2424,11 @@ export function buildPropModel(
     }
 
     case 'anomaly_cache': {
-      // A cache Danek "saw": the vent-stash asset (never re-modelled) plus his red eye glyph
-      const vent = instantiateCustomGlb('vent_stash', tex, 0.42);
-      if (vent) {
-        group.add(vent.root);
-      } else {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.32), darkSteel);
-        box.position.y = 0.11;
-        group.add(box);
-      }
+      // A cache Danek "saw": a small vent stash plus his red eye glyph
+      const { stash } = buildVentStash(tex, darkSteel, brushedMetal);
+      stash.scale.setScalar(0.62);
+      stash.position.z = -0.12;
+      group.add(stash);
       const glyph = new THREE.Mesh(
         new THREE.RingGeometry(0.07, 0.1, 24),
         new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xef4444, emissiveIntensity: 2.0, side: THREE.DoubleSide })
@@ -2423,26 +2445,9 @@ export function buildPropModel(
     }
 
     case 'vent_stash': {
-      const grateLid = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.045, 0.74), brushedMetal);
-      grateLid.position.set(-0.22, 0.08, -0.18);
-      grateLid.rotation.z = 0.28;
-      group.add(grateLid);
-
-      const strongbox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.25, 0.36), darkSteel);
-      strongbox.position.set(0.06, 0.14, 0.06);
-      group.add(strongbox);
-
-      const lockLed = new THREE.Mesh(
-        new THREE.BoxGeometry(0.15, 0.065, 0.045),
-        new THREE.MeshStandardMaterial({
-          color: 0xa78bfa,
-          emissive: 0x8b5cf6,
-          emissiveIntensity: 3.0,
-        })
-      );
-      lockLed.position.set(0.06, 0.18, 0.25);
-      group.add(lockLed);
-      animatedParts.beaconMesh = lockLed;
+      const { stash, led } = buildVentStash(tex, darkSteel, brushedMetal);
+      group.add(stash);
+      animatedParts.beaconMesh = led;
       break;
     }
 

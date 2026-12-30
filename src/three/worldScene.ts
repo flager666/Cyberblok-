@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { isInteractableVisible } from '../game/maps';
 import type { ActNumber, MapInteractable, StoryFlags, TileMapDef } from '../game/types';
 import { applyToonAndOutlines } from './celStyle';
 import { instantiateCustomGlb, type CustomGlbAnimator } from './customGlbRegistry';
+import { buildVentGrate } from './floorVent';
 import {
   addAlleyEnvironmentDressing,
   addInteriorArchitectureDressing,
@@ -282,6 +284,16 @@ export function buildPhysicalWorld3D(
     metalness: 0.84,
   });
 
+  /** A vent or drain grate set into the floor; a plain plate (`thick` x `depth`) until the model loads. */
+  const layGrate = (gx: number, gz: number, size: number, thick: number, depth: number) => {
+    const grate =
+      buildVentGrate(tex, size, 0.03) ??
+      new THREE.Mesh(new THREE.BoxGeometry(size, thick, depth).translate(0, thick / 2, 0), ventMat);
+    grate.traverse((o) => (o.castShadow = false));
+    grate.position.set(gx, 0.001, gz);
+    root.add(grate);
+  };
+
   const useAlarmRackTex = flags.thermalCrisisActive || isAct5RadioSilence;
   const rackFrontMat = new THREE.MeshStandardMaterial({
     map: useAlarmRackTex ? tex.serverRackAlarm : tex.serverRackFront,
@@ -400,9 +412,7 @@ export function buildPhysicalWorld3D(
             }
           }
         } else if (cell === 3) {
-          const drainGrate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.02, 0.42), ventMat);
-          drainGrate.position.set(wx, 0.012, wz);
-          root.add(drainGrate);
+          layGrate(wx, wz, 0.62, 0.02, 0.42);
         }
         continue;
       }
@@ -428,9 +438,7 @@ export function buildPhysicalWorld3D(
             root.add(fenceCurb);
           }
         } else if (cell === 3) {
-          const drainGrate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.02, 0.42), ventMat);
-          drainGrate.position.set(wx, 0.012, wz);
-          root.add(drainGrate);
+          layGrate(wx, wz, 0.62, 0.02, 0.42);
         }
         continue;
       }
@@ -500,9 +508,11 @@ export function buildPhysicalWorld3D(
         cable.position.set(wx, 0.032, wz);
         root.add(cable);
       } else if (cell === 3) {
-        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.03, 0.76), ventMat);
-        vent.position.set(wx, 0.015, wz);
-        root.add(vent);
+        // the capsule's grate lies pushed aside while the stash under it is open
+        const open = map.interactables.some(
+          (o) => o.kind === 'vent_stash' && o.tileX === x && o.tileY === y && isInteractableVisible(o, act, { ...flags })
+        );
+        if (!open) layGrate(wx, wz, 0.76, 0.03, 0.76);
       }
     }
   }

@@ -76,6 +76,8 @@ import {
   type CyberFx,
   type CyberWorld,
   type Difficulty,
+  isGroundUnit,
+  SHIELD_FLASH_TIME,
   type EnemyKind,
   type ShmupSnapshot,
 } from '../game/cyberspaceEngine';
@@ -1519,17 +1521,17 @@ export function Cyberspace3DViewport({
       }
       // (no dome during the stage intro: the camera is right behind the ship)
       const invulnPulse = world.player.invulnTimer > 0 && introBlend < 0.05 && world.intro <= 0;
-      playerVis.shieldRing.visible = (world.player.shield > 1 && world.intro <= 0 && introBlend < 0.05) || invulnPulse;
-      playerVis.shieldMat.opacity = invulnPulse
-        ? 0.45 + Math.sin(world.elapsed * 26) * 0.35
-        : 0.34;
+      // the shield is unseen until a shot hits it: it flares up and fades
+      const flare = world.player.shieldFlash / SHIELD_FLASH_TIME;
+      playerVis.shieldRing.visible = flare > 0 && introBlend < 0.05 && world.intro <= 0;
+      playerVis.shieldMat.opacity = 0.8 * flare;
       // right behind the ship the dome would cover what is coming
       if (lowK > 0) playerVis.shieldMat.opacity *= 1 - 0.6 * lowK;
       for (const o of playerVis.shieldRing.children) {
         const m = (o as THREE.Mesh).material as THREE.Material;
         if (m === playerVis.shieldMat) continue;
         m.userData.opacity ??= m.opacity;
-        m.opacity = (m.userData.opacity as number) * (1 - 0.72 * lowK);
+        m.opacity = (m.userData.opacity as number) * flare * (1 - 0.72 * lowK);
       }
       playerVis.setTint(
         world.player.hitFlash > 0
@@ -1800,7 +1802,7 @@ export function Cyberspace3DViewport({
         }
         const ex = toX(en.x, world.width);
         const ez = toZ(en.y, world.height);
-        if (en.kind === 'turret') {
+        if (isGroundUnit(en.kind)) {
           // A tank on the deck: drawn down the camera ray through its hitbox (same spot and size on
           // screen) and riding the scrolling floor, still turning to face the player.
           const g = groundUnitTransform(ex, ez, refCam, PLAY_Y, GROUND_UNIT_SCROLL_FACTOR);
@@ -1938,7 +1940,7 @@ export function Cyberspace3DViewport({
         }
         const s = wr.baseScale * (1 - 0.45 * t);
         g.scale.setScalar(s);
-        if (wr.entry.kind === 'turret') {
+        if (isGroundUnit(wr.entry.kind)) {
           g.rotation.x = Math.min(0.4, t * 0.9);
           g.position.y = wr.baseY - 0.3 * t * s;
           g.position.z += deckDrift * vdt;

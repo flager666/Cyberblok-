@@ -116,9 +116,9 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   {
-    slot: 'vent_stash',
-    url: './models/vent_stash.glb',
-    fileName: 'vent_stash.glb',
+    slot: 'floor_vent',
+    url: './models/floor_vent.glb',
+    fileName: 'floor_vent.glb',
     options: {
       scale: 1,
       rotationYDeg: 0,
@@ -169,6 +169,20 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       { from: 'hologram', clips: ['look_around', 'fold_arms', 'clap'] },
     ],
     bakedGestures: [{ basePose: 'wait', clips: TALK_GESTURE_CLIPS }],
+  },
+  {
+    slot: 'passer_girl',
+    url: './models/passer_girl.glb',
+    fileName: 'passer_girl.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'loop',
+    },
+    // her file has no clips; she walks by the recordings, over this stand
+    graftClips: [{ from: 'npc', clips: ['wait'] }],
   },
   {
     slot: 'vending',
@@ -323,6 +337,18 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
+  {
+    slot: 'beer_cans',
+    url: './models/beer_cans.glb',
+    fileName: 'beer_cans.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
   // Cyberspace shooter craft (statek_gracza / purple_spaceship / bombowiec, plus the
   // tank, square turret, cruiser and stage guardian made from the drawings). Last in the
   // list: the shooter comes late in the story, and its viewport swaps them in as they arrive.
@@ -379,6 +405,30 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     slot: 'shmup_bunker',
     url: './models/shmup_bunker.glb',
     fileName: 'shmup_bunker.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_battery',
+    url: './models/shmup_battery.glb',
+    fileName: 'shmup_battery.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_hunter',
+    url: './models/shmup_hunter.glb',
+    fileName: 'shmup_hunter.glb',
     options: {
       scale: 1,
       rotationYDeg: 0,
