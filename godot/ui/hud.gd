@@ -17,8 +17,10 @@ var hidden := false:
 		hidden = v
 		_sync()
 var view := &"top"
-## safe margins of a phone's screen: left, top, right, bottom
-var margins := Vector4(10, 8, 10, 10)
+const EDGE := Vector4(10, 8, 10, 10)
+## distances kept from the edges: left, top, right, bottom
+var margins := EDGE
+var touch := TouchControls.new()
 
 var _f: ViewFrame
 var _playing := false
@@ -85,7 +87,27 @@ func _ready() -> void:
 	_radio.add_child(_radio_text)
 	_radio.visible = false
 	add_child(_radio)
+	add_child(touch)
+	move_child(touch, _canvas.get_index() + 1)
+	touch.margins = margins
+	touch.buttons.assign(_buttons.get_children())
+	touch.pressed.connect(func(b: Button) -> void: b.pressed.emit())
+	touch.used_changed.connect(_size_buttons)
 	_sync()
+
+
+## A phone's safe area adds to the usual distance from the edges.
+func set_margins(safe: Vector4) -> void:
+	margins = EDGE + safe
+	touch.margins = margins
+
+
+## Fingers need bigger buttons; while they fly, the touch layer presses them itself.
+func _size_buttons(by_touch: bool) -> void:
+	for b: Button in _buttons.get_children():
+		b.custom_minimum_size = Vector2.ONE * (54 if by_touch else 36)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
+	_buttons.reset_size()
 
 
 func _icon(key: String, act: Callable) -> Button:
@@ -141,6 +163,8 @@ func update(f: ViewFrame, playing: bool, calm: bool) -> void:
 	var glitch := 0.0 if calm else minf(1.0, w.glitch * 3)
 	_glitch.visible = glitch > 0
 	_glitch.material.set_shader_parameter(&"amount", glitch)
+	touch.bombs = w.player.bombs
+	touch.ready_to_fire = w.player.bombs > 0 and w.player.bomb_wave_timer <= 0
 	_buttons.position = Vector2(_canvas.size.x - _buttons.size.x - margins.z, margins.y)
 	_radio.offset_bottom = -margins.w
 

@@ -9,6 +9,8 @@ signal retry(level: StringName)
 signal menu
 ## language, calm or volume changed
 signal settings_changed
+## a button was pressed
+signal clicked
 
 const GRADE_COLORS := {"S": Color("fcd34d"), "A": Color("6ee7b7"), "B": Color("7dd3fc"), "C": Color("cbd5e1")}
 ## A press of the fire key left over from the fight must not close a screen.
@@ -69,6 +71,7 @@ func _open(width: int, small: String, title: String) -> VBoxContainer:
 
 func _press(b: Button, act: Callable, deaf := false) -> Button:
 	b.pressed.connect(func() -> void:
+		clicked.emit()
 		if not (deaf and _early()):
 			act.call())
 	return b

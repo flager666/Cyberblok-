@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://game/cyber.gd" id="1"]
 [ext_resource type="Script" path="res://view/deck.gd" id="2"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://ui/screens.gd" id="10"]
 [ext_resource type="Shader" path="res://shaders/studio_sky.gdshader" id="11"]
 [ext_resource type="Script" path="res://view/witek/witek.gd" id="12"]
+[ext_resource type="Script" path="res://game/sounds.gd" id="13"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
 shader = ExtResource("11")
@@ -115,3 +116,6 @@ script = ExtResource("9")
 
 [node name="Screens" type="CanvasLayer" parent="."]
 script = ExtResource("10")
+
+[node name="Sounds" type="Node" parent="."]
+script = ExtResource("13")

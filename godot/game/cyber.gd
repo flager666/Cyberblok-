@@ -50,6 +50,7 @@ var _intro := 0.0
 @onready var _power_ups: PowerUpsView = $PowerUps
 @onready var _ship_light: OmniLight3D = $ShipLight
 @onready var _boss_light: OmniLight3D = $BossLight
+@onready var _sounds: Sounds = $Sounds
 
 
 func _ready() -> void:
@@ -68,6 +69,10 @@ func _ready() -> void:
 	screens.retry.connect(func(level: StringName) -> void: play(level, _retry_from))
 	screens.menu.connect(to_menu)
 	screens.settings_changed.connect(_read_settings)
+	screens.clicked.connect(func() -> void: _sounds.play(&"click"))
+	hud.touch.bomb.connect(func() -> void: _bomb = true)
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
 	_read_settings()
 	frame.camera = camera
 	_enemies.warm_up()
@@ -76,6 +81,19 @@ func _ready() -> void:
 
 func _read_settings() -> void:
 	_calm = CyberRecords.read("settings", "calm", false)
+	_sounds.set_volume(CyberRecords.read("settings", "volume", 0.8))
+
+
+## Keeps the HUD clear of a phone's camera hole and rounded corners.
+func _fit_screen() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	var full := Vector2(DisplayServer.window_get_size())
+	var scale_by := get_viewport().get_visible_rect().size.x / maxf(1, full.x)
+	hud.set_margins(Vector4(
+			maxf(0, safe.position.x), maxf(0, safe.position.y),
+			maxf(0, full.x - safe.end.x), maxf(0, full.y - safe.end.y)) * scale_by)
 
 
 # --- From screen to screen -----------------------------------------------------------------------
@@ -185,6 +203,8 @@ func _read_input() -> CyberInput:
 		return pilot.call(world)
 	var i := CyberInput.new()
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down", 0.2)
+	if hud.touch.move != Vector2.ZERO:
+		move = hud.touch.move
 	i.move_x = move.x
 	i.move_y = move.y
 	i.fire_held = _auto_fire or Input.is_action_pressed(&"fire")
@@ -210,6 +230,9 @@ func advance(delta: float) -> void:
 		if _radio.current != _on_air:
 			_on_air = _radio.current
 			hud.say(_on_air)
+			if not _on_air.is_empty():
+				_sounds.play(&"radio")
+		_sounds.play_all(world)
 		for s in world.sounds:
 			if RUMBLE.has(s):
 				rumble(RUMBLE[s][0], RUMBLE[s][1], RUMBLE[s][2])
@@ -219,6 +242,7 @@ func advance(delta: float) -> void:
 		elif world.defeated:
 			_retry_from = world.retry_checkpoint()
 			state = State.OVER
+			_sounds.play(&"defeat")
 			screens.open_defeat(_retry_from, world.difficulty, world.score)
 	frame.dt = 0.0 if state == State.PAUSED else dt
 	_draw()
@@ -226,6 +250,7 @@ func advance(delta: float) -> void:
 
 func _finish() -> void:
 	state = State.RESULT
+	_sounds.play(&"victory")
 	var previous := CyberRecords.submit(world.run, world.score)
 	screens.open_result(world.run, world.score, previous)
 
@@ -244,6 +269,8 @@ func _draw() -> void:
 	_ship.draw(f, _shown, _intro)
 	_ship_light.position = Vector3(_ship.position.x, 1.8, _ship.position.z)
 	_witek.draw(f, _effects)
+	for s in _witek.sounds:
+		_sounds.play(s)
 	_effects.note_fx(f)
 	_bullets.note_sparks(world)
 	_enemies.draw(f)
@@ -256,6 +283,7 @@ func _draw() -> void:
 	_place_camera(f)
 	_bullets.draw(f)
 	hud.flash(0.0 if _calm else _witek.laser.flash * 0.4)
+	hud.touch.active = state == State.PLAYING
 	hud.update(f, state in [State.PLAYING, State.PAUSED, State.OVER, State.RESULT], _calm)
 
 

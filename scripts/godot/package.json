@@ -6,7 +6,8 @@
   "scripts": {
     "data": "../../node_modules/.bin/tsx export-data.ts",
     "golden": "../../node_modules/.bin/tsx record-golden.ts",
-    "models": "../../node_modules/.bin/tsx export-models.mjs"
+    "models": "../../node_modules/.bin/tsx export-models.mjs",
+    "sounds": "../../node_modules/.bin/tsx render-sounds.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.2.0",

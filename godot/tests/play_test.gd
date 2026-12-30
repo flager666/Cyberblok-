@@ -13,16 +13,17 @@ var _lost := false
 
 
 func _initialize() -> void:
-	CyberRecords.path = "user://play_test.cfg"
+	CyberRecords.path = "user://play_test_%d.cfg" % OS.get_process_id()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CyberRecords.path))
 	_cyber = load("res://scenes/cyber.tscn").instantiate()
 	_cyber.pilot = _fly
 	root.add_child(_cyber)
-	_cyber.set_process(false)
 	_begin.call_deferred()
 
 
 func _begin() -> void:
+	# (only now: becoming ready switches it on)
+	_cyber.set_process(false)
 	_check(_cyber.screens.is_open(), "the start screen opens")
 	_cyber.play(&"normal")
 
