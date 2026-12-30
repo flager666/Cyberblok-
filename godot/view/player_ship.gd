@@ -45,8 +45,8 @@ func _ready() -> void:
 	_mark.mesh = quad
 	_mark.material_override = preload("res://materials/hit_mark.tres")
 	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_mark.top_level = true
-	add_child(_mark)
+	# (beside the ship, not in it: the cockpit hides the ship and keeps the mark)
+	add_sibling.call_deferred(_mark)
 
 
 ## `intro`: how far the camera has gone down behind the ship for the stage's name.
