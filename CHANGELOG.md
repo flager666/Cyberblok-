@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-30 — Godot: cyberprzestrzeń jako osobny projekt (`godot/`, branch `claude/godot`)
+- **Cała strzelanka na silniku Godot 4.8:** trzy etapy, obaj strażnicy, zagrożenia, kapsuły i WITEK-OMEGA (statek, transformacja, mech, laser, rozpad). Są cztery kamery, HUD, radio z napisami, pauza, „Ponów” od punktu kontrolnego, podsumowanie z oceną i rekordy.
+- **Zasady 1:1:** walka krok po kroku daje ten sam przebieg co stara gra. Pilnuje tego `godot/tests/golden_test.gd`.
+- **Wygląd:** te same modele i kolory, nowe światło, cienie, mgła i poświata. Kule wrogów nadal nie świecą.
+- **Dźwięki** są nagrane z `src/game/audio.ts`, więc brzmią tak samo.
+- **Sterowanie:** klawiatura, pad i dotyk (gałka pod lewym kciukiem, przycisk EMP pod prawym). Teksty po polsku i angielsku.
+- **Eksport:** ustawienia dla Windowsa, Linuksa i Androida. Instrukcja jest w `godot/README.md`.
+- Wersja w przeglądarce (`src/`) się nie zmieniła.
+
 ### 2026-12-30 — Piwnica -2: nowe modele przy queście z routerem
 - **Pięć modeli z Tripo:** stary router (`old_router.glb`), kocioł (`boiler.glb`), beczki z odpadami (`hazmat_drums.glb`), regał ze złomem (`storage_rack.glb`) i skrzynka bezpieczników (`fuse_box.glb`; wisi też w kapsule, korytarzu, serwerowni i zaułku).
 - **Szafa rozdzielcza** jest otwarta: router stoi na półce, a kolorowe kable wychodzą z jego gniazd do paneli pod spodem. Lampka i wiatrak dalej zmieniają kolor po naprawie.
