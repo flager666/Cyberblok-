@@ -10,7 +10,7 @@ const RUMBLE := {
 	&"hit": [0.75, 1.0, 0.22], &"warning": [0.6, 0.8, 0.25], &"transform": [0.5, 0.7, 0.4],
 	&"dash": [0.3, 0.5, 0.12], &"beam_fire": [0.4, 0.5, 0.2], &"stomp": [0.5, 0.75, 0.14], &"cannon_fire": [0.9, 1.0, 0.42],
 }
-const ORANGE := Color(0.976, 0.451, 0.086)
+const CINEMATIC_FOV := 44.0
 
 ## Tests set this to fly the ship: called with the world, returns a CyberInput.
 var pilot := Callable()
@@ -45,6 +45,7 @@ var _intro := 0.0
 @onready var _enemies: EnemiesView = $Enemies
 @onready var _bullets: BulletsView = $Bullets
 @onready var _effects: EffectsView = $Effects
+@onready var _witek: Witek = $Witek
 @onready var _hazards: HazardsView = $Hazards
 @onready var _power_ups: PowerUpsView = $PowerUps
 @onready var _ship_light: OmniLight3D = $ShipLight
@@ -88,6 +89,8 @@ func _new_world(level: StringName, options := {}) -> void:
 	_enemies.clear()
 	_bullets.clear()
 	_effects.clear()
+	_witek.clear()
+	frame.cinematic = 0.0
 	_follow = Vector2(Arena.x(world.player.x), Arena.z(world.player.y))
 	_blend = 1.0
 	_intro = 0.0
@@ -240,15 +243,19 @@ func _draw() -> void:
 	_deck.draw(f, 145.0 if state == State.MENU else 0.0)
 	_ship.draw(f, _shown, _intro)
 	_ship_light.position = Vector3(_ship.position.x, 1.8, _ship.position.z)
+	_witek.draw(f, _effects)
 	_effects.note_fx(f)
 	_bullets.note_sparks(world)
 	_enemies.draw(f)
 	_hazards.draw(f)
 	_power_ups.draw(f)
-	_boss_light.light_energy = 0.0
+	_boss_light.light_energy = _witek.glow_energy
+	_boss_light.position = _witek.glow_at
+	_boss_light.light_color = _witek.glow_color
 	_effects.draw(f)
 	_place_camera(f)
 	_bullets.draw(f)
+	hud.flash(0.0 if _calm else _witek.laser.flash * 0.4)
 	hud.update(f, state in [State.PLAYING, State.PAUSED, State.OVER, State.RESULT], _calm)
 
 
@@ -268,6 +275,12 @@ func _update_view(f: ViewFrame) -> void:
 	var k := smoothstep(0, 1, _blend)
 	_pose = _pose_from.lerp_to(goal, k)
 	f.low = lerpf(_low_from, CyberCamera.lowness(_shown), k)
+	# WITEK's transformation: the backdrop slows down, the camera comes over to him
+	var show := Witek.show_time(world)
+	f.time_scale = WitekShow.time_scale(show) if show >= 0 else 1.0
+	f.cinematic += ((WitekShow.camera_blend(show) if show >= 0 else 0.0) - f.cinematic) * Arena.ease_by(6, f.dt)
+	if f.cinematic < 1e-3:
+		f.cinematic = 0.0
 	f.floor_y = Arena.FLOOR_Y + Arena.LOW_LIFT * f.low
 	f.camera_from = _pose.pos
 	f.in_cockpit = _shown == &"cockpit" and _blend > 0.55 and _intro < 0.3 and f.cinematic < 0.3
@@ -276,6 +289,14 @@ func _update_view(f: ViewFrame) -> void:
 func _place_camera(f: ViewFrame) -> void:
 	var at := _pose.pos
 	var look := _pose.look
+	if f.cinematic > 0:
+		# round WITEK while he rebuilds himself, with a kick at the burst and at the landing
+		var show := Witek.show_time(world)
+		var orbit := WitekShow.camera_orbit(show) if show >= 0 and not _calm else 0.3
+		var reach := 1.0 - 0.1 * WitekShow.camera_punch(show) if show >= 0 and not _calm else 1.0
+		var boss := Arena.at(world.boss.x, world.boss.y) + Vector3(0, 0, 0.4)
+		at = at.lerp(boss + Vector3(sin(orbit) * 4.8, 13.15, cos(orbit) * 4.8) * reach, f.cinematic)
+		look = look.lerp(boss, f.cinematic)
 	# the stage's name: down behind the ship and back up
 	var t := 1.0 - world.intro / CyberWorld.STAGE_INTRO_TIME
 	var goal := smoothstep(0, 0.3, t) * (1.0 - smoothstep(0.55, 1, t)) if world.intro > 0 and not _calm else 0.0
@@ -286,7 +307,7 @@ func _place_camera(f: ViewFrame) -> void:
 		look = look.lerp(Vector3(ship.x * 0.9, 0.4, ship.y - 7), _intro)
 	var shake := 0.0 if _calm or state == State.PAUSED else world.trauma * world.trauma * 0.75
 	at += Vector3(randf() - 0.5, (randf() - 0.5) * 0.4, randf() - 0.5) * shake
-	camera.fov = _pose.fov
+	camera.fov = lerpf(_pose.fov, CINEMATIC_FOV, f.cinematic)
 	camera.look_at_from_position(at, look)
 	# from behind the ship the horizon leans a little into the turn
 	if f.low > 0 and not _calm:

@@ -5,7 +5,7 @@
 // player, top up), scaled to the play field and centred, with `Hull`, a `Gun` that turns about its
 // own Y axis where there is one, and an empty `Nozzle…` node for every engine.
 import { mkdir } from 'node:fs/promises';
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, dequantize, joinPrimitives, prune, transformPrimitive as transformInPlace } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -170,6 +170,29 @@ async function graded(image, hue) {
   return sharp(data, { raw: info }).removeAlpha().jpeg({ quality: 92 }).toBuffer();
 }
 
+/**
+ * WITEK's hull cracks and dissolves in a pattern that has to stay put on the plating while the mech
+ * moves, so every vertex carries its place in the resting model as a colour (0..1 of the longest side).
+ */
+function markPlaces(doc) {
+  const { min, max } = getBounds(doc.getRoot().listScenes()[0]);
+  const side = Math.max(...max.map((v, i) => v - min[i]));
+  for (const node of doc.getRoot().listNodes()) {
+    const at = node.getSkin() ? [0, 0, 0] : node.getTranslation();
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const place = prim.getAttribute('POSITION');
+      const colors = new Uint8Array(place.getCount() * 4).fill(255);
+      for (let i = 0; i < place.getCount(); i++) {
+        place.getElement(i, []).forEach((v, k) => {
+          colors[i * 4 + k] = Math.round(Math.max(0, Math.min(1, (v + at[k] - min[k]) / side)) * 255);
+        });
+      }
+      const buffer = doc.getRoot().listBuffers()[0];
+      prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC4').setArray(colors).setNormalized(true).setBuffer(buffer));
+    }
+  }
+}
+
 await MeshoptDecoder.ready;
 await mkdir(to, { recursive: true });
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -182,6 +205,7 @@ for (const name of [...Object.keys(CRAFT), 'witek_ship', 'witek_mech']) {
     if (['EXT_meshopt_compression', 'KHR_mesh_quantization'].includes(ext.extensionName)) ext.dispose();
   }
   const size = spec && layOut(doc, spec);
+  if (!spec) markPlaces(doc);
   await doc.transform(prune({ keepLeaves: true }));
   root.listBuffers().forEach((b, i) => b.setURI(`${name}${i || ''}.bin`));
   const kinds = new Map();

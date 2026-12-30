@@ -39,6 +39,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 6561,
+      "normalized": true,
+      "bufferView": 0,
+      "byteOffset": 32
+    },
+    {
       "type": "SCALAR",
       "componentType": 5123,
       "count": 30972,
@@ -161,6 +169,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1599,
+      "normalized": true,
+      "bufferView": 2,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 628,
@@ -190,6 +206,14 @@
       "count": 628,
       "bufferView": 3,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 628,
+      "normalized": true,
+      "bufferView": 3,
+      "byteOffset": 32
     },
     {
       "type": "VEC3",
@@ -223,6 +247,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 269,
+      "normalized": true,
+      "bufferView": 4,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 529,
@@ -252,6 +284,14 @@
       "count": 529,
       "bufferView": 5,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 529,
+      "normalized": true,
+      "bufferView": 5,
+      "byteOffset": 32
     },
     {
       "type": "VEC3",
@@ -285,6 +325,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1445,
+      "normalized": true,
+      "bufferView": 6,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 1407,
@@ -314,6 +362,14 @@
       "count": 1407,
       "bufferView": 7,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1407,
+      "normalized": true,
+      "bufferView": 7,
+      "byteOffset": 32
     },
     {
       "type": "VEC3",
@@ -347,6 +403,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1322,
+      "normalized": true,
+      "bufferView": 8,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 1524,
@@ -376,6 +440,14 @@
       "count": 1524,
       "bufferView": 9,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1524,
+      "normalized": true,
+      "bufferView": 9,
+      "byteOffset": 32
     },
     {
       "type": "VEC3",
@@ -409,6 +481,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 644,
+      "normalized": true,
+      "bufferView": 10,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 1048,
@@ -438,6 +518,14 @@
       "count": 1048,
       "bufferView": 11,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 1048,
+      "normalized": true,
+      "bufferView": 11,
+      "byteOffset": 32
     },
     {
       "type": "VEC3",
@@ -471,6 +559,14 @@
       "byteOffset": 24
     },
     {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 895,
+      "normalized": true,
+      "bufferView": 12,
+      "byteOffset": 32
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
       "count": 856,
@@ -500,104 +596,112 @@
       "count": 856,
       "bufferView": 13,
       "byteOffset": 24
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5121,
+      "count": 856,
+      "normalized": true,
+      "bufferView": 13,
+      "byteOffset": 32
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
       "byteOffset": 0,
-      "byteLength": 209952,
-      "byteStride": 32,
+      "byteLength": 236196,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 209952,
+      "byteOffset": 236196,
       "byteLength": 175812,
       "target": 34963
     },
     {
       "buffer": 0,
-      "byteOffset": 385764,
-      "byteLength": 51168,
-      "byteStride": 32,
+      "byteOffset": 412008,
+      "byteLength": 57564,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 436932,
-      "byteLength": 20096,
-      "byteStride": 32,
+      "byteOffset": 469572,
+      "byteLength": 22608,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 457028,
-      "byteLength": 8608,
-      "byteStride": 32,
+      "byteOffset": 492180,
+      "byteLength": 9684,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 465636,
-      "byteLength": 16928,
-      "byteStride": 32,
+      "byteOffset": 501864,
+      "byteLength": 19044,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 482564,
-      "byteLength": 46240,
-      "byteStride": 32,
+      "byteOffset": 520908,
+      "byteLength": 52020,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 528804,
-      "byteLength": 45024,
-      "byteStride": 32,
+      "byteOffset": 572928,
+      "byteLength": 50652,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 573828,
-      "byteLength": 42304,
-      "byteStride": 32,
+      "byteOffset": 623580,
+      "byteLength": 47592,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 616132,
-      "byteLength": 48768,
-      "byteStride": 32,
+      "byteOffset": 671172,
+      "byteLength": 54864,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 664900,
-      "byteLength": 20608,
-      "byteStride": 32,
+      "byteOffset": 726036,
+      "byteLength": 23184,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 685508,
-      "byteLength": 33536,
-      "byteStride": 32,
+      "byteOffset": 749220,
+      "byteLength": 37728,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 719044,
-      "byteLength": 28640,
-      "byteStride": 32,
+      "byteOffset": 786948,
+      "byteLength": 32220,
+      "byteStride": 36,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 747684,
-      "byteLength": 27392,
-      "byteStride": 32,
+      "byteOffset": 819168,
+      "byteLength": 30816,
+      "byteStride": 36,
       "target": 34962
     }
   ],
@@ -643,7 +747,7 @@
   "buffers": [
     {
       "uri": "witek_ship.bin",
-      "byteLength": 775076
+      "byteLength": 849984
     }
   ],
   "materials": [
@@ -671,22 +775,8 @@
           "attributes": {
             "POSITION": 0,
             "NORMAL": 1,
-            "TEXCOORD_0": 2
-          },
-          "mode": 4,
-          "material": 0,
-          "indices": 3
-        }
-      ]
-    },
-    {
-      "name": "Mesh_1",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 16,
-            "NORMAL": 17,
-            "TEXCOORD_0": 18
+            "TEXCOORD_0": 2,
+            "COLOR_0": 3
           },
           "mode": 4,
           "material": 0,
@@ -695,13 +785,14 @@
       ]
     },
     {
-      "name": "Mesh_10",
+      "name": "Mesh_1",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 19,
-            "NORMAL": 20,
-            "TEXCOORD_0": 21
+            "POSITION": 17,
+            "NORMAL": 18,
+            "TEXCOORD_0": 19,
+            "COLOR_0": 20
           },
           "mode": 4,
           "material": 0,
@@ -710,13 +801,14 @@
       ]
     },
     {
-      "name": "Mesh_11",
+      "name": "Mesh_10",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 22,
-            "NORMAL": 23,
-            "TEXCOORD_0": 24
+            "POSITION": 21,
+            "NORMAL": 22,
+            "TEXCOORD_0": 23,
+            "COLOR_0": 24
           },
           "mode": 4,
           "material": 0,
@@ -725,13 +817,14 @@
       ]
     },
     {
-      "name": "Mesh_12",
+      "name": "Mesh_11",
       "primitives": [
         {
           "attributes": {
             "POSITION": 25,
             "NORMAL": 26,
-            "TEXCOORD_0": 27
+            "TEXCOORD_0": 27,
+            "COLOR_0": 28
           },
           "mode": 4,
           "material": 0,
@@ -740,13 +833,14 @@
       ]
     },
     {
-      "name": "Mesh_2",
+      "name": "Mesh_12",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 28,
-            "NORMAL": 29,
-            "TEXCOORD_0": 30
+            "POSITION": 29,
+            "NORMAL": 30,
+            "TEXCOORD_0": 31,
+            "COLOR_0": 32
           },
           "mode": 4,
           "material": 0,
@@ -755,13 +849,14 @@
       ]
     },
     {
-      "name": "Mesh_3",
+      "name": "Mesh_2",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 31,
-            "NORMAL": 32,
-            "TEXCOORD_0": 33
+            "POSITION": 33,
+            "NORMAL": 34,
+            "TEXCOORD_0": 35,
+            "COLOR_0": 36
           },
           "mode": 4,
           "material": 0,
@@ -770,13 +865,14 @@
       ]
     },
     {
-      "name": "Mesh_4",
+      "name": "Mesh_3",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 34,
-            "NORMAL": 35,
-            "TEXCOORD_0": 36
+            "POSITION": 37,
+            "NORMAL": 38,
+            "TEXCOORD_0": 39,
+            "COLOR_0": 40
           },
           "mode": 4,
           "material": 0,
@@ -785,13 +881,14 @@
       ]
     },
     {
-      "name": "Mesh_5",
+      "name": "Mesh_4",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 37,
-            "NORMAL": 38,
-            "TEXCOORD_0": 39
+            "POSITION": 41,
+            "NORMAL": 42,
+            "TEXCOORD_0": 43,
+            "COLOR_0": 44
           },
           "mode": 4,
           "material": 0,
@@ -800,13 +897,14 @@
       ]
     },
     {
-      "name": "Mesh_6",
+      "name": "Mesh_5",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 40,
-            "NORMAL": 41,
-            "TEXCOORD_0": 42
+            "POSITION": 45,
+            "NORMAL": 46,
+            "TEXCOORD_0": 47,
+            "COLOR_0": 48
           },
           "mode": 4,
           "material": 0,
@@ -815,13 +913,14 @@
       ]
     },
     {
-      "name": "Mesh_7",
+      "name": "Mesh_6",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 43,
-            "NORMAL": 44,
-            "TEXCOORD_0": 45
+            "POSITION": 49,
+            "NORMAL": 50,
+            "TEXCOORD_0": 51,
+            "COLOR_0": 52
           },
           "mode": 4,
           "material": 0,
@@ -830,13 +929,14 @@
       ]
     },
     {
-      "name": "Mesh_8",
+      "name": "Mesh_7",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 46,
-            "NORMAL": 47,
-            "TEXCOORD_0": 48
+            "POSITION": 53,
+            "NORMAL": 54,
+            "TEXCOORD_0": 55,
+            "COLOR_0": 56
           },
           "mode": 4,
           "material": 0,
@@ -845,17 +945,34 @@
       ]
     },
     {
-      "name": "Mesh_9",
+      "name": "Mesh_8",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 49,
-            "NORMAL": 50,
-            "TEXCOORD_0": 51
+            "POSITION": 57,
+            "NORMAL": 58,
+            "TEXCOORD_0": 59,
+            "COLOR_0": 60
           },
           "mode": 4,
           "material": 0,
           "indices": 15
+        }
+      ]
+    },
+    {
+      "name": "Mesh_9",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 61,
+            "NORMAL": 62,
+            "TEXCOORD_0": 63,
+            "COLOR_0": 64
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 16
         }
       ]
     }
