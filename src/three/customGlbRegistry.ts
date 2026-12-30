@@ -37,6 +37,11 @@ export type GlbTargetSlot =
   | 'cyber_goat'
   | 'streetlamp'
   | 'router'
+  | 'old_router'
+  | 'boiler'
+  | 'hazmat_drums'
+  | 'storage_rack'
+  | 'fuse_box'
   | 'bed'
   | 'camera'
   | 'floor_vent'
@@ -166,6 +171,41 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Router w Piwnicy',
     locationHint: 'Piwnica Sieciowa',
     defaultHeight: 1.35,
+    celMode: 'prop',
+  },
+  {
+    slot: 'old_router',
+    label: 'Stary router',
+    locationHint: 'Piwnica: szafa rozdzielcza',
+    defaultHeight: 0.44,
+    celMode: 'prop',
+  },
+  {
+    slot: 'boiler',
+    label: 'Kocioł',
+    locationHint: 'Piwnica Techniczna',
+    defaultHeight: 2.2,
+    celMode: 'prop',
+  },
+  {
+    slot: 'hazmat_drums',
+    label: 'Beczki z odpadami',
+    locationHint: 'Piwnica Techniczna',
+    defaultHeight: 0.8,
+    celMode: 'prop',
+  },
+  {
+    slot: 'storage_rack',
+    label: 'Regał magazynowy',
+    locationHint: 'Piwnica Techniczna',
+    defaultHeight: 1.5,
+    celMode: 'prop',
+  },
+  {
+    slot: 'fuse_box',
+    label: 'Skrzynka bezpieczników',
+    locationHint: 'Ściany wnętrz i zaułka',
+    defaultHeight: 0.56,
     celMode: 'prop',
   },
   {

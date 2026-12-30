@@ -1,13 +1,13 @@
 # Lista brakujących modeli 3D (GLB)
 
-Stan na 2026-12-12.
+Stan na 2026-12-30.
 
 ## Co już jest
 
-W `public/models/` są 33 pliki GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+W `public/models/` jest 38 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
 
 - **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek, przechodząca dziewczyna (`passer_girl.glb`, Ulica).
-- **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, kratka wentylacyjna (`floor_vent.glb`: podłogi i schowki), puszki po piwie (`beer_cans.glb`), drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa.
+- **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, kratka wentylacyjna (`floor_vent.glb`: podłogi i schowki), puszki po piwie (`beer_cans.glb`), drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa, stary router (`old_router.glb`), kocioł (`boiler.glb`), beczki (`hazmat_drums.glb`), regał (`storage_rack.glb`), skrzynka bezpieczników (`fuse_box.glb`).
 - **Cyberprzestrzeń (strzelanka):** statek gracza (`shmup_player.glb`), Interceptor (`shmup_interceptor.glb`), Heavy, czyli bombowiec (`shmup_heavy.glb`), Turret, czyli czołg (`shmup_turret.glb`), kwadratowa wieżyczka (`shmup_bunker.glb`), Bateria (`shmup_battery.glb`), Cruiser (`shmup_cruiser.glb`), Strażnik Zapory (`shmup_guardian.glb`) i Łowca z pary (`shmup_hunter.glb`).
 
 Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
@@ -168,7 +168,6 @@ Budżet: 3–15 tys. trójkątów, PBR 1K–2K. Wysokość jak `defaultHeight` s
 | # | Plik | Obiekt | `kind` | Wysokość | Lokacja | Uwagi |
 |---|------|--------|--------|----------|---------|-------|
 | 14 | `terminal.glb` | terminal z naklejkami | `terminal` | 1,38 m | kapsuła, serwerownia | ekran jako osobny materiał (świeci) |
-| 15 | `router_box.glb` | skrzynka rozdzielcza ze starym routerem | `router` | 1,35 m | piwnica | diody, kable |
 | 16 | `test_console.glb` | główna konsola testowa | `console` | ok. 1,3 m | serwerownia | kilka ekranów |
 | 17 | `flager_desk.glb` | biurko Flagera z dwoma fotelami | `flager_desk` | ok. 1,1 m | serwerownia | bez postaci, Flager osobno (nr 1) |
 | 18 | `coolant_valve.glb` | zawór awaryjnego chłodzenia azotem | `coolant_valve` | ok. 1,4 m | serwerownia | `wheel` jako osobny węzeł (kręci się) |
@@ -199,13 +198,9 @@ Budżet: 1–8 tys. trójkątów. Obiekty są w tle, więc mogą być uproszczon
 | 32 | `bus_shelter.glb` | wiata przystanku | ulica | |
 | 33 | `dumpster.glb` | kontener na śmieci | ulica, zaułek | |
 | 34 | `wall_ac.glb` | klimatyzator ścienny | ulica, wnętrza | `fan` jako osobny węzeł |
-| 35 | `fuse_box.glb` | skrzynka bezpieczników | wnętrza | |
 | 36 | `cctv.glb` | kamera CCTV | korytarz, ulica | |
 | 37 | `office_chair.glb` | fotel biurowy | serwerownia | wspólny z biurkiem Flagera |
-| 38 | `storage_rack.glb` | regał magazynowy | piwnica | |
-| 39 | `boiler.glb` | kocioł przemysłowy | piwnica | |
 | 40 | `workbench.glb` | stół warsztatowy | szopa | |
-| 41 | `hazmat_drums.glb` | beczki z odpadami (zestaw) | piwnica, zaułek | |
 | 42 | `trash_bin.glb` | kosz przemysłowy | korytarz | |
 
 Epilog:

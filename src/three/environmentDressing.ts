@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ActNumber, StoryFlags, TileMapDef } from '../game/types';
-import { instantiateCustomGlb } from './customGlbRegistry';
+import { instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
 import { createContactShadow } from './models';
 import type { TextureBank } from './textures';
 import { getRugTexture } from './kit/kitTextures';
@@ -173,27 +173,35 @@ function buildWallAcUnit(mats: DressingMats, isOutdoor: boolean): { group: THREE
 /** Composite 3D industrial wall fuse box with breaker handle & vertical conduits */
 function buildWallFuseBox(mats: DressingMats, tex: TextureBank): THREE.Group {
   const g = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.16), mats.darkSteel);
-  g.add(box);
+  const glb = instantiateCustomGlb('fuse_box', tex);
+  if (glb) {
+    // Its back against the wall, where the back of the built box is
+    const size = new THREE.Box3().setFromObject(glb.root).getSize(new THREE.Vector3());
+    glb.root.position.set(0, -glb.height / 2, size.z / 2 - 0.085);
+    g.add(glb.root);
+  } else {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.16), mats.darkSteel);
+    g.add(box);
 
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.03), mats.brushedSteel);
-  door.position.set(0, 0, 0.085);
-  g.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.03), mats.brushedSteel);
+    door.position.set(0, 0, 0.085);
+    g.add(door);
 
-  const hazard = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.075, 0.015),
-    new THREE.MeshStandardMaterial({ map: tex.hazardStripe, roughness: 0.55 })
-  );
-  hazard.position.set(0, 0.14, 0.105);
-  g.add(hazard);
+    const hazard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 0.075, 0.015),
+      new THREE.MeshStandardMaterial({ map: tex.hazardStripe, roughness: 0.55 })
+    );
+    hazard.position.set(0, 0.14, 0.105);
+    g.add(hazard);
 
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.045), mats.warningRed);
-  handle.position.set(0.14, -0.04, 0.11);
-  g.add(handle);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.045), mats.warningRed);
+    handle.position.set(0.14, -0.04, 0.11);
+    g.add(handle);
 
-  const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), mats.amberEmissive);
-  statusLed.position.set(-0.11, -0.14, 0.105);
-  g.add(statusLed);
+    const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), mats.amberEmissive);
+    statusLed.position.set(-0.11, -0.14, 0.105);
+    g.add(statusLed);
+  }
 
   for (const cx of [-0.12, 0.0, 0.12]) {
     const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.92, 8), mats.darkSteel);
@@ -488,6 +496,15 @@ function buildStorageRack(mats: DressingMats, shadowTex: THREE.Texture): THREE.G
     g.add(can);
   }
 
+  return g;
+}
+
+/** The Tripo model of a floor prop with its contact shadow, or null until its file is loaded. */
+function floorGlb(slot: GlbTargetSlot, tex: TextureBank, shadowRadius: number): THREE.Group | null {
+  const inst = instantiateCustomGlb(slot, tex);
+  if (!inst) return null;
+  const g = new THREE.Group();
+  g.add(createContactShadow(shadowRadius, tex.contactShadow), inst.root);
   return g;
 }
 
@@ -1070,7 +1087,7 @@ export function addInteriorArchitectureDressing(
     root.add(trashBin);
   } else if (map.id === 'basement') {
     // Pressurized industrial boiler & manifold tucked in NW corner
-    const boiler = buildIndustrialBoiler(mats, tex.contactShadow);
+    const boiler = floorGlb('boiler', tex, 0.68) ?? buildIndustrialBoiler(mats, tex.contactShadow);
     boiler.position.set(1.62, 0, 1.52);
     root.add(boiler);
 
@@ -1088,12 +1105,12 @@ export function addInteriorArchitectureDressing(
     root.add(basementMon);
 
     // Hazmat coolant & chemical drums tucked in non-walkable NE corner (x=9.55, z=1.48)
-    const hazmatNE = buildHazmatDrumCluster(mats, tex);
+    const hazmatNE = floorGlb('hazmat_drums', tex, 0.58) ?? buildHazmatDrumCluster(mats, tex);
     hazmatNE.position.set(9.52, 0, 1.48);
     root.add(hazmatNE);
 
     // Steel storage shelving loaded with salvage hardware flush against east wall
-    const rack = buildStorageRack(mats, tex.contactShadow);
+    const rack = floorGlb('storage_rack', tex, 0.62) ?? buildStorageRack(mats, tex.contactShadow);
     rack.rotation.y = -Math.PI / 2;
     rack.position.set(eastWallFaceX - 0.32, 0, 5.45);
     root.add(rack);

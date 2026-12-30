@@ -608,6 +608,9 @@ function buildVentStash(tex: TextureBank, steel: THREE.Material, lidMetal: THREE
   return { stash, led };
 }
 
+/** Height of the shelf the old router stands on, in the basement cabinet. */
+const ROUTER_SHELF = 0.88;
+
 export function buildPropModel(
   obj: MapInteractable,
   tex: TextureBank,
@@ -1719,16 +1722,30 @@ export function buildPropModel(
 
     case 'router': {
       group.add(createContactShadow(0.58, tex.contactShadow));
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.58, 0.58), darkSteel);
-      cab.position.set(0, 0.79, 0);
-      group.add(cab);
+      // An open cabinet: the old router stands on its shelf, patch panels are bolted in below it
+      const board = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = darkSteel) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        group.add(mesh);
+      };
+      board(0.88, 1.58, 0.04, 0, 0.79, -0.27);
+      for (const side of [-1, 1]) board(0.04, 1.58, 0.54, side * 0.42, 0.79, 0.02);
+      for (const y of [0.05, 1.56]) board(0.8, y < 1 ? 0.1 : 0.04, 0.54, 0, y, 0.02);
+      board(0.8, 0.03, 0.46, 0, ROUTER_SHELF, 0.0, brushedMetal);
+      const patchMat = new THREE.MeshStandardMaterial({ color: 0x3a424d, roughness: 0.6, metalness: 0.45 });
+      const jackMat = new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.9 });
+      for (const y of [0.3, 0.5]) {
+        board(0.8, 0.12, 0.05, 0, y, 0.12, patchMat);
+        for (let j = 0; j < 8; j++) board(0.055, 0.05, 0.012, -0.315 + j * 0.09, y, 0.148, jackMat);
+      }
 
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.72, 0.94, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.38, metalness: 0.72 })
-      );
-      panel.position.set(0, 0.92, 0.29);
-      group.add(panel);
+      const oldRouter = instantiateCustomGlb('old_router', tex);
+      if (oldRouter) {
+        oldRouter.root.position.set(0, ROUTER_SHELF + 0.015, -0.02);
+        group.add(oldRouter.root);
+      } else {
+        board(0.61, 0.2, 0.42, 0, ROUTER_SHELF + 0.115, -0.02, patchMat);
+      }
 
       const routerFan = createSpinningFan(0.12, flags.routerFixed ? 0x10b981 : 0xf97316);
       routerFan.rotation.y = Math.PI / 2;
@@ -1738,18 +1755,18 @@ export function buildPropModel(
 
       const cableColors = [0x38bdf8, 0xf59e0b, 0x10b981, 0xef4444, 0xa78bfa, 0xf97316, 0x22d3ee];
       cableColors.forEach((col, idx) => {
-        const spread = -0.34 + idx * 0.11;
-        const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(spread, 1.28 - (idx % 2) * 0.12, 0.33),
-          new THREE.Vector3(
-            spread + ((idx % 3) - 1) * 0.14,
-            0.68 - (idx % 2) * 0.16,
-            0.54 + (idx % 2) * 0.11
-          ),
-          new THREE.Vector3(spread * 0.85, 0.18 + (idx % 3) * 0.08, 0.31)
-        );
+        // From a socket of the router (the last of the eight stays empty), out over the shelf's edge and into a patch panel below
+        const from = -0.202 + idx * 0.0515;
+        const to = -0.315 + ((idx * 3) % 8) * 0.09;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(from, ROUTER_SHELF + 0.11, 0.17),
+          new THREE.Vector3(from, ROUTER_SHELF + 0.1, 0.25),
+          new THREE.Vector3((from + to) / 2, 0.62 - (idx % 3) * 0.07, 0.34 + (idx % 2) * 0.05),
+          new THREE.Vector3(to, 0.27 + (idx % 2) * 0.2 - 0.04, 0.24),
+          new THREE.Vector3(to, 0.3 + (idx % 2) * 0.2, 0.15),
+        ]);
         const cable = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 12, 0.021, 8, false),
+          new THREE.TubeGeometry(curve, 24, 0.014, 6, false),
           new THREE.MeshStandardMaterial({
             color: col,
             emissive: col,

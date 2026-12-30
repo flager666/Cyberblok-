@@ -196,6 +196,67 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
+  // Tripo props of the basement: their fronts face +X
+  {
+    slot: 'old_router',
+    url: './models/old_router.glb',
+    fileName: 'old_router.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'boiler',
+    url: './models/boiler.glb',
+    fileName: 'boiler.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'hazmat_drums',
+    url: './models/hazmat_drums.glb',
+    fileName: 'hazmat_drums.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'storage_rack',
+    url: './models/storage_rack.glb',
+    fileName: 'storage_rack.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'fuse_box',
+    url: './models/fuse_box.glb',
+    fileName: 'fuse_box.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
   {
     slot: 'crypto_miner',
     url: './models/crypto_miner.glb',

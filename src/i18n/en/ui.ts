@@ -1738,6 +1738,20 @@ export const ui: Dictionary = {
     'Network Basement',
   'Koja / Łóżko':
     'Bunk / Bed',
+  'Stary router':
+    'Old Router',
+  'Piwnica: szafa rozdzielcza':
+    'Basement: distribution cabinet',
+  'Kocioł':
+    'Boiler',
+  'Beczki z odpadami':
+    'Hazmat Drums',
+  'Regał magazynowy':
+    'Storage Rack',
+  'Skrzynka bezpieczników':
+    'Fuse Box',
+  'Ściany wnętrz i zaułka':
+    'Walls of the interiors and the alley',
   'Kratka Wentylacyjna':
     'Vent Grate',
   'Podłogi wszystkich lokacji i schowek w kapsule':
