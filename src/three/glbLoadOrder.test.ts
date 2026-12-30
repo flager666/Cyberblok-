@@ -32,6 +32,11 @@ test('preload order: draining the real asset list with priorities loads every as
   assert.ok(loaded.indexOf('streetlamp') < loaded.indexOf('bed'));
 });
 
+test('preload order: Fagatka comes before the models of the room she stands in', () => {
+  const basement = new Set(['old_router', 'boiler', 'hazmat_drums', 'storage_rack', 'fuse_box', 'door', 'player']);
+  assert.equal(pickNextBundledAsset(BUNDLED_GLB_ASSETS, basement)?.slot, 'player');
+});
+
 test('recordGlbSlotUsage collects asked-for slots, also nested and unloaded ones', () => {
   const { result, slots } = recordGlbSlotUsage(() => {
     hasCustomGlbSlot('streetlamp');

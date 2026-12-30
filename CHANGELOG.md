@@ -10,6 +10,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 - **Pięć modeli z Tripo:** stary router (`old_router.glb`), kocioł (`boiler.glb`), beczki z odpadami (`hazmat_drums.glb`), regał ze złomem (`storage_rack.glb`) i skrzynka bezpieczników (`fuse_box.glb`; wisi też w kapsule, korytarzu, serwerowni i zaułku).
 - **Szafa rozdzielcza** jest otwarta: router stoi na półce, a kolorowe kable wychodzą z jego gniazd do paneli pod spodem. Lampka i wiatrak dalej zmieniają kolor po naprawie.
 - Gdy plik modelu się nie wczyta, zostaje wersja z brył.
+- Model Fagatki wczytuje się przed modelami lokacji.
 
 ### 2026-12-30 — Cyberprzestrzeń: laser zużywa pocisk na kuli, błyski w kolorze kul
 - **Laser:** wiązka, która zbije pomarańczową kulę, znika, tak jak pocisk Vulcana i rakieta. Wrogów nadal przebija.

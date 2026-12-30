@@ -414,7 +414,8 @@ export function TopDown3DViewport({
       );
       builtWorld = recorded.result;
       worldGlbSlots = [...recorded.slots];
-      prioritizeBundledGlbSlots(curMapId === 'street' ? [...worldGlbSlots, ...PASSERS_BY.map((l) => l.slot)] : worldGlbSlots);
+      // She is first in the asset list, so she loads ahead of the room around her
+      prioritizeBundledGlbSlots(['player', ...worldGlbSlots, ...(curMapId === 'street' ? PASSERS_BY.map((l) => l.slot) : [])]);
       liveCustomGlbVer = getCustomGlbSlotsVersion(worldGlbSlots);
       scene.add(builtWorld.root);
       // Signature of what was actually built (the slot set may differ from the previous room's)
