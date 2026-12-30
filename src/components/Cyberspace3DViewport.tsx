@@ -52,6 +52,7 @@ import {
   createLaneTexture,
   createRingTexture,
   COMET_HEAD_OFFSET,
+  WARNING_COLORS,
 } from '../three/shmupBullets';
 import { sound } from '../game/audio';
 import {
@@ -882,7 +883,6 @@ export function Cyberspace3DViewport({
     const FX_FIRE_HOT = new THREE.Color(0xfff4d6);
     const FX_FIRE_MID = new THREE.Color(0xffa63d);
     const FX_FIRE_END = new THREE.Color(0xd4321a);
-    const TELEGRAPH_TONES = { orb: 0xfb923c, needle: 0xf472b6, plasma: 0xfef08a } as const;
     const pushFxSprite = (f: FxSprite) => {
       if (fxSprites.length >= 140) fxSprites.shift();
       fxSprites.push(f);
@@ -2174,9 +2174,9 @@ export function Cyberspace3DViewport({
             z = axisX.z;
           }
           const flicker = tg.progress > 0.75 ? 0.75 + 0.25 * Math.sin(world.elapsed * 60) : 1;
-          tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar((0.35 + 0.65 * tg.progress) * flicker);
+          tmpColor.setHex(WARNING_COLORS[tg.tone]).multiplyScalar((0.35 + 0.65 * tg.progress) * flicker);
           putGlow(x, y, z, tg.size * (0.3 + 0.6 * tg.progress), tmpColor);
-          tmpColor.setHex(TELEGRAPH_TONES[tg.tone]).multiplyScalar(0.7 * tg.progress);
+          tmpColor.setHex(WARNING_COLORS[tg.tone]).multiplyScalar(0.7 * tg.progress);
           putRing(x, y, z, tg.size * (2.2 - 1.5 * tg.progress), tmpColor);
         } else if (tg.kind === 'landing') {
           // The spot the leaping mech comes down on: a steady red circle the size of the blast,

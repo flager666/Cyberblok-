@@ -6,6 +6,10 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2026-12-30 — Cyberprzestrzeń: laser zużywa pocisk na kuli, błyski w kolorze kul
+- **Laser:** wiązka, która zbije pomarańczową kulę, znika, tak jak pocisk Vulcana i rakieta. Wrogów nadal przebija.
+- **Błyski ostrzegawcze** przed strzałem mają kolor kul, które zaraz wylecą: pomarańczowy (można zestrzelić) albo fioletowy (trzeba uniknąć).
+
 ### 2026-12-30 — Pięć nowych modeli i osłona widoczna tylko przy trafieniu
 - **Osłona statku gracza** pokazuje się tylko wtedy, gdy zatrzyma pocisk, i gaśnie w pół sekundy. Stan tarczy pokazuje HUD, zasady się nie zmieniły.
 - **Nowy wróg, Bateria** (`battery`): wieżyczka na podłodze z obrotowym działem. Strzela trzema fioletowymi kulami naraz, których nie da się zestrzelić, rzadziej niż czołg. W każdym etapie pojawia się dwa razy, zawsze sama.

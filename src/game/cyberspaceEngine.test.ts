@@ -1173,7 +1173,7 @@ test('Orange balls can be shot down with every weapon at any frame rate; violet 
       for (const y of [300, 307, 315, 322]) {
         const hit = shotAtBall(shot, 'enemy_orb', dt, y);
         assert.equal(hit.ball, false, `${shot} at dt ${dt} from ${y}`);
-        assert.equal(hit.shot, shot === 'laser', `${shot}: only the laser flies on`);
+        assert.equal(hit.shot, false, `${shot} is spent on it`);
         assert.equal(hit.world.score, 0, 'no points for a ball');
         assert.equal(hit.world.combo, 0);
       }
@@ -1185,18 +1185,20 @@ test('Orange balls can be shot down with every weapon at any frame rate; violet 
   }
 });
 
-test('A Vulcan round takes the nearest ball only', () => {
-  const world = createCyberWorld(4, false);
-  world.intro = 0;
-  world.player.x = 40;
-  const base = { damage: 10, life: 5, vx: 0, x: 400 };
-  world.bullets = [
-    { ...base, id: 1, y: 330, vy: -760, radius: 6, fromPlayer: true, kind: 'vulcan' },
-    { ...base, id: 2, y: 296, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
-    { ...base, id: 3, y: 305, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
-  ];
-  stepCyberWorld(world, 0.05, IDLE_KEYS);
-  assert.deepEqual(world.bullets.map((b) => b.id), [2]);
+test('A shot takes the nearest ball only, the laser too', () => {
+  for (const kind of ['vulcan', 'laser'] as const) {
+    const world = createCyberWorld(4, false);
+    world.intro = 0;
+    world.player.x = 40;
+    const base = { damage: 10, life: 5, vx: 0, x: 400 };
+    world.bullets = [
+      { ...base, id: 1, y: 330, vy: -760, radius: 6, fromPlayer: true, kind },
+      { ...base, id: 2, y: 296, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
+      { ...base, id: 3, y: 305, vy: 0, radius: 6.5, fromPlayer: false, kind: 'enemy_orb' },
+    ];
+    stepCyberWorld(world, 0.05, IDLE_KEYS);
+    assert.deepEqual(world.bullets.map((b) => b.id), [2], kind);
+  }
 });
 
 test('Battery: warns in violet, then fires three balls at once that no weapon can shoot down', () => {

@@ -1733,8 +1733,8 @@ export const ORB_PACE = 0.75;
 
 /**
  * Player shots meeting orange balls during this step. Both are followed along the whole step, so a
- * fast shot cannot jump over a ball at a low frame rate. A Vulcan round or a missile is spent on
- * the first ball in its way; the laser goes on at full strength. Worth no points and no combo.
+ * fast shot cannot jump over a ball at a low frame rate. Any shot, the laser too, is spent on
+ * the first ball in its way. Worth no points and no combo.
  */
 function shootDownOrbs(world: CyberWorld, dt: number) {
   const orbs = world.bullets.filter((b) => !b.fromPlayer && canShootDown(b.kind));
@@ -1752,9 +1752,7 @@ function shootDownOrbs(world: CyberWorld, dt: number) {
       const vy = (shot.vy - orb.vy) * dt;
       const at = Math.max(0, Math.min(1, (rx * vx + ry * vy) / (vx * vx + vy * vy || 1)));
       if (Math.hypot(rx - vx * at, ry - vy * at) >= shot.radius + orb.radius) continue;
-      if (shot.kind === 'laser') {
-        gone.add(orb);
-      } else if (at < firstAt) {
+      if (at < firstAt) {
         first = orb;
         firstAt = at;
       }

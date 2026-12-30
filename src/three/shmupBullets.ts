@@ -48,6 +48,12 @@ export const ENEMY_BALL: Record<EnemyBulletKind, { body: number; rim: number; ra
   boss_plasma: { body: 0x3b1a63, rim: 0xf4eaff, radius: 7.1 },
 };
 
+/**
+ * The flash that warns of a shot, in the colour of the ball about to leave. The violet is a light
+ * one of the same hue: the flash is added onto the picture, where the ball's own would not show.
+ */
+export const WARNING_COLORS = { orb: 0xff9d3c, needle: 0x9d5cff, plasma: 0x9d5cff } as const;
+
 /** The pale middle of an orange ball, facing the camera. */
 export const ORB_HIGHLIGHT = 0xffe6cc;
 

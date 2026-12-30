@@ -6,6 +6,7 @@ import {
   bulletLook,
   ENEMY_BALL,
   type ShmupBulletKind,
+  WARNING_COLORS,
 } from './shmupBullets';
 import { backdropTheme } from './shmupBackdrop';
 
@@ -132,5 +133,17 @@ test('Orange and violet balls stand off every deck and differ in brightness, not
   for (const ball of [orb, plasma, needle]) assert.ok(contrast(ball.body, ball.rim) >= 4.5);
   for (const deck of [1, 2, 3].map((s) => backdropTheme(s, false).deck).concat(backdropTheme(3, true).deck)) {
     for (const bright of [orb.body, plasma.rim, needle.rim]) assert.ok(contrast(bright, deck) >= 4.5);
+  }
+});
+
+test('A warning flash has the hue of the ball it announces', () => {
+  const hue = (hex: number) => {
+    const [r, g, b] = [hex >> 16, (hex >> 8) & 255, hex & 255];
+    return (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) / Math.PI;
+  };
+  const pairs = [['orb', 'enemy_orb'], ['needle', 'enemy_needle'], ['plasma', 'boss_plasma']] as const;
+  for (const [tone, kind] of pairs) {
+    const d = Math.abs(hue(WARNING_COLORS[tone]) - hue(ENEMY_BALL[kind].body));
+    assert.ok(Math.min(d, 360 - d) < 8, `${tone}: ${d.toFixed(0)} degrees off`);
   }
 });
