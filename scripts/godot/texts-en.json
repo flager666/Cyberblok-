@@ -1,1 +1,14 @@
-{}
+{
+ "Cyberprzestrzeń": "Cyberspace",
+ "Trzy poziomy, dwaj strażnicy i WITEK-OMEGA na końcu.": "Three levels, two guardians and WITEK-OMEGA at the end.",
+ "Ogranicz ruch i błyski": "Reduce motion and flashes",
+ "TAK": "YES",
+ "NIE": "NO",
+ "Dźwięk": "Sound",
+ "Zakończ": "Quit",
+ "POŁĄCZENIE ZERWANE": "CONNECTION LOST",
+ "Lot: WASD, strzałki albo gałka pada. Statek strzela sam, [F] to przełącza.": "Fly: WASD, arrows or the gamepad's stick. The ship fires on its own, [F] switches that.",
+ "Bomba EMP: X, Shift, prawy przycisk myszy albo B na padzie.": "EMP bomb: X, Shift, right mouse button or B on the gamepad.",
+ "Kamera: [V]. HUD: [H]. Pauza: [P] albo Esc.": "Camera: [V]. HUD: [H]. Pause: [P] or Esc.",
+ "Lot: lewy kciuk w dowolnym miejscu. Bomba EMP: przycisk po prawej. Statek strzela sam.": "Fly: left thumb anywhere. EMP bomb: the button on the right. The ship fires on its own."
+}

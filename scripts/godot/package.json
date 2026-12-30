@@ -3,11 +3,16 @@
   "private": true,
   "type": "module",
   "description": "Eksport zasobów starej gry (React + three.js) do projektu Godot",
-  "scripts": { "models": "node export-models.mjs" },
+  "scripts": {
+    "data": "../../node_modules/.bin/tsx export-data.ts",
+    "golden": "../../node_modules/.bin/tsx record-golden.ts",
+    "models": "../../node_modules/.bin/tsx export-models.mjs"
+  },
   "dependencies": {
     "@gltf-transform/core": "^4.2.0",
     "@gltf-transform/extensions": "^4.2.0",
     "@gltf-transform/functions": "^4.2.0",
-    "meshoptimizer": "^0.23.0"
+    "meshoptimizer": "^0.23.0",
+    "sharp": "^0.35.6"
   }
 }

@@ -8,84 +8,63 @@
   },
   "accessors": [
     {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 13473,
-      "bufferView": 0,
-      "byteOffset": 0
-    },
-    {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 12339,
-      "bufferView": 0,
-      "byteOffset": 26948
-    },
-    {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 4995,
-      "bufferView": 0,
-      "byteOffset": 51628
-    },
-    {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 2187,
-      "bufferView": 0,
-      "byteOffset": 61620
-    },
-    {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 1632,
-      "bufferView": 0,
-      "byteOffset": 65996
-    },
-    {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 3658,
+      "count": 4393,
       "max": [
-        1,
-        0.9974364638328552,
-        0.3039948642253876
+        0.8108440637588501,
+        0.19465988874435425,
+        0.66753089427948
       ],
       "min": [
-        -1,
-        -0.9974364638328552,
-        -0.3039948642253876
+        -0.8108440637588501,
+        -0.38449156284332275,
+        -0.949999988079071
       ],
-      "bufferView": 1,
+      "bufferView": 0,
       "byteOffset": 0
     },
     {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 3658,
-      "bufferView": 1,
+      "count": 4393,
+      "bufferView": 0,
       "byteOffset": 12
     },
     {
       "type": "VEC2",
       "componentType": 5126,
-      "count": 3658,
-      "bufferView": 1,
+      "count": 4393,
+      "bufferView": 0,
       "byteOffset": 24
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 15660,
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 18966,
+      "bufferView": 1,
+      "byteOffset": 31320
     },
     {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 3588,
+      "count": 5570,
       "max": [
-        1,
-        0.9464095234870911,
-        0.3163243532180786
+        0.4695642590522766,
+        0.38397693634033203,
+        1.0867384672164917
       ],
       "min": [
-        -1,
-        -0.9464095234870911,
-        -0.3163243532180786
+        -0.4737209975719452,
+        -0.04860461875796318,
+        -0.4620468318462372
       ],
       "bufferView": 2,
       "byteOffset": 0
@@ -93,108 +72,15 @@
     {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 3588,
+      "count": 5570,
       "bufferView": 2,
       "byteOffset": 12
     },
     {
       "type": "VEC2",
       "componentType": 5126,
-      "count": 3588,
+      "count": 5570,
       "bufferView": 2,
-      "byteOffset": 24
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 1528,
-      "max": [
-        0.2777489423751831,
-        1,
-        0.3636890649795532
-      ],
-      "min": [
-        -0.2777489423751831,
-        -1,
-        -0.3636890649795532
-      ],
-      "bufferView": 3,
-      "byteOffset": 0
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 1528,
-      "bufferView": 3,
-      "byteOffset": 12
-    },
-    {
-      "type": "VEC2",
-      "componentType": 5126,
-      "count": 1528,
-      "bufferView": 3,
-      "byteOffset": 24
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 735,
-      "max": [
-        1,
-        0.9908444285392761,
-        0.09912411868572235
-      ],
-      "min": [
-        -1,
-        -0.9908444285392761,
-        -0.09912411868572235
-      ],
-      "bufferView": 4,
-      "byteOffset": 0
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 735,
-      "bufferView": 4,
-      "byteOffset": 12
-    },
-    {
-      "type": "VEC2",
-      "componentType": 5126,
-      "count": 735,
-      "bufferView": 4,
-      "byteOffset": 24
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 454,
-      "max": [
-        0.33927425742149353,
-        1,
-        0.28263190388679504
-      ],
-      "min": [
-        -0.33927425742149353,
-        -1,
-        -0.28263190388679504
-      ],
-      "bufferView": 5,
-      "byteOffset": 0
-    },
-    {
-      "type": "VEC3",
-      "componentType": 5126,
-      "count": 454,
-      "bufferView": 5,
-      "byteOffset": 12
-    },
-    {
-      "type": "VEC2",
-      "componentType": 5126,
-      "count": 454,
-      "bufferView": 5,
       "byteOffset": 24
     }
   ],
@@ -202,41 +88,20 @@
     {
       "buffer": 0,
       "byteOffset": 0,
-      "byteLength": 69260,
+      "byteLength": 140576,
+      "byteStride": 32,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 140576,
+      "byteLength": 69252,
       "target": 34963
     },
     {
       "buffer": 0,
-      "byteOffset": 69260,
-      "byteLength": 117056,
-      "byteStride": 32,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 186316,
-      "byteLength": 114816,
-      "byteStride": 32,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 301132,
-      "byteLength": 48896,
-      "byteStride": 32,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 350028,
-      "byteLength": 23520,
-      "byteStride": 32,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteOffset": 373548,
-      "byteLength": 14528,
+      "byteOffset": 209828,
+      "byteLength": 178240,
       "byteStride": 32,
       "target": 34962
     }
@@ -283,7 +148,7 @@
   "buffers": [
     {
       "uri": "shmup_battery.bin",
-      "byteLength": 388076
+      "byteLength": 388068
     }
   ],
   "materials": [
@@ -305,58 +170,13 @@
   ],
   "meshes": [
     {
-      "name": "Mesh_0",
+      "name": "Hull",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 5,
-            "NORMAL": 6,
-            "TEXCOORD_0": 7
-          },
-          "mode": 4,
-          "material": 0,
-          "indices": 0
-        }
-      ]
-    },
-    {
-      "name": "Mesh_1",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 8,
-            "NORMAL": 9,
-            "TEXCOORD_0": 10
-          },
-          "mode": 4,
-          "material": 0,
-          "indices": 1
-        }
-      ]
-    },
-    {
-      "name": "Mesh_2",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 11,
-            "NORMAL": 12,
-            "TEXCOORD_0": 13
-          },
-          "mode": 4,
-          "material": 0,
-          "indices": 2
-        }
-      ]
-    },
-    {
-      "name": "Mesh_3",
-      "primitives": [
-        {
-          "attributes": {
-            "POSITION": 14,
-            "NORMAL": 15,
-            "TEXCOORD_0": 16
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
           },
           "mode": 4,
           "material": 0,
@@ -365,13 +185,13 @@
       ]
     },
     {
-      "name": "Mesh_4",
+      "name": "Gun",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 17,
-            "NORMAL": 18,
-            "TEXCOORD_0": 19
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
           },
           "mode": 4,
           "material": 0,
@@ -382,91 +202,25 @@
   ],
   "nodes": [
     {
-      "name": "tripo_part_0",
-      "translation": [
-        0.00012610480189323425,
-        0.4176788330078125,
-        -0.07150968909263611
-      ],
-      "scale": [
-        0.4186096787452698,
-        0.4186096787452698,
-        0.4186096787452698
-      ],
+      "name": "Hull",
       "mesh": 0
     },
     {
-      "name": "tripo_part_1",
+      "name": "Gun",
       "translation": [
-        0.0010729850037023425,
-        0.41190510988235474,
-        0.12121099978685379
-      ],
-      "scale": [
-        0.24349215626716614,
-        0.24349215626716614,
-        0.24349215626716614
+        0.0002442424864956827,
+        0.0005146352557572897,
+        -0.13673847452027643
       ],
       "mesh": 1
-    },
-    {
-      "name": "tripo_part_2",
-      "translation": [
-        0.000030494993552565575,
-        0.7208053916692734,
-        0.06955313682556152
-      ],
-      "scale": [
-        0.2602386623620987,
-        0.2602386623620987,
-        0.2602386623620987
-      ],
-      "mesh": 2
-    },
-    {
-      "name": "tripo_part_3",
-      "translation": [
-        0.0002703554928302765,
-        0.41893135011196136,
-        0.07234551571309566
-      ],
-      "scale": [
-        0.2813110649585724,
-        0.2813110649585724,
-        0.2813110649585724
-      ],
-      "mesh": 3
-    },
-    {
-      "name": "tripo_part_4",
-      "translation": [
-        0.10885696858167648,
-        0.590886116027832,
-        0.16165193170309067
-      ],
-      "scale": [
-        0.11901092529296875,
-        0.11901092529296875,
-        0.11901092529296875
-      ],
-      "mesh": 4
-    },
-    {
-      "name": "ParentNode",
-      "children": [
-        0,
-        1,
-        2,
-        3,
-        4
-      ]
     }
   ],
   "scenes": [
     {
       "name": "Scene",
       "nodes": [
-        5
+        0,
+        1
       ]
     }
   ],

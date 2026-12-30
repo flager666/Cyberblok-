@@ -590,6 +590,6 @@ func test_cameras() -> void:
 
 
 func test_every_text_has_an_english_one() -> void:
-	var en: Dictionary = CyberData._load("res://data/en.json")
+	var en: Dictionary = CyberData.load_json("res://data/en.json")
 	for l: Dictionary in CyberData.RADIO:
 		ok(en.has(l.text), l.id)

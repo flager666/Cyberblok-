@@ -1,0 +1,78 @@
+extends SceneTree
+## Flies the whole mode from the first level to the summary with the real scene, all cameras and
+## screens included, and fails when it gets stuck. Script errors show in the output.
+##   godot --headless --path godot -s tests/play_test.gd
+
+const STEP := 1.0 / 60.0
+const LONGEST := 1800.0
+
+var _cyber: Cyber
+var _time := 0.0
+var _seen := {}
+var _lost := false
+
+
+func _initialize() -> void:
+	CyberRecords.path = "user://play_test.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CyberRecords.path))
+	_cyber = load("res://scenes/cyber.tscn").instantiate()
+	_cyber.pilot = _fly
+	root.add_child(_cyber)
+	_cyber.set_process(false)
+	_begin.call_deferred()
+
+
+func _begin() -> void:
+	_check(_cyber.screens.is_open(), "the start screen opens")
+	_cyber.play(&"normal")
+
+
+## Sweeps under the enemies; its shield is refilled so that it lives to see everything.
+func _fly(w: CyberWorld) -> CyberInput:
+	var i := CyberInput.new()
+	if _lost:
+		w.player.shield = w.player.max_shield
+	var goal := CyberWorld.WIDTH / 2.0 + sin(w.elapsed * 0.9) * 210.0
+	for h in w.hazards:
+		if h.kind == &"barrier" and h.y > 200:
+			goal = h.gap_x
+	i.move_x = clampf((goal - w.player.x) / 30.0, -1, 1)
+	i.move_y = clampf((620.0 + sin(w.elapsed * 0.6) * 60.0 - w.player.y) / 30.0, -1, 1)
+	i.fire_held = true
+	i.bomb_pressed = fmod(w.elapsed, 25.0) < STEP
+	return i
+
+
+func _process(_delta: float) -> bool:
+	for k in 120:
+		_cyber.advance(STEP)
+		_time += STEP
+		_seen["stage %d" % _cyber.world.stage] = true
+		if _cyber.world.boss.active:
+			_seen["phase %d" % _cyber.world.boss.phase] = true
+		if _cyber.state == Cyber.State.OVER:
+			_lost = true
+			_check(_cyber.screens.is_open(), "the defeat screen opens")
+			_cyber.play(&"normal", _cyber._retry_from)
+		elif _cyber.state == Cyber.State.RESULT:
+			for s: String in ["stage 1", "stage 2", "stage 3", "phase 1", "phase 2", "phase 3"]:
+				_check(_seen.has(s), "seen " + s)
+			_check(_cyber.screens.is_open(), "the summary opens")
+			_check(CyberRecords.best(&"normal")[0] > 0, "the score is recorded")
+			_cyber.to_menu()
+			print("play_test: done after %d s of flight, score %d" % [_time, CyberRecords.best(&"normal")[0]])
+			quit(0)
+			return true
+	if fmod(_time, 20.0) < 2.0:
+		_cyber.set_view(CyberCamera.next(_cyber.view))
+	if _time > LONGEST:
+		push_error("play_test: stuck at stage %d" % _cyber.world.stage)
+		quit(1)
+		return true
+	return false
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		push_error("play_test: failed – " + what)
+		quit(1)

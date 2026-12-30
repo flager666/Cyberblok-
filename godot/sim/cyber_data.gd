@@ -3,7 +3,7 @@ extends RefCounted
 ## Numbers and texts of the shooter, exported from the old game (scripts/godot/export-data.ts).
 ## Read them from here; to change the balance edit data/cyber.json.
 
-static var raw: Dictionary = _load("res://data/cyber.json")
+static var raw: Dictionary = load_json("res://data/cyber.json")
 
 static var STAGE_NAMES: Array = _by_number(raw.stage_names)
 static var STAGE_DURATIONS: Array = _by_number(raw.stage_durations)
@@ -26,7 +26,7 @@ static func mech(phase: int) -> Dictionary:
 	return _mech[3 if phase == 3 else 2]
 
 
-static func _load(path: String) -> Dictionary:
+static func load_json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 

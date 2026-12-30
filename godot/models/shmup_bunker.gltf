@@ -8,57 +8,102 @@
   },
   "accessors": [
     {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 3543,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 12900,
+      "bufferView": 0,
+      "byteOffset": 7088
+    },
+    {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 4378,
+      "count": 970,
       "max": [
-        0.227294921875,
-        0.99951171875,
-        0.430908203125
+        0.64667809009552,
+        0.1850268691778183,
+        0.5191743969917297
       ],
       "min": [
-        -0.227294921875,
-        0,
-        -0.430908203125
+        -0.64667809009552,
+        -0.34110894799232483,
+        -0.75
       ],
-      "bufferView": 0,
+      "bufferView": 1,
       "byteOffset": 0
     },
     {
       "type": "VEC3",
       "componentType": 5126,
-      "count": 4378,
-      "bufferView": 0,
+      "count": 970,
+      "bufferView": 1,
       "byteOffset": 12
     },
     {
       "type": "VEC2",
       "componentType": 5126,
-      "count": 4378,
-      "bufferView": 0,
+      "count": 970,
+      "bufferView": 1,
       "byteOffset": 24
     },
     {
-      "type": "SCALAR",
-      "componentType": 5123,
-      "count": 16443,
-      "bufferView": 1,
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 3408,
+      "max": [
+        0.46494871377944946,
+        0.34110894799232483,
+        0.8621885776519775
+      ],
+      "min": [
+        -0.45762091875076294,
+        -0.1190766990184784,
+        -0.4436248242855072
+      ],
+      "bufferView": 2,
       "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 3408,
+      "bufferView": 2,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 3408,
+      "bufferView": 2,
+      "byteOffset": 24
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
       "byteOffset": 0,
-      "byteLength": 140096,
+      "byteLength": 32888,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 32888,
+      "byteLength": 31040,
       "byteStride": 32,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteOffset": 140096,
-      "byteLength": 32888,
-      "target": 34963
+      "byteOffset": 63928,
+      "byteLength": 109056,
+      "byteStride": 32,
+      "target": 34962
     }
   ],
   "samplers": [
@@ -124,31 +169,57 @@
   ],
   "meshes": [
     {
+      "name": "Hull",
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
           },
           "mode": 4,
           "material": 0,
-          "indices": 3
+          "indices": 0
+        }
+      ]
+    },
+    {
+      "name": "Gun",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 1
         }
       ]
     }
   ],
   "nodes": [
     {
-      "name": "tripo_node_01a2c405-a9a3-7f0d-97b4-810c29127872",
+      "name": "Hull",
       "mesh": 0
+    },
+    {
+      "name": "Gun",
+      "translation": [
+        0,
+        0,
+        -0.11218856863702986
+      ],
+      "mesh": 1
     }
   ],
   "scenes": [
     {
       "name": "Scene",
       "nodes": [
-        0
+        0,
+        1
       ]
     }
   ],
