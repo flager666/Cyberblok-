@@ -1,0 +1,13 @@
+{
+  "name": "cyberblok-godot-export",
+  "private": true,
+  "type": "module",
+  "description": "Eksport zasobów starej gry (React + three.js) do projektu Godot",
+  "scripts": { "models": "node export-models.mjs" },
+  "dependencies": {
+    "@gltf-transform/core": "^4.2.0",
+    "@gltf-transform/extensions": "^4.2.0",
+    "@gltf-transform/functions": "^4.2.0",
+    "meshoptimizer": "^0.23.0"
+  }
+}

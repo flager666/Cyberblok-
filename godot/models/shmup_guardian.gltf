@@ -1,0 +1,161 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0",
+    "extras": {
+      "AIGC": "{\"Label\":\"1\",\"ContentProducer\":\"91110108MACGQFC964\",\"ProduceID\":\"01a2c405-8fa3-73ca-b2ff-8857c324e39f\",\"ReservedCode1\":\"\",\"ContentPropagator\":\"91110108MACGQFC964\",\"PropagateID\":\"01a2c405-8fa3-73ca-b2ff-8857c324e39f\",\"ReservedCode2\":\"\"}"
+    }
+  },
+  "accessors": [
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 5936,
+      "max": [
+        0.244384765625,
+        0.99951171875,
+        0.41650390625
+      ],
+      "min": [
+        -0.244384765625,
+        0,
+        -0.41650390625
+      ],
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 5936,
+      "bufferView": 0,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 5936,
+      "bufferView": 0,
+      "byteOffset": 24
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 22716,
+      "bufferView": 1,
+      "byteOffset": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 189952,
+      "byteStride": 32,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 189952,
+      "byteLength": 45432,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "shmup_guardian_normal",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_guardian_normal.jpg"
+    },
+    {
+      "name": "shmup_guardian_basecolor",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_guardian_color.jpg"
+    },
+    {
+      "name": "shmup_guardian_rm",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_guardian_rough.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "shmup_guardian.bin",
+      "byteLength": 235384
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_mat_01a2c405-8fa3-73ca-b2ff-8857c324e39f",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 3
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "tripo_node_01a2c405-8fa3-73ca-b2ff-8857c324e39f",
+      "translation": [
+        0,
+        0,
+        0.000244140625
+      ],
+      "mesh": 0
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0
+}

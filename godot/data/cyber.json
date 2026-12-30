@@ -1,0 +1,1156 @@
+{
+ "stage_names": {
+  "1": "POZIOM 1 · KANAŁY DANYCH CYBERBLOKU",
+  "2": "POZIOM 2 · ORBITALNA MAGISTRALA 2025",
+  "3": "POZIOM 3 · GŁĘBOKA PRÓŻNIA RDZENIA"
+ },
+ "stage_durations": {
+  "1": 120,
+  "2": 120,
+  "3": 120
+ },
+ "stage_difficulty": {
+  "1": {
+   "hp": 1,
+   "fire": 0.8,
+   "speed": 1
+  },
+  "2": {
+   "hp": 1.25,
+   "fire": 0.68,
+   "speed": 1.1
+  },
+  "3": {
+   "hp": 1.5,
+   "fire": 0.58,
+   "speed": 1.2
+  }
+ },
+ "difficulty": {
+  "easy": {
+   "hp": 0.8,
+   "fire": 1.3,
+   "speed": 0.88,
+   "shield": 1,
+   "score": 1
+  },
+  "normal": {
+   "hp": 1,
+   "fire": 1,
+   "speed": 1,
+   "shield": 0,
+   "score": 1
+  },
+  "hard": {
+   "hp": 1.25,
+   "fire": 0.8,
+   "speed": 1.1,
+   "shield": 0,
+   "score": 1.5
+  }
+ },
+ "waves": {
+  "1": [
+   {
+    "kind": "scout",
+    "count": 4,
+    "xPattern": "left",
+    "time": 2
+   },
+   {
+    "kind": "scout",
+    "count": 4,
+    "xPattern": "right",
+    "time": 5.6
+   },
+   {
+    "kind": "scout",
+    "count": 4,
+    "xPattern": "sweep_left",
+    "time": 9.2
+   },
+   {
+    "kind": "turret",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 12.8
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "v_formation",
+    "time": 16.4
+   },
+   {
+    "kind": "scout",
+    "count": 4,
+    "xPattern": "sweep_right",
+    "time": 20
+   },
+   {
+    "kind": "heavy",
+    "count": 1,
+    "xPattern": "center",
+    "time": 23.6
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "right",
+    "time": 30.8
+   },
+   {
+    "kind": "turret",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 34.4
+   },
+   {
+    "time": 37,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "left"
+   },
+   {
+    "time": 40,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "center",
+    "dropKind": "weapon"
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "v_formation",
+    "time": 44
+   },
+   {
+    "kind": "heavy",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 47.6
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "sweep_left",
+    "time": 51.2
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "sweep_right",
+    "time": 58.4
+   },
+   {
+    "kind": "interceptor",
+    "count": 3,
+    "xPattern": "left",
+    "time": 62
+   },
+   {
+    "time": 62,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "left",
+    "dropKind": "speed"
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 65.6
+   },
+   {
+    "kind": "heavy",
+    "count": 1,
+    "xPattern": "center",
+    "time": 69.2
+   },
+   {
+    "time": 72,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "right"
+   },
+   {
+    "kind": "turret",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 72.8
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "left",
+    "time": 76.4
+   },
+   {
+    "time": 82,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "right",
+    "dropKind": "shield"
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "sweep_left",
+    "time": 86
+   },
+   {
+    "kind": "scout",
+    "count": 5,
+    "xPattern": "sweep_right",
+    "time": 89.4
+   },
+   {
+    "kind": "turret",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 96.2
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "v_formation",
+    "time": 99.6
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 103
+   }
+  ],
+  "2": [
+   {
+    "kind": "interceptor",
+    "count": 4,
+    "xPattern": "left",
+    "time": 2
+   },
+   {
+    "kind": "interceptor",
+    "count": 4,
+    "xPattern": "right",
+    "time": 5.4
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "sweep_left",
+    "time": 8.8
+   },
+   {
+    "kind": "turret",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 12.2
+   },
+   {
+    "kind": "heavy",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 15.6
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "v_formation",
+    "time": 19
+   },
+   {
+    "kind": "cruiser",
+    "count": 1,
+    "xPattern": "center",
+    "time": 25.8
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "left",
+    "time": 29.2
+   },
+   {
+    "kind": "turret",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 32.6
+   },
+   {
+    "time": 34,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "right"
+   },
+   {
+    "time": 38,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "center",
+    "dropKind": "weapon"
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "sweep_right",
+    "time": 41
+   },
+   {
+    "kind": "heavy",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 44.4
+   },
+   {
+    "kind": "cruiser",
+    "count": 1,
+    "xPattern": "left",
+    "time": 51.2
+   },
+   {
+    "kind": "scout",
+    "count": 6,
+    "xPattern": "sweep_left",
+    "time": 54.6
+   },
+   {
+    "time": 55,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "right",
+    "dropKind": "shield_max"
+   },
+   {
+    "kind": "turret",
+    "count": 4,
+    "xPattern": "spread",
+    "time": 58
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "right",
+    "time": 61.4
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 64.8
+   },
+   {
+    "time": 68,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "left"
+   },
+   {
+    "time": 70,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "left",
+    "dropKind": "missile"
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "sweep_left",
+    "time": 73
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "sweep_right",
+    "time": 76.2
+   },
+   {
+    "kind": "cruiser",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 79.4
+   },
+   {
+    "kind": "interceptor",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 85.8
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 89
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 92.2
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "left",
+    "time": 95.4
+   },
+   {
+    "time": 100,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "right",
+    "dropKind": "bomb"
+   }
+  ],
+  "3": [
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "v_formation",
+    "time": 2
+   },
+   {
+    "kind": "heavy",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 5.2
+   },
+   {
+    "kind": "interceptor",
+    "count": 6,
+    "xPattern": "sweep_left",
+    "time": 8.4
+   },
+   {
+    "kind": "cruiser",
+    "count": 1,
+    "xPattern": "center",
+    "time": 11.6
+   },
+   {
+    "kind": "interceptor",
+    "count": 6,
+    "xPattern": "sweep_right",
+    "time": 14.8
+   },
+   {
+    "kind": "turret",
+    "count": 4,
+    "xPattern": "spread",
+    "time": 18
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 21.2
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "right",
+    "time": 27.6
+   },
+   {
+    "time": 30,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "center",
+    "dropKind": "weapon"
+   },
+   {
+    "kind": "cruiser",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 30.8
+   },
+   {
+    "kind": "interceptor",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 36
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "sweep_left",
+    "time": 39
+   },
+   {
+    "time": 40,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "left"
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "sweep_right",
+    "time": 42
+   },
+   {
+    "time": 45,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "right",
+    "dropKind": "speed"
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 45
+   },
+   {
+    "kind": "cruiser",
+    "count": 1,
+    "xPattern": "left",
+    "time": 48
+   },
+   {
+    "kind": "turret",
+    "count": 4,
+    "xPattern": "spread",
+    "time": 54
+   },
+   {
+    "kind": "interceptor",
+    "count": 6,
+    "xPattern": "sweep_left",
+    "time": 57
+   },
+   {
+    "time": 60,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "left",
+    "dropKind": "shield"
+   },
+   {
+    "kind": "interceptor",
+    "count": 6,
+    "xPattern": "sweep_right",
+    "time": 60
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 63
+   },
+   {
+    "kind": "interceptor",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 66
+   },
+   {
+    "kind": "cruiser",
+    "count": 1,
+    "xPattern": "center",
+    "time": 69
+   },
+   {
+    "kind": "turret",
+    "count": 4,
+    "xPattern": "spread",
+    "time": 72
+   },
+   {
+    "time": 75,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "center",
+    "dropKind": "shield_max"
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "left",
+    "time": 75
+   },
+   {
+    "kind": "interceptor",
+    "count": 5,
+    "xPattern": "right",
+    "time": 78
+   },
+   {
+    "kind": "cruiser",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 84
+   },
+   {
+    "time": 86,
+    "kind": "battery",
+    "count": 1,
+    "xPattern": "right"
+   },
+   {
+    "kind": "interceptor",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 87
+   },
+   {
+    "time": 88,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "right",
+    "dropKind": "weapon"
+   },
+   {
+    "kind": "scout",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 90
+   },
+   {
+    "kind": "interceptor",
+    "count": 6,
+    "xPattern": "sweep_left",
+    "time": 93
+   },
+   {
+    "kind": "cruiser",
+    "count": 2,
+    "xPattern": "spread",
+    "time": 99
+   },
+   {
+    "kind": "heavy",
+    "count": 3,
+    "xPattern": "spread",
+    "time": 102
+   },
+   {
+    "time": 104,
+    "kind": "carrier",
+    "count": 1,
+    "xPattern": "center",
+    "dropKind": "bomb"
+   },
+   {
+    "kind": "interceptor",
+    "count": 7,
+    "xPattern": "v_formation",
+    "time": 105
+   },
+   {
+    "kind": "turret",
+    "count": 4,
+    "xPattern": "spread",
+    "time": 108
+   }
+  ]
+ },
+ "mech_tuning": {
+  "2": {
+   "dashCooldown": 3.5,
+   "dashWindup": 0.35,
+   "dashTime": 0.3,
+   "ringCount": 16,
+   "cannonCooldown": 6,
+   "cannonTrack": 1.6,
+   "cannonLock": 0.5,
+   "cannonFire": 0.55,
+   "stepInterval": 0.55,
+   "steps": 4,
+   "stompBullets": 7,
+   "leapCrouch": 0.45,
+   "leapAir": 0.7
+  },
+  "3": {
+   "dashCooldown": 2.6,
+   "dashWindup": 0.22,
+   "dashTime": 0.24,
+   "ringCount": 24,
+   "cannonCooldown": 4.2,
+   "cannonTrack": 1.1,
+   "cannonLock": 0.35,
+   "cannonFire": 0.55,
+   "stepInterval": 0.4,
+   "steps": 4,
+   "stompBullets": 9,
+   "leapCrouch": 0.32,
+   "leapAir": 0.55
+  }
+ },
+ "mech_moves": {
+  "2": [
+   "dash",
+   "advance",
+   "dash",
+   "leap"
+  ],
+  "3": [
+   "dash",
+   "leap",
+   "dash",
+   "advance"
+  ]
+ },
+ "guardian_names": {
+  "1": "STRAŻNIK ZAPORY",
+  "2": "PARA ŁOWCÓW"
+ },
+ "guardian_stats": {
+  "guardian": {
+   "hp": 6200,
+   "radius": 60,
+   "score": 6000
+  },
+  "hunter": {
+   "hp": 3000,
+   "radius": 36,
+   "score": 4000
+  }
+ },
+ "guardian_hp_by_level": [
+  0.55,
+  1,
+  1.4,
+  1.7
+ ],
+ "hazards": {
+  "1": [
+   {
+    "time": 25.5,
+    "items": [
+     {
+      "kind": "barrier",
+      "gapX": 470
+     }
+    ]
+   },
+   {
+    "time": 53.5,
+    "items": [
+     {
+      "kind": "barrier",
+      "gapX": 200
+     }
+    ]
+   },
+   {
+    "time": 77.5,
+    "items": [
+     {
+      "kind": "barrier",
+      "gapX": 430,
+      "moving": -1
+     }
+    ]
+   },
+   {
+    "time": 91.5,
+    "items": [
+     {
+      "kind": "barrier",
+      "gapX": 250,
+      "moving": 1
+     }
+    ]
+   },
+   {
+    "time": 94,
+    "items": [
+     {
+      "kind": "barrier",
+      "gapX": 440,
+      "moving": -1
+     }
+    ]
+   }
+  ],
+  "2": [
+   {
+    "time": 20.5,
+    "items": [
+     {
+      "kind": "debris",
+      "x": 150,
+      "dy": 0,
+      "radius": 52
+     },
+     {
+      "kind": "debris",
+      "x": 500,
+      "dy": -90,
+      "radius": 46,
+      "loot": 600
+     },
+     {
+      "kind": "debris",
+      "x": 320,
+      "dy": -250,
+      "radius": 56
+     },
+     {
+      "kind": "debris",
+      "x": 590,
+      "dy": -360,
+      "radius": 44
+     }
+    ]
+   },
+   {
+    "time": 46,
+    "items": [
+     {
+      "kind": "debris",
+      "x": 540,
+      "dy": 0,
+      "radius": 56,
+      "vx": -10
+     },
+     {
+      "kind": "debris",
+      "x": 210,
+      "dy": -120,
+      "radius": 48,
+      "vx": 8,
+      "loot": 800
+     },
+     {
+      "kind": "debris",
+      "x": 430,
+      "dy": -290,
+      "radius": 44,
+      "vx": -8
+     },
+     {
+      "kind": "debris",
+      "x": 90,
+      "dy": -370,
+      "radius": 54,
+      "vx": 10
+     },
+     {
+      "kind": "debris",
+      "x": 570,
+      "dy": -480,
+      "radius": 46,
+      "loot": 800
+     }
+    ]
+   },
+   {
+    "time": 81,
+    "items": [
+     {
+      "kind": "debris",
+      "x": 340,
+      "dy": 0,
+      "radius": 58
+     },
+     {
+      "kind": "debris",
+      "x": 110,
+      "dy": -140,
+      "radius": 46,
+      "vx": 12,
+      "loot": 1000
+     },
+     {
+      "kind": "debris",
+      "x": 580,
+      "dy": -170,
+      "radius": 50,
+      "vx": -12
+     },
+     {
+      "kind": "debris",
+      "x": 300,
+      "dy": -340,
+      "radius": 46,
+      "loot": 1000
+     }
+    ]
+   }
+  ],
+  "3": [
+   {
+    "time": 23,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": "aimed"
+     }
+    ]
+   },
+   {
+    "time": 25.4,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "side",
+      "at": "aimed"
+     }
+    ]
+   },
+   {
+    "time": 50,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": "aimed"
+     },
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": 230
+     }
+    ]
+   },
+   {
+    "time": 52.4,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "side",
+      "at": "aimed",
+      "tilt": 0.16
+     }
+    ]
+   },
+   {
+    "time": 80,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": "aimed",
+      "tilt": 0.14
+     },
+     {
+      "kind": "beam",
+      "across": "side",
+      "at": 330
+     }
+    ]
+   },
+   {
+    "time": 82.6,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": "aimed"
+     },
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": 230
+     },
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": -230
+     }
+    ]
+   },
+   {
+    "time": 97.5,
+    "items": [
+     {
+      "kind": "beam",
+      "across": "side",
+      "at": "aimed"
+     },
+     {
+      "kind": "beam",
+      "across": "down",
+      "at": "aimed"
+     }
+    ]
+   }
+  ]
+ },
+ "radio": [
+  {
+   "id": "s1c",
+   "event": "stage1",
+   "speaker": "flager",
+   "text": "Jesteś w środku. Leć prosto i niczego nie dotykaj bez potrzeby.",
+   "tone": "cold"
+  },
+  {
+   "id": "s1w",
+   "event": "stage1",
+   "speaker": "flager",
+   "text": "Jesteś w środku, młody. Ja trzymam kabel, ty trzymaj kurs.",
+   "tone": "warm"
+  },
+  {
+   "id": "s1o",
+   "event": "stage1",
+   "speaker": "flager",
+   "text": "Pomarańczowe zestrzelisz. Fioletowych nie ruszysz, omijaj."
+  },
+  {
+   "id": "s2c",
+   "event": "stage2",
+   "speaker": "witek",
+   "text": "Drugi sektor. Dalej nikt z waszych jeszcze nie doleciał.",
+   "tone": "cold"
+  },
+  {
+   "id": "s2w",
+   "event": "stage2",
+   "speaker": "witek",
+   "text": "Dobrze latasz, Fagatka. Szkoda, że nie w moją stronę.",
+   "tone": "warm"
+  },
+  {
+   "id": "s3c",
+   "event": "stage3",
+   "speaker": "witek",
+   "text": "Jesteś blisko rdzenia. Tutaj to ja ustalam reguły.",
+   "tone": "cold"
+  },
+  {
+   "id": "s3w",
+   "event": "stage3",
+   "speaker": "witek",
+   "text": "Jeszcze możesz wypiąć kabel. Nie będę cię gonił.",
+   "tone": "warm"
+  },
+  {
+   "id": "h1",
+   "event": "hazard1",
+   "speaker": "flager",
+   "text": "Zapora przed tobą. Każda ma lukę, szukaj zielonych słupków."
+  },
+  {
+   "id": "h2",
+   "event": "hazard2",
+   "speaker": "flager",
+   "text": "Złom na kursie. Zatrzymuje pociski, więc chowaj się za nim."
+  },
+  {
+   "id": "h3",
+   "event": "hazard3",
+   "speaker": "flager",
+   "text": "Czerwona linia to jego wiązka. Masz sekundę, żeby z niej zejść!"
+  },
+  {
+   "id": "g1in",
+   "event": "guardian1_in",
+   "speaker": "flager",
+   "text": "Strażnik Zapory! Po wachlarzu idzie ściana, pilnuj przejścia."
+  },
+  {
+   "id": "g2in",
+   "event": "guardian2_in",
+   "speaker": "flager",
+   "text": "Dwóch Łowców! Zaznaczają tor, zanim polecą. Zejdź im z drogi."
+  },
+  {
+   "id": "g1dc",
+   "event": "guardian1_down",
+   "speaker": "flager",
+   "text": "Zapora padła. Nie ciesz się, to był dopiero odźwierny.",
+   "tone": "cold"
+  },
+  {
+   "id": "g1dw",
+   "event": "guardian1_down",
+   "speaker": "flager",
+   "text": "Zapora padła! Czysta robota, leć dalej.",
+   "tone": "warm"
+  },
+  {
+   "id": "g2dc",
+   "event": "guardian2_down",
+   "speaker": "witek",
+   "text": "Spaliłeś mi oba psy. Rdzenia tak łatwo nie oddam.",
+   "tone": "cold"
+  },
+  {
+   "id": "g2dw",
+   "event": "guardian2_down",
+   "speaker": "witek",
+   "text": "Łowcy tylko wykonywali polecenia. Tak jak kiedyś ty.",
+   "tone": "warm"
+  },
+  {
+   "id": "slc",
+   "event": "ship_lost",
+   "speaker": "flager",
+   "text": "Statek stracony. Przestań się pchać pod lufy.",
+   "tone": "cold"
+  },
+  {
+   "id": "slw",
+   "event": "ship_lost",
+   "speaker": "flager",
+   "text": "Straciłeś statek, ale łącze trzyma. Zbierz się i leć.",
+   "tone": "warm"
+  },
+  {
+   "id": "slv",
+   "event": "ship_lost",
+   "speaker": "witek",
+   "text": "Jeden mniej. Umiem liczyć dalej."
+  },
+  {
+   "id": "cbc",
+   "event": "combo",
+   "speaker": "flager",
+   "text": "Nieźle strzelasz. Nie każ mi tego powtarzać.",
+   "tone": "cold"
+  },
+  {
+   "id": "cbw",
+   "event": "combo",
+   "speaker": "flager",
+   "text": "Pięknie ich kosisz! Trzymaj tempo.",
+   "tone": "warm"
+  },
+  {
+   "id": "cbv",
+   "event": "combo",
+   "speaker": "witek",
+   "text": "Każdy z nich był kawałkiem mnie. Dopisuję do rachunku."
+  },
+  {
+   "id": "bic",
+   "event": "boss_in",
+   "speaker": "witek",
+   "text": "No i jesteś. Pokaż, czego cię Flager nauczył.",
+   "tone": "cold"
+  },
+  {
+   "id": "biw",
+   "event": "boss_in",
+   "speaker": "witek",
+   "text": "Ciebie jednego wolałbym nie kasować, Fagatka.",
+   "tone": "warm"
+  },
+  {
+   "id": "tf",
+   "event": "transform",
+   "speaker": "witek",
+   "text": "Statek był dla gości. Dla ciebie mam coś większego."
+  },
+  {
+   "id": "fuc",
+   "event": "fury",
+   "speaker": "witek",
+   "text": "Dość! Spalę ten bufor razem z tobą!",
+   "tone": "cold"
+  },
+  {
+   "id": "fuw",
+   "event": "fury",
+   "speaker": "witek",
+   "text": "Nie chciałem tego. Ale drugi raz nie dam się wyłączyć.",
+   "tone": "warm"
+  }
+ ]
+}

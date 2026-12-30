@@ -1,0 +1,162 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0",
+    "extras": {
+      "AIGC": "{\"Label\":\"1\",\"ContentProducer\":\"91110108MACGQFC964\",\"ProduceID\":\"325022f9-52e8-4f92-b18f-2f7dd174c116\",\"ReservedCode1\":\"\",\"ContentPropagator\":\"91110108MACGQFC964\",\"PropagateID\":\"325022f9-52e8-4f92-b18f-2f7dd174c116\",\"ReservedCode2\":\"\"}"
+    }
+  },
+  "accessors": [
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 18164,
+      "max": [
+        0.4080505967140198,
+        0.98095703125,
+        0.1578979641199112
+      ],
+      "min": [
+        -0.4080505967140198,
+        0,
+        -0.1578979641199112
+      ],
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 18164,
+      "bufferView": 0,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 18164,
+      "bufferView": 0,
+      "byteOffset": 24
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 88452,
+      "bufferView": 1,
+      "byteOffset": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 581248,
+      "byteStride": 32,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 581248,
+      "byteLength": 176904,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "statek_gracza_normal",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_player_normal.jpg"
+    },
+    {
+      "name": "statek_gracza_basecolor",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_player_color.jpg"
+    },
+    {
+      "name": "statek_gracza_rm",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_player_rough.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "shmup_player.bin",
+      "byteLength": 758152
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_mat_325022f9-52e8-4f92-b18f-2f7dd174c116",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "tripo_mesh_325022f9-52e8-4f92-b18f-2f7dd174c116",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 3
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "tripo_node_325022f9-52e8-4f92-b18f-2f7dd174c116",
+      "translation": [
+        0.000030517578125,
+        0,
+        0.0000152587890625
+      ],
+      "mesh": 0
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0
+}
