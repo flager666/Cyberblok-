@@ -9,3 +9,4 @@ coverage/
 
 # Surowe nagrania dubbingu i podglądy
 .dubbing/
+scripts/godot/.motion/

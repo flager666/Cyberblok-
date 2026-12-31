@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = new URL('../../', import.meta.url).pathname;
-const out = `${root}godot/tests/golden/`;
+const out = `${root}godot/tests/`;
 mkdirSync(out, { recursive: true });
 
 const stub = (name) => `export function ${name}() { return null; }\nexport default ${name};`;
@@ -368,7 +368,7 @@ await Promise.all(
 );
 runs.sort((a, b) => a.seed - b.seed);
 console.log(`${seen.size} of ${all.length} dialogues; never seen: ${all.filter((id) => !seen.has(id)).join(' ')}`);
-writeFileSync(`${out}story.json`, `{"english":${JSON.stringify(english)},\n"games":[\n${runs
+writeFileSync(`${out}story_games.json`, `{"english":${JSON.stringify(english)},\n"games":[\n${runs
   .map((r) => `{"seed":${r.seed},"steps":[\n${r.steps.map((x) => JSON.stringify(x)).join(',\n')}]}`)
   .join(',\n')}]}\n`);
 await browser.close();

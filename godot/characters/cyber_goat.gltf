@@ -1,0 +1,166 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0",
+    "extras": {
+      "AIGC": "{\"Label\":\"1\",\"ContentProducer\":\"91110108MACGQFC964\",\"ProduceID\":\"df4cbcfb-6664-4233-90e9-95b4aea7d248\",\"ReservedCode1\":\"\",\"ContentPropagator\":\"91110108MACGQFC964\",\"PropagateID\":\"df4cbcfb-6664-4233-90e9-95b4aea7d248\",\"ReservedCode2\":\"\"}"
+    }
+  },
+  "accessors": [
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 39303,
+      "max": [
+        0.481201171875,
+        0.9812011122703552,
+        0.1771392524242401
+      ],
+      "min": [
+        -0.481201171875,
+        0,
+        -0.1771392524242401
+      ],
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 39303,
+      "bufferView": 0,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 39303,
+      "bufferView": 0,
+      "byteOffset": 24
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 135396,
+      "bufferView": 1,
+      "byteOffset": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 1257696,
+      "byteStride": 32,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1257696,
+      "byteLength": 270792,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "cyberpunk_biomechanical_goat_3d_model_normal",
+      "mimeType": "image/jpeg",
+      "uri": "cyber_goat_normal.jpg"
+    },
+    {
+      "name": "cyberpunk_biomechanical_goat_3d_model_basecolor",
+      "mimeType": "image/jpeg",
+      "uri": "cyber_goat_color.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "cyber_goat.bin",
+      "byteLength": 1528488
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_mat_df4cbcfb-6664-4233-90e9-95b4aea7d248",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.68,
+          0.68,
+          0.68,
+          1
+        ],
+        "baseColorTexture": {
+          "index": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "tripo_mesh_df4cbcfb-6664-4233-90e9-95b4aea7d248",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 3
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Body",
+      "extras": {
+        "look": "cel",
+        "shadow": true
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Stand",
+      "scale": [
+        1.1720329151880686,
+        1.1720329151880686,
+        1.1720329151880686
+      ],
+      "children": [
+        0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        1
+      ]
+    }
+  ],
+  "scene": 0
+}
