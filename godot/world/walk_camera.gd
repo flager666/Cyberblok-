@@ -69,7 +69,7 @@ func follow(dt: float, player: Fagatka, stick: Vector2, locked: bool, size: Vect
 		position += (target + off - position) * damp
 		look_at(target)
 		return
-	_by_hand = maxf(0, _by_hand - dt)
+	_by_hand = maxf(0, _by_hand - maxf(0, dt))
 	if not locked and _by_hand <= 0.0 and not now:
 		yaw = Locomotion.camera_follows(yaw, player.loco.yaw, stick, player.speed, dt)
 	var back := Vector3(sin(yaw), 0, cos(yaw))
