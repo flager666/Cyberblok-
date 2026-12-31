@@ -201,8 +201,14 @@ func use(o: Dictionary) -> void:
 		player.use_thing(o.kind, place.things.get(o.id), func() -> void: used.emit(o.id))
 
 
+## Uses what is under a point of the screen.
+func use_at(point: Vector2) -> void:
+	use(_thing_at(point))
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if locked or not _story:
+	# With the thumbs on the screen StoryTouch says what a finger means
+	if locked or not _story or Kit.touch and event is InputEventMouse:
 		return
 	if event.is_action_pressed(&"use"):
 		if near:

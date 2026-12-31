@@ -151,7 +151,7 @@ static func _record(id: String, state: Dictionary, label: String, at: String) ->
 static func _clean(state: Dictionary) -> Dictionary:
 	if not state:
 		return {}
-	var next := StoryRules.with(state, {"shell": "playing", "activeModal": null, "toast": null, "lastXpEvent": null, "snapshot": null})
+	var next := StoryRules.with(state.duplicate(true), {"shell": "playing", "activeModal": null, "toast": null, "lastXpEvent": null, "snapshot": null})
 	if next.activeDialogueId != null and next.activeDialogueId not in StoryData.DIALOGUES:
 		next.activeDialogueId = null
 	return next

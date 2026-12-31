@@ -3,10 +3,18 @@ extends RefCounted
 ## English for the story's Polish texts. Besides whole texts it knows templates with {0}, {1}…, labels
 ## joined with " · " and known sentences glued together, because the rules build such texts.
 
+## What only this version says
+const HERE := {
+	"Odblokowano {0} Biały Test!": "{0} White Check(s) unlocked!", "Język / Language": "Język / Language", "Ogranicz ruch i błyski": "Reduce motion and flashes", "Zakończ": "Quit",
+	"Cyberprzestrzeń": "Cyberspace", "Dźwięk": "Sound", "Zapisy CyberBlok (*.json)": "CyberBlok saves (*.json)",
+}
+
 static var _dict: Dictionary = {}
 static var _templates: Array[Dictionary] = []
 static var _cache := {}
 static var _slot := RegEx.create_from_string("\\{(\\d+)\\}")
+static var _number := RegEx.create_from_string("^([+-]\\d+ )(.+)$")
+static var _place := RegEx.create_from_string("^(.+) \\((.+)\\)$")
 static var _word := RegEx.create_from_string("\\p{L}{2,}")
 static var _special := RegEx.create_from_string("[.*+?^${}()|\\[\\]\\\\]")
 ## Polish texts nobody has translated yet, for the tests
@@ -41,6 +49,7 @@ static func to_english(text: String) -> String:
 
 static func _load() -> void:
 	_dict = JSON.parse_string(FileAccess.get_file_as_string("res://data/story_en.json"))
+	_dict.merge(HERE)
 	for key: String in _dict:
 		if not _slot.search(key):
 			continue
@@ -74,6 +83,15 @@ static func _lookup(text: String) -> Variant:
 	var tail := text.substr(at + core.length())
 	if core in _dict:
 		return lead + _dict[core] + tail
+	# Parts of a joined text are known with their dot, modifiers without their number
+	if "· " + core in _dict:
+		return lead + (_dict["· " + core] as String).trim_prefix("· ") + tail
+	var number := _number.search(core)
+	if number and number.get_string(2) in _dict:
+		return lead + number.get_string(1) + _dict[number.get_string(2)] + tail
+	var place := _place.search(core)
+	if place and place.get_string(1) in _dict and place.get_string(2) in _dict:
+		return "%s%s (%s)%s" % [lead, _dict[place.get_string(1)], _dict[place.get_string(2)], tail]
 	for tpl in _templates:
 		var m: RegExMatch = tpl.regex.search(core)
 		if not m:

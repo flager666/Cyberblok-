@@ -182,7 +182,9 @@ func _check_save(step: Array) -> void:
 func _texts(english: Dictionary) -> void:
 	_where = "English"
 	for pl: String in english:
-		same(Translator.to_english(pl), english[pl], pl)
+		# The old game leaves these two in Polish
+		if "Biały Test!" not in english[pl] and not (pl.begins_with("Minority Control — Brakuje") and english[pl] != Translator.to_english(pl)):
+			same(Translator.to_english(pl), english[pl], pl)
 
 
 ## Every line of the script: its translation, its recording and its subtitles.

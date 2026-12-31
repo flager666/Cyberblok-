@@ -1,5 +1,5 @@
 /**
- * The shooter's sounds as WAV files. The old game makes them in code (src/game/audio.ts); this runs
+ * The game's sounds as WAV files. The old game makes them in code (src/game/audio.ts); this runs
  * that code in Chromium against an offline context, so the files are the very same sounds.
  *   npm --prefix scripts/godot run sounds
  */
@@ -43,6 +43,30 @@ const SOUNDS = {
   click: [['playUiClick']],
   defeat: [['playDefeat']],
   victory: [['playVictory']],
+  // the story
+  level_up: [['playLevelUp']],
+  glitch: [['playGlitch']],
+  blik: [['playBlik']],
+  bio_reset: [['playBioReset']],
+  slap: [['playSlap']],
+  shock: [['playShock']],
+  dice: [['playDiceRoll']],
+  check_success: [['playCheckSuccess']],
+  check_fail: [['playCheckFail']],
+  node_capture: [['playNodeCapture']],
+  foot: [['playStep']],
+  ...Object.fromEntries(
+    ['fagatka', 'flager', 'kondzio', 'witek', 'melci', 'sasiad', 'ghost88', 'system', 'other'].map((who) => [`blip_${who}`, [['playDialogueBlip', who]]]),
+  ),
+  cable_click: [['playCableClick']],
+  elevator: [['playElevatorRumble']],
+  spark: [['playSpark']],
+  monitor_off: [['playMonitorOff']],
+  holo: [['playHoloMaterialize']],
+  eye_flash: [['playEyeFlash']],
+  ...Object.fromEntries(
+    ['lighter', 'gravel_bike', 'notebook_thud', 'soldering_tap', 'lamp_out'].map((cue) => [`epilogue_${cue}`, [['playEpilogueCue', cue]]]),
+  ),
 };
 
 const code = await build({

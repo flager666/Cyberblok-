@@ -107,8 +107,7 @@ func open_start(chosen: StringName) -> void:
 	col.add_child(levels)
 	col.add_child(_settings(func() -> void: open_start(chosen)))
 	col.add_child(_controls())
-	if not OS.has_feature("mobile") and not OS.has_feature("web"):
-		col.add_child(_press(Kit.button(tr("Zakończ"), 19), func() -> void: get_tree().quit()))
+	col.add_child(_press(Kit.button(tr("Ekran tytułowy"), 19), func() -> void: get_tree().change_scene_to_file("res://scenes/game.tscn")))
 	first.grab_focus()
 
 

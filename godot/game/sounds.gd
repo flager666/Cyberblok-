@@ -1,6 +1,6 @@
 class_name Sounds
 extends Node
-## Plays the sounds of the fight. The files hold the old game's synthesis at full scale
+## Plays the sounds of the game. The files hold the old game's synthesis at full scale
 ## (scripts/godot/render-sounds.mjs); data/loudness.json says how loud each one was there.
 
 const VOICES := 6
@@ -8,22 +8,25 @@ const LIFT := 2.4
 ## how much the pitch wanders from one shot to the next, so that a burst doesn't sound like a machine
 const WANDER := 0.03
 ## events that share a file with another one
-const SAME := {&"mech_stomp": &"stomp", &"land": &"stomp", &"burst": &"explosion", &"blast": &"big_explosion"}
+const SAME := {&"mech_stomp": &"stomp", &"land": &"stomp", &"burst": &"explosion", &"blast": &"big_explosion",
+		&"ui_click": &"click", &"radio_chirp": &"radio"}
 ## the least time between two of a kind, in seconds
 const GAPS := {&"orb_break": 0.05, &"explosion": 0.03, &"vulcan": 0.04, &"arc": 0.06}
 
 var _players := {}
 var _last := {}
+var _loudness := {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	var loudness: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/loudness.json"))
-	for sound: String in loudness:
+	if AudioServer.get_bus_effect_count(0) == 0:
+		AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	_loudness = JSON.parse_string(FileAccess.get_file_as_string("res://data/loudness.json"))
+	for sound: String in _loudness:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://sounds/%s.wav" % sound)
-		p.volume_linear = loudness[sound] * LIFT
+		p.volume_linear = _loudness[sound] * LIFT
 		p.max_polyphony = VOICES
 		add_child(p)
 		_players[StringName(sound)] = p
@@ -34,7 +37,11 @@ func set_volume(v: float) -> void:
 	AudioServer.set_bus_volume_linear(0, v * v)
 
 
-func play(sound: StringName) -> void:
+func knows(sound: StringName) -> bool:
+	return _players.has(sound)
+
+
+func play(sound: StringName, volume := 1.0) -> void:
 	sound = SAME.get(sound, sound)
 	var p: AudioStreamPlayer = _players.get(sound)
 	if not p:
@@ -43,6 +50,7 @@ func play(sound: StringName) -> void:
 	if now - _last.get(sound, -1.0) < GAPS.get(sound, 0.0):
 		return
 	_last[sound] = now
+	p.volume_linear = _loudness[String(sound)] * LIFT * volume
 	p.pitch_scale = randf_range(1.0 - WANDER, 1.0 + WANDER)
 	p.play()
 

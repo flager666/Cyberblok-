@@ -19,6 +19,8 @@ var map_id := ""
 var things := {}
 ## Visible things as the story data describes them
 var objects: Array[Dictionary] = []
+## Who is here: id of the thing → Actor
+var actors := {}
 ## Whether the camera stands in the room (then there is a ceiling and a street around)
 var closed := true:
 	set(value):
@@ -64,6 +66,7 @@ func show_place(id: String, act: int, flags: Dictionary) -> void:
 		for t: Node3D in things.values():
 			t.free()
 		things.clear()
+		actors.clear()
 		_files.clear()
 	var file := pick(entry.room, act, flags)
 	if file != _room_file:
@@ -85,10 +88,15 @@ func show_place(id: String, act: int, flags: Dictionary) -> void:
 		var want := pick(entry.things[o.id], act, flags)
 		if _files.get(o.id) == want:
 			continue
+		# Whoever is there goes on with what they do in the new version of their corner
+		var who: Actor = actors.get(o.id)
+		if who:
+			who.get_parent().remove_child(who)
 		if things.has(o.id):
 			things[o.id].free()
 		_files[o.id] = want
 		things[o.id] = load_part(want)
+		_place_actor(o.id, who)
 		things[o.id].position = Vector3(o.tileX + o.get("width", 1) / 2.0, 0, o.tileY + o.get("height", 1) / 2.0)
 		add_child(things[o.id])
 		changed = true
@@ -96,10 +104,27 @@ func show_place(id: String, act: int, flags: Dictionary) -> void:
 		if not shown.has(key):
 			things[key].free()
 			things.erase(key)
+			actors.erase(key)
 			_files.erase(key)
 			changed = true
 	if changed:
 		_collect()
+
+
+## Puts the person or the animal of a thing on their spot, if it has one.
+func _place_actor(id: String, who: Actor) -> void:
+	for spot: Node in things[id].find_children("*", "Node3D", true, false):
+		var model: String = spot.get_meta("model", "")
+		if model in ACTORS:
+			if who and who.model != model:
+				who.free()
+				who = null
+			actors[id] = who if who else Actor.new(model)
+			spot.add_child(actors[id])
+			return
+	actors.erase(id)
+	if who:
+		who.free()
 
 
 func rains() -> bool:
