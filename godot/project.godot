@@ -593,3 +593,26 @@ anti_aliasing/quality/msaa_3d=2
 environment/defaults/default_clear_color=Color(0.043137256, 0.05490196, 0.07450981, 1)
 anti_aliasing/quality/msaa_3d.mobile=1
 scaling_3d/scale.mobile=0.85
+
+[shader_globals]
+
+room_ambient={
+"type": "vec3",
+"value": Vector3(0.02, 0.03, 0.05)
+}
+room_sky={
+"type": "vec3",
+"value": Vector3(0.02, 0.03, 0.05)
+}
+room_ground={
+"type": "vec3",
+"value": Vector3(0.02, 0.03, 0.05)
+}
+room_fog={
+"type": "vec3",
+"value": Vector3(0.02, 0.03, 0.05)
+}
+room_fog_density={
+"type": "float",
+"value": 0.03
+}

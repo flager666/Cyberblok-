@@ -14,7 +14,7 @@ var _where := ""
 func _initialize() -> void:
 	CyberRecords.path = "user://story_test.cfg"
 	SaveSlots.path = "user://story_test_saves.json"
-	var golden: Dictionary = StoryData.load_json("res://tests/golden/story.json")
+	var golden: Dictionary = StoryData.load_json("res://tests/story_games.json")
 	var steps := 0
 	for game: Dictionary in golden.games:
 		steps += game.steps.size()
