@@ -102,6 +102,10 @@ func show_place(id: String, act: int, flags: Dictionary) -> void:
 		_collect()
 
 
+func rains() -> bool:
+	return _room != null and _room.has_meta("rain")
+
+
 ## A room or a thing, with the shared models put where it wants them.
 static func load_part(file: String) -> Node3D:
 	var part: Node3D = load("res://rooms/%s.gltf" % file).instantiate()
