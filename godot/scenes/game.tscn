@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://ui/dialogue_box.gd" id="5"]
 [ext_resource type="Script" path="res://ui/screen_fx.gd" id="6"]
 [ext_resource type="Script" path="res://game/sounds.gd" id="7"]
+[ext_resource type="Script" path="res://ui/cinematic_overlay.gd" id="8"]
+[ext_resource type="Script" path="res://ui/cinematic_transition.gd" id="9"]
 
 [node name="Game" type="Node"]
 script = ExtResource("1")
@@ -28,6 +30,11 @@ layout_mode = 3
 anchors_preset = 0
 script = ExtResource("3")
 
+[node name="Overlay" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("8")
+
 [node name="Talk" type="CanvasLayer" parent="."]
 layer = 6
 
@@ -46,6 +53,15 @@ script = ExtResource("6")
 
 [node name="Windows" type="CanvasLayer" parent="."]
 layer = 12
+
+[node name="Cover" type="CanvasLayer" parent="."]
+layer = 20
+
+[node name="Transition" type="Control" parent="Cover"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("9")
 
 [node name="Sounds" type="Node" parent="."]
 script = ExtResource("7")

@@ -27,11 +27,22 @@ var closed := true:
 		closed = value
 		_apply_closed()
 
+## How much of the light of the room is on: a scene turns it down
+var dim := 1.0:
+	set(value):
+		if value != dim:
+			dim = value
+			_apply_dim()
+
 var _room_file := ""
 var _room: Node3D
 var _files := {}
 var _time := 0.0
 var _lamps: Array[OmniLight3D] = []
+## Lamps that do not flicker, with how bright they are
+var _still_lamps: Array = []
+## Light of the room itself: name of the shader parameter → value, "env" and "key" as well
+var _soft := {}
 var _moving: Array[Node3D] = []
 var _tpp: Array[Node3D] = []
 var _beams: Array[GeometryInstance3D] = []
@@ -145,17 +156,29 @@ func _light_up(room: Node3D) -> void:
 	var look: Dictionary = room.get_meta("look")
 	var fog := _rgb(look.fogHex)
 	environment.environment.background_color = fog
-	environment.environment.ambient_light_energy = look.envIntensity
 	RenderingServer.global_shader_parameter_set("room_fog", _vec(fog))
 	RenderingServer.global_shader_parameter_set("room_fog_density", look.fogDensity)
 	var key: Array = room.get_meta("key_light")
-	var dim: float = key[2]
-	RenderingServer.global_shader_parameter_set("room_ambient", _vec(_rgb(look.ambient.color)) * look.ambient.intensity * dim)
-	RenderingServer.global_shader_parameter_set("room_sky", _vec(_rgb(look.hemi.sky)) * look.hemi.intensity * dim)
-	RenderingServer.global_shader_parameter_set("room_ground", _vec(_rgb(look.hemi.ground)) * look.hemi.intensity * dim)
+	var share: float = key[2]
+	_soft = {
+		"room_ambient": _vec(_rgb(look.ambient.color)) * look.ambient.intensity * share,
+		"room_sky": _vec(_rgb(look.hemi.sky)) * look.hemi.intensity * share,
+		"room_ground": _vec(_rgb(look.hemi.ground)) * look.hemi.intensity * share,
+		"env": look.envIntensity, "key": look.key.intensity * share / PI,
+	}
 	key_light.light_color = _rgb(look.key.color)
-	key_light.light_energy = look.key.intensity * dim / PI
 	key_light.look_at_from_position(_v3(key[0]), _v3(key[1]))
+	_still_lamps.clear()
+	_apply_dim()
+
+
+func _apply_dim() -> void:
+	for name: String in ["room_ambient", "room_sky", "room_ground"]:
+		RenderingServer.global_shader_parameter_set(name, _soft[name] * dim)
+	environment.environment.ambient_light_energy = _soft.env * dim
+	key_light.light_energy = _soft.key * dim
+	for l: Array in _still_lamps:
+		l[0].light_energy = l[1] * dim
 
 
 ## Rain outside, dust everywhere: scattered the way the old game does.
@@ -215,6 +238,7 @@ func _v3(a: Array) -> Vector3:
 ## Finds the parts that move, blink or belong to one view only.
 func _collect() -> void:
 	_lamps.clear()
+	_still_lamps.clear()
 	_moving.clear()
 	_tpp.clear()
 	_beams.clear()
@@ -225,8 +249,14 @@ func _collect() -> void:
 			accents += 1
 			accent.visible = accents <= MAX_ACCENTS
 	for node: Node in find_children("*", "Node3D", true, false):
-		if node is OmniLight3D and node.has_meta("mode"):
-			_lamps.append(node)
+		if node is OmniLight3D:
+			if node.has_meta("mode"):
+				_lamps.append(node)
+			else:
+				if not node.has_meta("energy"):
+					node.set_meta("energy", node.light_energy)
+				_still_lamps.append([node, node.get_meta("energy")])
+				node.light_energy = node.get_meta("energy") * dim
 		if node.has_meta("anim"):
 			_moving.append(node)
 		if node.has_meta("tpp"):
@@ -250,7 +280,7 @@ func _process(delta: float) -> void:
 
 func animate(t: float, delta: float) -> void:
 	for lamp: OmniLight3D in _lamps:
-		lamp.light_energy = lamp.get_meta("energy") * flicker(lamp.get_meta("mode"), t, lamp.get_meta("phase"))
+		lamp.light_energy = lamp.get_meta("energy") * flicker(lamp.get_meta("mode"), t, lamp.get_meta("phase")) * dim
 	for n: Node3D in _moving:
 		match n.get_meta("anim"):
 			"wall_rotor":

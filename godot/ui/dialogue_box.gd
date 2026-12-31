@@ -12,8 +12,8 @@ signal sounded(sound: StringName)
 signal shaken(weak: float, strong: float, time: float)
 ## The voice was switched on or off here
 signal voice_wanted(on: bool)
-## A subtitle has come up: for gestures and shots
-signal line_started(index: int)
+## A subtitle has come up, for gestures and shots: its number, the stage note and all of them in Polish
+signal line_started(node: Dictionary, note: String, lines: PackedStringArray, index: int)
 signal choices_shown
 signal choice_made
 
@@ -48,6 +48,7 @@ var _nav := 0
 var _dirty := true
 var _relation := {}
 var _note := ""
+var _polish := PackedStringArray()
 var _progress: Array[ColorRect] = []
 
 var _voice := AudioStreamPlayer.new()
@@ -148,6 +149,7 @@ func show_story(s: Story) -> void:
 			break
 	var text := Kit.t(shown.text)
 	lines = Subtitles.split(text)
+	_polish = TalkGestures.spread(Subtitles.split(shown.text), lines.size())
 	ends = Subtitles.timeline(lines)
 	_start_voice(text)
 
@@ -220,7 +222,7 @@ func tick(delta: float) -> void:
 			_note_down(StoryData.SPEAKERS[node.speaker].name, Color(StoryData.SPEAKERS[node.speaker].accentHex), lines[i] if i < lines.size() else "", "line")
 		_shown_cue = cue
 		_dirty = true
-		line_started.emit(cue)
+		line_started.emit(node, _note, _polish, cue)
 	if finished() != _was_finished:
 		_was_finished = finished()
 		_dirty = true

@@ -7,6 +7,7 @@
     "data": "../../node_modules/.bin/tsx export-data.ts",
     "golden": "../../node_modules/.bin/tsx record-golden.ts",
     "golden-story": "../../node_modules/.bin/tsx record-story.mjs",
+    "golden-talks": "../../node_modules/.bin/tsx record-talks.ts",
     "rooms": "../../node_modules/.bin/tsx export-rooms.mjs",
     "characters": "../../node_modules/.bin/tsx export-characters.ts",
     "story": "../../node_modules/.bin/tsx export-story.ts",

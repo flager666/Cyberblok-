@@ -61,7 +61,10 @@ func _some_free_tile(map: String, act: int, flags: Dictionary) -> Vector2:
 	var free: Array[Vector2] = []
 	for y: int in m.rows:
 		for x: int in m.cols:
-			if StoryData.is_walkable(map, x, y, act, flags):
+			# (A tile shut in on all sides is nowhere she could be.)
+			var ways := [Vector2i(x + 1, y), Vector2i(x - 1, y), Vector2i(x, y + 1), Vector2i(x, y - 1)].filter(
+					func(n: Vector2i) -> bool: return StoryData.is_walkable(map, n.x, n.y, act, flags))
+			if ways and StoryData.is_walkable(map, x, y, act, flags):
 				free.append(Vector2(x + 0.5, y + 0.5))
 	return free.pick_random()
 
@@ -83,7 +86,7 @@ func _stray(w: Walk, map: String, act: int) -> void:
 			far = maxf(far, at.distance_to(from))
 	ok(stands, "%s in act %d: she stays where one can stand" % [map, act])
 	ok(sound, "%s in act %d: positions are sound" % [map, act])
-	ok(far > 0.4, "%s in act %d: she gets somewhere (%.2f)" % [map, act, far])
+	ok(far > 0.4, "%s in act %d: she gets somewhere (%.2f from %s)" % [map, act, far, from])
 
 
 func _use_everything(w: Walk, story: Story, used: Array[String]) -> void:

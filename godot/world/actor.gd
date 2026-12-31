@@ -5,6 +5,8 @@ extends Node3D
 
 const FADE := 0.12
 const BACK := 0.2
+## Eyes above the joint of the head
+const EYES := 0.07
 ## What each of them does all the time, and what they add on their own
 const LIFE := {
 	"hologram": {"base": "idle"}, "npc": {"base": "wait"}, "npc_melci": {"base": "idle"},
@@ -21,6 +23,10 @@ var talking := false:
 			talking = v
 			_plan_extra()
 
+## For looking around: the bones and which of them is the head, −1 for none
+var skeleton: Skeleton3D
+var head := -1
+
 var _moves: AnimationPlayer
 var _base := ""
 var _extras: Array = []
@@ -36,18 +42,24 @@ func _init(who := "") -> void:
 func _ready() -> void:
 	body = load("res://characters/%s.gltf" % model).instantiate()
 	add_child(body)
+	skeleton = body.find_children("*", "Skeleton3D", true, false).pop_front()
+	head = skeleton.find_bone("Head") if skeleton else -1
 	_moves = body.get_node_or_null("Moves")
 	if not _moves:
 		return
 	_moves.animation_finished.connect(_gesture_ended)
-	var life: Dictionary = LIFE.get(model, {})
-	_extras = life.get("extras", [])
-	set_base(life.get("base", "idle"))
+	live()
 	_moves.seek(randf() * _moves.current_animation_length, true)
 
 
 func knows(clip: String) -> bool:
 	return _moves != null and _moves.has_animation(clip)
+
+
+## Back to what they do when nothing else is asked of them.
+func live() -> void:
+	var life: Dictionary = LIFE.get(model, {})
+	set_base(life.get("base", "idle"), life.get("extras", []))
 
 
 ## The movement to go on with, from now on.
@@ -94,6 +106,13 @@ func _gesture_ended(clip: StringName) -> void:
 
 func _plan_extra() -> void:
 	_next_extra = randf_range(EXTRAS_EVERY[0], EXTRAS_EVERY[1]) if _extras and not talking else INF
+
+
+## Between the eyes, in the world.
+func eyes() -> Vector3:
+	if head < 0:
+		return global_position + Vector3.UP * 1.45
+	return skeleton.global_transform * skeleton.get_bone_global_pose(head).origin + Vector3.UP * EYES
 
 
 func _process(delta: float) -> void:

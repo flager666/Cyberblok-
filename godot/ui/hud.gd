@@ -165,7 +165,7 @@ func say(line: Dictionary) -> void:
 	_radio.add_theme_stylebox_override(&"panel", style)
 	var text: String = tr(line.text)
 	_radio_text.text = "[b][color=%s]%s[/color][/b] %s" % ["#ff8a5c" if witek else "#7dd3fc", "WITEK" if witek else "FLAGER", text]
-	_radio_text.custom_minimum_size.x = minf(600, 90 + (text.length() + 7) * 8.5)
+	_radio_text.custom_minimum_size.x = minf(minf(600, _canvas.size.x - 380), 90 + (text.length() + 7) * 8.5)
 
 
 ## Colours the whole screen for a moment: the laser's shot.

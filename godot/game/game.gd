@@ -29,6 +29,8 @@ var _second := 0.0
 @onready var talk: DialogueBox = $Talk/DialogueBox
 @onready var windows: CanvasLayer = $Windows
 @onready var fx: ScreenFx = $Fx/ScreenFx
+@onready var overlay: CinematicOverlay = $Hud/Overlay
+@onready var transition: CinematicTransition = $Cover/Transition
 @onready var sounds: Sounds = $Sounds
 
 
@@ -67,6 +69,12 @@ func _ready() -> void:
 	talk.sounded.connect(sounds.play)
 	talk.shaken.connect(rumble)
 	talk.voice_wanted.connect(func(_on: bool) -> void: toggle_voice())
+	talk.line_started.connect(walk.stage.line_started)
+	talk.choices_shown.connect(walk.stage.choices_shown)
+	talk.choice_made.connect(walk.stage.choice_made)
+	walk.fx.sounded.connect(sounds.play)
+	transition.sounded.connect(sounds.play)
+	transition.covered.connect(story.advance)
 	_apply_settings()
 	to_title()
 
@@ -99,6 +107,10 @@ func _sync() -> void:
 		talk.show_story(story)
 	elif s.activeDialogueId == null or shell not in ["playing", "paused"]:
 		talk.end()
+		walk.stage.end()
+	var line: String = s.activeDialogueId if walks and s.activeDialogueId != null else ""
+	walk.director.wanted = line
+	overlay.line = walk.director.wanted
 	talk.process_mode = PROCESS_MODE_DISABLED if _window else PROCESS_MODE_INHERIT
 	walk.locked = shell != "playing" or s.activeDialogueId != null or _window != null
 	touch.visible = Kit.touch and walks and not walk.locked
@@ -252,18 +264,21 @@ func _creation() -> CreationScreen:
 
 
 func to_title() -> void:
+	transition.stop()
 	_autosave()
 	_saves = ""
 	story.set_state(StoryRules.initial_state(false))
 
 
 func new_game() -> void:
+	transition.stop()
 	_autosave()
 	_saves = ""
 	story.set_state(StoryRules.with(StoryRules.initial_state(false), {"shell": "character_creation"}))
 
 
 func begin(build: Dictionary) -> void:
+	transition.stop()
 	_saves = ""
 	hud.forget()
 	talk.end()
@@ -280,6 +295,7 @@ func load_slot(id: String) -> void:
 
 
 func _enter(state: Dictionary, news: String) -> void:
+	transition.stop()
 	_saves = ""
 	hud.forget()
 	talk.end()
@@ -342,8 +358,14 @@ func _used(id: String) -> void:
 
 
 func _advance() -> void:
+	if transition.runs():
+		return
 	sounds.play(StringName("blip_" + (talk.node.speaker if sounds.knows(StringName("blip_" + talk.node.speaker)) else "other")))
-	story.advance()
+	var covers := story.pending_transition()
+	if covers:
+		transition.start(covers)
+	else:
+		story.advance()
 
 
 func _near_changed(thing: Dictionary) -> void:
@@ -428,6 +450,8 @@ func _process(delta: float) -> void:
 	if _dirty:
 		_sync()
 	fx_shake()
+	# A scene leaves only a trace of the screen's own things
+	hud.modulate.a = move_toward(hud.modulate.a, 0.18 if overlay.line else 1.0, delta / 0.6)
 	touch.behind = walk.camera.behind
 	walk.thumb = touch.move if touch.visible else Vector2.ZERO
 	walk.thumb_runs = touch.runs and touch.visible

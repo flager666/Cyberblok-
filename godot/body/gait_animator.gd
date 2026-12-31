@@ -55,8 +55,13 @@ var _bored_at := 0.0
 var _looks := false
 
 
-func _init(pose: BonePose, clips: AnimationLibrary, gait: Dictionary) -> void:
+## Without a `gait` they only ever stand: the recordings do the walking.
+func _init(pose: BonePose, clips: AnimationLibrary, gait: Dictionary, stands := "idle_live") -> void:
 	mixer = ClipMixer.new(pose, clips)
+	if not gait:
+		_idle = mixer.add(stands)
+		_idle.weight = 1
+		return
 	for clip: String in ["walk_easy", "walk_live", "run_easy", "run_live"]:
 		var g := Gear.new()
 		g.action = _held(clip)
@@ -65,7 +70,7 @@ func _init(pose: BonePose, clips: AnimationLibrary, gait: Dictionary) -> void:
 		g.offset = gait[clip].offset
 		g.contact = gait[clip].contact
 		_gears.append(g)
-	_idle = mixer.add("idle_live")
+	_idle = mixer.add(stands)
 	_idle.weight = 1
 	for clip: String in ["turn_l", "turn_r", "pivot_l", "pivot_r"]:
 		var t := Turn.new()
@@ -134,6 +139,9 @@ func _wait_again() -> void:
 
 
 func update(dt: float, moves: bool, speed: float) -> void:
+	if not _gears:
+		mixer.update(dt)
+		return
 	speed = maxf(0, speed)
 	var turning := 0.0
 	for t: Turn in _turns:

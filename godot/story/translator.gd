@@ -6,7 +6,7 @@ extends RefCounted
 ## What only this version says
 const HERE := {
 	"obejrzyj powtórkę na Kamerze, przeczytaj wiadomości na Terminalu": "watch the replay on the Camera, read the messages on the Terminal",
-	"Odblokowano {0} Biały Test!": "{0} White Check(s) unlocked!", "Język / Language": "Język / Language", "Ogranicz ruch i błyski": "Reduce motion and flashes", "Zakończ": "Quit",
+	"Odblokowano {0} Biały Test!": "{0} White Check(s) unlocked!", "Język / Language": "Język / Language", "Ogranicz ruch i błyski": "Reduce motion and flashes", "Zakończ": "Quit", "Rdzeń Sieci": "Network Core",
 	"Cyberprzestrzeń": "Cyberspace", "Dźwięk": "Sound", "Zapisy CyberBlok (*.json)": "CyberBlok saves (*.json)",
 }
 

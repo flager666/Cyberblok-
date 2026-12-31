@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://world/walk_camera.gd" id="4"]
 [ext_resource type="Shader" path="res://shaders/ring.gdshader" id="5"]
 [ext_resource type="Shader" path="res://shaders/grading.gdshader" id="6"]
+[ext_resource type="Script" path="res://world/scene_fx.gd" id="7"]
 
 [sub_resource type="ShaderMaterial" id="RingMaterial"]
 shader = ExtResource("5")
@@ -40,6 +41,12 @@ script = ExtResource("4")
 visible = false
 cast_shadow = 0
 mesh = SubResource("RingMesh")
+
+[node name="SceneFx" type="Node3D" parent="." node_paths=PackedStringArray("place", "player", "look")]
+script = ExtResource("7")
+place = NodePath("../Location")
+player = NodePath("../Player")
+look = NodePath("../Grading/Look")
 
 [node name="Grading" type="CanvasLayer" parent="."]
 

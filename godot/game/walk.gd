@@ -24,8 +24,6 @@ var locked := false:
 	set(v):
 		locked = v
 		_dragging = false
-## A scene moves the camera itself
-var scene := false
 ## The thumbs on a phone: way (−1..1) and run
 var thumb := Vector2.ZERO
 var thumb_runs := false
@@ -44,16 +42,46 @@ var _solid_known := false
 var _dragging := false
 var _dragged := 0.0
 var _drive := Fagatka.Drive.new()
+var _street := StreetWalkers.Now.new()
+
+## Who talks to whom, and who has the camera
+var stage: TalkStage
+var director: SceneDirector
+## Who passes by on the Street
+var crowd: StreetCrowd
 
 @onready var place: Location = $Location
 @onready var player: Fagatka = $Player
 @onready var camera: WalkCamera = $Camera
+@onready var fx: SceneFx = $SceneFx
 @onready var _ring: MeshInstance3D = $Ring
+
+
+## Runs when everybody has moved: bodies and heads turn on top of that.
+class After:
+	extends Node
+
+	var walk: Walk
+
+	func _init(of: Walk) -> void:
+		walk = of
+		process_priority = 10
+
+	func _process(delta: float) -> void:
+		if walk._story:
+			walk.stage.pose(clampf(delta, 0.001, 0.05))
 
 
 func _ready() -> void:
 	player.stepped.connect(func(volume: float) -> void: stepped.emit(volume))
 	player.probe = _touch_wall
+	stage = TalkStage.new(self)
+	director = SceneDirector.new(self, stage, fx)
+	add_child(After.new(self))
+	_street.free = _is_free
+	var small := OS.has_feature("mobile")
+	crowd = StreetCrowd.new(2 if small else 3, not small)
+	add_child(crowd)
 
 
 func play(story: Story) -> void:
@@ -62,6 +90,8 @@ func play(story: Story) -> void:
 	_story = story
 	story.changed.connect(_story_moved)
 	_map = ""
+	stage.end()
+	director.wanted = ""
 	refresh()
 
 
@@ -80,17 +110,18 @@ func refresh() -> void:
 	_solid_known = false
 	_boxes.clear()
 	for id: String in place.things:
-		var box := Solid.bounds(_drawn(place.things[id]))
+		var box := Solid.bounds(drawn(place.things[id]))
 		if box.has_volume():
 			_boxes.append([place.things[id], box.grow(MARGIN)])
 	if s.mapId != _map:
 		_map = s.mapId
+		director.moved()
 		player.arrive(s.playerX, s.playerY)
 		camera.arrive()
 		_follow(-1.0, Vector2.ZERO)
 
 
-static func _drawn(thing: Node3D) -> Array[MeshInstance3D]:
+static func drawn(thing: Node3D) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	out.assign(thing.find_children("*", "MeshInstance3D", true, false))
 	return out
@@ -105,11 +136,31 @@ func _is_free(x: int, z: int) -> bool:
 	return StoryData.is_walkable(_map, x, z, _story.state.act, _story.state.flags)
 
 
-func _touch_wall(from: Vector3, way: Vector3, far: float) -> Variant:
+func is_wall(x: int, z: int) -> bool:
+	var m: Dictionary = StoryData.MAPS[_map]
+	return x < 0 or z < 0 or x >= m.cols or z >= m.rows or m.grid[z][x] == 1
+
+
+func flags() -> Dictionary:
+	return _story.state.flags
+
+
+## All that can be touched or stand in the way of the camera.
+func solid() -> Array[MeshInstance3D]:
 	if not _solid_known:
 		_solid_known = true
+		show_all()
 		_solid = Solid.meshes(place)
-	return Solid.ray(_solid, from, way, far).get("position")
+	return _solid
+
+
+func show_all() -> void:
+	for b: Array in _boxes:
+		b[0].visible = true
+
+
+func _touch_wall(from: Vector3, way: Vector3, far: float) -> Variant:
+	return Solid.ray(solid(), from, way, far).get("position")
 
 
 func _process(delta: float) -> void:
@@ -133,13 +184,18 @@ func step(dt: float) -> void:
 			stick = wants[0]
 			runs = wants[1]
 		_look(dt)
+	director.update(dt)
+	stage.act()
+	_pass_by(dt)
+	player.people = stage.people() + crowd.people
+	player.bumped = crowd.bumped
 	# The stick is meant as seen by the camera
 	var turn := camera.yaw if camera.behind else 0.0
 	var way := stick.limit_length(1)
 	_drive.way = Vector2(way.x * cos(turn) + way.y * sin(turn), way.y * cos(turn) - way.x * sin(turn))
 	_drive.sprints = runs
 	_drive.locked = locked
-	_drive.scene = scene
+	_drive.scene = director.wanted != ""
 	_drive.look = Vector2(camera.yaw + PI, (camera.pitch - WalkCamera.PITCH) * 0.6) if camera.behind else Vector2(NAN, 0)
 	player.drive(dt, _drive)
 	# The story knows where she is, for the save
@@ -151,12 +207,33 @@ func step(dt: float) -> void:
 	_follow(dt, stick)
 
 
+## The passers-by: a scene is not theirs, and two people talking have their room.
+func _pass_by(dt: float) -> void:
+	if _map != "street" or director.wanted:
+		crowd.leave(director.wanted != "")
+		return
+	_street.x = player.position.x
+	_street.z = player.position.z
+	_street.vx = player.loco.vx
+	_street.vz = player.loco.vz
+	_street.eye_x = camera.position.x if camera.behind else NAN
+	_street.eye_z = camera.position.z
+	var room := stage.talk_room()
+	_street.keep_x = room.x
+	_street.keep_z = room.y
+	_street.keep_r = room.z
+	crowd.update(dt, _street, camera)
+
+
 func _follow(dt: float, stick: Vector2) -> void:
-	if not scene:
+	if director.films():
+		director.frame()
+	else:
 		camera.follow(dt, player, stick, locked, size(), _is_free)
-	place.closed = camera.behind
+	place.closed = camera.behind or director.films_talk()
+	var filmed := stage.partner_thing() if director.films_talk() else null
 	for b: Array in _boxes:
-		b[0].visible = not (camera.behind and (b[1] as AABB).has_point(camera.position))
+		b[0].visible = b[0] == filmed or not (place.closed and (b[1] as AABB).has_point(camera.position))
 
 
 ## The right stick and the shoulder buttons.
@@ -182,7 +259,7 @@ func _find_near() -> void:
 	if closest.get("id") != near.get("id"):
 		near = closest
 		near_changed.emit(near)
-	_ring.visible = not near.is_empty() and not locked and not scene
+	_ring.visible = not near.is_empty() and not locked and not director.films()
 	if _ring.visible:
 		_ring.position = middle(near) + Vector3.UP * 0.045
 		var pulse := 1.0 + sin(_time * 5.2) * 0.08
@@ -198,7 +275,9 @@ static func middle(o: Dictionary) -> Vector3:
 ## Uses a thing of this place, wherever she stands.
 func use(o: Dictionary) -> void:
 	if not locked and o:
-		player.use_thing(o.kind, place.things.get(o.id), func() -> void: used.emit(o.id))
+		player.use_thing(o.kind, place.things.get(o.id), func() -> void:
+			stage.note_use(o.id)
+			used.emit(o.id))
 
 
 ## Uses what is under a point of the screen.

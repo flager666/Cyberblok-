@@ -159,6 +159,7 @@ func to_menu() -> void:
 	_new_world(level)
 	if in_story:
 		screens.close()
+		hud.touch.used = Kit.touch
 	else:
 		screens.open_start(level)
 

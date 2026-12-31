@@ -182,8 +182,8 @@ func _check_save(step: Array) -> void:
 func _texts(english: Dictionary) -> void:
 	_where = "English"
 	for pl: String in english:
-		# The old game leaves these two in Polish
-		if "Biały Test!" not in english[pl] and not (pl.begins_with("Minority Control — Brakuje") and english[pl] != Translator.to_english(pl)):
+		# The old game leaves these three in Polish
+		if "Biały Test!" not in english[pl] and "obejrzyj powtórkę" not in english[pl] and not (pl.begins_with("Minority Control — Brakuje") and english[pl] != Translator.to_english(pl)):
 			same(Translator.to_english(pl), english[pl], pl)
 
 
