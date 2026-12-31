@@ -2,14 +2,14 @@ class_name GameOverWindow
 extends GameWindow
 ## The end of a run: how it ended, what was reached and where to go from here.
 
-signal retried
+signal retried(level: StringName)
 signal epilogue_wanted
 signal restarted
 signal title_wanted
 
 var retry_label := "Powtórz walkę z WITEK-OMEGA"
-## Something to choose above the buttons (the difficulty of the flight)
-var options: Control
+## The difficulty of the next flight
+var level := &"normal"
 
 
 func _init(s: Story) -> void:
@@ -19,6 +19,9 @@ func _init(s: Story) -> void:
 
 
 func fill() -> void:
+	# (a retry takes it away a moment before this closes)
+	if story.state.snapshot == null:
+		return
 	var s: Dictionary = story.state.snapshot
 	var won: bool = s.outcome == "victory"
 	sheet.set_meta(&"line", Kit.SKY if won else Color("ea580c"))
@@ -52,18 +55,35 @@ func fill() -> void:
 		tile.add_child(two)
 		tiles.add_child(tile)
 	body.add_child(tiles)
-	if options and not won:
-		body.add_child(options)
+	if not won and story.state.mode == "cyberspace":
+		body.add_child(_levels())
 	var acts := HFlowContainer.new()
 	acts.add_theme_constant_override(&"h_separation", 10)
 	acts.add_theme_constant_override(&"v_separation", 8)
 	if not won and story.state.mode == "cyberspace":
-		_add(acts, "retry", Kit.main_button(retry_label, func() -> void: retried.emit(), 20, Color("ea580c")), true)
+		_add(acts, "retry", Kit.main_button(retry_label, func() -> void: retried.emit(level), 20, Color("ea580c")), true)
 	if won and s.flags.endingId in Story.GOOD_ENDINGS:
 		_add(acts, "epilogue", Kit.main_button("Obejrzyj epilog ponownie", func() -> void: epilogue_wanted.emit(), 20, Kit.AMBER))
 	_add(acts, "again", Kit.main_button("Zagraj ponownie", func() -> void: restarted.emit(), 20, Kit.SKY if won else Color("64748b")), won)
 	_add(acts, "title", Kit.press("Ekran tytułowy", func() -> void: title_wanted.emit(), {"font": Kit.sans_medium, "size": 14, "high": 44, "fill": Color("0e131b")}))
 	foot.add_child(acts)
+
+
+func _levels() -> Control:
+	var col := Kit.column(6)
+	col.add_child(Kit.label(Kit.t("Poziom trudności"), 11, Kit.DIM))
+	var line := grid(3, 8)
+	for d in CyberWorld.DIFFICULTIES:
+		var on := d == level
+		var b := Kit.press(CyberRecords.DIFFICULTY_LABELS[d][0], tap(func() -> void:
+			level = d
+			redraw()), {"font": Kit.display, "size": 17, "high": 44, "line": Kit.SKY if on else Kit.LINE,
+				"fill": Color("0b2336") if on else Color("101620"), "color": Color("e0f2fe") if on else Color("cbd5e1")})
+		b.name = "level_" + d
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		line.add_child(b)
+	col.add_child(line)
+	return col
 
 
 func _add(to: Container, id: String, b: Button, first := false) -> void:

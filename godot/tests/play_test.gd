@@ -54,7 +54,7 @@ func _process(_delta: float) -> bool:
 		if _cyber.state == Cyber.State.OVER:
 			_lost = true
 			_check(_cyber.screens.is_open(), "the defeat screen opens")
-			_cyber.play(&"normal", _cyber._retry_from)
+			_cyber.play(&"normal", _cyber.retry_from)
 		elif _cyber.state == Cyber.State.RESULT:
 			for s: String in ["stage 1", "stage 2", "stage 3", "phase 1", "phase 2", "phase 3"]:
 				_check(_seen.has(s), "seen " + s)

@@ -6,6 +6,7 @@ extends CanvasLayer
 signal pause_wanted
 signal view_wanted
 signal hide_wanted
+signal kartofel_wanted
 
 const ARROWS := 6
 const FAR := 430.0
@@ -21,12 +22,15 @@ const EDGE := Vector4(10, 8, 10, 10)
 ## distances kept from the edges: left, top, right, bottom
 var margins := EDGE
 var touch := TouchControls.new()
+## The story's Kartofel-Bank is charged and can be used
+var kartofel := false
 
 var _f: ViewFrame
 var _playing := false
 var _canvas := Control.new()
 var _buttons := HBoxContainer.new()
 var _eye: Button
+var _potato: Button
 var _view_name := Kit.label("", 14)
 var _view_left := 0.0
 var _stage_small := Kit.label("", 15, Color("67e8f9"))
@@ -64,6 +68,17 @@ func _ready() -> void:
 	_icon("V", func() -> void: view_wanted.emit())
 	_icon("P", func() -> void: pause_wanted.emit())
 
+	_potato = Kit.button("[Q] Kartofel-Bank", 13)
+	_potato.focus_mode = Control.FOCUS_NONE
+	_potato.add_theme_font_override(&"font", Kit.mono_bold)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		_potato.add_theme_stylebox_override(state, Kit.box(Color("022c22cc") if state == &"normal" else Color("064e3b"), Kit.GREEN, 1, 8))
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
+		_potato.add_theme_color_override(state, Color("a7f3d0"))
+	_potato.visible = false
+	_potato.pressed.connect(func() -> void: kartofel_wanted.emit())
+	add_child(_potato)
+
 	for l: Label in [_view_name, _stage_small, _stage_big]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -90,7 +105,7 @@ func _ready() -> void:
 	add_child(touch)
 	move_child(touch, _canvas.get_index() + 1)
 	touch.margins = margins
-	touch.buttons.assign(_buttons.get_children())
+	touch.buttons.assign(_buttons.get_children() + [_potato])
 	touch.pressed.connect(func(b: Button) -> void: b.pressed.emit())
 	touch.used_changed.connect(_size_buttons)
 	_sync()
@@ -108,6 +123,10 @@ func _size_buttons(by_touch: bool) -> void:
 		b.custom_minimum_size = Vector2.ONE * (54 if by_touch else 36)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
 	_buttons.reset_size()
+	_potato.text = "KARTOFEL" if by_touch else "[Q] Kartofel-Bank"
+	_potato.mouse_filter = Control.MOUSE_FILTER_IGNORE if by_touch else Control.MOUSE_FILTER_STOP
+	_potato.custom_minimum_size.y = 54 if by_touch else 36
+	_potato.reset_size()
 
 
 func _icon(key: String, act: Callable) -> Button:
@@ -166,6 +185,9 @@ func update(f: ViewFrame, playing: bool, calm: bool) -> void:
 	touch.bombs = w.player.bombs
 	touch.ready_to_fire = w.player.bombs > 0 and w.player.bomb_wave_timer <= 0
 	_buttons.position = Vector2(_canvas.size.x - _buttons.size.x - margins.z, margins.y)
+	_potato.visible = kartofel and (touch.used or not hidden)
+	# Over the EMP button on a phone, else in the corner
+	_potato.position = _canvas.size - _potato.size - Vector2(margins.z + 4, margins.w + (TouchControls.EMP * 2 + 48 if touch.used else 4.0))
 	_radio.offset_bottom = -margins.w
 
 	_view_left -= f.dt

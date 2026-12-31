@@ -194,7 +194,7 @@ func open_defeat(at: CyberWorld.Checkpoint, level: StringName, score: int) -> vo
 	go.grab_focus()
 
 
-func open_result(run: CyberWorld.Run, score: int, previous: int) -> void:
+func open_result(run: CyberWorld.Run, score: int, previous: int, bonus_xp := 0) -> void:
 	var col := _open(560, tr("WITEK-OMEGA POKONANY"), tr("Podsumowanie lotu"))
 	var grade := CyberRecords.grade(run)
 	var hue: Color = GRADE_COLORS[grade]
@@ -230,6 +230,8 @@ func open_result(run: CyberWorld.Run, score: int, previous: int) -> void:
 		line.add_child(Kit.label(fact[1], 15, Color.WHITE))
 		table.add_child(line)
 	col.add_child(table)
+	if bonus_xp and grade in ["S", "A"]:
+		col.add_child(Kit.label(Translator.t("Premia za ocenę: +{0} XP", [bonus_xp]), 14, Color("fcd34d")))
 	var go := _press(Kit.button(tr("Dalej"), 24, true), func() -> void: menu.emit(), true)
 	col.add_child(go)
 	go.grab_focus()

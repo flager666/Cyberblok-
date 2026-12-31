@@ -10,6 +10,11 @@ const CYBER := "res://scenes/cyber.tscn"
 
 var story := Story.new()
 
+## The flight through cyberspace, while the story is there
+var cyber: Cyber
+## The level of the flight has been picked
+var _flies := false
+
 var _window: Control
 var _window_id := ""
 var _saves := ""
@@ -77,11 +82,13 @@ func _sync() -> void:
 	_dirty = false
 	var s := story.state
 	var shell := _shell()
-	var walks: bool = shell in ["playing", "paused"] and s.mode != "cyberspace"
+	var in_net: bool = s.mode == "cyberspace" and shell in ["playing", "paused", "gameover"]
+	var walks: bool = shell in ["playing", "paused"] and not in_net
+	_enter_net(in_net)
 	walk.visible = walks
 	walk.process_mode = PROCESS_MODE_INHERIT if walks else PROCESS_MODE_DISABLED
 	walk.get_node(^"Grading").visible = walks
-	hud.visible = shell in ["playing", "paused"]
+	hud.visible = walks
 	hud.busy = s.activeDialogueId != null or _wanted() != ""
 	hud.behind = walk.camera.behind
 	hud.objects = StoryData.MAPS[s.mapId].interactables.filter(func(o: Dictionary) -> bool: return StoryData.is_visible(o, s.act, s.flags))
@@ -95,7 +102,42 @@ func _sync() -> void:
 	talk.process_mode = PROCESS_MODE_DISABLED if _window else PROCESS_MODE_INHERIT
 	walk.locked = shell != "playing" or s.activeDialogueId != null or _window != null
 	touch.visible = Kit.touch and walks and not walk.locked
+	if cyber:
+		cyber.kartofel = s.flags.kartofelCharged
+		cyber.hold(shell != "playing" or s.activeDialogueId != null or _window != null)
+	elif s.act >= 4 and shell == "playing":
+		ResourceLoader.load_threaded_request(CYBER)
 
+
+## Cyberspace takes the place of the world on foot, which would light it otherwise.
+func _enter_net(on: bool) -> void:
+	if on == (cyber != null):
+		return
+	if not on:
+		cyber.queue_free()
+		cyber = null
+		add_child(walk)
+		move_child(walk, 0)
+		walk.camera.make_current()
+		return
+	remove_child(walk)
+	_flies = false
+	cyber = load(CYBER).instantiate()
+	cyber.in_story = true
+	cyber.pause_asked.connect(pause)
+	cyber.kartofel_used.connect(story.use_kartofel_powerbank)
+	cyber.flown.connect(story.cyber_won)
+	cyber.lost.connect(story.cyber_lost)
+	add_child(cyber)
+	move_child(cyber, 0)
+
+
+func _fly(level: StringName, from: CyberWorld.Checkpoint = null) -> void:
+	_flies = true
+	cyber.bonuses = Cyber.options_from(story.state)
+	cyber.bonus_xp = 0 if story.state.claimedXpSources.get(Story.GRADE_SOURCE) else Story.GRADE_XP
+	cyber.play(level, from)
+	_dirty = true
 
 ## The window that should be open now.
 func _wanted() -> String:
@@ -106,6 +148,8 @@ func _wanted() -> String:
 			return _shell()
 		"paused":
 			return "pause"
+	if story.state.mode == "cyberspace" and not _flies and story.state.activeDialogueId == null:
+		return "cyber_level"
 	var modal: Variant = story.state.activeModal
 	return modal if modal != null and story.state.activeDialogueId == null else ""
 
@@ -126,7 +170,12 @@ func _open(id: String) -> void:
 			var w := GameOverWindow.new(story)
 			w.restarted.connect(new_game)
 			w.title_wanted.connect(to_title)
-			w.retried.connect(story.retry_cyber)
+			if cyber and story.state.snapshot.outcome == "defeat":
+				w.retry_label = "Powtórz walkę z WITEK-OMEGA" if cyber.retry_from.stage == CyberWorld.BOSS else "Ponów od poziomu %d" % cyber.retry_from.stage
+				w.level = CyberRecords.read("settings", "difficulty", &"normal")
+			w.retried.connect(func(level: StringName) -> void:
+				story.retry_cyber()
+				_fly(level, cyber.retry_from))
 			_window = w
 		"pause":
 			var w := PauseWindow.new(story)
@@ -155,6 +204,19 @@ func _open(id: String) -> void:
 			w.done.connect(story.router_done)
 			w.shocked.connect(story.router_shock)
 			w.sounded.connect(sounds.play)
+			_window = w
+		"predictive_logs":
+			var w := LogsWindow.new(story)
+			w.done.connect(story.logs_done)
+			_window = w
+		"stream_duel":
+			var w := StreamWindow.new(story)
+			w.done.connect(story.stream_done)
+			w.sounded.connect(sounds.play)
+			_window = w
+		"cyber_level":
+			var w := CyberLevelWindow.new(story)
+			w.picked.connect(_fly)
 			_window = w
 	if not _window:
 		return
@@ -222,8 +284,15 @@ func _enter(state: Dictionary, news: String) -> void:
 	hud.forget()
 	talk.end()
 	sounds.play(&"radio_chirp")
+	_leave_net()
 	story.set_state(StoryRules.with(state, {"shell": "playing", "activeModal": null, "toast": StoryRules.toast(news)}))
 	walk.play(story)
+
+
+## A loaded save starts its flight anew.
+func _leave_net() -> void:
+	_enter_net(false)
+	_flies = false
 
 
 func quick_save() -> void:
@@ -250,7 +319,7 @@ func open_saves(tab: String) -> void:
 
 
 func pause() -> void:
-	if _shell() == "playing" and story.state.activeModal == null:
+	if _shell() == "playing" and story.state.activeModal == null and not (cyber and cyber.state == Cyber.State.RESULT and story.state.activeDialogueId == null):
 		story.change({"shell": "paused"})
 		_autosave()
 
@@ -262,7 +331,7 @@ func resume() -> void:
 
 
 func open_inventory() -> void:
-	if _shell() == "playing" and story.state.activeDialogueId == null and story.state.activeModal == null:
+	if _shell() == "playing" and not cyber and story.state.activeDialogueId == null and story.state.activeModal == null:
 		story.change({"activeModal": "inventory"})
 
 

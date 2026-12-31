@@ -3,6 +3,14 @@ extends Node3D
 ## The cyberspace mode: runs the rules (sim/), draws them (view/) and moves between the start screen,
 ## the fight, pause, defeat and the summary.
 
+## In the story: WITEK-OMEGA has fallen and the summary was read
+signal flown(grade: String)
+## In the story: the last ship is gone; the stage and the boss's health in percent
+signal lost(stage: int, boss_hp: float)
+## In the story: the Kartofel-Bank was used up
+signal kartofel_used
+signal pause_asked
+
 enum State { MENU, PLAYING, PAUSED, OVER, RESULT }
 
 const RUMBLE := {
@@ -15,6 +23,17 @@ const CINEMATIC_FOV := 44.0
 ## Tests set this to fly the ship: called with the world, returns a CyberInput.
 var pilot := Callable()
 
+## Part of the story: its bonuses for a flight (see options_from); the story shows the menus itself.
+## Set before this enters the tree.
+var in_story := false
+var bonuses := {}
+## A charged Kartofel-Bank is at hand
+var kartofel := false
+## XP the story still has for an A or an S
+var bonus_xp := 0
+## Where the last flight ended, for a retry
+var retry_from: CyberWorld.Checkpoint
+
 var state := State.MENU
 var world: CyberWorld
 var view := &"top"
@@ -26,7 +45,6 @@ var _auto_fire := true
 var _bomb := false
 var _skip := false
 var _calm := false
-var _retry_from: CyberWorld.Checkpoint
 
 # the chosen view, easing over from the previous one
 var _shown := &"top"
@@ -66,9 +84,15 @@ func _ready() -> void:
 	hud.pause_wanted.connect(pause)
 	screens.start.connect(func(level: StringName) -> void: play(level))
 	screens.resume.connect(_resume)
-	screens.retry.connect(func(level: StringName) -> void: play(level, _retry_from))
-	screens.menu.connect(to_menu)
+	screens.retry.connect(func(level: StringName) -> void: play(level, retry_from))
+	screens.menu.connect(func() -> void:
+		if in_story:
+			screens.close()
+			flown.emit(CyberRecords.grade(world.run))
+		else:
+			to_menu())
 	screens.settings_changed.connect(_read_settings)
+	hud.kartofel_wanted.connect(_use_kartofel)
 	screens.clicked.connect(func() -> void: _sounds.play(&"click"))
 	hud.touch.bomb.connect(func() -> void: _bomb = true)
 	get_viewport().size_changed.connect(_fit_screen)
@@ -98,10 +122,25 @@ func _fit_screen() -> void:
 
 # --- From screen to screen -----------------------------------------------------------------------
 
+## What the story so far gives to a flight.
+static func options_from(s: Dictionary) -> Dictionary:
+	var f: Dictionary = s.flags
+	return {
+		"skrypty": s.stats.skrypty, "firewall": f.boughtFirewall, "server_cooled": f.serverCooled,
+		"biological_reset": f.biologicalReset, "golden_silicon": f.gpuOutcome == "mounted",
+		"flager_aegis": f.gpuOutcome == "gifted_flager",
+		"flager": _tone("flager", s), "witek": _tone("witek", s),
+	}
+
+
+static func _tone(npc: String, s: Dictionary) -> String:
+	return "warm" if Relationships.of(npc, s.flags, s.stats).tier in ["warm", "trusted"] else "cold"
+
+
 func _new_world(level: StringName, options := {}) -> void:
-	world = CyberWorld.new(level, options)
+	world = CyberWorld.new(level, bonuses.merged(options))
 	frame.world = world
-	_radio = CyberRadio.new()
+	_radio = CyberRadio.new(bonuses.get("flager", "cold"), bonuses.get("witek", "cold"))
 	_on_air = {}
 	hud.say({})
 	_enemies.clear()
@@ -118,7 +157,10 @@ func to_menu() -> void:
 	state = State.MENU
 	var level: StringName = CyberRecords.read("settings", "difficulty", &"normal")
 	_new_world(level)
-	screens.open_start(level)
+	if in_story:
+		screens.close()
+	else:
+		screens.open_start(level)
 
 
 ## Starts a flight, from the beginning or from the checkpoint of the one just lost.
@@ -134,9 +176,27 @@ func play(level: StringName, from: CyberWorld.Checkpoint = null) -> void:
 
 
 func pause() -> void:
-	if state == State.PLAYING:
+	if in_story:
+		pause_asked.emit()
+	elif state == State.PLAYING:
 		state = State.PAUSED
 		screens.open_pause()
+
+
+## The story's own pause, windows and talks stop the flight.
+func hold(on: bool) -> void:
+	if on and state == State.PLAYING:
+		state = State.PAUSED
+	elif not on and state == State.PAUSED:
+		_resume()
+
+
+func _use_kartofel() -> void:
+	if kartofel and state == State.PLAYING and world.kartofel_powerbank():
+		kartofel = false
+		_sounds.play(&"bio_reset")
+		rumble(0.45, 0.7, 0.18)
+		kartofel_used.emit()
 
 
 func _resume() -> void:
@@ -146,6 +206,8 @@ func _resume() -> void:
 
 
 func _notification(what: int) -> void:
+	if in_story:
+		return
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and not pilot.is_valid():
 		pause()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -178,7 +240,7 @@ func set_view(v: StringName) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo():
 		return
-	if event.is_action_pressed(&"pause"):
+	if event.is_action_pressed(&"pause") and not in_story:
 		if state == State.PLAYING:
 			pause()
 		elif state == State.PAUSED:
@@ -188,6 +250,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"bomb"):
 		_bomb = true
+	elif event.is_action_pressed(&"kartofel"):
+		_use_kartofel()
 	elif event.is_action_pressed(&"auto_fire"):
 		_auto_fire = not _auto_fire
 	elif event.is_action_pressed(&"hud"):
@@ -240,10 +304,13 @@ func advance(delta: float) -> void:
 		if world.climax_reported:
 			_finish()
 		elif world.defeated:
-			_retry_from = world.retry_checkpoint()
+			retry_from = world.retry_checkpoint()
 			state = State.OVER
 			_sounds.play(&"defeat")
-			screens.open_defeat(_retry_from, world.difficulty, world.score)
+			if in_story:
+				lost.emit(world.stage, roundf(world.boss.hp / world.boss.max_hp * 100) if world.boss.active else 100.0)
+			else:
+				screens.open_defeat(retry_from, world.difficulty, world.score)
 	frame.dt = 0.0 if state == State.PAUSED else dt
 	_draw()
 
@@ -252,7 +319,7 @@ func _finish() -> void:
 	state = State.RESULT
 	_sounds.play(&"victory")
 	var previous := CyberRecords.submit(world.run, world.score)
-	screens.open_result(world.run, world.score, previous)
+	screens.open_result(world.run, world.score, previous, bonus_xp)
 
 
 func rumble(weak: float, strong: float, seconds: float) -> void:
@@ -283,6 +350,7 @@ func _draw() -> void:
 	_place_camera(f)
 	_bullets.draw(f)
 	hud.flash(0.0 if _calm else _witek.laser.flash * 0.4)
+	hud.kartofel = kartofel and state == State.PLAYING
 	hud.touch.active = state == State.PLAYING
 	hud.update(f, state in [State.PLAYING, State.PAUSED, State.OVER, State.RESULT], _calm)
 

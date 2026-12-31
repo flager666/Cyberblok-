@@ -17,6 +17,8 @@ var uses := {}
 var talks := {}
 var saved_acts := {}
 var until := 2
+## The first flight has been lost
+var lost := false
 var checks := 0
 var wrong: Array[String] = []
 
@@ -81,9 +83,11 @@ func run() -> void:
 		await key(&"skip")
 	expect(game.story.state.shell == "playing" and game.talk.visible, "the first talk hasn't started")
 	var count := 0
-	while count < FRAMES and game.story.state.act < until and game.story.state.shell != "gameover":
+	while count < FRAMES and game.story.state.act < until and not _over():
 		count += 1
 		await turn()
+		if count % 1000 == 0 and OS.has_environment("TALK"):
+			print(count, " act ", game.story.state.act, " ", game.story.state.shell, " ", game.story.state.mapId, " ", game.story.state.activeDialogueId, " ", game._window_id, " ", Array(uses.keys()).slice(-3), " ", StoryGoals.current(game.story.state.act, game.story.state.mapId, game.story.state.flags))
 	print("act %d, %s, %d turns, %d uses, %d nodes, level %d" % [game.story.state.act, game.story.state.shell, count, uses.size(), talks.size(), game.story.state.level])
 	for w in watch.bad.slice(0, 12):
 		print("SCRIPT ", w)
@@ -97,8 +101,47 @@ func run() -> void:
 	quit(0 if ok else 1)
 
 
+## The story has ended (a lost flight goes on).
+func _over() -> bool:
+	var s := game.story.state
+	return s.shell == "epilogue" or s.shell == "gameover" and s.snapshot.outcome == "victory"
+
+
+## Sweeps under the enemies. The first flight is lost, to see the retry.
+func fly(w: CyberWorld) -> CyberInput:
+	var i := CyberInput.new()
+	if lost:
+		w.player.shield = w.player.max_shield
+		w.player.lives = w.player.max_lives
+		w.player.weapon_level = 4
+	elif w.elapsed > 20:
+		w.player.lives = 1
+		w.player.shield = 0
+		w.player.y = 80
+	var goal := CyberWorld.WIDTH / 2.0 + sin(w.elapsed * 0.9) * 210.0
+	for h in w.hazards:
+		if h.kind == &"barrier" and h.y > 200:
+			goal = h.gap_x
+	i.move_x = clampf((goal - w.player.x) / 30.0, -1, 1)
+	i.move_y = clampf((620.0 + sin(w.elapsed * 0.6) * 60.0 - w.player.y) / 30.0, -1, 1) if lost else 0.0
+	i.fire_held = true
+	i.bomb_pressed = fmod(w.elapsed, 25.0) < 0.05
+	return i
+
+
 func turn() -> void:
 	var s := game.story.state
+	if game.cyber and not game.cyber.pilot.is_valid():
+		game.cyber.pilot = fly
+	if game.cyber and s.activeDialogueId == null and not game._window:
+		if game.cyber.state == Cyber.State.RESULT and game.cyber.screens.is_open():
+			game.cyber.screens.menu.emit()
+		elif game.cyber.state == Cyber.State.PLAYING:
+			for k in 60:
+				if game.cyber.state == Cyber.State.PLAYING:
+					game.cyber.advance(1 / 60.0)
+		await frames()
+		return
 	if not saved_acts.has(s.act) and s.activeDialogueId == null and not game._window:
 		saved_acts[s.act] = true
 		await save_and_load()
@@ -186,6 +229,24 @@ func in_window() -> void:
 			return
 		if not await click("gpu"):
 			await click("close")
+	elif w is LogsWindow:
+		for e: Array in LogsWindow.ENTRIES:
+			await click("log_" + e[0])
+		expect(await click("go"), "the logs can't be closed")
+	elif w is StreamWindow:
+		if w._report:
+			expect(w._report.totalCallers == 4, "not all callers were heard")
+			await click("finish")
+		elif not await click("next"):
+			await click("answer_%d" % (randi() % w.duel.options().size()))
+	elif w is CyberLevelWindow:
+		await click("level_normal")
+		expect(game.cyber.state == Cyber.State.PLAYING, "the flight hasn't started")
+	elif w is GameOverWindow:
+		expect(not lost, "a second defeat")
+		lost = true
+		await click("level_easy")
+		await click("retry")
 	elif w is PauseWindow:
 		await key(&"pause")
 	else:
