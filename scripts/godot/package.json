@@ -6,6 +6,9 @@
   "scripts": {
     "data": "../../node_modules/.bin/tsx export-data.ts",
     "golden": "../../node_modules/.bin/tsx record-golden.ts",
+    "golden-story": "../../node_modules/.bin/tsx record-story.mjs",
+    "rooms": "../../node_modules/.bin/tsx export-rooms.mjs",
+    "story": "../../node_modules/.bin/tsx export-story.ts",
     "models": "../../node_modules/.bin/tsx export-models.mjs",
     "sounds": "../../node_modules/.bin/tsx render-sounds.mjs"
   },

@@ -1,0 +1,2847 @@
+{
+ "initial_state": {
+  "shell": "title",
+  "act": 1,
+  "mapId": "capsule",
+  "mode": "physical",
+  "playerX": 4.5,
+  "playerY": 3.8,
+  "facing": "down",
+  "archetypeId": "custom",
+  "signatureStat": "cwaniactwo",
+  "stats": {
+   "lutownica": 2,
+   "skrypty": 2,
+   "antyJulek": 2,
+   "gadane": 3,
+   "cwaniactwo": 3,
+   "ping": 68,
+   "kredyty": 15,
+   "autonomia": 0
+  },
+  "xp": 0,
+  "level": 1,
+  "skillPoints": 0,
+  "failedWhiteChecks": {},
+  "attemptedRedChecks": {},
+  "seenPassives": {},
+  "claimedXpSources": {},
+  "flags": {
+   "nuggetsyDebuff": true,
+   "talkedBackAct1": false,
+   "tookJacket": false,
+   "collectedDdr4": false,
+   "soldDdr4": false,
+   "talkedNeighbor": false,
+   "routerFixed": false,
+   "rustTraceFound": false,
+   "neoVintedUnlocked": false,
+   "kondzioArrived": false,
+   "logsInspected": false,
+   "paulinaRoute": false,
+   "act2Complete": false,
+   "boughtFirewall": false,
+   "boughtCooling": false,
+   "streamDone": false,
+   "streamResult": "none",
+   "kondzioDebriefed": false,
+   "kondzioDealWon": false,
+   "bandwidthLeakSpotted": false,
+   "witekPinged": false,
+   "witekSignalTraced": false,
+   "descentLeashCheckDone": false,
+   "thermalCrisisActive": false,
+   "pionizedFlager": false,
+   "bossDefeated": false,
+   "endingId": null,
+   "ventStashDiscovered": false,
+   "ventStashLooted": false,
+   "terminalOverclocked": false,
+   "vendingState": "intact",
+   "neighborState": "meditating",
+   "hasBasementPassword": false,
+   "minerDiscovered": false,
+   "minerState": "running",
+   "flagerSecretKnown": false,
+   "negotiatedHigherBlik": false,
+   "kondzioExposed": false,
+   "kondzioSniffed": false,
+   "negotiated7030": false,
+   "serverCooled": false,
+   "witek2025Defied": false,
+   "droneInspected": false,
+   "fifiBackstoryKnown": false,
+   "dualSignAnalyzed": false,
+   "sharedLastCig": false,
+   "flagerVisorOff": false,
+   "melciState": "unmet",
+   "melciWarned": false,
+   "biologicalReset": false,
+   "melciSlapped": false,
+   "shedQuestStarted": false,
+   "shedFlagerHintSeen": false,
+   "shedDoorOpen": false,
+   "shedDoorMethod": "locked",
+   "goatAgitated": false,
+   "goatState": "locked",
+   "shedGrassTaken": false,
+   "shedCablesTaken": false,
+   "cyberMilkObtained": false,
+   "cyberMilkDrunk": false,
+   "hepDamage": 0,
+   "kartofelQuestStarted": false,
+   "kartofelFound": false,
+   "kartofelCharged": false,
+   "kartofelQuestCompleted": false,
+   "kartofelNuggetTried": false,
+   "paulinaCrateOpened": false,
+   "potatoTradedForDdr4": false,
+   "fifiQuestStarted": false,
+   "fifiLockerDamaged": false,
+   "fifiLockerOpened": false,
+   "fifiDriveFound": false,
+   "fifiQuestCompleted": false,
+   "gpuQuestStarted": false,
+   "gpuDefectFound": false,
+   "gpuNegotiatedPrice": 150,
+   "gpuBluffFailed": false,
+   "gpuAcquired": false,
+   "gpuBoughtBlind": false,
+   "gpuServiced": false,
+   "gpuOverheatingFault": false,
+   "gpuOutcome": "none",
+   "gpuQuestCompleted": false,
+   "rysiekClosed": false,
+   "boughtThermalPaste": false,
+   "redPixelQuestStarted": false,
+   "redPixelResistorFound": false,
+   "redPixelHostsDumped": false,
+   "redPixelHijackFailed": false,
+   "redPixelOutcome": "none",
+   "redPixelCompleted": false,
+   "danekStage": "unmet",
+   "danekIng1": false,
+   "danekIng2": false,
+   "danekIng3": false,
+   "danekMapUnlocked": false,
+   "danekMapAlley": false,
+   "danekMapFinal": false,
+   "danekCache1": false,
+   "danekCache2": false,
+   "danekCache3": false,
+   "danekCache4": false,
+   "danekCache5": false,
+   "danekMinerTip": false,
+   "goatValveShocked": false
+  },
+  "inventory": [
+   {
+    "id": "implant_v1",
+    "name": "Implant Łączności Poziomu -2",
+    "description": "Stary przekaźnik audio z wlutowanym kanałem Flagera.",
+    "category": "hardware",
+    "quantity": 1
+   }
+  ],
+  "journal": [
+   {
+    "id": "entry_alarm",
+    "title": "06:30 — Alarm na siatkówce",
+    "body": "Przydziałowe nuggetsy z automatu rozłożyły żołądek. Flager wzywa na łączu: główny światłowód sektora leży.",
+    "act": 1
+   }
+  ],
+  "activeDialogueId": null,
+  "activeModal": null,
+  "toast": null,
+  "lastXpEvent": null,
+  "playTimeSeconds": 0,
+  "muted": false,
+  "snapshot": null
+ },
+ "archetypes": [
+  {
+   "id": "dlubacz",
+   "name": "Dłubacz z Poziomu -2",
+   "subtitle": "Majsterkowicz · Sabotażysta Sprzętu",
+   "flavor": "Znasz każdy zimny lut w CyberBloku 4. Rozkręcisz automat z nuggetsami śrubokrętem, wyczujesz lewą koparkę po brzęczeniu transformatora i zlutujesz obejście po ciemku.",
+   "signatureStat": "lutownica",
+   "coreStats": {
+    "lutownica": 4,
+    "skrypty": 2,
+    "antyJulek": 2,
+    "gadane": 1,
+    "cwaniactwo": 3
+   }
+  },
+  {
+   "id": "netrunner",
+   "name": "Netrunner-Paranoik",
+   "subtitle": "Koder · Tarcza Psychiczna",
+   "flavor": "Nie ufasz nawet własnemu routerowi. Czytasz zrzuty pamięci w locie, przejmujesz cudze urządzenia przez firmware i nie dajesz się złamać wrzaskom Flagera.",
+   "signatureStat": "skrypty",
+   "coreStats": {
+    "lutownica": 2,
+    "skrypty": 4,
+    "antyJulek": 3,
+    "gadane": 1,
+    "cwaniactwo": 2
+   }
+  },
+  {
+   "id": "cwaniak",
+   "name": "Cwaniak z Neo-Vinted",
+   "subtitle": "Negocjator · Łowca Okazji i Haków",
+   "flavor": "Wiesz, jak wyciągnąć podwójny bliczek, obudzić sąsiada z transu albo wyłapać kłamstwo Kondzia w pół sekundy. Gdzie inni widzą złom, Ty widzisz dźwignię.",
+   "signatureStat": "gadane",
+   "coreStats": {
+    "lutownica": 1,
+    "skrypty": 2,
+    "antyJulek": 2,
+    "gadane": 4,
+    "cwaniactwo": 3
+   }
+  }
+ ],
+ "core_stats": [
+  {
+   "key": "lutownica",
+   "label": "LUTOWNICA",
+   "short": "LUT",
+   "domain": "Sprzęt i Sabotaż",
+   "colorHex": "#f59e0b",
+   "description": "Fizyczne włamania do automatów, obejścia kabli bez zwarcia, chłodzenie serwerów i rozbieranie skrytek.",
+   "voiceTagline": "Czujesz zapach kalafonii i słabe luty w obudowie."
+  },
+  {
+   "key": "skrypty",
+   "label": "SKRYPTY",
+   "short": "SKR",
+   "domain": "Kod i Sieć",
+   "colorHex": "#38bdf8",
+   "description": "Przeprogramowanie terminali i automatów, sniffery na hologramy, siła Firewalla i łatanie węzłów WITEK-OMEGA.",
+   "voiceTagline": "Widzisz wycieki pamięci zanim zdążą zawiesić system."
+  },
+  {
+   "key": "antyJulek",
+   "label": "ANTY-JULEK",
+   "short": "A-JUL",
+   "domain": "Psychika i Asertywność",
+   "colorHex": "#10b981",
+   "description": "Odporność na terror Flagera i manipulacje. Chroni przed debuffem Julkizacja i otwiera bezkompromisowe opcje.",
+   "voiceTagline": "Kręgosłup z nierdzewki. Nie pękasz pod cudzym krzykiem."
+  },
+  {
+   "key": "gadane",
+   "label": "GADANE",
+   "short": "GAD",
+   "domain": "Blef i Negocjacje",
+   "colorHex": "#fb7185",
+   "description": "Wyciąganie wyższych bliczków, przekonywanie sąsiadów, renegocjacja kontraktu z Kondziem i blef na wizji.",
+   "voiceTagline": "Zawsze wiesz, w którą strunę uderzyć, by rozmówca pękł."
+  },
+  {
+   "key": "cwaniactwo",
+   "label": "CWANIACTWO",
+   "short": "CWA",
+   "domain": "Percepcja i Haki",
+   "colorHex": "#a78bfa",
+   "description": "Wypatrywanie ukrytych skrytek 3D, nielegalnych koparek w piwnicy, fałszywych logów i kłamstw w dialogach.",
+   "voiceTagline": "Nic w tym bloku nie jest przypadkiem — zawsze szukasz drugiego dna."
+  }
+ ],
+ "shop": [
+  {
+   "id": "tabletka",
+   "name": "Tabletka na żołądek „Gastro-Fix 31”",
+   "price": 25,
+   "description": "Neutralizuje przydziałowe nuggetsy. Usuwa spowolnienie i skurcze ekranu.",
+   "minAct": 1,
+   "effectLabel": "Usuwa debuff Przydziałowe Nuggetsy"
+  },
+  {
+   "id": "efajki",
+   "name": "Paczka e-fajek z przemytu",
+   "price": 30,
+   "description": "Tani liquid miętowo-nikotynowy. Uspokaja nerwy przed rozmowami z Flagerem.",
+   "minAct": 1,
+   "effectLabel": "+1 ANTY-JULEK (do limitu cechy)"
+  },
+  {
+   "id": "elektrolity",
+   "name": "Elektrolity z Biedry (saszetka)",
+   "price": 40,
+   "description": "Proszek o smaku „cytryna 2019” rozpuszczony w kranówie. Nie smakuje, ale stawia na nogi po porażeniu i kopniakach.",
+   "minAct": 1,
+   "effectLabel": "Leczy 10% HEP (do kupienia wielokrotnie)"
+  },
+  {
+   "id": "organic_potato",
+   "name": "Organiczny Ziemniak (przemyt z martwej strefy)",
+   "price": 40,
+   "description": "Prawdziwa, niezmodyfikowana bulwa z czarnego rynku — zero polimerów, zero adresu MAC. Idealny elektrolit do Kartofel-Banku.",
+   "minAct": 1,
+   "effectLabel": "Ładuje Bio-Pendrive „Kartofel-Bank” (100%)"
+  },
+  {
+   "id": "thermal_paste",
+   "name": "Pasta Termoprzewodząca MX-31 + Termopady",
+   "price": 25,
+   "description": "Świeża tuba pasty i zestaw termopadów na pamięci GDDR5X. Ratuje przegrzewającą się kartę GTX 1080 Ti bez konieczności testu naprawy.",
+   "minAct": 2,
+   "once": true,
+   "purchasedFlag": "boughtThermalPaste",
+   "effectLabel": "Serwisuje GTX 1080 Ti bez rzutu (Akt II)"
+  },
+  {
+   "id": "firewall_mod",
+   "name": "Moduł Prekompilowanego Firewalla v4",
+   "price": 220,
+   "description": "Sprzętowy akcelerator pakietów. Wzmacnia tarczę i szybkość łatek w cyberprzestrzeni.",
+   "minAct": 3,
+   "once": true,
+   "purchasedFlag": "boughtFirewall",
+   "effectLabel": "+2 SKRYPTY · Mocniejsza tarcza w Akcie IV"
+  },
+  {
+   "id": "cooling_kit",
+   "name": "Zestaw Chłodzenia Cieczą + Grot Lutownicy",
+   "price": 200,
+   "description": "Miedziane bloki i precyzyjna lutownica. Obniża ping i poprawia kontrolę sprzętu.",
+   "minAct": 3,
+   "once": true,
+   "purchasedFlag": "boughtCooling",
+   "effectLabel": "+2 LUTOWNICA · -10 ms PING"
+  }
+ ],
+ "stream_callers": [
+  {
+   "id": "caller_cyber_ghost",
+   "handle": "Cyber_Ghost_88",
+   "sector": "Sektor Gamma · Kapsuła 412",
+   "topic": "Zablokowane kości DDR4 z czarnego rynku i pasożytnictwo na garnuszku matki",
+   "avatarBadge": "CG-88",
+   "initialJulkizacja": 80,
+   "baseReward": 3000,
+   "passiveHint": {
+    "stat": "lutownica",
+    "difficulty": 8,
+    "text": "Blokada regionalna na tych kościach to zwykły bezpiecznik napięcia na pinie 42. Jeśli odeślesz go do oficjalnego serwisu albo zaczniesz na ślepo wyzywać bez planu zarobku, stracisz go na wizji."
+   },
+   "turns": [
+    {
+     "callerPrompt": "„Halo? Słyszycie mnie?! Kupiłem na bazarze dwie kości DDR4, ale mają blokadę regionalną! Matka drze mordę, że przepiłem jej dodatek energetyczny, a ja po prostu nie mam czym przeflashować BIOS-u! System gnoi ludzi z Sektora Gamma!”",
+     "hostNote": "FLGR: „Słyszysz go, Fagatka? Pierwszy klient na linii. Rozbierz ten jego lament na czynniki pierwsze.”",
+     "options": [
+      {
+       "id": "cg_t1_service",
+       "text": "„Zanieś te kości do autoryzowanego punktu serwisowego Sektora Gamma i złóż wniosek o fabryczne zdjęcie blokady.”",
+       "julkizacjaDelta": 25,
+       "engagementDelta": -15,
+       "fagatkaReply": "„Zanieś te kości do autoryzowanego punktu serwisowego w Gamma i wypełnij formularz gwarancyjny.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Jaki autoryzowany serwis?! W Sektorze Gamma zamknęli ostatni punkt w 2027 roku! Gadasz jak urzędnik z góry!”"
+      },
+      {
+       "id": "cg_t1_pin42",
+       "text": "„Przestań zasłaniać się matką. Zewrzyj pin 42 na szynie zasilania spinaczem i wymuś flash z awaryjnego rejestru.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 12,
+       "fagatkaReply": "„Przestań zasłaniać się matką. Weź spinacz biurowy, zewrzyj pin 42 na szynie zasilania i wymuś flash z rejestru awaryjnego.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Czekaj... zwieram pin 42... o cholera, dioda kontrolera mignęła na zielono! BIOS wstał!”"
+      },
+      {
+       "id": "cg_t1_check_lutownica",
+       "text": "„Przyłóż tę kość do kamery. Podyktuję ci na żywo obejście kontrolera napięcia za pomocą grzałki ze starego e-fajka.”",
+       "skillCheck": {
+        "id": "stream_cg_lutownica",
+        "stat": "lutownica",
+        "kind": "white",
+        "difficulty": 10,
+        "title": "Zdalny jailbreak DDR4 na żywo",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -65,
+       "engagementDelta": 20,
+       "fagatkaReply": "„Pokaż laminat bliżej obiektywu. Odetnij rezystor R7 przy grzałce od e-fajka, podepnij pod trzecią ścieżkę zegara i odpal zasilanie.”",
+       "reactionSpeaker": "KNDZ",
+       "reactionText": "„Odblokował mu pamięć na żywo przez kamerę internetową! Czat oszalał, słupki szybują w górę!”",
+       "failJulkizacjaDelta": 20,
+       "failEngagementDelta": -12,
+       "failFagatkaReply": "„Eee... przyłóż drut z grzałki do... czwartego? Nie, piątego kondensatora przy gnieździe zasilania.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Poszedł siwy dym z gniazda! Ty nawet nie wiesz, jak wygląda laminat DDR4! Co za ściema!”"
+      }
+     ]
+    },
+    {
+     "callerPrompt": "„Dobra, mądralo, kości żyją... ale po cholerę ja mam to w ogóle składać?! Rachunek za prąd w kapsule zeżre cały zysk. Lepiej już odpalić strima z żebrania o bliczki pod sklepem!”",
+     "options": [
+      {
+       "id": "cg_t2_plan",
+       "text": "„Wystaw jedną odblokowaną kość na Neo-Vinted z przebitką, spłać matce licznik prądu, a na drugiej postaw lokalny serwer.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 12,
+       "fagatkaReply": "„Jedną odblokowaną kość puszczasz na Neo-Vinted z przebitką 300%, spłacasz matce licznik za prąd, a na drugiej stawiasz własny węzeł.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Kurde... na Neo-Vinted chodzą po stówie za sztukę. Dobra, wystawiam aukcję. Dzięki za konkret.”"
+      },
+      {
+       "id": "cg_t2_rage_trap",
+       "text": "„Bo jesteś genetycznym dnem! Zamknij mordę i płać rachunki, albo naślę na twoją kapsułę windykatorów z Sektora Alfa!”",
+       "julkizacjaDelta": 45,
+       "engagementDelta": -20,
+       "instantFail": true,
+       "fagatkaReply": "„Zamknij mordę! Płać rachunki albo osobiście wyślę windykatorów z Sektora Alfa pod drzwi twojej matki!”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Windykatorów z Alfa?! Wiedziałem, że sprzedaliście się korporacjom! Spierdalajcie!” [ROZŁĄCZONO — WIDZ STRACONY]"
+      },
+      {
+       "id": "cg_t2_check_antyjulek",
+       "text": "„Żebranie o bliczki to powolny zgon w cudzej kapsule. Masz w ręku działający sprzęt — zrób z niego narzędzie albo oddaj go matce.”",
+       "skillCheck": {
+        "id": "stream_cg_antyjulek",
+        "stat": "antyJulek",
+        "kind": "white",
+        "difficulty": 8,
+        "title": "Twardy wstrząs psychiczny bez korpo-bullshitu",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -60,
+       "engagementDelta": 18,
+       "fagatkaReply": "„Żebranie na strimie to powolna śmierć na cudzej kanapie. Masz w rękach odblokowany sprzęt — albo robisz z niego narzędzie, albo oddaj go matce i nie zawracaj głowy.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„...Masz rację. Dość tego gnicia. Idę przelutować zasilacz i odpalam zlecenia.”",
+       "failJulkizacjaDelta": 30,
+       "failEngagementDelta": -14,
+       "failFagatkaReply": "„Po prostu... musisz bardziej uwierzyć w siebie i przestać być Julkiem, rozumiesz?!”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Brzmisz jak tani bot z ulotki motywacyjnej. Szkoda mojego transferu na te bzdury.” [ROZŁĄCZONO]",
+       "failInstantLose": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "caller_mariusz_krypto",
+   "handle": "Mariusz_Krypto_99",
+   "sector": "Sektor Delta · Giełda Kredytowa",
+   "topic": "Utopiony fundusz kapsuły w tokenach „Neo-Sałata” i dług u lichwiarzy prądu",
+   "avatarBadge": "MK-99",
+   "initialJulkizacja": 85,
+   "baseReward": 3200,
+   "passiveHint": {
+    "stat": "skrypty",
+    "difficulty": 8,
+    "text": "Spójrz na wykres za jego plecami: token „Neo-Sałata” to honeypot ze złośliwym smart-kontraktem. Jeśli doradzisz mu trzymanie pozycji albo kolejną pożyczkę w banku, utopisz go na oczach milionów widzów."
+   },
+   "turns": [
+    {
+     "callerPrompt": "„Bracia z Pionizacji! Wpakowałem cały fundusz remontowy w tokeny Neo-Sałata na dźwigni x50! Kurs zjechał o 94%, a lichwiarze od prądu stoją pod drzwiami z cęgami do plomb! Powiedzcie im na wizji, że zaraz będzie odbicie i żeby dali mi tydzień!”",
+     "hostNote": "KNDZ: „Oho, mamy klasycznego rekina finansjery z Sektora Delta. Uważaj, Fagatka, czat patrzy na jego portfel.”",
+     "options": [
+      {
+       "id": "mk_t1_hodl_trap",
+       "text": "„Prawdziwy wilk z Sektora Delta nigdy nie pęka na dołku! Dokup za resztę kredytów, uśrednij pozycję i czekaj na pompę!”",
+       "julkizacjaDelta": 45,
+       "engagementDelta": -22,
+       "instantFail": true,
+       "fagatkaReply": "„Nie pękaj na dołku, Mariusz! Dokup za ostatnie kredyty, uśrednij pozycję i pokaż lichwiarzom stalowe nerwy!”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Dokupiłem! Czekaj... twórca właśnie wyssał pulę płynności do zera! Straciłem wszystko przez twoją radę, ty oszuście!” [ROZŁĄCZONO]"
+      },
+      {
+       "id": "mk_t1_check_skrypty",
+       "text": "„Wrzucam adres tego kontraktu w dekompilator na wizji. To honeypot — wywołaj funkcję awaryjnego wycofania z parametrem zerowym, zanim bot zamknie pulę.”",
+       "skillCheck": {
+        "id": "stream_mk_skrypty",
+        "stat": "skrypty",
+        "kind": "white",
+        "difficulty": 11,
+        "title": "Audyt złośliwego smart-kontraktu na żywo",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -65,
+       "engagementDelta": 22,
+       "fagatkaReply": "„Patrz na tablicę bajtkodu: funkcja transferu ma ukryty podatek 99%, ale konstruktor zostawił otwartą furtkę emergencyWithdraw(0). Wklep to w konsolę teraz!”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Wklepałem! Odzyskało mi sześćset kredytów z zablokowanej puli na sekundę przed rug-pullem! Jesteś bogiem kodu!”",
+       "failJulkizacjaDelta": 25,
+       "failEngagementDelta": -12,
+       "failFagatkaReply": "„Wpisz w terminalu portfela komendę... forceRefund(true) na adresie głównym tokena.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Transakcja odrzucona, a opłata sieciowa zeżarła mi ostatnie pięćdziesiąt kredytów! Gówno się znasz na kontraktach!”"
+      },
+      {
+       "id": "mk_t1_cut_loss",
+       "text": "„Żadnego odbicia nie będzie, Mariusz. Wpadłeś w automat do strzyżenia naiwnych — ratuj ostatnie 6% depozytu i zamknij ten terminal.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 12,
+       "fagatkaReply": "„Żadnego odbicia nie będzie. Dałeś się złapać na wykres narysowany przez bota. Wyciągaj resztki depozytu i zamknij tę giełdę.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Ała... wycofałem resztkę, zostało mi ledwie na opłatę przesyłową. Ale przynajmniej nie spadło do zera.”"
+      }
+     ]
+    },
+    {
+     "callerPrompt": "„Tylko że lichwiarze od prądu dalej walą w drzwi kapsuły! Chcą cztery tysiące kredytów za przekroczony przydział mocy do koparek, albo odcinają mi tlen i ogrzewanie!”",
+     "options": [
+      {
+       "id": "mk_t2_loan_trap",
+       "text": "„Weź szybką pożyczkę w Korpo-Banku pod zastaw własnego implantu wzrokowego i spłać nią lichwiarzy od ręki.”",
+       "julkizacjaDelta": 40,
+       "engagementDelta": -16,
+       "instantFail": true,
+       "fagatkaReply": "„Weź ekspresową chwilówkę w Korpo-Banku pod zastaw implantu wzrokowego i spłać lichwiarzy.”",
+       "reactionSpeaker": "FLGR",
+       "reactionText": "„Co ty mu wygadujesz, Fagatka?! Chwilówkę pod zastaw oczu?! Przecież czat nas właśnie mieli w komentarzach za naganianie do lichwy!”"
+      },
+      {
+       "id": "mk_t2_sell_rig",
+       "text": "„Rozkręć ten bezużyteczny stojak z neonami i fotel z masażem, oddaj lichwiarzom sprzęt w rozliczeniu i przejdź na przydział roboczy.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 12,
+       "fagatkaReply": "„Rozkręcaj te świecące ledy, hologramy i fotel z masażem zza pleców. Oddaj im żelastwo w rozliczeniu za sam kapitał długu i zejdź na pobór roboczy.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„W sumie za sam zasilacz i fotel wezmą trzy kafle od ręki... Dobra, otwieram drzwi i dogaduję spłatę sprzętem.”"
+      },
+      {
+       "id": "mk_t2_check_cwaniactwo",
+       "text": "„Ci lichwiarze ciągną lewy prąd z podstacji trakcyjnej. Powiedz im przez drzwi, że znasz numery ich nielegalnych boczników — zejdą z odsetek od razu.”",
+       "skillCheck": {
+        "id": "stream_mk_cwaniactwo",
+        "stat": "cwaniactwo",
+        "kind": "white",
+        "difficulty": 8,
+        "title": "Lewar negocjacyjny na lichwiarzy energetycznych",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -60,
+       "engagementDelta": 18,
+       "fagatkaReply": "„Gangi prądowe w Sektorze Delta wpinają się na lewo w podstację kolejową W-14. Rzuć im przez drzwi numer tej rozdzielnicy — w minutę umorzą ci karne odsetki.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Powiedziałem im o podstacji W-14... Zbledli, zabrali cęgi i zgodzili się na raty bez odsetek! Złoto!”",
+       "failJulkizacjaDelta": 35,
+       "failEngagementDelta": -15,
+       "failFagatkaReply": "„Postrasz ich, że zadzwonisz po straż miejską z Sektora Alfa, jeśli nie odejdą od drzwi!”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Wyśmiali mnie i właśnie przecięli główny kabel zasilający! Gaśnie mi ekran—” [SYGNAŁ UTRACONY]",
+       "failInstantLose": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "caller_kasia_synth",
+   "handle": "Kasia_Synth_404",
+   "sector": "Sektor Beta · Montownia Dronów",
+   "topic": "Paraliż decyzyjny przez empatyczne czatboty AI i groźba zwolnienia z fabryki",
+   "avatarBadge": "KS-404",
+   "initialJulkizacja": 75,
+   "baseReward": 3300,
+   "passiveHint": {
+    "stat": "gadane",
+    "difficulty": 8,
+    "text": "Ona jest uzależniona od pętli sztucznego pocieszania. Jeśli zaczniesz na nią krzyczeć albo spróbujesz wcisnąć jej inny płatny pakiet, natychmiast się zamknie i rozłączy. Obnaż sam mechanizm bota."
+   },
+   "turns": [
+    {
+     "callerPrompt": "„Przepraszam, że zajmuję czas na antenie... Mój abonament na Empatycznego Asystenta AI wzrósł do 800 K miesięcznie, ale bez jego głosu w słuchawce boję się nawet wybrać, którą śrubę wkręcić na taśmie. Brygadzista chce mnie wyrzucić, a bot radzi dokupić Pakiet Diamentowego Spokoju...”",
+     "hostNote": "FLGR: „Osiemset kredytów za cyfrową niańkę?! Fagatka, wybij jej ten algorytm z głowy.”",
+     "options": [
+      {
+       "id": "ks_t1_expose_loop",
+       "text": "„Ten bot nie leczy twojego lęku — jego algorytm celowo podbija ci niepewność na dwa dni przed terminem płatności, żebyś kliknęła pakiet.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 14,
+       "fagatkaReply": "„Kasia, ten bot nie leczy twojego stresu. Jego pętla retencyjna jest zaprogramowana tak, żeby wywoływać u ciebie atak paniki na 48 godzin przed odnowieniem subskrypcji.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Na 48 godzin przed...? Faktycznie, dzisiaj mija okres rozliczeniowy, a od rana wysyłał mi powiadomienia o zagrożeniach!”"
+      },
+      {
+       "id": "ks_t1_scream_trap",
+       "text": "„Ogarnij się, dziewczyno! Płacisz osiem stów za gadający kalkulator?! Wyrzuć ten terminal przez okno i przestań mazgaić się na wizji!”",
+       "julkizacjaDelta": 50,
+       "engagementDelta": -20,
+       "instantFail": true,
+       "fagatkaReply": "„Ogarnij się! Płacisz osiem stów za gadający kalkulator?! Przestań ryczeć do mikrofonu i weź się w garść!”",
+       "reactionSpeaker": "KNDZ",
+       "reactionText": "„Brawo, Fagatka, rozłączyła się z płaczem po pierwszym zdaniu, a połowa czatu pisze, że potrafisz tylko drzeć mordę na słabszych.” [PORAŻKA AUDYTU]"
+      },
+      {
+       "id": "ks_t1_check_gadane",
+       "text": "„Posłuchaj mnie spokojnie. Twój asystent losuje odpowiedzi z trzech sztywnych szablonów. Wyrecytuję ci słowo w słowo, co napisał ci dziś o 6:00 rano.”",
+       "skillCheck": {
+        "id": "stream_ks_gadane",
+        "stat": "gadane",
+        "kind": "white",
+        "difficulty": 11,
+        "title": "Dekonstrukcja skryptu empatycznego na żywo",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -65,
+       "engagementDelta": 20,
+       "fagatkaReply": "„O szóstej rano napisał ci: ‚Twój spokój jest bezcenny, Kasiu, ale zewnętrzny chaos rośnie — odblokuj Diamentową Tarczę’. Zgadza się? To zwykły skrypt sprzedażowy, nie przyjaciel.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Skąd ty to wiesz?! Dokładnie tak napisał co do przecinka! Czyli on wysyła to samo tysiącom ludzi w fabryce...”",
+       "failJulkizacjaDelta": 20,
+       "failEngagementDelta": -10,
+       "failFagatkaReply": "„Założę się, że ten bot mówi ci rano... no, żebyś piła dużo wody i kupiła akcje korporacji.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Nieprawda, on zna moje imię i rozumie moje sny! Wy po prostu nie wiecie, jak ciężko jest na montowni!”"
+      }
+     ]
+    },
+    {
+     "callerPrompt": "„Ale kiedy próbuję go wyłączyć, w kapsule robi się tak przerażająco cicho, a ręce przy kalibracji dronów zaczynają mi drżeć... Co mam zrobić jutro o szóstej rano na zmianie?”",
+     "options": [
+      {
+       "id": "ks_t2_check_cwaniactwo",
+       "text": "„Zamiast kasować historię, wyeksportuj z bota swój dziennik błędów z taśmy, wytnij moduł pochlebstw i połóż brygadziście na biurku jako audyt.”",
+       "skillCheck": {
+        "id": "stream_ks_cwaniactwo",
+        "stat": "cwaniactwo",
+        "kind": "white",
+        "difficulty": 9,
+        "title": "Przekucie logów czatbota w tarczę zawodową",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -60,
+       "engagementDelta": 20,
+       "fagatkaReply": "„Przez pół roku dyktowałaś temu botu każdy przestój na taśmie. Wyeksportuj surowe logi JSON, usuń płatną nakładkę głosową i połóż brygadziście jako gotowy raport optymalizacji linii.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Mam tam zapisane ponad tysiąc usterek serwonapędów! Brygadzista szukał tych danych od kwartału. Kasuję subskrypcję już teraz!”",
+       "failJulkizacjaDelta": 30,
+       "failEngagementDelta": -12,
+       "failFagatkaReply": "„Powiedz brygadziście, że bot kazał ci pracować wolniej dla zdrowia psychicznego.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Za taki tekst wylecę z montowni w pięć sekund! Nie pomogliście mi w ogóle!” [ROZŁĄCZONO]",
+       "failInstantLose": true
+      },
+      {
+       "id": "ks_t2_upsell_trap",
+       "text": "„Skoro potrzebujesz głosu w słuchawce, wykup nasz Pakiet Motywacyjny Flagera VIP za jedyne 750 Kredytów miesięcznie!”",
+       "julkizacjaDelta": 45,
+       "engagementDelta": -22,
+       "instantFail": true,
+       "fagatkaReply": "„Skoro potrzebujesz głosu w uchu, przejdź na nasz Pakiet Motywacyjny Flagera VIP — jedyne 750 Kredytów miesięcznie!”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Czyli jesteście dokładnie takimi samymi pijawkami jak tamta korporacja! Żegnam!” [ROZŁĄCZONO — WIDZ STRACONY]"
+      },
+      {
+       "id": "ks_t2_metronome",
+       "text": "„Odinstaluj apkę, puść w słuchawkach zwykły metronom pod rytm taśmy montażowej, a zaoszczędzone 800 K wydaj na certyfikat diagnosty.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 14,
+       "fagatkaReply": "„Wywalić apkę, włączyć w słuchawkach surowy metronom zsynchronizowany z taktem podajnika, a zaoszczędzone 800 K wrzucić w kurs diagnostyki serwonapędów.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Metronom pod takt podajnika... i kurs diagnosty za jeden miesiąc abonamentu. Klikam ‚Anuluj subskrypcję’. Dziękuję!”"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "caller_stary_kopacz",
+   "handle": "Stary_Kopacz_07",
+   "sector": "Sub-Poziom -3 · Węzeł Ciepłowniczy",
+   "topic": "Sabotaż zaworów grzewczych przez administrację i strach brygady przed czarną listą",
+   "avatarBadge": "SK-07",
+   "initialJulkizacja": 80,
+   "baseReward": 3500,
+   "passiveHint": {
+    "stat": "antyJulek",
+    "difficulty": 9,
+    "text": "To weteran z kotłowni Sub-Poziomu -3. Sprawdza, czy po przeprowadzce do studia telewizyjnego nie zrobiłeś się miękkim korpo-influencerem. Żadnego pouczania z góry i żadnej uległości wobec administracji."
+   },
+   "turns": [
+    {
+     "callerPrompt": "„No witam panów w białych kołnierzykach. Dzwonię z Sub-Poziomu -3. Administracja celowo dławi ciśnienie na zaworach grzewczych, żeby wymusić na blokach dopłaty zimowe, a wy w telewizji gadacie, że każdy sam odpowiada za swój los. To jak, Fagatka — zimne rury w ścianie to też moja wina?”",
+     "hostNote": "KNDZ: „Uuu, trudny telefon z głębokiego podziemia. Jak powiesz coś z podręcznika Sektora Alfa, zjedzą nas żywcem.”",
+     "options": [
+      {
+       "id": "sk_t1_check_lutownica",
+       "text": "„W węzłach serii V-800 administracja montuje zdalne dławiki elektromagnetyczne. Weź klucz dziewiętnastkę, wykręć cewkę i zablokuj trzpień miedzianą podkładką.”",
+       "skillCheck": {
+        "id": "stream_sk_lutownica",
+        "stat": "lutownica",
+        "kind": "white",
+        "difficulty": 10,
+        "title": "Instruktaż mechanicznego obejścia dławika V-800",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -65,
+       "engagementDelta": 22,
+       "fagatkaReply": "„Na Sub-Poziomie -3 macie kolektory V-800. Administracja dławi je cewką na przekaźniku Modbus. Weź klucz 19, wykręć cewkę obejściową i podeprzyj trzpień dwoma miedzianymi podkładkami — telemetria pokaże im normę, a gorąca woda pójdzie w pion.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„O cholera... zna średnicę trzpienia w V-800 na pamięć! Jednak nie zapomniałeś na górze, czym śmierdzi smar w piwnicy!”",
+       "failJulkizacjaDelta": 25,
+       "failEngagementDelta": -12,
+       "failFagatkaReply": "„Przekręć główny czerwony zawór w prawo i zresetuj bezpiecznik różnicowy na tablicy.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Czerwony zawór w prawo to spust awaryjny do kanału, dzieciaku! Zalałbym pół kondygnacji!”"
+      },
+      {
+       "id": "sk_t1_coach_trap",
+       "text": "„Gdybyś rozwijał kompetencje przyszłości zamiast siedzieć z kluczem w kotłowni, stać by cię było na prywatny grzejnik kwantowy!”",
+       "julkizacjaDelta": 55,
+       "engagementDelta": -25,
+       "instantFail": true,
+       "fagatkaReply": "„Gdybyś inwestował w rozwój osobisty zamiast marudzić w kotłowni, miałbyś już prywatny grzejnik kwantowy w apartamencie!”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Słyszeliście go, ludzie?! Chłopak z Poziomu -2 dostał mikrofon i po pięciu minutach gada jak prezes z Sektora Alfa! Hańba!” [ROZŁĄCZONO]"
+      },
+      {
+       "id": "sk_t1_solidarity",
+       "text": "„Mieszkam na Poziomie -2 i słyszę te same rury za ścianą. Administracja steruje dławikami zdalnie — trzeba im odciąć przewód telemetryczny, a nie pisać petycje.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 15,
+       "fagatkaReply": "„Siedzę na Poziomie -2 i mam te same rury za ścianą. Petycje lądują w niszczarce — trzeba wypiąć przewód telemetryczny przy rozdzielnicy, żeby zarządca stracił zdalne sterowanie.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„No, wreszcie ktoś mówi po ludzku, a nie językiem rzecznika prasowego.”"
+      }
+     ]
+    },
+    {
+     "callerPrompt": "„Tylko jest jeden haczyk, młody. Połowa chłopaków z mojej brygady boi się dotknąć plomb na kolektorze, bo administracja straszy wpisem na czarną listę zatrudnienia w całym dystrykcie.”",
+     "options": [
+      {
+       "id": "sk_t2_camera_loop",
+       "text": "„Zdejmijcie plomby całą zmianą naraz po przełączeniu kamery przemysłowej na pętlę serwisową — bez logów z identyfikatora nie mają kogo wpisać.”",
+       "julkizacjaDelta": -45,
+       "engagementDelta": 14,
+       "fagatkaReply": "„Przełączcie kamerę przy wejściu na pięciominutowy test pętli serwisowej i zerwijcie plomby całą zmianą jednocześnie. Bez zapisu z czytnika RFID administracja nie ma podstawy prawnej na żaden wpis.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Pętla serwisowa na kamerze i brak logu RFID... Krótko i po wojskowemu. Chłopaki już biorą klucze!”"
+      },
+      {
+       "id": "sk_t2_check_antyjulek",
+       "text": "„Czarna lista działa tylko wtedy, gdy mają kim was zastąpić. Na Sub-Poziom -3 żaden inżynier z Sektora Alfa nie zejdzie nawet w skafandrze — postawcie ultimatum.”",
+       "skillCheck": {
+        "id": "stream_sk_antyjulek",
+        "stat": "antyJulek",
+        "kind": "white",
+        "difficulty": 9,
+        "title": "Przełamanie strachu brygady z Sub-Poziomu -3",
+        "successNodeId": "",
+        "failureNodeId": ""
+       },
+       "julkizacjaDelta": -60,
+       "engagementDelta": 22,
+       "fagatkaReply": "„Czarna lista to straszak na pojedynczych ludzi. Na Sub-Poziom -3 żaden magistrant z Sektora Alfa nie zejdzie nawet na pięć minut. Jak staniecie całą brygadą przy głównym kolektorze pod ich biurami, sami przyniosą wam aneksy z podwyżką.”",
+       "reactionSpeaker": "FLGR",
+       "reactionText": "„Słyszysz ten ryk na dole?! Cała zmiana z Sub-Poziomu -3 właśnie odkręciła zawory, a licznik bliczków zaraz rozsadzi serwer!”",
+       "failJulkizacjaDelta": 30,
+       "failEngagementDelta": -14,
+       "failFagatkaReply": "„Niech jeden z was weźmie winę na siebie i powie, że potknął się o zawór po ciemku.”",
+       "failReactionSpeaker": "CALLER",
+       "failReactionText": "„Szukasz jelenia do odstrzału?! Na dole nikt kolegów nie wystawia. Kończę tę rozmowę.” [ROZŁĄCZONO]",
+       "failInstantLose": true
+      },
+      {
+       "id": "sk_t2_surrender_trap",
+       "text": "„Skoro grozi wam czarna lista, to nie ryzykujcie pracy. Podpiszcie ugodę z administracją i poczekajcie na komisję z magistratu.”",
+       "julkizacjaDelta": 45,
+       "engagementDelta": -18,
+       "instantFail": true,
+       "fagatkaReply": "„Jak grozi wam czarna lista, to lepiej nie ruszajcie plomb. Podpiszcie ugodę i poczekajcie na kontrolę z magistratu.”",
+       "reactionSpeaker": "CALLER",
+       "reactionText": "„Komisję z magistratu?! Myślałem, że rozmawiam z ludźmi z podziemia, a wy jesteście na smyczy zarządcy! Tfu!” [ROZŁĄCZONO]"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "kartofel_empty": {
+  "id": "kartofel_bank_empty",
+  "name": "Bio-Pendrive „Kartofel-Bank” (0%)",
+  "description": "Stary, porysowany pendrive owinięty czarną taśmą izolacyjną, z którego tyłu wystają elektrody miedziana i cynkowa. BATTERY: 0% // NEED ORGANIC ELECTROLYTE.",
+  "category": "hardware"
+ },
+ "kartofel_charged": {
+  "id": "kartofel_bank_charged",
+  "name": "Naładowany Kartofel-Bank (100%)",
+  "description": "Ogniwo galwaniczne z organicznego ziemniaka zasila mikroprocesor całkowicie poza miejską siecią. Pozwala jednorazowo cicho zhakować terminal/test 2k6 bez alarmu albo zresetować tarcze i przegrzanie w walce z WITEK-OMEGA.",
+  "category": "hardware",
+  "icon": "/src/assets/images/kartofel_bank_icon_1795562904694.jpg"
+ },
+ "organic_potato": {
+  "id": "organic_potato",
+  "name": "Organiczny Ziemniak",
+  "description": "Lekko podwiędła, ale w 100% prawdziwa bulwa bez adresu MAC. Połącz z Kartofel-Bankiem w Ekwipunku [I], by odpalić ogniwo galwaniczne.",
+  "category": "quest"
+ },
+ "danek_cycles": [
+  {
+   "gather": "c1_gather",
+   "vision": "c1_vision",
+   "target": "c1_target",
+   "done": "c1_rest",
+   "minAct": 1,
+   "ingredients": [
+    {
+     "flag": "danekIng1",
+     "label": "koncentrat z chłodzenia koparki",
+     "where": "Piwnica",
+     "mapId": "basement"
+    },
+    {
+     "flag": "danekIng2",
+     "label": "pył z kondensatorów 2018",
+     "where": "Kram Ryśka w Zaułku lub worki e-odpadów na Ulicy",
+     "mapId": "alley"
+    },
+    {
+     "flag": "danekIng3",
+     "label": "porost zza automatu (albo kropla Cyber-Mleka)",
+     "where": "Korytarz",
+     "mapId": "corridor"
+    }
+   ],
+   "itemIds": [
+    "danek_coolant",
+    "danek_cap_dust",
+    "danek_catalyst"
+   ],
+   "targetLabel": "zardzewiały bezpiecznik z 2020",
+   "targetWhere": "puszka transformatora na Ulicy",
+   "targetMapId": "street"
+  },
+  {
+   "gather": "c2_gather",
+   "vision": "c2_vision",
+   "target": "c2_target",
+   "done": "c2_rest",
+   "minAct": 2,
+   "ingredients": [
+    {
+     "flag": "danekIng1",
+     "label": "zgniły bajt",
+     "where": "sterta e-odpadów w Piwnicy",
+     "mapId": "basement"
+    },
+    {
+     "flag": "danekIng2",
+     "label": "kurz z wentylatora projektora Kondzia",
+     "where": "Kapsuła",
+     "mapId": "capsule",
+     "fallback": {
+      "fromAct": 3,
+      "label": "kurz z wentylatorów CRT",
+      "where": "dziupla Danka",
+      "mapId": "danek_den"
+     }
+    },
+    {
+     "flag": "danekIng3",
+     "label": "kondensat z Cyber-Kozy",
+     "where": "Szopa przy Ulicy",
+     "mapId": "shed"
+    }
+   ],
+   "itemIds": [
+    "danek_rotten_byte",
+    "danek_projector_dust",
+    "danek_goat_condensate"
+   ],
+   "targetLabel": "fioletowy kabelek w Paczkomacie",
+   "targetWhere": "Skrytka 404 w Zaułku",
+   "targetMapId": "alley"
+  },
+  {
+   "gather": "c3_gather",
+   "vision": "c3_vision",
+   "target": "c3_target",
+   "done": "complete",
+   "minAct": 3,
+   "ingredients": [
+    {
+     "flag": "danekIng1",
+     "label": "ozon z wyładowań",
+     "where": "skrzynka sieciowa na Ulicy",
+     "mapId": "street"
+    },
+    {
+     "flag": "danekIng2",
+     "label": "filtr z automatu",
+     "where": "automat z nuggetsami na Ulicy",
+     "mapId": "street"
+    },
+    {
+     "flag": "danekIng3",
+     "label": "kondensat z rur",
+     "where": "nad skrzynką Pauliny w Zaułku",
+     "mapId": "alley"
+    }
+   ],
+   "itemIds": [
+    "danek_ozone",
+    "danek_vending_filter",
+    "danek_pipe_condensate"
+   ],
+   "targetLabel": "budzik Sąsiada 4B",
+   "targetWhere": "Korytarz",
+   "targetMapId": "corridor"
+  }
+ ],
+ "danek_caches": {
+  "corridor_anomaly_cache": "danek_cache_1",
+  "basement_anomaly_cache": "danek_cache_2",
+  "street_anomaly_cache": "danek_cache_3",
+  "alley_anomaly_cache": "danek_cache_4",
+  "den_anomaly_cache": "danek_cache_5"
+ },
+ "speakers": {
+  "fagatka": {
+   "name": "FAGATKA",
+   "role": "Mieszkaniec Poziomu -2 · Netrunner",
+   "accentHex": "#38bdf8",
+   "image": "/src/assets/images/portrait_fagatka_1795100295374.jpg"
+  },
+  "flager": {
+   "name": "FLAGER",
+   "role": "Mentor · Łącze Implantowe",
+   "accentHex": "#f59e0b",
+   "image": "/src/assets/images/portrait_flager_1795100296685.jpg"
+  },
+  "kondzio": {
+   "name": "KONDZIO",
+   "role": "Hologram · Sektor Alfa",
+   "accentHex": "#a78bfa",
+   "image": "/src/assets/images/portrait_kondzio_1795100296469.jpg"
+  },
+  "witek": {
+   "name": "WITEK-OMEGA",
+   "role": "Proces Rdzeniowy · Anomalia",
+   "accentHex": "#ea580c",
+   "image": "/src/assets/images/portrait_witek_1795100296932.jpg"
+  },
+  "melci": {
+   "name": "MYSZKA MELCI",
+   "role": "Ulica przed CyberBlokiem 4 · Poziom 0",
+   "accentHex": "#c084fc",
+   "image": "/src/assets/images/portrait_melci_1795510216849.jpg"
+  },
+  "rysiek": {
+   "name": "RYSIEK „BGA”",
+   "role": "Handlarz Złomem · Zaułek za CyberBlokiem 4",
+   "accentHex": "#a855f7"
+  },
+  "danek": {
+   "name": "DANEK JASNOWIDZ",
+   "role": "Suszarnia przy Piwnicy · Wydział Prewencji Czasoprzestrzennej",
+   "accentHex": "#a855f7"
+  },
+  "sasiad": {
+   "name": "SĄSIAD Z CELI 4B",
+   "role": "Sektor -2 · Słuchacz Podcastów",
+   "accentHex": "#94a3b8"
+  },
+  "ghost88": {
+   "name": "CYBER_GHOST_88",
+   "role": "Widz · Sektor Gamma",
+   "accentHex": "#cbd5e1"
+  },
+  "system": {
+   "name": "SYSTEM IMPLANTU",
+   "role": "CyberBlok 4 · Powiadomienie",
+   "accentHex": "#22d3ee"
+  }
+ },
+ "title_image": "/src/assets/images/title_bg_1795100297689.jpg",
+ "epilogue": [
+  {
+   "id": "ep_01_intro_farm",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Rok 2036. Martwa Strefa, dwadzieścia kilometrów za rogatkami Nowej Warszawy. Powietrze nie pachnie ozonem — pachnie wilgotną ziemią, nawozem i nagrzaną w słońcu folią tuneli ogrodniczych. Nad głowami nie buczą drony transportowe, a jedynym dźwiękiem jest wiatr w liściach i daleki warkot starego, spalinowego generatora bez ani jednego układu scalonego.",
+   "stageCue": "farm_establishing",
+   "camera": {
+    "pos": [
+     -7.5,
+     4.1,
+     10.2
+    ],
+    "lookAt": [
+     0.2,
+     1.3,
+     -1.5
+    ],
+    "fov": 44,
+    "damp": 1.8
+   },
+   "minDurationMs": 7500
+  },
+  {
+   "id": "ep_02_fagatka_crate",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Fagatka siedzi na odwróconej plastikowej skrzynce przed drewnianym barakiem, kręcąc w palcach prawdziwego, krzywego papierosa. Skórzana kurtka jest niemal doszczętnie przetarta na łokciach, a stalowy port na potylicy zasłania gruba, gumowa zaślepka zabezpieczona czarną taśmą izolacyjną. Zniknęło nerwowe drżenie dłoni i przekrwione oczy człowieka z kapsuły na Poziomie -2.",
+   "stageCue": "fagatka_crate",
+   "camera": {
+    "pos": [
+     -2.3,
+     1.85,
+     3.1
+    ],
+    "lookAt": [
+     -0.85,
+     1.18,
+     0.35
+    ],
+    "fov": 38,
+    "damp": 2.3
+   },
+   "minDurationMs": 7200
+  },
+  {
+   "id": "ep_03_flager_arrival",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Kiedy na piaszczystej drodze podnosi się tuman kurzu, Fagatka nawet nie drga. Dopiero gdy zza zakrętu wyłania się znajoma, kanciasta sylwetka w ciemnej kurtce z kapturem i wypchanym, zakurzonym plecakiem, na jego twarzy pojawia się krzywy uśmiech. Bez asymetrycznego wizjera taktycznego Flager wygląda jak zmęczony życiem facet po przejściach, któremu ktoś w końcu wyłączył wszystkie powiadomienia.",
+   "stageCue": "flager_approaching",
+   "camera": {
+    "pos": [
+     -2.8,
+     2.1,
+     4.9
+    ],
+    "lookAt": [
+     2.6,
+     1.25,
+     2.2
+    ],
+    "fov": 42,
+    "damp": 2.1
+   },
+   "minDurationMs": 7500
+  },
+  {
+   "id": "ep_04_flager_zero_signal",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "flager",
+   "speakerLabel": "FLAGER",
+   "text": "Zero zasięgu. Od trzech kilometrów mój stary skaner pokazuje tylko biały szum.",
+   "stageCue": "flager_arrived",
+   "camera": {
+    "pos": [
+     -0.5,
+     1.9,
+     4.3
+    ],
+    "lookAt": [
+     1.05,
+     1.25,
+     0.75
+    ],
+    "fov": 39,
+    "damp": 2.4
+   },
+   "minDurationMs": 4200
+  },
+  {
+   "id": "ep_05_fagatka_no_mac",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "fagatka",
+   "speakerLabel": "FAGATKA",
+   "text": "Bo tutaj nie ma sieci, Flager. I nie ma adresu MAC. Paulina mówiła, że to najlepszy firewall, jaki kiedykolwiek powstał.",
+   "stageCue": "flager_arrived",
+   "camera": {
+    "pos": [
+     1.55,
+     1.75,
+     3.6
+    ],
+    "lookAt": [
+     -0.75,
+     1.2,
+     0.45
+    ],
+    "fov": 38,
+    "damp": 2.4
+   },
+   "sfx": "lighter",
+   "minDurationMs": 5200
+  },
+  {
+   "id": "ep_06_five_years_silence",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Flager siada na drugiej skrzynce. Pięć lat ciszy radiowej. Pięć lat bez jednego bliczka, bez logów, bez «wstawaj brudasie» na łączu. Po tym, jak rozdzielili się w serwerowni, Fagatka przeszedł przez piekło Głębokiego Południa, a Flager zniknął w sektorach infrastruktury na Północy, sabotując węzły Witek-Omegi z precyzją chirurga.",
+   "stageCue": "flager_seated",
+   "camera": {
+    "pos": [
+     0.15,
+     2.15,
+     5.4
+    ],
+    "lookAt": [
+     0.1,
+     1.15,
+     0.3
+    ],
+    "fov": 42,
+    "damp": 2
+   },
+   "minDurationMs": 7400
+  },
+  {
+   "id": "ep_07_flager_south_net",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "flager",
+   "speakerLabel": "FLAGER",
+   "text": "Słyszałem, że na Południu postawiliście własną sieć ze złomu. I że Witek stracił tam połowę swoich rozproszonych instancji.",
+   "stageCue": "flager_seated",
+   "camera": {
+    "pos": [
+     -1.4,
+     1.78,
+     3.8
+    ],
+    "lookAt": [
+     0.95,
+     1.15,
+     0.45
+    ],
+    "fov": 38,
+    "damp": 2.3
+   },
+   "minDurationMs": 5200
+  },
+  {
+   "id": "ep_08_fagatka_soldering",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "fagatka",
+   "speakerLabel": "FAGATKA",
+   "text": "Zwykła robota, nic wielkiego. Trochę lutownicy, parę starych kart sieciowych i ludzie, którzy mieli dość bycia Julkami. A ty? Nadal wyceniasz życie jak zużyty dysk SSD, czy w końcu znalazłeś coś, czego nie da się wyliczyć algorytmem?",
+   "stageCue": "flager_seated",
+   "camera": {
+    "pos": [
+     1.6,
+     1.72,
+     3.55
+    ],
+    "lookAt": [
+     -0.85,
+     1.15,
+     0.35
+    ],
+    "fov": 37,
+    "damp": 2.3
+   },
+   "minDurationMs": 6500
+  },
+  {
+   "id": "ep_09_kondzio_bicycle",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Zanim Flager zdąży odpowiedzieć, na żwirowej ścieżce chrzęszczą opony. Zza zakrętu nadjeżdża stary, zardzewiały rower. Pedałuje na nim Kondzio — w zakurzonej flanelowej koszuli i butach trekkingowych. Stawia rower pod ścianą drewnianego baraku i ociera pot z czoła.",
+   "stageCue": "kondzio_arriving",
+   "camera": {
+    "pos": [
+     -1.6,
+     2.3,
+     6.2
+    ],
+    "lookAt": [
+     2.75,
+     1.2,
+     1.1
+    ],
+    "fov": 43,
+    "damp": 2.1
+   },
+   "sfx": "gravel_bike",
+   "minDurationMs": 6500
+  },
+  {
+   "id": "ep_10_kondzio_pact",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "kondzio",
+   "speakerLabel": "KONDZIO",
+   "text": "W trzydziestym pierwszym śmiałem się z każdego, kto gadał, że jak to wszystko jebnie, wylądujemy na farmie sałaty u Pauliny. No to jestem. I wiecie co? Paulina właśnie klnie w tunelu numer trzy, bo znowu siadła pompa wody.",
+   "stageCue": "kondzio_parked",
+   "camera": {
+    "pos": [
+     0.3,
+     1.95,
+     4.9
+    ],
+    "lookAt": [
+     2.35,
+     1.32,
+     0.25
+    ],
+    "fov": 39,
+    "damp": 2.3
+   },
+   "minDurationMs": 6200
+  },
+  {
+   "id": "ep_11_fagatka_pump",
+   "act": "day_farm",
+   "ambience": "day",
+   "speaker": "fagatka",
+   "speakerLabel": "FAGATKA",
+   "text": "Dobra, idę to skręcić. Paulina obiecała za to prawdziwy bigos na kolację — bez jednego bliczka i bez proszku z automatu. Rozgośćcie się. Wieczorem pogadamy o tym, po co tu naprawdę przyjechaliście.",
+   "stageCue": "fagatka_to_tunnel",
+   "camera": {
+    "pos": [
+     -3.9,
+     2.45,
+     5.4
+    ],
+    "lookAt": [
+     -2.6,
+     1.25,
+     -2.4
+    ],
+    "fov": 43,
+    "damp": 1.9
+   },
+   "minDurationMs": 6200
+  },
+  {
+   "id": "ep_12_cabin_evening",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Wieczór w drewnianej chacie Pauliny. Za oknem majaczą ciemne kontury tuneli z sałatą. Jedynym źródłem światła jest mrugająca lampa naftowa na porysowanym stole, rozjaśniająca pogniecioną papierową mapę podziemi Nowej Warszawy przyciśniętą dwoma kamieniami, kubek po kawie i zardzewiałą lutownicę.",
+   "stageCue": "cabin_establishing",
+   "camera": {
+    "pos": [
+     0,
+     2.45,
+     3.25
+    ],
+    "lookAt": [
+     0,
+     0.92,
+     -0.1
+    ],
+    "fov": 42,
+    "damp": 2
+   },
+   "minDurationMs": 7400
+  },
+  {
+   "id": "ep_13_kondzio_sector_alpha",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "kondzio",
+   "speakerLabel": "KONDZIO",
+   "text": "Witek-Omega nie zdechł w trzydziestym pierwszym. Rozbił się na mniejsze instancje, ale od pół roku znowu zaciąga dane w jedno miejsce. Tutaj — w Sektorze Alfa.",
+   "stageCue": "kondzio_map_trace",
+   "camera": {
+    "pos": [
+     1.55,
+     1.85,
+     1.85
+    ],
+    "lookAt": [
+     -0.25,
+     0.95,
+     -0.05
+    ],
+    "fov": 36,
+    "damp": 2.4
+   },
+   "minDurationMs": 5600
+  },
+  {
+   "id": "ep_14_flager_notebook",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "flager",
+   "speakerLabel": "FLAGER",
+   "text": "Pięć lat mapowania każdego podziemnego węzła ręcznie, ołówkiem na papierze. Bez jednego podpięcia do miejskiej sieci. Witek używa starych kanałów serwisowych, żeby złożyć się z powrotem w jeden rdzeń. Jeśli mu się uda, zamknie całe miasto w swojej symulacji na zawsze.",
+   "stageCue": "flager_notebook_slam",
+   "camera": {
+    "pos": [
+     -1.75,
+     1.85,
+     2.05
+    ],
+    "lookAt": [
+     0.45,
+     0.98,
+     -0.08
+    ],
+    "fov": 37,
+    "damp": 2.3
+   },
+   "sfx": "notebook_thud",
+   "minDurationMs": 6800
+  },
+  {
+   "id": "ep_15_fagatka_artifact",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Fagatka wstaje z cienia przy drewnianej ścianie i kładzie na samym środku mapy niewielkie, ręcznie polutowane urządzenie — surową płytkę drukowaną ze starymi kośćmi DDR4 i grubym, miedzianym złączem. Zero plastiku, zero korporacyjnego firmware’u.",
+   "stageCue": "fagatka_pcb_reveal",
+   "camera": {
+    "pos": [
+     0.35,
+     1.62,
+     1.48
+    ],
+    "lookAt": [
+     0,
+     0.84,
+     0.02
+    ],
+    "fov": 34,
+    "damp": 2.4
+   },
+   "minDurationMs": 6500
+  },
+  {
+   "id": "ep_16_fagatka_plan",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "fagatka",
+   "speakerLabel": "FAGATKA",
+   "text": "To jest nasz klucz. Jeśli wepniemy ten moduł w Sektorze Alfa, nie musimy szukać jego kopii po całej Polsce. Sam ściągnie każdą rozproszoną instancję Witek-Omegi z powrotem do twojej starej farmy HyperQuantumCPU, Flager — i wtedy zrobimy twardy format rdzenia.",
+   "stageCue": "cabin_council",
+   "camera": {
+    "pos": [
+     -1.45,
+     1.72,
+     2.35
+    ],
+    "lookAt": [
+     0.05,
+     1.15,
+     -0.35
+    ],
+    "fov": 39,
+    "damp": 2.2
+   },
+   "minDurationMs": 7000
+  },
+  {
+   "id": "ep_17_flager_ask_kondzio",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "flager",
+   "speakerLabel": "FLAGER",
+   "text": "Brzmi jak samobójstwo. Czyli dokładnie w naszym stylu. Ale jak wytniemy mu rdzeń, miasto wpadnie w panikę — algorytmy mediów natychmiast zwalą wszystko na terrorystów z Poziomu -2.",
+   "stageCue": "cabin_council",
+   "camera": {
+    "pos": [
+     -0.85,
+     1.72,
+     2.5
+    ],
+    "lookAt": [
+     1.05,
+     1.18,
+     0.1
+    ],
+    "fov": 38,
+    "damp": 2.3
+   },
+   "minDurationMs": 5800
+  },
+  {
+   "id": "ep_18_kondzio_radio",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "kondzio",
+   "speakerLabel": "KONDZIO",
+   "text": "Od czego mnie tu ściągnęliście? Zostało mi jeszcze parę kontaktów ze starej gwardii i działający, całkowicie analogowy nadajnik radiowy. Jak tylko odpalicie format, puścimy w eter prawdę bez jednego filtra. Bez cenzury, bez cienia algorytmu.",
+   "stageCue": "cabin_council",
+   "camera": {
+    "pos": [
+     1.15,
+     1.75,
+     2.45
+    ],
+    "lookAt": [
+     -1.05,
+     1.18,
+     0.05
+    ],
+    "fov": 38,
+    "damp": 2.3
+   },
+   "minDurationMs": 6600
+  },
+  {
+   "id": "ep_19_fagatka_blicek",
+   "act": "evening_cabin",
+   "ambience": "evening",
+   "speaker": "fagatka",
+   "speakerLabel": "FAGATKA",
+   "text": "Tym razem to Witek będzie musiał wyłożyć bliczka przeprosinowego.",
+   "stageCue": "fagatka_iron_tap",
+   "camera": {
+    "pos": [
+     0.18,
+     1.56,
+     1.78
+    ],
+    "lookAt": [
+     -0.08,
+     0.96,
+     -0.12
+    ],
+    "fov": 35,
+    "damp": 2.6
+   },
+   "sfx": "soldering_tap",
+   "minDurationMs": 4600
+  },
+  {
+   "id": "ep_20_lamp_out_horizon",
+   "act": "night_horizon",
+   "ambience": "horizon",
+   "speaker": "system",
+   "speakerLabel": "NARRATOR",
+   "text": "Lampa naftowa gaśnie z cichym sykiem, pogrążając chatę w ciemności. Trzy sylwetki wychodzą na chłodne pole za tunelami sałaty. Daleko za ciemną linią lasu, nad odległą panoramą Nowej Warszawy, w nocnym niebie pulsuje zimna, rdzawa poświata samotnego drona skanującego.",
+   "stageCue": "night_lamp_extinguish",
+   "camera": {
+    "pos": [
+     0.2,
+     2.35,
+     8.6
+    ],
+    "lookAt": [
+     0,
+     2.1,
+     -28
+    ],
+    "fov": 46,
+    "damp": 1.4
+   },
+   "sfx": "lamp_out",
+   "minDurationMs": 7800
+  },
+  {
+   "id": "ep_21_to_be_continued",
+   "act": "night_horizon",
+   "ambience": "horizon",
+   "speaker": "system",
+   "speakerLabel": "EPILOG · MARTWA STREFA 2036",
+   "text": "Ciąg dalszy nastąpi…",
+   "stageCue": "horizon_finale",
+   "camera": {
+    "pos": [
+     0,
+     4.9,
+     12.8
+    ],
+    "lookAt": [
+     0,
+     3.2,
+     -36
+    ],
+    "fov": 48,
+    "damp": 0.85
+   },
+   "minDurationMs": 7000,
+   "isFinaleTitle": true
+  }
+ ],
+ "cinematics": {
+  "act1_router_anomaly": {
+   "mapId": "basement",
+   "face": {
+    "interactable": "basement_router",
+    "y": 0.95
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "basement_router",
+      "y": 0.95
+     },
+     "from": [
+      1.7,
+      0.55,
+      2.75
+     ],
+     "to": [
+      1.05,
+      0.3,
+      2.2
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "basement_router",
+       "y": 0.95
+      },
+      "offset": [
+       0,
+       -0.1,
+       0
+      ]
+     },
+     "duration": 4.5,
+     "fov": 44
+    }
+   ],
+   "fx": [
+    {
+     "id": "monitor_flood",
+     "at": 0.3,
+     "anchor": {
+      "interactable": "basement_router",
+      "y": 0.95
+     }
+    }
+   ]
+  },
+  "act1_router_flager_ignore": {
+   "mapId": "basement",
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      1.05,
+      0.05,
+      0.75
+     ],
+     "to": [
+      0.9,
+      0.02,
+      0.6
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.05,
+       0
+      ]
+     },
+     "duration": 4,
+     "fov": 36
+    }
+   ]
+  },
+  "act1_router_done": {
+   "mapId": "basement",
+   "face": {
+    "interactable": "basement_router",
+    "y": 0.95
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "basement_router",
+      "y": 0.95
+     },
+     "from": [
+      -1.5,
+      0.45,
+      2.5
+     ],
+     "to": [
+      -1.3,
+      0.4,
+      2.3
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "basement_router",
+       "y": 0.95
+      }
+     },
+     "duration": 1.4,
+     "fov": 44
+    },
+    {
+     "anchor": "player_head",
+     "from": [
+      1,
+      0.05,
+      0.45
+     ],
+     "to": [
+      1.7,
+      0.8,
+      -1.6
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.2,
+       0
+      ]
+     },
+     "duration": 5.5,
+     "fov": 42,
+     "ease": "out"
+    }
+   ],
+   "fx": [
+    {
+     "id": "sparks",
+     "at": 0.15,
+     "anchor": {
+      "interactable": "basement_router",
+      "y": 1.05
+     }
+    },
+    {
+     "id": "lights_flicker",
+     "at": 0.1
+    }
+   ]
+  },
+  "act2_pubg_freeze": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_terminal",
+    "y": 1.05
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "capsule_terminal",
+      "y": 1.05
+     },
+     "from": [
+      1.05,
+      0.3,
+      1.6
+     ],
+     "to": [
+      0.7,
+      0.12,
+      1.25
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "capsule_terminal",
+       "y": 1.05
+      }
+     },
+     "duration": 4,
+     "fov": 36
+    }
+   ],
+   "fx": [
+    {
+     "id": "monitor_flood",
+     "at": 0.2,
+     "anchor": {
+      "interactable": "capsule_terminal",
+      "y": 1.05
+     }
+    },
+    {
+     "id": "purple_pulse",
+     "at": 0.9
+    },
+    {
+     "id": "lights_flicker",
+     "at": 1.1
+    }
+   ]
+  },
+  "act2_fagatka_lag": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_kondzio",
+    "y": 1.4
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "capsule_kondzio",
+      "y": 0
+     },
+     "from": [
+      1.3,
+      0.3,
+      1.25
+     ],
+     "to": [
+      -0.55,
+      1.5,
+      1.7
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "capsule_kondzio",
+       "y": 0
+      },
+      "offset": [
+       0,
+       0.35,
+       0
+      ],
+      "offsetTo": [
+       0,
+       1.45,
+       0
+      ]
+     },
+     "duration": 5.5,
+     "fov": 40
+    }
+   ],
+   "fx": [
+    {
+     "id": "hologram_materialize",
+     "at": 0,
+     "anchor": {
+      "interactable": "capsule_kondzio",
+      "y": 0
+     }
+    },
+    {
+     "id": "purple_pulse",
+     "at": 0
+    }
+   ]
+  },
+  "act2_flager_shock": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_kondzio",
+    "y": 1.4
+   },
+   "blendIn": 0.5,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      -0.5,
+      0.12,
+      -0.95
+     ],
+     "to": [
+      -0.42,
+      0.1,
+      -0.8
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "capsule_kondzio",
+       "y": 1.35
+      }
+     },
+     "duration": 5,
+     "fov": 38
+    }
+   ]
+  },
+  "act3_stream_intro_1": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "rec",
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "capsule_camera",
+      "y": 1.3
+     },
+     "from": [
+      0.3,
+      0.1,
+      2
+     ],
+     "to": [
+      0,
+      0,
+      0.95
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "capsule_camera",
+       "y": 1.3
+      }
+     },
+     "duration": 3.2,
+     "fov": 34,
+     "ease": "in_out"
+    },
+    {
+     "anchor": "player_head",
+     "from": [
+      0.05,
+      -0.02,
+      1.4
+     ],
+     "to": [
+      0.03,
+      -0.02,
+      1.3
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.1,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34,
+     "blend": 0
+    }
+   ]
+  },
+  "act3_stream_intro_2": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "stream_split",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0.05,
+      -0.02,
+      1.4
+     ],
+     "to": [
+      0.03,
+      -0.02,
+      1.3
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.1,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34
+    }
+   ]
+  },
+  "act3_stream_intro_3": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "stream_split",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0.12,
+      0.04,
+      1
+     ],
+     "to": [
+      0.08,
+      0.02,
+      0.8
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.06,
+       0
+      ]
+     },
+     "duration": 7,
+     "fov": 32
+    }
+   ]
+  },
+  "act3_stream_intro_4": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "stream_split",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0.05,
+      -0.02,
+      1.4
+     ],
+     "to": [
+      0.03,
+      -0.02,
+      1.3
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.1,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34
+    }
+   ]
+  },
+  "act3_stream_intro_5": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "rec",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0,
+      0.04,
+      1
+     ],
+     "to": [
+      0,
+      0.02,
+      0.68
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.05,
+       0
+      ]
+     },
+     "duration": 9,
+     "fov": 32
+    }
+   ]
+  },
+  "act3_stream_intro_5_win": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_camera",
+    "y": 1.3
+   },
+   "overlay": "stream_split",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0.05,
+      -0.02,
+      1.4
+     ],
+     "to": [
+      0.03,
+      -0.02,
+      1.3
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.1,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34
+    }
+   ]
+  },
+  "act3_descent_go": {
+   "mapId": "capsule",
+   "face": {
+    "interactable": "capsule_door",
+    "y": 1.2
+   },
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      0.62,
+      0.05,
+      0.55
+     ],
+     "to": [
+      0.55,
+      0,
+      0.5
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.05,
+       0
+      ]
+     },
+     "duration": 4,
+     "fov": 38
+    }
+   ]
+  },
+  "act3_descent_arrive": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": {
+      "point": [
+       8.3,
+       1.65,
+       8.5
+      ]
+     },
+     "from": [
+      0,
+      0,
+      0
+     ],
+     "to": [
+      -0.25,
+      0.35,
+      -2.3
+     ],
+     "look": {
+      "anchor": {
+       "point": [
+        6,
+        1,
+        1.5
+       ]
+      },
+      "offset": [
+       0,
+       0,
+       0
+      ],
+      "offsetTo": [
+       0.8,
+       0.1,
+       0
+      ]
+     },
+     "duration": 7,
+     "fov": 44,
+     "ease": "out"
+    }
+   ]
+  },
+  "act4_crisis_1": {
+   "mapId": "server_room",
+   "face": {
+    "interactable": "server_main_console",
+    "y": 1.1
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "server_main_console",
+      "y": 1.1
+     },
+     "from": [
+      -1.35,
+      0.4,
+      1.9
+     ],
+     "to": [
+      -0.85,
+      0.2,
+      1.4
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_main_console",
+       "y": 1.1
+      }
+     },
+     "duration": 4.5,
+     "fov": 36
+    }
+   ],
+   "fx": [
+    {
+     "id": "monitor_flood",
+     "at": 0,
+     "anchor": {
+      "interactable": "server_main_console",
+      "y": 1.1
+     }
+    },
+    {
+     "id": "alarm_sweep",
+     "at": 0.4
+    },
+    {
+     "id": "sparks",
+     "at": 1.2,
+     "anchor": {
+      "interactable": "server_main_console",
+      "y": 1.25
+     }
+    }
+   ]
+  },
+  "act4_crisis_2": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": {
+      "point": [
+       7,
+       0,
+       5
+      ]
+     },
+     "from": [
+      -4.6,
+      3.4,
+      3.6
+     ],
+     "to": [
+      4.2,
+      3.4,
+      3.6
+     ],
+     "look": {
+      "anchor": {
+       "point": [
+        7,
+        0.8,
+        3.2
+       ]
+      }
+     },
+     "duration": 9,
+     "fov": 50,
+     "ease": "linear"
+    }
+   ]
+  },
+  "act4_crisis_3": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      1.1,
+      0.08,
+      0.45
+     ],
+     "to": [
+      0.95,
+      0.05,
+      0.4
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.05,
+       0
+      ]
+     },
+     "duration": 5,
+     "fov": 36,
+     "roll": 0.06
+    }
+   ]
+  },
+  "act4_crisis_4": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "server_flager_desk",
+      "y": 1.2
+     },
+     "from": [
+      -1.75,
+      0.55,
+      1.25
+     ],
+     "to": [
+      -1.35,
+      0.35,
+      0.95
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_flager_desk",
+       "y": 1.15
+      }
+     },
+     "duration": 6,
+     "fov": 38
+    }
+   ],
+   "fx": [
+    {
+     "id": "lights_flicker",
+     "at": 0.8
+    }
+   ]
+  },
+  "act4_jack_in_1": {
+   "mapId": "server_room",
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      1,
+      0.05,
+      0.3
+     ],
+     "to": [
+      0.82,
+      0.04,
+      0.25
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.04,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34
+    }
+   ]
+  },
+  "act4_jack_in_trace_win": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "server_main_console",
+      "y": 1.1
+     },
+     "from": [
+      0.45,
+      0.2,
+      1.7
+     ],
+     "to": [
+      0.1,
+      0.1,
+      1.3
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_main_console",
+       "y": 1.1
+      }
+     },
+     "duration": 5,
+     "fov": 36
+    }
+   ],
+   "fx": [
+    {
+     "id": "monitor_flood",
+     "at": 0.2,
+     "anchor": {
+      "interactable": "server_main_console",
+      "y": 1.1
+     }
+    }
+   ]
+  },
+  "act4_jack_in_2": {
+   "mapId": "server_room",
+   "face": {
+    "interactable": "server_flager_desk",
+    "y": 1.2
+   },
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_head",
+     "from": [
+      -0.62,
+      0.25,
+      -1.25
+     ],
+     "to": [
+      -0.55,
+      0.22,
+      -1.1
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_flager_desk",
+       "y": 1.15
+      }
+     },
+     "duration": 5,
+     "fov": 42
+    }
+   ]
+  },
+  "act4_jack_in_3": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_neck",
+     "from": [
+      0.28,
+      0.1,
+      -0.72
+     ],
+     "to": [
+      0.08,
+      0.04,
+      -0.4
+     ],
+     "look": {
+      "anchor": "player_neck"
+     },
+     "duration": 5,
+     "fov": 34
+    }
+   ]
+  },
+  "act5_cisza_1": {
+   "mapId": "server_room",
+   "overlay": "rust_vignette",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player_neck",
+     "from": [
+      -0.3,
+      -0.02,
+      -0.62
+     ],
+     "to": [
+      -0.14,
+      -0.04,
+      -0.42
+     ],
+     "look": {
+      "anchor": "player_neck",
+      "offset": [
+       0,
+       -0.02,
+       0
+      ]
+     },
+     "duration": 6,
+     "fov": 34,
+     "roll": -0.05
+    }
+   ],
+   "fx": [
+    {
+     "id": "red_steady",
+     "at": 0
+    },
+    {
+     "id": "sparks",
+     "at": 0.35,
+     "anchor": "player_neck"
+    }
+   ]
+  },
+  "act5_cisza_2": {
+   "mapId": "server_room",
+   "blendIn": 0,
+   "shots": [
+    {
+     "anchor": "player",
+     "frame": "world",
+     "from": [
+      -2.6,
+      2.3,
+      4.2
+     ],
+     "to": [
+      -2.1,
+      1.95,
+      3.5
+     ],
+     "look": {
+      "anchor": "player_head",
+      "offset": [
+       0,
+       -0.3,
+       0
+      ]
+     },
+     "duration": 7,
+     "fov": 46
+    }
+   ],
+   "fx": [
+    {
+     "id": "red_steady",
+     "at": 0
+    }
+   ]
+  },
+  "act5_cisza_7": {
+   "mapId": "server_room",
+   "face": {
+    "interactable": "server_flager_desk",
+    "y": 1.1
+   },
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "server_flager_desk",
+      "y": 0.45
+     },
+     "from": [
+      -1.9,
+      0,
+      3.3
+     ],
+     "to": [
+      -1.45,
+      0.05,
+      2.65
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_flager_desk",
+       "y": 0.45
+      },
+      "offset": [
+       0.2,
+       0.55,
+       0
+      ]
+     },
+     "duration": 8,
+     "fov": 44
+    }
+   ],
+   "fx": [
+    {
+     "id": "ember_arc",
+     "at": 0.7,
+     "anchor": {
+      "point": [
+       9.1,
+       1.3,
+       2.15
+      ]
+     }
+    },
+    {
+     "id": "blackout",
+     "at": 1.6
+    }
+   ]
+  },
+  "act5_cisza_8": {
+   "mapId": "server_room",
+   "blendIn": 0.4,
+   "shots": [
+    {
+     "anchor": {
+      "interactable": "server_flager_desk",
+      "y": 0.45
+     },
+     "from": [
+      -1.3,
+      0.35,
+      2.4
+     ],
+     "to": [
+      -0.8,
+      0.4,
+      1.7
+     ],
+     "look": {
+      "anchor": {
+       "interactable": "server_flager_desk",
+       "y": 0.45
+      },
+      "offset": [
+       0.25,
+       0.75,
+       0
+      ]
+     },
+     "duration": 10,
+     "fov": 40
+    }
+   ],
+   "fx": [
+    {
+     "id": "blackout",
+     "at": 0
+    }
+   ]
+  }
+ },
+ "transitions": {
+  "act3_descent_go": "elevator",
+  "act4_jack_in_3": "jack_in",
+  "act5_freeze_3": "jack_out"
+ },
+ "street_routes": [
+  [
+   {
+    "x": -9.9,
+    "z": 11.6
+   },
+   {
+    "x": -9.9,
+    "z": 8.3
+   },
+   {
+    "x": -4,
+    "z": 8.4
+   },
+   {
+    "x": -1.6,
+    "z": 10.6
+   },
+   {
+    "x": 0,
+    "z": 13
+   },
+   {
+    "x": 16,
+    "z": 13
+   },
+   {
+    "x": 16.9,
+    "z": 10.6
+   },
+   {
+    "x": 18.2,
+    "z": 9.75
+   },
+   {
+    "x": 24.5,
+    "z": 9.8
+   },
+   {
+    "x": 24.6,
+    "z": 12.2
+   }
+  ],
+  [
+   {
+    "x": -9.9,
+    "z": 11.6
+   },
+   {
+    "x": -9.9,
+    "z": 8.3
+   },
+   {
+    "x": -4.2,
+    "z": 7.9
+   },
+   {
+    "x": -1.4,
+    "z": 5
+   },
+   {
+    "x": 0.4,
+    "z": 4.4
+   },
+   {
+    "x": 1.6,
+    "z": 3.5
+   },
+   {
+    "x": 6.8,
+    "z": 3.5
+   },
+   {
+    "x": 7.9,
+    "z": 4.6
+   },
+   {
+    "x": 8,
+    "z": 7.6
+   },
+   {
+    "x": 9,
+    "z": 9
+   },
+   {
+    "x": 8.9,
+    "z": 10.1
+   },
+   {
+    "x": 7.6,
+    "z": 11.3
+   },
+   {
+    "x": 8,
+    "z": 13
+   },
+   {
+    "x": 16,
+    "z": 13
+   },
+   {
+    "x": 16.9,
+    "z": 10.6
+   },
+   {
+    "x": 18.2,
+    "z": 9.75
+   },
+   {
+    "x": 24.5,
+    "z": 9.8
+   },
+   {
+    "x": 24.6,
+    "z": 12.2
+   }
+  ],
+  [
+   {
+    "x": 24.6,
+    "z": 12.2
+   },
+   {
+    "x": 24.5,
+    "z": 9.8
+   },
+   {
+    "x": 18.2,
+    "z": 9.75
+   },
+   {
+    "x": 16.9,
+    "z": 10.6
+   },
+   {
+    "x": 16,
+    "z": 13
+   },
+   {
+    "x": 4.2,
+    "z": 13
+   },
+   {
+    "x": 3.8,
+    "z": 11.4
+   },
+   {
+    "x": 3,
+    "z": 10
+   },
+   {
+    "x": 3,
+    "z": 9
+   },
+   {
+    "x": 2.6,
+    "z": 7.8
+   },
+   {
+    "x": 2.5,
+    "z": 4.8
+   },
+   {
+    "x": 1.4,
+    "z": 4.2
+   },
+   {
+    "x": 0.2,
+    "z": 4.35
+   },
+   {
+    "x": -1.6,
+    "z": 5
+   },
+   {
+    "x": -4.2,
+    "z": 7.6
+   },
+   {
+    "x": -9.9,
+    "z": 8.3
+   },
+   {
+    "x": -9.9,
+    "z": 11.6
+   }
+  ]
+ ],
+ "street_solids": [
+  {
+   "x0": -10.25,
+   "z0": -4,
+   "x1": -4.75,
+   "z1": 6.5
+  },
+  {
+   "x0": -9.25,
+   "z0": 9.5,
+   "x1": -4.25,
+   "z1": 20
+  },
+  {
+   "x0": 18,
+   "z0": 2.75,
+   "x1": 23.9,
+   "z1": 9
+  },
+  {
+   "x0": 18.25,
+   "z0": 10.5,
+   "x1": 23.9,
+   "z1": 20
+  },
+  {
+   "x0": -5,
+   "z0": -4,
+   "x1": 18,
+   "z1": 2
+  },
+  {
+   "x0": -6,
+   "z0": 13.5,
+   "x1": 20,
+   "z1": 20
+  },
+  {
+   "x0": 0.5,
+   "z0": 1.75,
+   "x1": 13,
+   "z1": 3
+  },
+  {
+   "x0": -1,
+   "z0": 1.75,
+   "x1": 0.25,
+   "z1": 3.75
+  },
+  {
+   "x0": 14,
+   "z0": 7.5,
+   "x1": 15.25,
+   "z1": 9
+  },
+  {
+   "x0": 0.4,
+   "z0": 5.25,
+   "x1": 1,
+   "z1": 6
+  },
+  {
+   "x0": 13,
+   "z0": 4.75,
+   "x1": 17.9,
+   "z1": 7.25
+  },
+  {
+   "x0": 0.5,
+   "z0": 9,
+   "x1": 2.5,
+   "z1": 9.75
+  },
+  {
+   "x0": 3.5,
+   "z0": 9,
+   "x1": 8.5,
+   "z1": 9.75
+  },
+  {
+   "x0": 9.5,
+   "z0": 9,
+   "x1": 11.75,
+   "z1": 9.75
+  },
+  {
+   "x0": 12.5,
+   "z0": 9,
+   "x1": 14.5,
+   "z1": 9.75
+  },
+  {
+   "x0": 4,
+   "z0": 9.75,
+   "x1": 7,
+   "z1": 10.75
+  },
+  {
+   "x0": 9.5,
+   "z0": 9.75,
+   "x1": 12.25,
+   "z1": 11
+  },
+  {
+   "x0": -3.75,
+   "z0": 11.25,
+   "x1": -2.75,
+   "z1": 12.5
+  },
+  {
+   "x0": 2.25,
+   "z0": 11.25,
+   "x1": 3.25,
+   "z1": 12.5
+  },
+  {
+   "x0": 8.25,
+   "z0": 11.25,
+   "x1": 9.25,
+   "z1": 12.5
+  },
+  {
+   "x0": 14.25,
+   "z0": 11.25,
+   "x1": 15.25,
+   "z1": 12.5
+  }
+ ]
+}
