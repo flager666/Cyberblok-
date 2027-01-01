@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, stepLocomotion, type LocomotionState } from '../game/locomotion';
 import type { Manner } from '../game/manner';
+import type { Thrown } from './balance';
 import {
   FEATURES, getMotionLibrary, LOOK_AHEAD, mirrorFeatures, SPIN_IN_LEGS, type MotionLibrary, type MotionTake,
 } from './motionLibrary';
@@ -66,6 +67,8 @@ export interface MotionWish {
   manner?: Manner;
   /** She picks something up: a take asked for by name, posed by how far along she is. */
   act?: ActWish | null;
+  /** Her balance goes: trunk, head and arms do this on top, the legs go on. */
+  thrown?: Thrown | null;
 }
 
 /** A recorded bend that takes a hand down to a thing and up again. */
@@ -137,6 +140,9 @@ const GO_ON_TURNING = 0.7;
 const PRESSED_ANEW = 9;
 /** In a bend the shoulder stays this much higher than the hand (tiles). */
 const SHOULDER_OVER = 0.26;
+/** Thrown off balance: how much of it the hips turn with, and what stays as it is. */
+const HIPS_SHARE = 0.4;
+const LEGS = /Thigh|Calf|Foot|Toe/;
 /** How fast the hips come over the feet in a bend, 1/s. */
 const FEET_RATE = 12;
 
@@ -205,6 +211,11 @@ export class RecordedMotion {
   private readonly queryMirror = new Float32Array(FEATURES);
   private readonly pose = new Float32Array(FEATURES);
   private turns: THREE.Quaternion[] = [];
+  /** What throws her, how it turns the bones, and how much of it each one takes. */
+  private thrown: Thrown | null = null;
+  private thrownTurns: THREE.Quaternion[] = [];
+  private shares: number[] = [];
+  private readonly thrownHips = new THREE.Vector3();
   private readonly q1 = new THREE.Quaternion();
   private readonly q2 = new THREE.Quaternion();
   private readonly v1 = new THREE.Vector3();
@@ -263,12 +274,14 @@ export class RecordedMotion {
 
     const { loco } = wish;
     this.watchInput(dt, wish.goYaw);
+    this.thrown = clipOwnsBody || wish.act ? null : wish.thrown ?? null;
     this.stoodFor = loco.mode === 'stand' && loco.speed < 0.05 && wish.goYaw === null ? this.stoodFor + dt : 0;
     const take = clipOwnsBody || !wish.act ? undefined : this.library!.takes.find((t) => t.name === wish.act!.take);
     const acted = this.acting;
     if (take) this.stoodFor = SETTLE;
     else this.acting = null;
-    const want = !clipOwnsBody && (take !== undefined || this.stoodFor < SETTLE);
+    // The recording keeps her until she has her balance back.
+    const want = !clipOwnsBody && (take !== undefined || this.stoodFor < SETTLE || (this.active && this.thrown !== null));
     if (take) {
       this.active = true;
       this.perform(dt, take, wish.act!, loco.yaw, stance);
@@ -383,6 +396,8 @@ export class RecordedMotion {
     });
     this.head = lib.bones.indexOf('Head');
     this.turns = lib.bones.map(() => new THREE.Quaternion());
+    this.thrownTurns = lib.bones.map(() => new THREE.Quaternion());
+    this.shares = lib.bones.map((n, i) => (i === 0 ? HIPS_SHARE : LEGS.test(n) ? 0 : 1));
     // Body space to the space of the hips' own position.
     const hipsParent = this.bones[0].bone.parent!;
     hipsParent.updateWorldMatrix(true, false);
@@ -751,7 +766,8 @@ export class RecordedMotion {
 
   /** Puts the bones into a frame of the recording, the feet at her own height. */
   private strike(frame: number): void {
-    this.sample(frame, this.turns, this.hips);
+    this.sample(frame, this.mirror, this.turns, this.hips);
+    if (this.thrown) this.throwOver(this.thrown);
     this.toLocal();
     const face = this.v1.set(0, 0, 1).applyQuaternion(this.turns[this.head]);
     this.headYaw = Math.atan2(face.x, face.z);
@@ -762,8 +778,17 @@ export class RecordedMotion {
     this.bones[0].bone.position.copy(this.hips).applyMatrix4(this.hipsSpace);
   }
 
+  /** The recorded body turns hers over as far as it goes; her legs run on under it. */
+  private throwOver({ take, at, much, mirror }: Thrown): void {
+    const lib = this.library!;
+    const t = lib.takes.find(({ name }) => name === take);
+    if (!t) return;
+    this.sample(Math.min(t.end - 1.001, t.start + at * lib.fps), mirror, this.thrownTurns, this.thrownHips);
+    this.turns.forEach((q, i) => q.slerp(this.thrownTurns[i], much * this.shares[i]));
+  }
+
   /** Reads a frame out of the library: rotations from the rest pose, and the hips from the root. */
-  private sample(at: number, turns: THREE.Quaternion[], hips: THREE.Vector3): void {
+  private sample(at: number, mirror: boolean, turns: THREE.Quaternion[], hips: THREE.Vector3): void {
     const lib = this.library!;
     const i = Math.floor(at);
     const u = at - i;
@@ -771,7 +796,7 @@ export class RecordedMotion {
     const j = Math.min(end - 1, i + 1);
     const B = lib.bones.length;
     for (let b = 0; b < B; b++) {
-      const k = this.mirror ? lib.twin[b] : b;
+      const k = mirror ? lib.twin[b] : b;
       const p = (i * B + k) * 4;
       const n = (j * B + k) * 4;
       const t = lib.turns;
@@ -780,13 +805,13 @@ export class RecordedMotion {
         t[p] * (1 - u) + t[n] * same, t[p + 1] * (1 - u) + t[n + 1] * same,
         t[p + 2] * (1 - u) + t[n + 2] * same, t[p + 3] * (1 - u) + t[n + 3] * same
       ).normalize();
-      if (this.mirror) q.set(q.x, -q.y, -q.z, q.w);
+      if (mirror) q.set(q.x, -q.y, -q.z, q.w);
     }
     const h = lib.hips;
     hips.set(
       h[i * 3] * (1 - u) + h[j * 3] * u, h[i * 3 + 1] * (1 - u) + h[j * 3 + 1] * u, h[i * 3 + 2] * (1 - u) + h[j * 3 + 2] * u
     );
-    if (this.mirror) hips.x = -hips.x;
+    if (mirror) hips.x = -hips.x;
   }
 
   /** local = (parent's turn · parent's rest)⁻¹ · own turn · own rest */

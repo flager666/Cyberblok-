@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Potknięcia i potrącenia z nagrań
+- **Potknięcie i potrącenie** Fagatki pochodzą teraz z nagrania aktora (CMU `104_13`, można go użyć w grze na sprzedaż), a nie z samego kodu. Przy potknięciu tułów leci do przodu, a ręce szukają równowagi. Przy potrąceniu ciało odchyla się od tej osoby i ramię wylatuje w górę.
+- **Nogi** biegną dalej po swojemu, więc stopy nie ślizgają się bardziej niż dotąd. Droga, prędkość i moment potknięcia bez zmian, a nowy ruch gracza dalej od razu przerywa reakcję.
+- **Bez zmian:** hamowanie po biegu, odbicie od ściany i potrąceni przechodnie (trzymają parasole). Zostają z kodu.
+- Obie wersje gry: `src/three/balance.ts` i `godot/body/balance.gd` (`TAKEN`), nagrania `stumble` i `bump` w `fagatka_ruch.glb`. Spis nagrań, także odrzuconych: `docs/ruch/zrodla.md`.
+
 ### 2027-01-01 — Metro, sklep 24/7, szyldy i blaszana wiata
 - **Ulica:** po drugiej stronie jezdni stoją wejście do metra „Metro CyberBlok 4” (zamiast wiaty przystankowej z brył) i sklep 24/7 (zamiast kilku kamienic). Kamienice za nimi cofnięte, furgonetka przestawiona przed metro. To tło, nie ma tam wejścia.
 - **Szyldy:** 19 na Ulicy i 5 w Zaułku. Polskie billboardy i napisy zostają odsłonięte.

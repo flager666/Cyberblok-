@@ -24,6 +24,8 @@ var bend: Bend
 var brace: Array[Reach] = []
 var posture: Posture
 var sway: Sway
+## A recording that has part of her trunk and arms while she catches her balance; null for none
+var thrown: Thrown
 ## Something she looks at, whatever else goes on, and how much (0..1)
 var watch := Vector3.ZERO
 var watch_weight := 0.0
@@ -73,6 +75,15 @@ class Posture:
 	var wide := 0.0
 	## Hips lower (leg lengths)
 	var crouch := 0.0
+
+
+## A take that has part of her trunk, head and arms.
+class Thrown:
+	var take := ""
+	## Seconds into it, and how much of it is seen (0..1)
+	var at := 0.0
+	var much := 0.0
+	var mirror := false
 
 
 ## How far the hips are off their place, and where one foot is set down to catch her (tiles, world).

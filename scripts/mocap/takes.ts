@@ -85,6 +85,9 @@ export const TAKES: TakeSource[] = [
   { name: 'bold', tag: 'bold', actor: 'cmu', file: '104_45', from: 2, to: 16, pace: 1.35, style: BOLD },
   { name: 'tired_eight', tag: 'tired', actor: 'cmu', file: '104_36', from: 1.2, to: 13.2, style: { chestLean: 10, headLean: 9 } },
   { name: 'tired_corners', tag: 'tired', actor: 'cmu', file: '104_39', from: 1, to: 11, style: { chestLean: 10, headLean: 9 } },
+  // New ones go at the end: her height is measured on every so many frames from the start.
+  { name: 'stumble', tag: 'act', actor: 'cmu', file: '104_13', from: 0.4, to: 2 },
+  { name: 'bump', tag: 'act', actor: 'cmu', file: '104_13', from: 1.1, to: 2.6 },
 ];
 
 /** Where a recording comes from and what may be done with it. */

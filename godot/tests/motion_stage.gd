@@ -137,6 +137,7 @@ func perform(scene: Dictionary) -> PackedFloat64Array:
 				wish.brace = reactions.brace
 				wish.posture = reactions.posture
 				wish.sway = reactions.sway
+				wish.thrown = reactions.thrown
 				if not watches:
 					wish.watch = reactions.watch
 					wish.watch_weight = reactions.watch_weight

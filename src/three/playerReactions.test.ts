@@ -326,6 +326,26 @@ test('playerReactions: spent she stumbles now and then, never in a scene, at a w
   assert.deepEqual(stumbles({ tired: true, around: {} }, WALK, 20), []);
 });
 
+test('playerReactions: running into somebody she does as the actor did, away from them, and it is over soon', () => {
+  const legs = [{ seconds: 0.5 }, { seconds: 4, speed: RUN }];
+  for (const slot of PLAYERS) {
+    const alone = perform(slot, legs, { around: { walkable: somebody(0).walkable } });
+    for (const side of [1, -1]) {
+      const track = perform(slot, legs, { around: somebody(0.12 * side) });
+      const at = track.find((m) => m.t > 1 && m.loco.speed <= 0.5)!.t;
+      const then = track.map((m, i) => ({ m, was: alone[i] })).filter(({ m }) => m.t > at);
+      const aside = ({ joints: { head, hips } }: Moment) => (head.x - hips.x) * -side;
+      const over = Math.max(...then.map(({ m, was }) => aside(m) - aside(was)));
+      assert.ok(over > 0.08, `${slot}, side ${side}: she goes over by ${over.toFixed(2)}`);
+      const near = (m: Moment) => (side === 1 ? m.joints.leftHand : m.joints.rightHand).y;
+      const up = Math.max(...then.map(({ m, was }) => near(m) - near(was)));
+      assert.ok(up > 0.15, `${slot}, side ${side}: the arm on that side rises by ${up.toFixed(2)}`);
+      const late = then.filter(({ m }) => m.t > at + 1.5).map(({ m, was }) => Math.abs(aside(m) - aside(was)));
+      assert.ok(Math.max(...late) < 0.04, `${slot}, side ${side}: still ${Math.max(...late).toFixed(2)} off`);
+    }
+  }
+});
+
 test('playerReactions: whatever throws her, she goes where she would have gone, and the next move ends it', () => {
   const settled = (track: Moment[], plain: Moment[], from: number, what: string) => {
     for (const [i, m] of track.entries()) {

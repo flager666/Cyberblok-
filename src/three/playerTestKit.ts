@@ -282,6 +282,7 @@ export function perform(
           brace: reaction?.brace,
           posture: reaction?.posture,
           sway: reaction?.sway,
+          thrown: reaction?.thrown,
           watch: doing.watch ?? reaction?.watch,
           loco,
           goYaw: given.targetSpeed > 0 ? Math.atan2(given.dirX, given.dirZ) : null,

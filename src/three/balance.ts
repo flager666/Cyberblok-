@@ -1,11 +1,12 @@
 import { normalizeAngle } from '../game/locomotion';
 import { Eased } from './eased';
+import { getMotionLibrary } from './motionLibrary';
 import type { Posture } from './reach';
 
 /**
  * Losing her balance and catching it: the trunk goes on when the legs have stopped, a shoulder is
  * knocked back, a toe catches the ground. Each is a short score of leans that plays on top of
- * whatever moves her. Looks only, and it is dropped the moment the player wants something else.
+ * whatever moves her; for two of them trunk and arms come from a recording. Looks only, and it is dropped the moment the player wants something else.
  */
 
 /** Seconds and how much, from one extreme to the next; it starts from nothing. */
@@ -26,6 +27,11 @@ interface Score {
   across?: Curve;
   /** One foot goes that way as well, for so long (seconds, tiles). */
   foot?: { from: number; to: number; far: number };
+  /**
+   * Trunk, head and arms do what an actor did: the take, where it starts (seconds) and how fast it
+   * plays, and how much of it she takes over. The actor goes over to his left.
+   */
+  taken?: { take: string; from: number; pace: number; much: Curve };
 }
 
 export type Mishap = 'brake' | 'rebound' | 'bump' | 'stumble';
@@ -76,6 +82,25 @@ const SCORES: Record<Mishap, Score> = {
   },
 };
 
+/** With the recordings (`scripts/mocap/takes.ts`) at hand these two are played instead. */
+const TAKEN: Partial<Record<Mishap, Score>> = {
+  bump: {
+    lasts: 1.15,
+    taken: { take: 'bump', from: 0.2, pace: 1.1, much: [[0.16, 0.6], [0.5, 0.52], [1.12, 0]] },
+    turn: [[0.13, 0.5], [0.52, -0.05], [0.95, 0]],
+    crouch: SCORES.bump.crouch,
+    hips: SCORES.bump.hips,
+    foot: SCORES.bump.foot,
+  },
+  stumble: {
+    lasts: 1.25,
+    taken: { take: 'stumble', from: 0.15, pace: 1.2, much: [[0.22, 0.72], [0.55, 0.62], [1.22, 0]] },
+    crouch: SCORES.stumble.crouch,
+    hips: SCORES.stumble.hips,
+    across: SCORES.stumble.across,
+  },
+};
+
 /** She follows the score this closely, and lets go of it this fast when it is dropped (1/s). */
 const FOLLOW = 24;
 const LET_GO = 9;
@@ -105,6 +130,15 @@ export interface Sway {
   foot: { x: number; z: number } | null;
 }
 
+/** A take that has part of her trunk, head and arms (see RecordedMotion). */
+export interface Thrown {
+  take: string;
+  /** Seconds into it, and how much of it is seen, 0..1. */
+  at: number;
+  much: number;
+  mirror: boolean;
+}
+
 interface Playing {
   score: Score;
   kind: Mishap;
@@ -122,15 +156,27 @@ export class Balance {
   readonly sway: Sway = { x: 0, z: 0, foot: null };
   private readonly leans = LEANS.map(() => new Eased(FOLLOW));
   private readonly hips = [new Eased(FOLLOW), new Eased(FOLLOW)];
+  private readonly share = new Eased(FOLLOW);
+  private readonly played: Thrown = { take: '', at: 0, much: 0, mirror: false };
   private now: Playing | null = null;
+
+  /** `records`: her arms are free to do what the actor's did. */
+  constructor(private readonly records = false) {}
 
   get playing(): Mishap | null {
     return this.now?.kind ?? null;
   }
 
+  /** What she does of a recording at the moment. */
+  get thrown(): Thrown | null {
+    return this.played.much > 1e-3 ? this.played : null;
+  }
+
   /** `way`: where it throws her; `goYaw`: where she is being sent at that moment. */
   lose(kind: Mishap, way: number, hard: number, side: 1 | -1, goYaw: number | null): void {
-    this.now = { score: SCORES[kind], kind, t: 0, way, hard: Math.min(1, hard), side, goYaw };
+    const taken = this.records ? TAKEN[kind] : undefined;
+    const has = taken && getMotionLibrary()?.takes.some((t) => t.name === taken.taken!.take);
+    this.now = { score: has ? taken : SCORES[kind], kind, t: 0, way, hard: Math.min(1, hard), side, goYaw };
   }
 
   /** She has it back, at once: something else needs her body. */
@@ -140,7 +186,8 @@ export class Balance {
 
   reset(): void {
     this.now = null;
-    for (const e of [...this.leans, ...this.hips]) e.reset();
+    this.played.much = 0;
+    for (const e of [...this.leans, ...this.hips, this.share]) e.reset();
   }
 
   update(dt: number, goYaw: number | null): void {
@@ -155,6 +202,15 @@ export class Balance {
       const side = key === 'turn' || key === 'tilt' ? p?.side ?? 1 : 1;
       this.lean[key] = this.leans[i].to(p ? at(p.score[key], p.t) * p.hard * side : 0, dt, rate);
     });
+    const taken = p?.score.taken;
+    const { played } = this;
+    if (p && taken) {
+      // Another one while the last still fades: she goes on with that, seamless enough as it is.
+      played.take = taken.take;
+      played.mirror = p.side === (p.kind === 'bump' ? 1 : -1);
+      played.at = taken.from + p.t * taken.pace;
+    }
+    played.much = this.share.to(p && taken ? at(taken.much, p.t) * p.hard : 0, dt, rate);
     const along = p ? at(p.score.hips, p.t) * p.hard : 0;
     // To her left of the way she goes.
     const across = p ? at(p.score.across, p.t) * p.hard * p.side : 0;

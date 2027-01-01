@@ -1199,6 +1199,7 @@ export function TopDown3DViewport({
               brace: reaction.brace,
               posture: reaction.posture,
               sway: reaction.sway,
+              thrown: reaction.thrown,
               ...doing,
               watch: doing.watch ?? reaction.watch,
               tired: Boolean(curFlags.nuggetsyDebuff),

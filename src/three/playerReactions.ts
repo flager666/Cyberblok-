@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { normalizeAngle, RUN_ANIM_SPEED_THRESHOLD, type LocomotionState } from '../game/locomotion';
 import type { Manner } from '../game/manner';
-import { Balance, type Sway } from './balance';
+import { Balance, type Sway, type Thrown } from './balance';
 import { Eased } from './eased';
 import type { Posture, ReachInput } from './reach';
 
@@ -44,6 +44,8 @@ export interface Reaction {
   brace: readonly ReachInput[];
   posture: Posture;
   sway: Sway;
+  /** A recording that has part of her trunk and arms while she catches her balance. */
+  thrown: Thrown | null;
   watch: { point: THREE.Vector3; weight: number } | null;
 }
 
@@ -168,7 +170,7 @@ export class PlayerReactions {
   private nextAside: number = ASIDE_EVERY[0];
   private asides = 0;
 
-  private readonly balance = new Balance();
+  private readonly balance = new Balance(true);
   /** Seconds she has been running flat out, and how fast that was. */
   private ranFor = 0;
   private ranAt = 0;
@@ -189,6 +191,7 @@ export class PlayerReactions {
 
   private readonly out: Reaction = {
     sway: this.balance.sway,
+    thrown: null,
     brace: [],
     posture: { stoop: 0, nod: 0, turn: 0, tilt: 0, shrug: 0, guard: 0, wide: 0, crouch: 0 },
     watch: null,
@@ -281,6 +284,7 @@ export class PlayerReactions {
       if (there || s.busy || this.meets.t > 0.5) this.meets = null;
     }
     balance.update(dt, s.goYaw);
+    this.out.thrown = balance.thrown;
   }
 
   /** What a run may end in: a sudden stop, or a toe that catches when she is spent. */

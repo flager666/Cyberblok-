@@ -55,6 +55,14 @@ static func get_it() -> MotionLibrary:
 	return _loaded
 
 
+## The take of that name, or null.
+func find(name: String) -> Take:
+	for t: Take in takes:
+		if t.name == name:
+			return t
+	return null
+
+
 func _init() -> void:
 	var bytes := FileAccess.get_file_as_bytes(FILE)
 	var data := 4 + bytes.decode_u32(0)

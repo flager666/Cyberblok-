@@ -55,6 +55,8 @@ const PRESSED_ANEW := 9.0
 ## In a bend the shoulder stays this much higher than the hand (tiles)
 const SHOULDER_OVER := 0.26
 const FEET_RATE := 12.0
+## Thrown off balance: how much of it the hips turn with (the legs stay as they are)
+const HIPS_SHARE := 0.4
 
 
 ## Where a foot that swings comes down, as recorded.
@@ -125,6 +127,10 @@ var _played_at: PackedFloat64Array
 var _feature_pose: PackedFloat32Array
 var _turns: Array[Quaternion] = []
 var _hips: Vector3
+## What throws her, how it turns the bones, and how much of it each one takes
+var _thrown: BodyWish.Thrown
+var _thrown_turns: Array[Quaternion] = []
+var _shares: PackedFloat32Array
 ## The bend that plays: side, rising, first frame; side 0 for none
 var _act_side := 0
 var _act_rising := false
@@ -143,6 +149,9 @@ func _init(pose: BonePose, leg: float, ball_height: float) -> void:
 		_parent_rest_undone.append(pose.above(b).inverse())
 		_shown.append(pose.rot[b])
 		_turns.append(Quaternion.IDENTITY)
+		_thrown_turns.append(Quaternion.IDENTITY)
+		var leg_bone := ["Thigh", "Calf", "Foot", "Toe"].any(func(part: String) -> bool: return part in n)
+		_shares.append(HIPS_SHARE if _shares.is_empty() else 0.0 if leg_bone else 1.0)
 	_hip = _bones[0]
 	_head = _lib.bones.find("Head")
 	_off.resize(_bones.size())
@@ -176,20 +185,19 @@ func update(dt: float, wish: BodyWish, clip_owns_body: bool, stance := Vector2.Z
 		return
 	var loco := wish.loco
 	_watch_input(dt, wish.go)
+	_thrown = null if clip_owns_body or wish.bend else wish.thrown
 	var rests := loco.mode == Locomotion.STAND and loco.speed < 0.05 and is_nan(wish.go)
 	_stood_for = _stood_for + dt if rests else 0.0
 	var take: MotionLibrary.Take = null
 	if not clip_owns_body and wish.bend:
-		for t: MotionLibrary.Take in _lib.takes:
-			if t.name == wish.bend.take:
-				take = t
-				break
+		take = _lib.find(wish.bend.take)
 	var acted := _act_side != 0
 	if take:
 		_stood_for = SETTLE
 	else:
 		_act_side = 0
-	var wants := not clip_owns_body and (take != null or _stood_for < SETTLE)
+	# The recording keeps her until she has her balance back
+	var wants := not clip_owns_body and (take != null or _stood_for < SETTLE or (active and _thrown != null))
 	if take:
 		active = true
 		_perform(dt, take, wish.bend, loco.yaw, stance)
@@ -644,13 +652,9 @@ func _strike(at: float) -> void:
 	var u := at - i
 	var j := mini(lib.takes[lib.take_of[i]].end - 1, i + 1)
 	var n := _bones.size()
-	var turns := lib.turns
-	for b: int in n:
-		var k := lib.twin[b] if _mirror else b
-		var from := turns[i * n + k]
-		var to := turns[j * n + k]
-		var v := from * (1.0 - u) + to * (-u if from.dot(to) < 0.0 else u)
-		_turns[b] = Quaternion(v.x, -v.y, -v.z, v.w).normalized() if _mirror else Quaternion(v.x, v.y, v.z, v.w).normalized()
+	_sample(at, _mirror, _turns)
+	if _thrown:
+		_throw_over()
 	var rot := _pose.rot
 	var parent := lib.parent
 	for b: int in n:
@@ -666,6 +670,30 @@ func _strike(at: float) -> void:
 	_pose.pos[_hip] = _hips_turn * (_hips - _hips_from) / _pose.size
 	var face := _turns[_head] * Vector3.BACK
 	head_yaw = atan2(face.x, face.z)
+
+
+## Reads the turns of the bones out of the library.
+func _sample(at: float, mirror: bool, out: Array[Quaternion]) -> void:
+	var lib := _lib
+	var i := int(at)
+	var u := at - i
+	var j := mini(lib.takes[lib.take_of[i]].end - 1, i + 1)
+	var n := _bones.size()
+	var turns := lib.turns
+	for b: int in n:
+		var k := lib.twin[b] if mirror else b
+		var from := turns[i * n + k]
+		var to := turns[j * n + k]
+		var v := from * (1.0 - u) + to * (-u if from.dot(to) < 0.0 else u)
+		out[b] = Quaternion(v.x, -v.y, -v.z, v.w).normalized() if mirror else Quaternion(v.x, v.y, v.z, v.w).normalized()
+
+
+## The recorded body turns hers over as far as it goes; her legs run on under it.
+func _throw_over() -> void:
+	var t := _lib.find(_thrown.take)
+	_sample(minf(t.end - 1.001, t.start + _thrown.at * _lib.fps), _thrown.mirror, _thrown_turns)
+	for b: int in _turns.size():
+		_turns[b] = _turns[b].slerp(_thrown_turns[b], _thrown.much * _shares[b])
 
 
 ## Axis times angle of a rotation, the short way round.

@@ -122,6 +122,7 @@ class Brace:
 var brace: Array[BodyWish.Reach] = []
 var posture := BodyWish.Posture.new()
 var sway: BodyWish.Sway
+var thrown: BodyWish.Thrown
 var watch := Vector3.ZERO
 var watch_weight := 0.0
 
@@ -140,7 +141,7 @@ var _manner: Array[Eased] = []
 var _aside := -1.0
 var _next_aside: float = ASIDE_EVERY[0]
 var _asides := 0
-var _balance := Balance.new()
+var _balance := Balance.new(true)
 var _ran_for := 0.0
 var _ran_at := 0.0
 var _stumble_in: float = STUMBLE_AFTER[0]
@@ -264,6 +265,7 @@ func _update_balance(dt: float, s: Surroundings) -> void:
 		if there or s.busy or _meets_t > 0.5:
 			_meets = null
 	_balance.update(dt, s.go)
+	thrown = _balance.thrown if _balance.thrown.much > 1e-3 else null
 
 
 ## What a run may end in: a sudden stop, or a toe that catches when she is spent.

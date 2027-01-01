@@ -238,6 +238,7 @@ func _animate(dt: float, d: Drive, went: Locomotion.Wish, walks_off: bool, weak:
 	wish.brace = reactions.brace
 	wish.posture = reactions.posture
 	wish.sway = reactions.sway
+	wish.thrown = reactions.thrown
 	if not watches:
 		wish.watch = reactions.watch
 		wish.watch_weight = reactions.watch_weight

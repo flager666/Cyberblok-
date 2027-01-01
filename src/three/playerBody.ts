@@ -8,7 +8,7 @@ import {
   type LocomotionState,
 } from '../game/locomotion';
 import type { Manner } from '../game/manner';
-import type { Sway } from './balance';
+import type { Sway, Thrown } from './balance';
 import type { CustomGlbAnimator } from './customGlbRegistry';
 import { HEEL_FIRST } from './motionLibrary';
 import { RecordedMotion, type ActWish } from './motionMatching';
@@ -158,6 +158,8 @@ export interface PlayerBodyInput {
   posture?: Posture | null;
   /** Out of balance: her hips are off their place, and a foot goes after them (see Balance). */
   sway?: Sway | null;
+  /** A recording that has part of her trunk and arms while she catches her balance. */
+  thrown?: Thrown | null;
   /** Something she looks at, whatever else goes on, and how much (0..1). */
   watch?: { point: THREE.Vector3; weight: number } | null;
   /** A gesture or a scene drives head and trunk. */
@@ -423,7 +425,7 @@ export class PlayerBody {
       dt,
       {
         loco, goYaw: input.goYaw, targetSpeed: input.targetSpeed ?? speed, faceYaw: input.faceYaw, quick: input.quick,
-        tired: input.tired, manner: input.manner, act: goal ? { ...input.act!, ...goal } : null,
+        tired: input.tired, manner: input.manner, thrown: input.thrown, act: goal ? { ...input.act!, ...goal } : null,
       },
       gesturing,
       input.act ? this.stanceNow(loco.yaw) : null

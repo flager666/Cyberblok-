@@ -52,6 +52,28 @@ const SCORES := {
 		across = [Vector2(0.3, 0.09), Vector2(0.75, -0.04), Vector2(1.2, 0)],
 	},
 }
+## With the recordings at hand these two are played instead: trunk, head and arms do what an actor
+## did. taken: the take, from: where it starts (seconds), pace: how fast it plays, much: how much of
+## it she takes over. The actor goes over to his left in both.
+const TAKEN := {
+	&"bump": {
+		lasts = 1.15,
+		taken = "bump", from = 0.2, pace = 1.1,
+		much = [Vector2(0.16, 0.6), Vector2(0.5, 0.52), Vector2(1.12, 0)],
+		turn = [Vector2(0.13, 0.5), Vector2(0.52, -0.05), Vector2(0.95, 0)],
+		crouch = SCORES[&"bump"].crouch,
+		hips = SCORES[&"bump"].hips,
+		foot = SCORES[&"bump"].foot,
+	},
+	&"stumble": {
+		lasts = 1.25,
+		taken = "stumble", from = 0.15, pace = 1.2,
+		much = [Vector2(0.22, 0.72), Vector2(0.55, 0.62), Vector2(1.22, 0)],
+		crouch = SCORES[&"stumble"].crouch,
+		hips = SCORES[&"stumble"].hips,
+		across = SCORES[&"stumble"].across,
+	},
+}
 ## She follows the score this closely, and lets go of it this fast when it is dropped (1/s)
 const FOLLOW := 24.0
 const LET_GO := 9.0
@@ -61,6 +83,8 @@ const LEANS: Array[StringName] = [&"stoop", &"nod", &"turn", &"tilt", &"guard", 
 
 var lean := BodyWish.Posture.new()
 var sway := BodyWish.Sway.new()
+## What she does of a recording at the moment
+var thrown := BodyWish.Thrown.new()
 ## What goes on, &"" for nothing
 var playing := &""
 var _t := 0.0
@@ -70,9 +94,14 @@ var _side := 1.0
 var _go := NAN
 var _leans: Array[Eased] = []
 var _hips: Array[Eased] = [Eased.new(FOLLOW), Eased.new(FOLLOW)]
+var _share := Eased.new(FOLLOW)
+var _score := {}
+## Her arms are free to do what the actor's did
+var _records := false
 
 
-func _init() -> void:
+func _init(records := false) -> void:
+	_records = records
 	for i: int in LEANS.size():
 		_leans.append(Eased.new(FOLLOW))
 
@@ -81,6 +110,9 @@ func _init() -> void:
 ## `go`: where she is being sent at that moment.
 func lose(kind: StringName, way: float, hard: float, side: float, go: float) -> void:
 	playing = kind
+	_score = SCORES[kind]
+	if _records and kind in TAKEN and MotionLibrary.get_it().find(TAKEN[kind].taken):
+		_score = TAKEN[kind]
 	_t = 0
 	_way = way
 	_hard = minf(1, hard)
@@ -94,6 +126,8 @@ func drop() -> void:
 
 func reset() -> void:
 	playing = &""
+	thrown.much = 0
+	_share.reset()
 	for e: Eased in _leans + _hips:
 		e.reset()
 
@@ -101,14 +135,20 @@ func reset() -> void:
 func update(dt: float, go: float) -> void:
 	if playing:
 		_t += dt
-		if _t > SCORES[playing].lasts or _is_over(go):
+		if _t > _score.lasts or _is_over(go):
 			playing = &""
-	var score: Dictionary = SCORES[playing] if playing else {}
+	var score: Dictionary = _score if playing else {}
 	var rate := FOLLOW if playing else LET_GO
 	for i: int in LEANS.size():
 		var key := LEANS[i]
 		var side := _side if key == &"turn" or key == &"tilt" else 1.0
 		lean.set(key, _leans[i].to(_at(score, key) * _hard * side, dt, rate))
+	if score.has(&"taken"):
+		# Another one while the last still fades: she goes on with that
+		thrown.take = score.taken
+		thrown.mirror = _side == (1.0 if playing == &"bump" else -1.0)
+		thrown.at = score.from + _t * score.pace
+	thrown.much = _share.to(_at(score, &"much") * _hard, dt, rate)
 	var along := _at(score, &"hips") * _hard
 	# To her left of the way she goes
 	var across := _at(score, &"across") * _hard * _side

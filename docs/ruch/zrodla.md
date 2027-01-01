@@ -58,6 +58,8 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `tired_corners` | chód osłabiony | `cmu:104_39` | SlowWalkRightAngleTurns | 1–11 s | 1× |
 | `sleepy` | chód ospały (akt I, zaraz po przebudzeniu) | `cmu:104_35` | SlowWalk | 2–7,2 s | 1,5× |
 | `bold` | chód pewny (od aktu IV) | `cmu:104_45` | AttitudeWalk8 | 2–16 s | 1,35× |
+| `stumble` | potknięcie: tułów, głowa i ręce, tylko na żądanie | `cmu:104_13` | StumbleWalk | 0,4–2 s | 1× |
+| `bump` | potrącenie: tułów, głowa i ręce, tylko na żądanie | `cmu:104_13` | StumbleWalk | 1,1–2,6 s | 1× |
 
 Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`, `jog_2`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
 
@@ -67,9 +69,10 @@ Osoba 143 była nagrana w 60, a nie 120 klatkach na sekundę, stąd jej małe te
 
 ## Nagrania sprawdzone i nieużyte
 
-- **Ubisoft LaFAN1**: pliku nie dało się pobrać, a licencja (CC BY-NC-ND 4.0) nie pozwala na przeróbki ani sprzedaż.
+- **Ubisoft LaFAN1**: licencja (CC BY-NC-ND 4.0) nie pozwala na sprzedaż ani na udostępnianie przeróbek, a ruch przełożony na Fagatkę jest przeróbką. Nie może trafić do tego repozytorium ani do wydanej gry.
 - **AttitudeWalk i AttitudeWalkRightAngleTurns** (`104_44`, `104_46`): pierwsze zgarbione, a w drugim ręce wylatują przed siebie.
 - **SternWalk** (`104_28`–`104_33`) na pewny krok: w tempie Fagatki wygląda na wściekły marsz.
 - **CarefulWalk** (`91_18`) na ostrożny krok: inny aktor i ponad dwa razy za wolny. Ostrożność dodaje kod (`src/three/playerReactions.ts`).
-- **StumbleWalk** (`104_13`) na potknięcie: za wolny do biegu (ok. 1,4 kroku/s) i aktor cały czas skręca. Potknięcie robi kod (`src/three/balance.ts`).
+- **StumbleWalk** (`104_13`) na **nogi** potknięcia: za wolny do biegu (ok. 1,4 kroku/s) i aktor cały czas skręca. Gra bierze z niego tylko tułów, głowę i ręce (`stumble`, `bump`), a nogi biegną dalej. Ile i jak szybko: `TAKEN` w `src/three/balance.ts`.
+- **smallStumble, ClumsyWalk, DrunkWalk, BannanaPeelSlip, „A stumbles into B”** (`105_59`, `91_15`, `91_09`, `90_17`, `22_12`, `23_12`): podskok, zataczanie się, zwykły chód albo upadek na plecy. Żadne nie przypomina potknięcia w biegu.
 - **Bandai Namco Research Motion Dataset**: licencja CC BY-NC 4.0 (tylko niekomercyjnie), a bieg ma inny styl niż reszta.
