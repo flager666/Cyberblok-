@@ -50,10 +50,63 @@ func _run() -> void:
 			_stray(w, map, act)
 			if act == 3:
 				_use_everything(w, story, used)
+	_arrivals()
+	_loaded_in_flight(w)
 	ok(steps[0] > 50, "her steps are heard (%d)" % steps[0])
 	w.free()
 	print("walk: %d checks, %s" % [checks, "OK" if not failures else "%d FAILED" % failures])
 	quit(1 if failures else 0)
+
+
+## A save loaded while cyberspace or a film is on, and the world on foot out of the tree.
+func _loaded_in_flight(w: Walk) -> void:
+	var at := func(map: String, x: float, z: float) -> Story:
+		var s := Story.new()
+		s.state = StoryRules.initial_state(true)
+		s.state.merge({"act": 2, "mapId": map, "playerX": x, "playerY": z}, true)
+		return s
+	w.play(at.call("basement", 8.5, 5.2))
+	w.step(0.05)
+	var eye := w.camera.global_position
+	w.play(at.call("street", 2.5, 2.8))
+	root.remove_child(w)
+	w.play(at.call("basement", 8.5, 5.2))
+	root.add_child(w)
+	w.set_process(false)
+	w.step(0.05)
+	ok(w.place.map_id == "basement" and w.camera.global_position.distance_to(eye) < 0.05, "loaded in a flight the camera is at %s, not %s" % [w.camera.global_position, eye])
+
+
+## Wherever the story puts her down she can walk, and get to everything there is to use.
+func _arrivals() -> void:
+	var spots := [["capsule", 4.5, 4.5], ["danek_den", 5.5, 5.0], ["corridor", 2.5, 2.6], ["street", 2.5, 2.8], ["shed", 2.2, 4.8]]
+	var first := StoryRules.initial_state(true)
+	spots[0] = [first.mapId, first.playerX, first.playerY]
+	spots.append_array(Story.DOOR_TO.values())
+	for d: Dictionary in StoryData.DIALOGUES.values():
+		for c: Dictionary in [d] + d.get("choices", []):
+			for e: Variant in [c.get("effects"), c.get("skillCheck", {}).get("failureEffects"), c.get("skillCheck", {}).get("successEffects")]:
+				if e is Dictionary and e.has("setMap"):
+					spots.append([e.setMap.mapId, e.setMap.x, e.setMap.y])
+	for spot: Array in spots:
+		for act: int in [1, 2, 3, 4, 5]:
+			var flags: Dictionary = StoryRules.with(first.flags, {"tookJacket": act > 1, "routerFixed": act > 1})
+			var start := Vector2i(int(spot[1]), int(spot[2]))
+			ok(StoryData.is_walkable(spot[0], start.x, start.y, act, flags), "%s, act %d: she is put into something" % [spot, act])
+			var seen := {start: true}
+			var next: Array[Vector2i] = [start]
+			while next:
+				var at: Vector2i = next.pop_back()
+				for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var to := at + way
+					if not seen.has(to) and StoryData.is_walkable(spot[0], to.x, to.y, act, flags):
+						seen[to] = true
+						next.append(to)
+			for o: Dictionary in StoryData.MAPS[spot[0]].interactables:
+				if StoryData.is_visible(o, act, flags):
+					var m := Walk.middle(o)
+					var close := seen.keys().any(func(t: Vector2i) -> bool: return Vector2(t.x + 0.5 - m.x, t.y + 0.5 - m.z).length() < Walk.REACH)
+					ok(close, "%s, act %d: no way to %s" % [spot, act, o.id])
 
 
 func _some_free_tile(map: String, act: int, flags: Dictionary) -> Vector2:

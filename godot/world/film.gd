@@ -73,7 +73,7 @@ func show_set(id: String) -> void:
 func apply_brightness() -> void:
 	var e := environment.environment
 	e.tonemap_exposure = _exposure * GameSettings.brightness
-	e.background_color = _before_tonemap(_sky, e.tonemap_exposure, e.tonemap_white) if _plain_sky else _sky
+	Location.fit_sky(e, _before_tonemap(_sky, e.tonemap_exposure, e.tonemap_white) if _plain_sky else _sky)
 
 
 ## The colour that the picture's ACES curve turns into `wanted`.

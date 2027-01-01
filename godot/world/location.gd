@@ -3,6 +3,8 @@ extends Node3D
 ## One place of the story: its room, the things in it as the story left them, lamps, fog and rain.
 ## `show_place()` may be called after every change of the story: only what differs is rebuilt.
 
+## The brightest a phone's sky can be
+const SKY_MOST := 1.9
 const INDEX_FILE := "res://rooms/rooms.json"
 ## Things that throw their own coloured light; the first two in a room do
 const MAX_ACCENTS := 2
@@ -171,12 +173,39 @@ func _light_up(room: Node3D) -> void:
 
 func _haze(look: Dictionary) -> void:
 	var fog := _rgb(look.fogHex)
-	environment.environment.background_color = fog
+	fit_sky(environment.environment, fog)
 	RenderingServer.global_shader_parameter_set("room_fog", _vec(fog))
 	RenderingServer.global_shader_parameter_set("room_fog_density", look.fogDensity)
 
 
 ## A film has had the fog and the soft light, which all shaders share.
+## Sets the colour behind everything. A phone's renderer cuts off what is bright in a sky, and with it
+## most of the light of the small lamps in ours: there the sky comes wider spread and dimmed, and the
+## energy of the background, which counts once in the sky and once more in the scene, makes up for it.
+static func fit_sky(environment: Environment, back: Color) -> void:
+	environment.background_color = back
+	if RenderingServer.get_current_rendering_method() != "mobile":
+		return
+	var sky: PanoramaSkyMaterial = environment.sky.sky_material
+	if not sky.has_meta("bright"):
+		var image := sky.panorama.get_image()
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_RGBF)
+		for i: int in 2:
+			image.shrink_x2()
+		var most := SKY_MOST
+		for y: int in image.get_height():
+			for x: int in image.get_width():
+				var c := image.get_pixel(x, y)
+				most = maxf(most, maxf(c.r, maxf(c.g, c.b)))
+		sky.panorama = ImageTexture.create_from_image(image)
+		sky.set_meta("bright", most / SKY_MOST)
+		sky.energy_multiplier = pow(SKY_MOST / most, 2)
+	var energy: float = sky.get_meta("bright")
+	environment.background_energy_multiplier = energy
+	environment.background_color = (back.srgb_to_linear() / energy).linear_to_srgb()
+
+
 func relight() -> void:
 	if _room:
 		_haze(_room.get_meta("look"))

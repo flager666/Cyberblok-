@@ -6,6 +6,18 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Godot: cała gra (`godot/`, branch `claude/godot`)
+- **Cała fabuła na silniku Godot:** tytuł, tworzenie postaci, prolog, pięć aktów, osiem lokacji, questy Danka i Kartofla, naprawa routera, stream, cyberprzestrzeń, wszystkie zakończenia i epilog. Zapisy, ustawienia, polski i angielski, pad i dotyk.
+- **Zasady 1:1:** 16 partii nagranych w starej grze daje w Godocie ten sam stan po każdym z 22 205 kroków (`godot/tests/story_test.gd`).
+- **Fagatka** porusza się tak jak w starej grze: te same nagrania ruchu i ich dobór, blokada stóp, sięganie do przedmiotów, reakcje na deszcz i zmęczenie.
+- **Rozmowy:** te same ujęcia, gesty, cutscenki i nagrane głosy. Kwestie bez nagrania mają same napisy.
+- **Prolog i epilog:** te same sekundy, kadry i kwestie, pauza, pomijanie, powtórka epilogu z tytułu i z podsumowania.
+- **Automat** (`godot/tests/game_test.gd`) przechodzi całą grę od tytułu do podsumowania, klikając jak gracz.
+- **Telefon:** tekstury pokoi i postaci są skompresowane (Ulica: ok. 120 MB w pamięci karty zamiast 495 MB), a światło otoczenia wygląda tak samo jak na komputerze. Obliczenia na Ulicy zajmują ok. 2,4 ms na klatkę na komputerze testowym.
+- **Poprawka:** zapis wczytany w trakcie lotu w cyberprzestrzeni otwierał lokację z kamerą w złym miejscu (czarny ekran).
+- **Nie przeniesione:** okno modeli z Google Drive, lektor AI na żywo i podglądy dla programisty.
+- `godot/README.md`: sterowanie, gdzie co zmienić, ponowny eksport, testy, `.exe` i APK. Wersja w przeglądarce (`src/`) się nie zmieniła.
+
 ### 2026-12-30 — Godot: cyberprzestrzeń jako osobny projekt (`godot/`, branch `claude/godot`)
 - **Cała strzelanka na silniku Godot 4.8:** trzy etapy, obaj strażnicy, zagrożenia, kapsuły i WITEK-OMEGA (statek, transformacja, mech, laser, rozpad). Są cztery kamery, HUD, radio z napisami, pauza, „Ponów” od punktu kontrolnego, podsumowanie z oceną i rekordy.
 - **Zasady 1:1:** walka krok po kroku daje ten sam przebieg co stara gra. Pilnuje tego `godot/tests/golden_test.gd`.

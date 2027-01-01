@@ -1,6 +1,8 @@
-# CyberBlok na Godocie – cyberprzestrzeń
+# CyberBlok na Godocie
 
-Strzelanka z cyberprzestrzeni przeniesiona ze starej wersji (React + three.js) na silnik Godot: trzy etapy, dwaj strażnicy i WITEK-OMEGA. Lokacje, dialogi i questy są na razie tylko w starej wersji.
+Cała gra przeniesiona ze starej wersji (React + three.js) na silnik Godot: prolog, pięć aktów, osiem lokacji, rozmowy, stream, cyberprzestrzeń z WITKIEM-OMEGĄ, wszystkie zakończenia i epilog. Fabuła, liczby, teksty i kadry są takie same. Stara wersja w `src/` zostaje jako wzór.
+
+Nie są przeniesione: okno modeli z Google Drive, lektor AI na żywo i podglądy dla programisty. Kwestie bez nagrania mają same napisy.
 
 ## Otwarcie i uruchomienie
 
@@ -10,6 +12,24 @@ Strzelanka z cyberprzestrzeni przeniesiona ze starej wersji (React + three.js) n
 4. **F5** uruchamia grę.
 
 ## Sterowanie
+
+Lokacje, rozmowy i filmy:
+
+| | Klawiatura i mysz | Pad | Dotyk |
+|---|---|---|---|
+| Ruch | WASD, strzałki | lewa gałka, krzyżak | lewy kciuk |
+| Bieg | Shift | B, wciśnięcie lewej gałki | przycisk BIEG |
+| Użycie, dalej w rozmowie | E, Enter, spacja | A | przycisk użycia, dotknięcie napisów |
+| Kamera: zza pleców albo z góry | V | X | menu w rogu |
+| Kamera za plecy, przybliżenie | C, kółko myszy | wciśnięcie prawej gałki, LB i RB | |
+| Ekwipunek | I | Back | menu w rogu |
+| Historia rozmowy | H | Y | przycisk HISTORIA |
+| Szybki zapis, wczytanie | F5, F9 | | menu w rogu |
+| Głos, wyciszenie | N, M | | menu w rogu |
+| Pominięcie filmu | Esc | B, Start | przycisk POMIŃ |
+| Pauza | P, Esc | Start | menu w rogu |
+
+Cyberprzestrzeń:
 
 | | Klawiatura i mysz | Pad | Dotyk |
 |---|---|---|---|
@@ -38,44 +58,74 @@ Wychodzi jeden plik `build/windows/CyberBlok.exe`. Nie jest podpisany, więc prz
 5. **Project → Export → Android → Export Project**, z zaznaczonym **Export With Debug**. Godot sam podpisze taki plik kluczem testowym.
 6. Przegraj `build/android/CyberBlok.apk` na telefon i zainstaluj. Możesz też podłączyć telefon kablem (z włączonym debugowaniem USB) i kliknąć ikonę Androida w prawym górnym rogu edytora.
 
+Na telefonie gra działa na rendererze **Mobile**, z mniejszą rozdzielczością 3D i z mniejszą liczbą przechodniów. Gdyby działała za wolno, zmniejsz `rendering/scaling_3d/scale.mobile` w **Project Settings** (teraz 0,85), a potem wyłącz `anti_aliasing/quality/msaa_3d.mobile`. Podgląd tego renderera na komputerze: `godot --path godot --rendering-method mobile`.
+
 Do Google Play potrzebny jest własny klucz. Nie wrzucaj go do repozytorium.
 
 ## Co gdzie jest
 
 | Folder | Zawartość |
 |---|---|
-| `sim/` | zasady walki, bez grafiki; te same liczby co w `src/game/` |
-| `view/` | wszystko, co widać: statki, pociski, efekty, `view/witek/` – boss |
-| `ui/` | HUD, ekrany, dotyk |
-| `game/` | połączenie zasad, obrazu, dźwięku i ekranów |
-| `scenes/cyber.tscn` | scena trybu: światła, mgła, poświata |
-| `data/`, `models/`, `sounds/`, `fonts/` | zasoby ze starej gry |
+| `scenes/game.tscn` | cała gra; od niej zaczyna się uruchomienie |
+| `scenes/cyber.tscn` | cyberprzestrzeń: światła, mgła, poświata |
+| `story/` | zasady fabuły: stan, dialogi, cele, questy, zapisy; bez grafiki |
+| `world/` | to, co widać w lokacjach: pokój, Fagatka, przechodnie, efekty, filmy (`film.gd`) |
+| `body/` | ruch postaci: klipy, dobór nagrań, stopy, dłonie, reakcje |
+| `game/` | połączenie wszystkiego; też `prologue.gd` i `epilogue.gd` (ujęcia, światło, wydarzenia) |
+| `sim/`, `view/` | cyberprzestrzeń: zasady walki i jej obraz |
+| `ui/` | ekrany, HUD, rozmowy, dotyk |
+| `data/` | fabuła, teksty po polsku i angielsku, mapy, liczby do balansu walki (`cyber.json`) |
+| `rooms/`, `characters/`, `models/`, `sounds/`, `voice/` | zasoby ze starej gry |
 | `tests/` | testy |
 
-Liczby do balansu (fale, trudność, mech) są w `data/cyber.json` i na początku plików w `sim/`.
+## Jak coś zmienić
+
+- **Tekst albo dialog:** `data/dialogues.json`, angielskie wersje w `data/en.json`. Nagranie jest przypisane do dokładnego tekstu, więc po zmianie kwestia ma same napisy, dopóki nie powstanie nowe nagranie.
+- **Zasady questa, ceny, punkty:** `story/story_rules.gd` i dane w `data/story.json`.
+- **Pokój:** pliki w `rooms/` powstają ze starej gry i ponowny eksport je nadpisuje. Żeby zmienić coś na stałe w Godocie, kliknij plik pokoju prawym przyciskiem, wybierz **New Inherited Scene**, zapisz ją jako `.tscn` i wczytaj w `world/location.gd` zamiast pliku `.gltf`. Nie zmieniaj nazw przedmiotów: gra szuka ich po nazwie.
+- **Jasność i kolory lokacji:** `scenes/room_environment.tres`. Światło każdego pokoju jest zapisane w jego pliku.
+- **Filmy:** sekundy, kamery i światła są na początku `game/prologue.gd` i `game/epilogue.gd`.
 
 ## Zasoby ze starej gry
 
-`models/`, `data/` i `sounds/` powstają ze starej gry. Ponowny eksport, z głównego folderu repozytorium:
+Ponowny eksport, z głównego folderu repozytorium:
 
 ```
 npm install && npm --prefix scripts/godot install
-npm --prefix scripts/godot run models
-npm --prefix scripts/godot run data
-npm --prefix scripts/godot run sounds     # wymaga Playwrighta z Chromium
+npm --prefix scripts/godot run models       # statki i wrogowie z cyberprzestrzeni
+npm --prefix scripts/godot run data         # liczby i teksty walki
+npm --prefix scripts/godot run story        # fabuła, mapy, tłumaczenia, nagrania
+npm --prefix scripts/godot run characters   # postacie z ruchami; można podać nazwy
+npm --prefix scripts/godot run rooms        # lokacje; można podać nazwy albo `films` (prolog i epilog)
+npm --prefix scripts/godot run sounds
 ```
 
-Eksport nadpisuje te pliki. Jeśli zmienisz je ręcznie w Godocie, nie uruchamiaj go już dla nich.
+`rooms` i `sounds` wymagają Playwrighta z Chromium. Eksport nadpisuje pliki. Jeśli zmienisz je ręcznie w Godocie, nie uruchamiaj go już dla nich.
+
+Gdy po eksporcie postać ma stare ruchy, usuń folder `godot/.godot/imported` i otwórz projekt jeszcze raz.
 
 ## Testy
 
-Z głównego folderu repozytorium:
+Z głównego folderu repozytorium, każdy tak samo:
 
 ```
-godot --headless --path godot -s tests/golden_test.gd   # ten sam przebieg walki co w starej grze, krok po kroku
-godot --headless --path godot -s tests/rules_test.gd    # zasady
-godot --headless --path godot -s tests/play_test.gd     # automatyczny lot od etapu 1 do podsumowania
-godot --headless --path godot -s tests/touch_test.gd    # dotyk
+godot --headless --path godot -s tests/story_test.gd
 ```
 
-`golden_test` pilnuje zgodności ze starą grą. Gdy świadomie zmienisz balans w Godocie, przestanie przechodzić – wtedy już nie jest potrzebny.
+| Test | Co sprawdza |
+|---|---|
+| `story_test` | 16 partii ze starej gry: ten sam stan po każdym kroku, zapisy, angielskie teksty |
+| `talk_test` | ujęcia i gesty w rozmowach takie jak w starej grze |
+| `walk_test` | chód, bieg, obroty, stopy, dłonie, kolizje |
+| `rooms_test` | każdy pokój i przedmiot w każdym stanie |
+| `film_test` | prolog i epilog |
+| `golden_test` | ten sam przebieg walki co w starej grze, krok po kroku |
+| `rules_test`, `play_test`, `touch_test` | zasady walki, automatyczny lot, dotyk |
+
+Automat przechodzi całą grę od tytułu do podsumowania, klikając jak gracz. `6` to cała gra, dalej numer przebiegu i język:
+
+```
+godot --headless --fixed-fps 20 --path godot -s tests/game_test.gd -- 6 21 pl
+```
+
+`golden_test` i `story_test` pilnują zgodności ze starą grą. Gdy świadomie zmienisz balans albo fabułę w Godocie, przestaną przechodzić – wtedy już nie są potrzebne.

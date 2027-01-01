@@ -92,7 +92,11 @@ func play(story: Story) -> void:
 	_map = ""
 	stage.end()
 	director.wanted = ""
-	refresh()
+	# Out of the tree (a flight or a film is on) nothing can be measured: it waits for her return
+	if is_inside_tree():
+		refresh()
+	else:
+		_stale = true
 
 
 ## Seen to at the next frame: she may be in the middle of a movement that did it.
