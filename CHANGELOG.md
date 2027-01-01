@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Epilog z prawdziwymi postaciami
+- **Fagatka, Flager i Kondzio** grają w epilogu swoimi modelami zamiast brył: za dnia na farmie i wieczorem w chacie. Ujęcia, teksty i czas bez zmian. Nocne sylwetki zostają.
+- **Nowe ruchy:** Fagatka siedzi na skrzynce i pali, Flager nadchodzi drogą z plecakiem i siada, Kondzio pedałuje na rowerze. Przy stole wszyscy opierają się o blat, Kondzio prowadzi ołówek po mapie, Flager kładzie notes, Fagatka wysuwa płytkę i stuka lutownicą. Kto mówi, ten gestykuluje.
+- **Drobne przesunięcia:** lutownica leży bliżej Fagatki, bo inaczej nie sięgnęłaby do niej ręką, a rower jest o 10% mniejszy. Płytka rusza 0,7 s później, razem z dłonią. Dym leci z papierosa, gdziekolwiek jest.
+- **Poprawka ruchów Flagera:** jego model patrzy w inną stronę niż pozostałe, więc przeniesione ruchy były obrócone o 90° (skłon głowy wychodził jako przechył). Dotyczy też rozmów w serwerowni.
+- **Poprawka:** w serwerowni Flager rozglądał się tylko raz, a potem gra zgłaszała błąd.
+- Ruchy i plan sceny: `src/three/epilogueCast.ts` i `godot/game/epilogue.gd`.
+
 ### 2027-01-01 — Modele 3D przedmiotów fabularnych i Flager
 - **21 nowych modeli** zamiast brył: terminal, karton DDR4, menażka, kurtka z lutownicą, projektor Kondzia, konsola testowa, biurko i fotel Flagera, zawór chłodzenia, transformator, paczkomat, kram Ryśka, skrzynka „Hydroponika”, kineskopy i słoik Danka, doniczka, skrzynka z miedzią. Bryły zostają jako zapas, gdy plik się nie wczyta.
 - **To, co zależy od fabuły, działa jak wcześniej:** kolory ekranów w aktach, zgaszone ekrany po ostatnim papierosie, kręcące się koło zaworu, skrytka 404, wieko skrzynki, zamknięty kram, czerwona wizja u Danka.

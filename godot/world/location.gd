@@ -9,7 +9,7 @@ const INDEX_FILE := "res://rooms/rooms.json"
 ## Things that throw their own coloured light; the first two in a room do
 const MAX_ACCENTS := 2
 ## Models of people and the goat, which the actors bring themselves
-const ACTORS := ["hologram", "npc", "npc_melci", "jasnowidz", "flager", "cyber_goat"]
+const ACTORS := ["player", "hologram", "npc", "npc_melci", "jasnowidz", "flager", "cyber_goat"]
 
 static var _index: Dictionary = {}
 

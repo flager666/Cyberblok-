@@ -61,29 +61,32 @@ function band([w, d]: readonly [number, number], h: number, [from, to]: readonly
   return mesh;
 }
 
+/** Hangs something on the head of a character, see `wearOn`. */
+export const wearOnHead = (root: THREE.Object3D, worn: THREE.Object3D): boolean => wearOn(root, 'Head', worn);
+
 /**
- * Hangs something on the head of a character, `worn` being in metres round the joint of the head and
- * looking the way the character does. `root` is what `instantiateCustomGlb` returns, not placed yet.
+ * Hangs something on a bone of a character, `worn` being in metres round its joint and looking the
+ * way the character does in the rest pose. `root` is what `instantiateCustomGlb` returns, not placed yet.
  */
-export function wearOnHead(root: THREE.Object3D, worn: THREE.Object3D): boolean {
+export function wearOn(root: THREE.Object3D, bone: string, worn: THREE.Object3D): boolean {
   root.updateMatrixWorld(true);
-  let head: THREE.Bone | undefined;
+  let holder: THREE.Bone | undefined;
   let skin: THREE.SkinnedMesh | undefined;
   root.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin ??= o as THREE.SkinnedMesh;
-    if ((o as THREE.Bone).isBone && o.name === 'Head') head = o as THREE.Bone;
+    if ((o as THREE.Bone).isBone && o.name === bone) holder = o as THREE.Bone;
   });
   const bones = skin?.skeleton.bones;
-  const i = head && bones ? bones.indexOf(head) : -1;
+  const i = holder && bones ? bones.indexOf(holder) : -1;
   // The bone nobody animates tells where the rest pose stands in the world
   const still = bones?.findIndex((b) => b.name === 'BoneRoot') ?? -1;
-  if (!head || i < 0 || still < 0) return false;
+  if (!holder || i < 0 || still < 0) return false;
   const inverses = skin!.skeleton.boneInverses;
   const rest = bones![still].matrixWorld.clone().multiply(inverses[still]).multiply(inverses[i].clone().invert());
   const at = new THREE.Vector3().setFromMatrixPosition(rest).applyMatrix4(root.matrixWorld.clone().invert());
   const place = root.matrixWorld.clone().multiply(new THREE.Matrix4().makeTranslation(at));
   rest.invert().multiply(place).decompose(worn.position, worn.quaternion, worn.scale);
-  worn.userData.wear = 'Head';
-  head.add(worn);
+  worn.userData.wear = bone;
+  holder.add(worn);
   return true;
 }

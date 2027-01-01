@@ -139,6 +139,7 @@ for (const id of rooms.length || films ? rooms : ALL) {
 }
 writeFileSync(indexFile, `${JSON.stringify(index)}\n`);
 if (films || !rooms.length) {
+  await call('loadModels', ['player']);
   const names = await call('planFilms');
   mkdirSync(`${out}films`, { recursive: true });
   writeFileSync(`${out}films/studio.hdr`, hdr(await call('environment', true), 256, 128));

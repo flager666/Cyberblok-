@@ -7,6 +7,8 @@ import {
   disposeObject3DGeometryAndMaterials,
   scheduleAfterDraw,
 } from './glUtils';
+import { subscribeCustomGlbRegistry } from './customGlbRegistry';
+import { BIKE_SCALE, BOARD_TAKES, BOARD_WAITS, EpilogueHero, IRON, RIDE, eveningGoal, stageDay, stageEvening, type HeroId } from './epilogueCast';
 
 function createSoftPuffTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -740,6 +742,12 @@ export class EpilogueSceneController {
   private nightDroneBeam!: THREE.Mesh;
   private nightSilhouettes!: THREE.Group;
 
+  /** The people with their models; the blocks above stand in until all three are loaded. */
+  private cast: { day: Record<HeroId, EpilogueHero>; evening: Record<HeroId, EpilogueHero> } | null = null;
+  private currentSpeaker: EpilogueBeat['speaker'] = 'system';
+  private sitsDown = false;
+  private unsubscribeGlb: () => void;
+
   // Choreography state (zero allocations per frame)
   private currentAct: EpilogueActId = 'day_farm';
   private currentStageCue: EpilogueStagingCue = 'farm_establishing';
@@ -844,6 +852,8 @@ export class EpilogueSceneController {
     this.scene.add(this.eveningCabinGroup);
     this.scene.add(this.nightHorizonGroup);
 
+    this.castHeroes();
+    this.unsubscribeGlb = subscribeCustomGlbRegistry(() => this.castHeroes());
     this.applyBeat(initialBeat, true);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -1297,8 +1307,8 @@ export class EpilogueSceneController {
 
     // Rusty Soldering Iron
     this.cabinSolderingIron = new THREE.Group();
-    this.cabinSolderingIron.position.set(0.49, 0.836, 0.28);
-    this.cabinSolderingIron.rotation.y = -0.62;
+    this.cabinSolderingIron.position.set(IRON[0], 0.836, IRON[1]);
+    this.cabinSolderingIron.rotation.y = 1.21;
     const ironHandle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.02, 0.017, 0.15, 8),
       new THREE.MeshStandardMaterial({ color: 0x5c3621, roughness: 0.86 })
@@ -1539,7 +1549,9 @@ export class EpilogueSceneController {
   public applyBeat(beat: EpilogueBeat, snapCamera = false): void {
     const actChanged = beat.act !== this.currentAct;
     this.currentAct = beat.act;
+    this.sitsDown = beat.stageCue === 'flager_seated' && this.currentStageCue === 'flager_arrived';
     this.currentStageCue = beat.stageCue;
+    this.currentSpeaker = beat.speaker;
     this.stageTime = 0;
 
     this.targetCamPos.set(...beat.camera.pos);
@@ -1666,6 +1678,50 @@ export class EpilogueSceneController {
     this.cabinPcbArtifact.visible = showPcb;
   }
 
+  /** Puts the models in for the blocks, once all three are there. */
+  private castHeroes(): void {
+    if (this.cast || this.disposed) return;
+    const make = (evening: boolean) => {
+      const [fagatka, flager, kondzio] = (['fagatka', 'flager', 'kondzio'] as const).map((who) => EpilogueHero.create(who, evening));
+      return fagatka && flager && kondzio ? { fagatka, flager, kondzio } : null;
+    };
+    const day = make(false);
+    const evening = day && make(true);
+    if (!day || !evening) return;
+    this.cast = { day, evening };
+    for (const rig of [this.dayFagatka, this.dayFlager, this.dayKondzio, this.cabinFagatka, this.cabinFlager, this.cabinKondzio]) rig.root.removeFromParent();
+    for (const h of Object.values(day)) this.dayFarmGroup.add(h.root);
+    for (const h of Object.values(evening)) this.eveningCabinGroup.add(h.root);
+    this.dayBike.group.scale.setScalar(BIKE_SCALE);
+    evening.fagatka.root.position.z = this.cabinFagatka.root.position.z;
+  }
+
+  /** Where the models stand and what they do now. */
+  private moveCast(dt: number): void {
+    if (!this.cast) return;
+    const { day, evening } = this.cast;
+    const cue = this.currentStageCue;
+    if (this.currentAct === 'day_farm') {
+      const stage = stageDay(cue, this.currentSpeaker, this.stageTime, this.sitsDown);
+      for (const who of ['fagatka', 'flager', 'kondzio'] as const) {
+        day[who].put(stage[who]);
+        day[who].update(dt);
+      }
+      day.kondzio.root.visible = this.dayBike.group.visible;
+      day.flager.pack!.visible = !this.dayFlagerDroppedBag.visible;
+      day.flager.root.visible = cue !== 'farm_establishing' && cue !== 'fagatka_crate';
+      if (cue === 'kondzio_arriving') this.dayBike.group.rotation.y = RIDE.yaw;
+    } else if (this.currentAct === 'evening_cabin') {
+      const z = THREE.MathUtils.damp(evening.fagatka.root.position.z, eveningGoal(cue), 2.5, dt);
+      const stage = stageEvening(cue, this.currentSpeaker, this.stageTime, z);
+      for (const who of ['fagatka', 'flager', 'kondzio'] as const) {
+        evening[who].put(stage[who]);
+        evening[who].update(dt);
+      }
+      evening.kondzio.pencil!.visible = cue === 'kondzio_map_trace';
+    }
+  }
+
   private setSeatedPose(rig: HeroActorRig, seated: boolean, breathPhase: number): void {
     if (seated) {
       rig.body.position.y = -0.18;
@@ -1683,6 +1739,7 @@ export class EpilogueSceneController {
   private updateActAnimations(dt: number): void {
     this.stageTime += dt;
     const t = this.elapsed;
+    this.moveCast(dt);
 
     if (this.currentAct === 'day_farm') {
       // Vintage combustion generator gentle vibration
@@ -1706,13 +1763,15 @@ export class EpilogueSceneController {
       }
 
       // Cigarette ember pulse + smoke puffs
-      if (this.dayFagatka.cigaretteTip) {
-        const emberScale = 0.88 + Math.sin(t * 4.2) * 0.22;
-        this.dayFagatka.cigaretteTip.scale.setScalar(emberScale);
-      }
+      const ember = this.cast?.day.fagatka.ember ?? this.dayFagatka.cigaretteTip;
+      ember?.scale.setScalar(0.88 + Math.sin(t * 4.2) * 0.22);
       for (const puff of this.smokePuffs) {
         puff.age += dt;
-        if (puff.age > puff.life) puff.age -= puff.life;
+        if (puff.age > puff.life) {
+          puff.age -= puff.life;
+          // Each puff leaves the cigarette where it is just then
+          if (this.cast && ember) this.dayFarmGroup.worldToLocal(ember.getWorldPosition(puff.origin));
+        }
         const u = puff.age / puff.life;
         puff.mesh.position.set(
           puff.origin.x + u * 0.35 + Math.sin(t * 1.8 + u * 4) * 0.05,
@@ -1756,8 +1815,8 @@ export class EpilogueSceneController {
         this.dayBike.group.position.set(bx, 0, bz);
         this.dayKondzio.root.position.set(bx, 0.14, bz + 0.08);
         if (p < 1) {
-          this.dayBike.frontWheel.rotation.z += dt * 7.5;
-          this.dayBike.rearWheel.rotation.z += dt * 7.5;
+          this.dayBike.frontWheel.rotation.z -= dt * 5.1;
+          this.dayBike.rearWheel.rotation.z -= dt * 5.1;
         }
         this.dayKondzio.leftArm.rotation.x = -0.85;
         this.dayKondzio.rightArm.rotation.x = -0.85;
@@ -1773,7 +1832,7 @@ export class EpilogueSceneController {
       const dustOrigin =
         this.currentStageCue === 'kondzio_arriving'
           ? this.dayBike.group.position
-          : this.dayFlager.root.position;
+          : (this.cast?.day.flager ?? this.dayFlager).root.position;
       for (const dp of this.dustPuffs) {
         dp.age += dt;
         if (dp.age > dp.life) dp.age -= dp.life;
@@ -1857,7 +1916,7 @@ export class EpilogueSceneController {
 
       // PCB slide-in onto Sector Alpha center
       if (this.currentStageCue === 'fagatka_pcb_reveal') {
-        const slide = Math.min(1, this.stageTime / 1.3);
+        const slide = THREE.MathUtils.clamp((this.stageTime - BOARD_WAITS) / BOARD_TAKES, 0, 1);
         const eased = 1 - Math.pow(1 - slide, 3);
         this.cabinPcbArtifact.position.z = THREE.MathUtils.lerp(-0.34, 0.04, eased);
         this.cabinPcbArtifact.position.y = 0.838 + (1 - eased) * 0.12;
@@ -1973,6 +2032,7 @@ export class EpilogueSceneController {
       this.pendingTimer = null;
     }
     this.resizeObserver.disconnect();
+    this.unsubscribeGlb();
 
     disposeObject3DGeometryAndMaterials(this.scene);
     this.proceduralTextures.forEach((tex) => tex.dispose());

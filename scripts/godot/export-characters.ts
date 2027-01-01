@@ -15,6 +15,7 @@ import { getCustomGlbClip, getCustomGlbSlotSummary, instantiateCustomGlb, update
 import { readMotionLibrary } from '../../src/three/motionLibrary';
 import { bakeLyingClips, bakeStandUpClip } from '../../src/three/prologueChoreography';
 import { measureLocomotionClip, resolveHumanoidRig } from '../../src/three/proceduralGait';
+import { bakeEpilogueClips, EPILOGUE_SLOTS, type HeroId } from '../../src/three/epilogueCast';
 import { EASY_RUN_CLIP, EASY_RUN_STEP, LIVING_RUN_CLIP } from '../../src/three/livingRun';
 import { EASY_WALK_CLIP, EASY_WALK_STEP, LIVING_WALK_CLIP, LIVING_WALK_STEP } from '../../src/three/livingWalk';
 import { CAST, fileOf, loadCast } from './cast';
@@ -62,7 +63,8 @@ function movements(slot: GlbTargetSlot, model: THREE.Object3D): Buffer {
   };
   const own = getCustomGlbSlotSummary(slot)!.animationNames.map((name) => getCustomGlbClip(slot, name, model)!);
   const film = slot === 'player_underwear' ? prologue(slot) : null;
-  const clips = [...own, ...(film?.clips ?? [])].map((clip) => {
+  const who = (Object.keys(EPILOGUE_SLOTS) as HeroId[]).find((h) => EPILOGUE_SLOTS[h] === slot);
+  const clips = [...own, ...(film?.clips ?? []), ...(who ? epilogue(who, slot) : [])].map((clip) => {
     const { name } = clip;
     const tracks = clip.tracks.flatMap((t) => {
       const [bone, what] = t.name.split('.').length === 2 ? t.name.split('.') : [t.name.slice(0, t.name.lastIndexOf('.')), t.name.slice(t.name.lastIndexOf('.') + 1)];
@@ -102,6 +104,12 @@ function prologue(slot: GlbTargetSlot): { clips: THREE.AnimationClip[]; seatBack
   const { sleep, jolt } = bakeLyingClips(...fresh());
   const { clip, seatBack } = bakeStandUpClip(...fresh(), top);
   return { clips: [sleep, jolt, clip], seatBack };
+}
+
+/** The movements only the epilogue has (epilogueCast.ts). */
+function epilogue(who: HeroId, slot: GlbTargetSlot): THREE.AnimationClip[] {
+  const { root: whole, model } = instantiateCustomGlb(slot, null)!;
+  return bakeEpilogueClips(who, whole, model);
 }
 
 /** Stride and timing of the walks and runs the player's animator blends (customGlbRegistry.ts), in the model's units. */

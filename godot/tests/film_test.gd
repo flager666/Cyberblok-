@@ -28,6 +28,7 @@ func run() -> void:
 	prologue()
 	script()
 	await epilogue()
+	await people_of_epilogue()
 	print("film: ", "OK" if failed == 0 else "FAILED", " (%d checks)" % checks)
 	quit(1 if failed else 0)
 
@@ -201,3 +202,44 @@ func epilogue() -> void:
 		for s: String in ["lighter", "gravel_bike", "notebook_thud", "soldering_tap", "lamp_out"]:
 			expect(heard.has(StringName("epilogue_" + s)), "never heard " + s)
 		film.free()
+
+
+## Who stands, sits and leans in every line: with their models, where the crates and the table are.
+func people_of_epilogue() -> void:
+	var film := Epilogue.new()
+	root.add_child(film)
+	film.set_process(false)
+	for i: int in film.beats.size():
+		film.index = i
+		film._show_beat(i == 0)
+		for k: int in 90:
+			film.animate(1.0 / 30, 1.0 / 30)
+		var act: String = film.beat().act
+		if act == "night_horizon":
+			continue
+		var heroes: Dictionary = film._day if act == "day_farm" else film._evening
+		for who: String in heroes:
+			var hero: Epilogue.Hero = heroes[who]
+			if not hero.root.visible:
+				continue
+			var playing: String = hero.actor._moves.assigned_animation
+			var note := "%s in %s (%s)" % [who, film.beat().id, playing]
+			expect(hero.actor.knows(playing), note + " has no movement")
+			var at := func(bone: String) -> Vector3:
+				var s := hero.actor.skeleton
+				return s.global_transform * s.get_bone_global_pose(s.find_bone(bone)).origin
+			var feet: float = minf(at.call("L_Foot").y, at.call("R_Foot").y)
+			if not playing.begins_with("epi_ride"):
+				expect(feet > 0.03 and feet < 0.17, note + ": feet at %.2f" % feet)
+			if playing.begins_with("epi_sit"):
+				expect(absf(at.call("Hip").y - 0.55) < 0.06, note + ": not on the crate")
+			if playing == "epi_table":
+				for bone: String in ["L_Hand", "R_Hand"]:
+					var hand: Vector3 = at.call(bone)
+					expect(hand.y > 0.83 and hand.y < 0.93 and absf(hand.x) < 0.875 and absf(hand.z) < 0.575, note + ": %s at %s, not on the table" % [bone, hand])
+			if playing in ["walk", "walk_live", "idle", "idle_live"]:
+				var lean: Vector3 = at.call("Head") - at.call("Hip")
+				expect(Vector2(lean.x, lean.z).length() < 0.15, note + ": leans %s" % lean)
+	expect(film._day.Fagatka.actor.skeleton.find_children("FagatkaEmber", "", true, false).size() == 1, "no cigarette in the hand")
+	expect(film._day.Flager.actor.skeleton.find_children("FlagerPack", "", true, false).size() == 1, "no pack on the back")
+	film.free()

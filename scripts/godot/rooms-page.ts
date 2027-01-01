@@ -552,20 +552,11 @@ export function planFilms(): string[] {
 
   const epi = new EpilogueSceneController(nowhere(), EPILOGUE_BEATS[0], true) as any;
   epi.disposed = true;
-  const parts: Record<string, any> = {
-    Fagatka: [epi.dayFagatka, epi.cabinFagatka], Flager: [epi.dayFlager, epi.cabinFlager], Kondzio: [epi.dayKondzio, epi.cabinKondzio],
-  };
-  for (const [who, rigs] of Object.entries(parts)) {
-    for (const rig of rigs) {
-      rig.root.name = who;
-      rig.body.name = `${who}Body`;
-      rig.head.name = `${who}Head`;
-      rig.leftLeg.name = `${who}LeftLeg`;
-      rig.rightLeg.name = `${who}RightLeg`;
-      rig.leftArm.name = `${who}LeftArm`;
-      rig.rightArm.name = `${who}RightArm`;
-      if (rig.cigaretteTip) rig.cigaretteTip.name = `${who}Ember`;
-      if (rig.backpack) rig.backpack.name = `${who}Backpack`;
+  for (const set of ['day', 'evening']) {
+    for (const [who, hero] of Object.entries<any>(epi.cast[set])) {
+      const name = who[0].toUpperCase() + who.slice(1);
+      hero.root.name = name;
+      for (const thing of ['ember', 'pack', 'pencil']) if (hero[thing]) hero[thing].name = name + thing[0].toUpperCase() + thing.slice(1);
     }
   }
   const called: Record<string, THREE.Object3D> = {

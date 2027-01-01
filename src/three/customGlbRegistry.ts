@@ -1685,7 +1685,8 @@ function restBoneDirections(root: THREE.Object3D): Map<THREE.Object3D, THREE.Vec
 function restPoseAlignment(
   srcTemplate: THREE.Object3D,
   dstTemplate: THREE.Object3D,
-  srcNodes: Map<string, THREE.Object3D>
+  srcNodes: Map<string, THREE.Object3D>,
+  turnOfFacing: THREE.Quaternion
 ): Map<THREE.Object3D, THREE.Quaternion> {
   const srcDirs = restBoneDirections(srcTemplate);
   const dstDirs = restBoneDirections(dstTemplate);
@@ -1693,7 +1694,7 @@ function restPoseAlignment(
   dstTemplate.traverse((node) => {
     const inherited = (node.parent && out.get(node.parent)) ?? new THREE.Quaternion();
     const srcNode = node instanceof THREE.Bone ? resolveTrackNode(srcNodes, node.name) : null;
-    const s = srcNode ? srcDirs.get(srcNode) : undefined;
+    const s = srcNode ? srcDirs.get(srcNode)?.clone().applyQuaternion(turnOfFacing) : undefined;
     const d = dstDirs.get(node);
     const turn = inherited.clone();
     if (s && d) {
@@ -1707,6 +1708,17 @@ function restPoseAlignment(
     out.set(node, turn);
   });
   return out;
+}
+
+/** Which way a template faces: quarter turns about Y from +Z (Flager's model looks along +X). */
+function facingOf(template: THREE.Object3D, nodes: Map<string, THREE.Object3D>): number {
+  const at = (name: string) => {
+    const p = new THREE.Vector3();
+    for (let o = resolveTrackNode(nodes, name); o && o !== template; o = o.parent) p.applyMatrix4(o.matrix.compose(o.position, o.quaternion, o.scale));
+    return p;
+  };
+  const left = at('L_Thigh').sub(at('R_Thigh'));
+  return left.lengthSq() > 1e-8 ? Math.round(Math.atan2(-left.z, left.x) / (Math.PI / 2)) : 0;
 }
 
 /** A bone whose translation is real animation data rather than a baked rest-pose offset. */
@@ -1747,7 +1759,8 @@ export function measureLegLength(template: THREE.Object3D): number | null {
  * Rotations are carried the same way, as motion relative to the rest pose: every Tripo export
  * orients its bones differently (`BoneRoot` up to 166° apart, `Hip` 12°, `Pelvis` 46°, feet 18°
  * between Fagatka's two models), so copying local rotations verbatim tilted the pelvis, shifted the
- * leg joints and sank the feet up to 9 cm into the floor.
+ * leg joints and sank the feet up to 9 cm into the floor. Two models that look different ways are
+ * turned the same way first, or a nod would come out as a tilt of the head.
  */
 export function retargetClipTracks(
   srcClip: THREE.AnimationClip,
@@ -1759,9 +1772,12 @@ export function retargetClipTracks(
   const srcLeg = measureLegLength(srcTemplate);
   const dstLeg = measureLegLength(dstTemplate);
   const legRatio = srcLeg && dstLeg ? dstLeg / srcLeg : 1;
+  const turn = ((facingOf(dstTemplate, dstNodes) - facingOf(srcTemplate, srcNodes)) * Math.PI) / 2;
+  const turnOfFacing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn);
   const srcRest = restWorldQuaternions(srcTemplate);
+  for (const q of srcRest.values()) q.premultiply(turnOfFacing);
   const dstRest = restWorldQuaternions(dstTemplate);
-  const align = restPoseAlignment(srcTemplate, dstTemplate, srcNodes);
+  const align = restPoseAlignment(srcTemplate, dstTemplate, srcNodes, turnOfFacing);
   const restOf = (rest: Map<THREE.Object3D, THREE.Quaternion>, node: THREE.Object3D | null) =>
     (node && rest.get(node)) ?? new THREE.Quaternion();
   // Target rest rotation turned onto the source's rest pose (A-pose arms on a T-pose rig).

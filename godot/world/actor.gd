@@ -9,7 +9,7 @@ const BACK := 0.2
 const EYES := 0.07
 ## What each of them does all the time, and what they add on their own
 const LIFE := {
-	"hologram": {"base": "idle"}, "npc": {"base": "wait"}, "npc_melci": {"base": "idle"},
+	"player": {"base": "idle_live"}, "hologram": {"base": "idle"}, "npc": {"base": "wait"}, "npc_melci": {"base": "idle"},
 	"jasnowidz": {"base": "sit_cross", "extras": ["sit_look_around", "sit_fold_arms", "sit_agree", "sit_frustrated_02"]},
 	"flager": {"base": "sit_desk", "extras": ["sit_look_around"]},
 }
@@ -126,6 +126,24 @@ func play_once(clip: String, fade := FADE) -> bool:
 	return true
 
 
+## In a film: what it says and no life of their own. The time comes from the film (`go_on`), and a
+## movement that doesn't go round stays in its last pose.
+func act(clip: String, rate := 1.0, fade := 0.45) -> void:
+	_moves.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_extras = []
+	_next_extra = INF
+	_moves.speed_scale = rate
+	if clip == _base:
+		return
+	_base = clip
+	_moves.play(clip, fade)
+	_moves.seek(0)
+
+
+func go_on(dt: float) -> void:
+	_moves.advance(dt)
+
+
 ## The first of the movements whose name holds one of `words`.
 func find_move(words: Array) -> String:
 	if _moves:
@@ -159,6 +177,6 @@ func _process(delta: float) -> void:
 	if _next_extra > 0.0:
 		return
 	var others := _extras.filter(func(c: String) -> bool: return c != _last_extra)
-	_last_extra = others.pick_random()
+	_last_extra = others.pick_random() if others else _extras[0]
 	play_once(_last_extra)
 	_next_extra = INF

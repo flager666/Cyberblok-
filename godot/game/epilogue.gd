@@ -25,43 +25,78 @@ const KONDZIO := ["kondzio_arriving", "kondzio_parked", "fagatka_to_tunnel"]
 const NOTEBOOK := ["flager_notebook_slam", "fagatka_pcb_reveal", "cabin_council", "fagatka_iron_tap"]
 const AT_WALL := ["cabin_establishing", "kondzio_map_trace", "flager_notebook_slam"]
 
-## Somebody of the epilogue, put together from blocks
+## The movements, places and times are those of epilogueCast.ts
+const MODELS := {"Fagatka": "player", "Flager": "flager", "Kondzio": "hologram"}
+const SPEAKERS := {"Fagatka": "fagatka", "Flager": "flager", "Kondzio": "kondzio"}
+const GESTURES := {"Fagatka": ["explain", "deny"], "Flager": ["explain", "question"], "Kondzio": ["explain", "question"]}
+## They talk with their hands from here on, and again after so long
+const FIRST_GESTURE := 0.9
+const NEXT_GESTURE := 4.6
+const GESTURE_TAKES := 2.2
+const FADE := 0.45
+## Speed of the walks at their own pace (metres a second)
+const HER_WALK := 0.91
+const HIS_WALK := 1.05
+## Her way to the tunnel once she is up, round the crate
+const WAY: Array[Vector3] = [Vector3(-0.76, 0, 0.67), Vector3(-1.3, 0, 1.25), Vector3(-2.35, 0, -1.2), Vector3(-3.4, 0, -2.5)]
+const WAY_LENGTH := 4.35
+const UP := 0.8
+const THERE := 5.2
+## The bicycle: from where, to where, how long, which way; the saddle behind its middle
+const RIDE_FROM := Vector3(8.2, 0, 2.8)
+const RIDE_TO := Vector3(2.55, 0, 0.45)
+const RIDE_TAKES := 4.2
+const RIDE_YAW := PI * 0.875
+const SADDLE_BACK := 0.24 * 0.9
+
+## Somebody of the epilogue
 class Hero:
+	var who: String
 	var root: Node3D
-	var body: Node3D
-	var head: Node3D
-	var left_leg: Node3D
-	var right_leg: Node3D
-	var left_arm: Node3D
-	var right_arm: Node3D
+	var actor: Actor
 
-	func _init(room: Node3D, who: String) -> void:
+	func _init(room: Node3D, name: String) -> void:
+		who = name
 		root = room.find_child(who, true, false)
-		body = root.find_child(who + "Body", true, false)
-		head = root.find_child(who + "Head", true, false)
-		left_leg = root.find_child(who + "LeftLeg", true, false)
-		right_leg = root.find_child(who + "RightLeg", true, false)
-		left_arm = root.find_child(who + "LeftArm", true, false)
-		right_arm = root.find_child(who + "RightArm", true, false)
+		var spot: Node3D = root.get_child(0)
+		actor = Actor.new(MODELS[who])
+		actor.put_on(spot.get_children())
+		spot.add_child(actor)
+		for mesh: MeshInstance3D in actor.body.find_children("*", "MeshInstance3D", true, false):
+			for i: int in mesh.mesh.get_surface_count():
+				mesh.set_surface_override_material(i, _soft(mesh.mesh.surface_get_material(i)))
 
-	func sit(seated: bool, phase: float) -> void:
-		body.position.y = -0.18 if seated else 0.0
-		left_leg.rotation.x = -1.25 if seated else 0.0
-		right_leg.rotation.x = -1.18 if seated else 0.0
-		if seated:
-			left_arm.rotation.x = -0.45 + sin(phase) * 0.03
-			right_arm.rotation.x = -0.52 + cos(phase * 0.8) * 0.04
+	## The sets of the epilogue have no comic shading, so its people go without it as well.
+	static func _soft(cel: ShaderMaterial) -> ShaderMaterial:
+		var m: ShaderMaterial = cel.duplicate()
+		m.shader = load(cel.shader.resource_path.replace("room_cel", "room_pbr"))
+		m.set_shader_parameter("albedo", Color.WHITE)
+		m.set_shader_parameter("env", 1.0)
+		m.set_shader_parameter("roughness", 0.9)
+		m.set_shader_parameter("metallic", 0.0)
+		return m
 
-	func stride(swing: float, arms: float) -> void:
-		left_leg.rotation.x = swing
-		right_leg.rotation.x = -swing
-		left_arm.rotation.x = -swing * arms
-		right_arm.rotation.x = swing * arms
+	func stand(at: Vector3, yaw: float, clip: String, rate := 1.0, fade := FADE) -> void:
+		root.position = at
+		root.rotation = Vector3(0, yaw, 0)
+		actor.act(clip, rate, fade)
+
+	## The same, with a gesture now and then while they speak.
+	func talk(at: Vector3, yaw: float, clip: String, prefix: String, speaks: bool, t: float, fade := FADE) -> void:
+		var since := fposmod(t - FIRST_GESTURE, NEXT_GESTURE)
+		if not speaks or t < FIRST_GESTURE or since > GESTURE_TAKES:
+			stand(at, yaw, clip, 1.0, fade)
+			return
+		var which: String = GESTURES[who][int((t - FIRST_GESTURE) / NEXT_GESTURE) % 2]
+		if prefix == "epi_sit_" and who == "Fagatka":
+			which = "explain"
+		stand(at, yaw, prefix + which, 1.0, 0.2)
 
 class Puff:
 	var node: MeshInstance3D
 	var age := 0.0
 	var life := 1.0
+	var from := Vector3(-0.68, 1.05, 0.62)
 
 	## How far it is through its life, 0..1
 	func grow(dt: float) -> float:
@@ -135,16 +170,15 @@ func _ready() -> void:
 	Film.thin(farm, 1.9)
 	Film.thin(cabin, 4.0)
 	Film.thin(horizon, 2.2)
-	for who: String in ["Fagatka", "Flager", "Kondzio"]:
-		_day[who] = Hero.new(farm, who)
-		_evening[who] = Hero.new(cabin, who)
-	for name: String in ["Generator", "Bag", "Bike", "FrontWheel", "RearWheel", "FagatkaEmber", "FlagerBackpack"]:
+	for name: String in ["Generator", "Bag", "Bike", "FrontWheel", "RearWheel", "FagatkaEmber", "FlagerPack"]:
 		_things[name] = farm.find_child(name, true, false)
-	for name: String in ["Flame", "Iron", "Notebook", "Board", "Drive"]:
+	for name: String in ["Flame", "Iron", "Notebook", "Board", "Drive", "KondzioPencil"]:
 		_things[name] = cabin.find_child(name, true, false)
 	for name: String in ["Window", "Drone", "Beam", "Shadows"]:
 		_things[name] = horizon.find_child(name, true, false)
-	cabin.find_child("FlagerBackpack", true, false).visible = false
+	for who: String in MODELS:
+		_day[who] = Hero.new(farm, who)
+		_evening[who] = Hero.new(cabin, who)
 	_things.Drive.visible = has_drive
 	_bike = _things.Bike
 	_wheels = [_things.FrontWheel, _things.RearWheel]
@@ -380,41 +414,20 @@ func _show_beat(cut: bool) -> void:
 
 ## Who and what is where when a line begins.
 func _set_stage() -> void:
-	var flager: Hero = _day.Flager
-	var kondzio: Hero = _day.Kondzio
-	var fagatka: Hero = _day.Fagatka
 	var came := cue == "flager_arrived" or cue in SEATED
-	_things.FlagerBackpack.visible = not came
+	_things.FlagerPack.visible = not came
 	_things.Bag.visible = came
-	kondzio.root.visible = cue in KONDZIO
+	_day.Flager.root.visible = cue not in ["farm_establishing", "fagatka_crate"]
+	_day.Kondzio.root.visible = cue in KONDZIO
 	_bike.visible = cue in KONDZIO
-	match cue:
-		"farm_establishing", "fagatka_crate":
-			flager.root.position = Vector3(11.5, 0, 4.2)
-			flager.body.position.y = 0
-		"flager_approaching":
-			flager.root.position = Vector3(6.8, 0, 2.5)
-			flager.body.position.y = 0
-		"flager_arrived":
-			flager.root.position = Vector3(1.15, 0, 0.85)
-			flager.root.rotation.y = -0.82
-			flager.body.position.y = 0
-	if cue in SEATED:
-		flager.root.position = Vector3(0.92, 0, 0.48)
-		flager.root.rotation.y = -0.55
+	var big := Basis.from_scale(Vector3.ONE * 0.9)
 	if cue == "kondzio_arriving":
-		_bike.transform = Transform3D(Basis(Vector3.UP, PI * 0.92), Vector3(8.2, 0, 2.8))
-		kondzio.root.position = Vector3(8.2, 0, 2.8)
-		kondzio.root.rotation.y = -1.3
+		_bike.transform = Transform3D(Basis(Vector3.UP, RIDE_YAW) * big, RIDE_FROM)
 	elif cue in KONDZIO:
-		_bike.transform = Transform3D(Basis(Vector3.RIGHT, 0.18) * Basis(Vector3.UP, 0.25), Vector3(2.45, 0, -0.95))
-		kondzio.root.position = Vector3(2.15, 0, 0.12)
-		kondzio.root.rotation.y = -0.95
-	if cue != "fagatka_to_tunnel":
-		fagatka.root.position = Vector3(-0.92, 0, 0.36)
-		fagatka.root.rotation.y = 0.48
+		_bike.transform = Transform3D(Basis(Vector3.RIGHT, 0.18) * Basis(Vector3.UP, 0.25) * big, Vector3(2.45, 0, -0.95))
 	_things.Notebook.visible = cue in NOTEBOOK
 	_things.Board.visible = cue in NOTEBOOK and cue != "flager_notebook_slam"
+	_things.KondzioPencil.visible = cue == "kondzio_map_trace"
 
 
 ## `dt` for what moves, `real` for the camera, which a pause doesn't slow down.
@@ -437,51 +450,86 @@ func animate(dt: float, real: float) -> void:
 			_animate_night(elapsed)
 
 
-func _animate_day(dt: float, t: float) -> void:
+func _speaks(who: String) -> bool:
+	return beat().speaker == SPEAKERS[who]
+
+
+func _stage_day(dt: float) -> void:
+	var fagatka: Hero = _day.Fagatka
 	var flager: Hero = _day.Flager
 	var kondzio: Hero = _day.Kondzio
-	var fagatka: Hero = _day.Fagatka
-	_things.Generator.position.y = sin(t * 42) * 0.008
-	if cue == "fagatka_to_tunnel":
-		fagatka.body.position.y = 0
-		var p := minf(1, staged / 4.8)
-		fagatka.root.position = Vector3(lerpf(-0.92, -3.4, p), fagatka.root.position.y, lerpf(0.36, -2.5, p))
-		fagatka.root.rotation.y = -2.35
-		fagatka.stride(sin(t * 7.5) * 0.45 if p < 1 else 0.0, 0.6)
+	if cue != "fagatka_to_tunnel":
+		fagatka.talk(Vector3(-0.92, 0, 0.36), 0.48, "epi_sit_smoke", "epi_sit_", _speaks("Fagatka"), staged)
+	elif staged < UP:
+		fagatka.stand(Vector3(-0.92, 0, 0.36).lerp(WAY[0], smoothstep(0, UP, staged)), 0.48, "idle_live", 1.0, UP)
 	else:
-		fagatka.sit(true, t * 1.3)
-		fagatka.head.rotation.y = sin(t * 0.55) * 0.14
+		var u := minf(1, (staged - UP) / (THERE - UP))
+		var ahead := WAY[0].bezier_derivative(WAY[1], WAY[2], WAY[3], u)
+		var yaw := lerp_angle(0.48, atan2(ahead.x, ahead.z), smoothstep(0, 0.7, staged - UP))
+		fagatka.stand(WAY[0].bezier_interpolate(WAY[1], WAY[2], WAY[3], u), yaw, "walk_live" if u < 1 else "idle_live",
+				WAY_LENGTH / (THERE - UP) / HER_WALK if u < 1 else 1.0)
+	var before_crate := Vector3(1.15, 0, 0.85)
+	if cue == "flager_approaching":
+		var u := minf(1, staged / 5.4)
+		flager.stand(Vector3(6.8, 0, 2.5).lerp(before_crate, u), lerp_angle(-1.855, -0.82, smoothstep(4.7, 5.6, staged)),
+				"walk" if u < 1 else "idle", 1.09 / HIS_WALK if u < 1 else 1.0)
+	elif cue == "flager_arrived":
+		flager.talk(before_crate, -0.82, "idle", "epi_stand_", _speaks("Flager"), staged)
+	elif cue in SEATED:
+		var u := smoothstep(0, 0.9, staged) if cue == "flager_seated" and beats[index - 1].stageCue == "flager_arrived" else 1.0
+		flager.talk(before_crate.lerp(Vector3(0.92, 0, 0.48), u), lerpf(-0.82, -0.55, u), "epi_sit_rest", "epi_sit_", _speaks("Flager"), staged, 0.9 if u < 1 else FADE)
+	if cue == "kondzio_arriving":
+		var u := minf(1, staged / RIDE_TAKES)
+		_bike.position = RIDE_FROM.lerp(RIDE_TO, u)
+		if u < 1:
+			for w in _wheels:
+				w.rotation.z -= dt * 5.1
+		kondzio.stand(_bike.position - Vector3(cos(RIDE_YAW), 0, -sin(RIDE_YAW)) * SADDLE_BACK, RIDE_YAW + PI / 2, "epi_ride" if u < 1 else "epi_straddle")
+	else:
+		kondzio.talk(Vector3(2.15, 0, 0.12), -0.95, "idle", "epi_stand_", _speaks("Kondzio"), staged)
+	for hero: Hero in _day.values():
+		hero.actor.go_on(dt)
+
+
+func _stage_evening(dt: float) -> void:
+	var fagatka: Hero = _evening.Fagatka
+	var flager: Hero = _evening.Flager
+	var kondzio: Hero = _evening.Kondzio
+	var wall := cue in AT_WALL
+	var at := Vector3(0, 0, lerpf(fagatka.root.position.z, -1.48 if wall else -0.88, 1.0 - exp(-2.5 * dt)))
+	if cue == "fagatka_pcb_reveal" and staged < 3.4:
+		fagatka.stand(at, 0, "epi_slide", 1.0, 0.7)
+	elif cue == "fagatka_iron_tap":
+		fagatka.stand(at, 0, "epi_tap", 1.0, 0.12)
+	else:
+		fagatka.talk(at, 0, "idle_live" if wall else "epi_table", "epi_table_", _speaks("Fagatka"), staged, 0.7)
+	var his := Vector3(1.12, 0, 0.05)
+	if cue == "flager_notebook_slam" and staged < 2.2:
+		flager.stand(his, -PI / 2, "epi_slam", 1.0, 0.1)
+	else:
+		flager.talk(his, -PI / 2, "epi_table", "epi_table_", _speaks("Flager"), staged)
+	if cue == "kondzio_map_trace":
+		kondzio.stand(Vector3(-1.1, 0, 0.12), PI / 2, "epi_trace")
+	else:
+		kondzio.talk(Vector3(-1.1, 0, 0.12), PI / 2, "epi_table", "epi_table_", _speaks("Kondzio"), staged)
+	for hero: Hero in _evening.values():
+		hero.actor.go_on(dt)
+
+
+func _animate_day(dt: float, t: float) -> void:
+	_things.Generator.position.y = sin(t * 42) * 0.008
+	_stage_day(dt)
 	_things.FagatkaEmber.scale = Vector3.ONE * (0.88 + sin(t * 4.2) * 0.22)
 	for puff in _smoke:
+		var was := puff.age
 		var u := puff.grow(dt)
+		# Each puff leaves the cigarette where it is just then
+		if puff.age < was:
+			puff.from = _things.FagatkaEmber.global_position
 		var s := 0.08 + u * 0.22
-		puff.put(Vector3(-0.68 + u * 0.35 + sin(t * 1.8 + u * 4) * 0.05, 1.05 + u * 0.95, 0.62 + u * 0.12), s, s, sin(u * PI) * 0.34)
-	if cue == "flager_approaching":
-		var p := minf(1, staged / 5.4)
-		flager.root.position = Vector3(lerpf(6.8, 1.35, p), flager.root.position.y, lerpf(2.5, 0.92, p))
-		flager.root.rotation.y = -1.25
-		flager.body.position.y = absf(sin(t * 6.4)) * 0.04 if p < 1 else 0.0
-		flager.stride(sin(t * 6.4) * 0.42 if p < 1 else 0.0, 0.5)
-	elif cue in SEATED:
-		flager.sit(true, t * 1.1 + 1.2)
-		flager.head.rotation.y = sin(t * 0.48 + 1) * 0.12
-	else:
-		flager.sit(false, t)
-	if cue == "kondzio_arriving":
-		var p := minf(1, staged / 4.2)
-		_bike.position = Vector3(lerpf(8.2, 2.55, p), 0, lerpf(2.8, 0.45, p))
-		kondzio.root.position = _bike.position + Vector3(0, 0.14, 0.08)
-		if p < 1:
-			for w in _wheels:
-				w.rotation.z += dt * 7.5
-		kondzio.left_arm.rotation.x = -0.85
-		kondzio.right_arm.rotation.x = -0.85
-	elif cue in KONDZIO:
-		kondzio.sit(false, t)
-		kondzio.left_arm.rotation.x = -0.15 + sin(t * 2.1) * 0.08
-		kondzio.right_arm.rotation.x = -0.25 + cos(t * 2.3) * 0.1
+		puff.put(puff.from + Vector3(u * 0.35 + sin(t * 1.8 + u * 4) * 0.05, u * 0.95, u * 0.12), s, s, sin(u * PI) * 0.34)
 	var dusty := cue in ["flager_approaching", "kondzio_arriving"]
-	var from: Vector3 = _bike.position if cue == "kondzio_arriving" else flager.root.position
+	var from: Vector3 = _bike.position if cue == "kondzio_arriving" else _day.Flager.root.position
 	for puff in _dust:
 		var u := puff.grow(dt)
 		var s := 0.45 + u * 0.95
@@ -489,29 +537,16 @@ func _animate_day(dt: float, t: float) -> void:
 
 
 func _animate_evening(dt: float, t: float) -> void:
-	var flager: Hero = _evening.Flager
-	var kondzio: Hero = _evening.Kondzio
-	var fagatka: Hero = _evening.Fagatka
+	_stage_evening(dt)
 	_lamp.light_energy = 4.35 * (1 + sin(t * 11.3) * 0.07 + sin(t * 23.7) * 0.045 + cos(t * 5.9) * 0.05) / PI
 	_things.Flame.scale = Vector3(0.92 + sin(t * 15) * 0.09, 0.95 + cos(t * 19) * 0.14, 0.92 + sin(t * 13) * 0.09)
 	for puff in _steam:
 		var u := puff.grow(dt)
 		var s := 0.07 + u * 0.11
 		puff.put(Vector3(-0.58 + sin(t * 2 + u * 3) * 0.025, 0.93 + u * 0.32, 0.24), s, s, sin(u * PI) * 0.22)
-	fagatka.root.position.z = lerpf(fagatka.root.position.z, -1.48 if cue in AT_WALL else -0.88, 1.0 - exp(-2.5 * dt))
-	fagatka.left_arm.rotation.x = -0.35
-	fagatka.right_arm.rotation.x = -0.42
-	var traces := cue == "kondzio_map_trace"
-	kondzio.body.rotation.x = 0.18 if traces else 0.08
-	kondzio.right_arm.rotation.x = -0.88 + sin(t * 3.4) * 0.08 if traces else -0.45
-	kondzio.head.rotation.x = 0.22
-	flager.body.position.y = -0.1
-	flager.left_arm.rotation.x = -0.5
-	flager.right_arm.rotation.x = -0.55
-	flager.head.rotation.x = 0.2
 	var drop := maxf(0, 1 - staged * 3.4) if cue == "flager_notebook_slam" else 0.0
 	_things.Notebook.position.y = 0.84 + drop * drop * 0.28
-	var left := pow(1 - minf(1, staged / 1.3), 3) if cue == "fagatka_pcb_reveal" else 0.0
+	var left := pow(1 - clampf((staged - 0.7) / 1.3, 0, 1), 3) if cue == "fagatka_pcb_reveal" else 0.0
 	_things.Board.position = Vector3(0.02, 0.838 + left * 0.12, lerpf(0.04, -0.34, left))
 	var tap := maxf(0, sin(minf(1, staged / 0.55) * PI)) if cue == "fagatka_iron_tap" else 0.0
 	_things.Iron.position.y = 0.836 + tap * 0.075
