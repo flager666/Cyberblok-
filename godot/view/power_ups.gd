@@ -57,7 +57,7 @@ func draw(f: ViewFrame) -> void:
 		if not c.body.visible:
 			continue
 		var p := w.power_ups[i]
-		c.body.position = Arena.at(p.x, p.y, 0.55)
+		c.body.position = Arena.at(p.x, p.y, f.up(w.player.h) + 0.2)
 		c.arrow.visible = p.kind == &"speed"
 		c.hexagon.visible = p.kind == &"shield_max"
 		c.gem.visible = not c.arrow.visible and not c.hexagon.visible

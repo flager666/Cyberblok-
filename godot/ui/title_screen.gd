@@ -13,7 +13,7 @@ signal language_changed
 
 const KEYS := [["Ruch 3D / Lot myśliwcem Raiden", "WASD / Lewy Analog / D-Pad"], ["Interakcja / Potwierdź / Strzał", "E / Spacja / Pad A (Krzyżyk) · RT"],
 	["Bomba EMP (Raiden) / Wstecz", "X / Shift / Pad B (Kółko) · LT"], ["Kamera 3D / Zoom / Auto-Ogień", "V / Pad X · Prawy Analog · Pad Y"],
-	["Kamera w cyberprzestrzeni", "V / Pad R3"], ["Ekwipunek i Karta / Pauza", "I (Select) · Esc / P (Start)"], ["Szybki zapis / Szybkie wczytanie", "F5 · F9"]]
+	["Kamera w cyberprzestrzeni", "V / Pad R3"], ["Wysokość w walce z mechem", "E · C / Prawy Analog"], ["Ekwipunek i Karta / Pauza", "I (Select) · Esc / P (Start)"], ["Szybki zapis / Szybkie wczytanie", "F5 · F9"]]
 const THUMBS := [["Ruch", "Joystick po lewej"], ["Rozmowa / użycie", "AKCJA (lub dotknij podpowiedzi)"], ["Bieg / kamera", "Przytrzymaj BIEG · TPP"],
 	["Ekwipunek / menu", "Ikony w prawym górnym rogu"]]
 

@@ -37,6 +37,24 @@ const MECH_ARMOR_HALF_WIDTH := 88.0
 const MECH_ARMOR_HALF_HEIGHT := 102.0
 const MECH_ARMOR_DY := 14.0
 
+## The standing mech where heights count: how far down the screen of (x, y) it stands and how thick
+## it is, then its parts: [top above the deck, half-width, share of the damage].
+const STAND_DY := 65.0
+const STAND_HALF_DEPTH := 40.0
+const LEGS := [74.0, 54.0, 0.4]
+const TORSO := [150.0, 70.0, 1.0]
+const HEAD := [190.0, 32.0, 1.5]
+const CORE_H := 128.0
+const HEAD_H := 168.0
+## the shoulder cannon up there only sparks
+const CANNON_SIDE := [-58.0, -7.0, 212.0]
+const CANNON_H := 180.0
+## how high the top of a leap is
+const LEAP_RISE := 115.0
+## orbs of a footfall, and the share of a landing's ring, next to the wave
+const STOMP_ORBS := 3
+const LANDING_RING := 0.67
+
 
 class Turret:
 	## −1 left, 1 right on screen
@@ -62,6 +80,9 @@ class CannonLine:
 	var y0: float
 	var dx: float
 	var dy: float
+	## height where it starts, and how it changes along the way
+	var h0 := 0.0
+	var slope := 0.0
 	var length := BEAM_LENGTH
 	var half_width := BEAM_HALF_WIDTH
 	var progress: float
@@ -103,6 +124,7 @@ var cannon_timer := 0.0
 var cannon_cooldown := 3.0
 var cannon_aim_x := CyberWorld.WIDTH / 2
 var cannon_aim_y := 600.0
+var cannon_aim_h := CyberWorld.CRUISE
 ## none, advance, retreat, leap_crouch, leap_air or leap_land
 var maneuver := &"none"
 var maneuver_timer := 0.0
@@ -241,6 +263,7 @@ func damage_core(w: CyberWorld, amount: float) -> void:
 			if not b.from_player:
 				b.life = -1.0
 		w.enemies.clear()
+		w.waves.clear()
 		w.frozen_climax = true
 		w.climax_timer = 0.0
 		w.trauma = 0.85
@@ -279,6 +302,8 @@ func take_shot(w: CyberWorld, b: CyberWorld.Bullet) -> bool:
 			w.add_sparks(b.x, b.y, 5, 0xfb923c, 50, 140, 2.2)
 			_check_turret(w, t)
 			return true
+	if w.tall():
+		return _take_shot_standing(w, b)
 	var core := 62.0 if form == &"ship" else 70.0
 	var armor := is_armor_hit(b.x, b.y, b.radius)
 	# A shot striking the plating straight below the core would reach the core next frame anyway
@@ -295,6 +320,40 @@ func take_shot(w: CyberWorld, b: CyberWorld.Bullet) -> bool:
 	return armor
 
 
+## Height of the core in the chest, for homing missiles.
+func core_height() -> float:
+	return CORE_H + leap_height() * LEAP_RISE
+
+
+## Where heights count a shot meets the standing mech: its head, its body, its legs or nothing.
+func _take_shot_standing(w: CyberWorld, b: CyberWorld.Bullet) -> bool:
+	if absf(b.y - y - STAND_DY) >= STAND_HALF_DEPTH + b.radius:
+		return false
+	var h := b.h - leap_height() * LEAP_RISE
+	var side := b.x - x
+	for part: Array in [LEGS, TORSO, HEAD]:
+		if h > part[0]:
+			continue
+		if absf(side) >= part[1] + b.radius:
+			break
+		damage_core(w, b.damage * part[2])
+		if part == HEAD:
+			w.add_fx(&"hit", b.x, b.y, 0xfff3b0, b.h)
+			w.add_sparks(b.x, b.y, 8, 0xfde047, 70, 190, 2.6, b.h)
+		elif part == LEGS:
+			w.add_fx(&"hit", b.x, b.y, ARMOR_SPARK_COLOR, b.h)
+			w.add_sparks(b.x, b.y, 3, 0xcbd5e1, 40, 120, 1.8, b.h)
+		else:
+			w.add_fx(&"hit", b.x, b.y, CyberWorld.impact_color(b.kind), b.h)
+			w.add_sparks(b.x, b.y, 5, 0xe2e8f0 if form == &"transforming" else 0x38bdf8, 50, 140, 2.2, b.h)
+		return true
+	if h > TORSO[0] and h < CANNON_SIDE[2] and side > CANNON_SIDE[0] - b.radius and side < CANNON_SIDE[1] + b.radius:
+		w.add_fx(&"hit", b.x, b.y, ARMOR_SPARK_COLOR, b.h)
+		w.add_sparks(b.x, b.y, 3, 0xcbd5e1, 40, 120, 1.8, b.h)
+		return true
+	return false
+
+
 ## True when a shot touches the plating: the part of the model outside the core and the cannons.
 func is_armor_hit(px: float, py: float, r: float) -> bool:
 	if form == &"transforming":
@@ -309,11 +368,11 @@ func is_armor_hit(px: float, py: float, r: float) -> bool:
 # --- The heavy cannon ---------------------------------------------------------------------------
 
 ## The aim line or beam, or null while the cannon is idle. It leaves the end of the barrel.
-func cannon_line() -> CannonLine:
+func cannon_line(standing := false) -> CannonLine:
 	if not active or destroyed or form != &"mech" or cannon_state == &"idle":
 		return null
 	var px := x + CANNON_PIVOT_X
-	var py := y + CANNON_PIVOT_Y
+	var py := y + (STAND_DY if standing else CANNON_PIVOT_Y)
 	var dx := cannon_aim_x - px
 	var dy := cannon_aim_y - py
 	var d := CyberWorld.dist(dx, dy)
@@ -329,6 +388,11 @@ func cannon_line() -> CannonLine:
 	line.y0 = py + dy * CANNON_BARREL
 	line.dx = dx
 	line.dy = dy
+	if standing:
+		line.h0 = CANNON_H
+		line.slope = (cannon_aim_h - CANNON_H) / maxf(60.0, d - CANNON_BARREL)
+		if line.slope < 0: # it ends in the deck
+			line.length = minf(line.length, CANNON_H / -line.slope)
 	var t := CyberData.mech(phase)
 	var total: float = t.cannonFire
 	if cannon_state == &"tracking":
@@ -339,10 +403,13 @@ func cannon_line() -> CannonLine:
 	return line
 
 
-static func in_beam(line: CannonLine, px: float, py: float, pad := 0.0) -> bool:
+static func in_beam(line: CannonLine, px: float, py: float, pad := 0.0, h := -1.0) -> bool:
 	var rx := px - line.x0
 	var ry := py - line.y0
 	var along := rx * line.dx + ry * line.dy
+	if h >= 0:
+		var off := (h - line.h0 - line.slope * along) / sqrt(1.0 + line.slope * line.slope)
+		return along >= 0 and along <= line.length + line.half_width and CyberWorld.dist(rx * line.dy - ry * line.dx, off) <= line.half_width + pad
 	return along >= 0 and along <= line.length and absf(rx * line.dy - ry * line.dx) <= line.half_width + pad
 
 
@@ -521,10 +588,18 @@ func _step_transform(w: CyberWorld, dt: float) -> void:
 		w.add_sparks(x, y, 34, 0xf97316, 90, 320, 4.6)
 
 
+func _level(w: CyberWorld, from: float, to: float) -> void:
+	w.shot_from = from
+	w.shot_to = to
+
+
 func _ring(w: CyberWorld, count: int, two_speeds: bool) -> void:
 	spiral_angle += 0.37
+	_level(w, CORE_H, w.player.h)
 	for s in count:
 		var fast := two_speeds and s % 2 == 1
+		# where heights count every other one goes for the head's level: a way through opens in between
+		w.shot_to = HEAD_H if s % 2 == 1 else w.player.h
 		w.push_enemy_bullet(x, y + 30.0, spiral_angle + (float(s) / count) * PI * 2.0, 270.0 if fast else 200.0,
 			&"enemy_needle" if fast else &"boss_plasma", 5.8 if fast else 7.2)
 	w.add_sparks(x, y + 30.0, 16, 0xf97316, 80, 240, 3.6)
@@ -577,7 +652,9 @@ func _step_mech(w: CyberWorld, dt: float) -> void:
 			sub_burst_timer = 0.15
 			spiral_angle += 0.48
 			var needles := sub_burst_count % 2 == 1
+			_level(w, CORE_H, w.player.h)
 			for s in 8:
+				w.shot_to = HEAD_H if s % 2 == 1 else pl.h
 				w.push_enemy_bullet(x, y + 36.0, spiral_angle + (s / 8.0) * PI * 2.0, 275.0 if needles else 225.0,
 					&"enemy_needle" if needles else &"boss_plasma", 5.8 if needles else 7.2)
 	attack_timer = w.cool_down(attack_timer, dt)
@@ -588,6 +665,7 @@ func _step_mech(w: CyberWorld, dt: float) -> void:
 			sub_burst_timer = 0.01
 			attack_timer = 1.6
 		else:
+			_level(w, CORE_H, pl.h)
 			var aim := atan2(pl.y - (y + 36.0), pl.x - x)
 			for spread: float in [-0.16, 0.0, 0.16]:
 				w.push_enemy_bullet(x, y + 36.0, aim + spread, 285.0, &"enemy_needle", 5.8, 4.5)
@@ -652,12 +730,14 @@ func _step_cannon(w: CyberWorld, dt: float, t: Dictionary, fury: bool) -> void:
 				cannon_timer = t.cannonTrack
 				cannon_aim_x = pl.x
 				cannon_aim_y = pl.y
+				cannon_aim_h = pl.h
 				w.sounds.push_back(&"cannon_charge")
 		&"tracking":
 			# The line follows the player with a slight lag
 			var follow := minf(1.0, dt * (7.0 if fury else 5.0))
 			cannon_aim_x += (pl.x - cannon_aim_x) * follow
 			cannon_aim_y += (pl.y - cannon_aim_y) * follow
+			cannon_aim_h += (pl.h - cannon_aim_h) * follow
 			cannon_timer -= dt
 			if cannon_timer <= 0:
 				cannon_state = &"locked"
@@ -670,10 +750,10 @@ func _step_cannon(w: CyberWorld, dt: float, t: Dictionary, fury: bool) -> void:
 				cannon_timer = t.cannonFire
 				w.shake(0.55)
 				w.sounds.push_back(&"cannon_fire")
-				var line := cannon_line()
+				var line := cannon_line(w.tall())
 				w.add_sparks(line.x0, line.y0, 22, 0xef4444, 90, 300, 4.4)
 		_:
-			if in_beam(cannon_line(), pl.x, pl.y, CyberWorld.PLAYER_HITBOX):
+			if in_beam(cannon_line(w.tall()), pl.x, pl.y, CyberWorld.PLAYER_HITBOX, pl.h if w.tall() else -1.0):
 				w.destroy_player_ship()
 			cannon_timer -= dt
 			if cannon_timer <= 0:
@@ -692,6 +772,10 @@ func _stomp(w: CyberWorld, t: Dictionary) -> void:
 	w.add_sparks(fx, fy, 8, 0xfb923c, 40, 150, 2.6)
 	var aim := atan2(w.player.y - fy, w.player.x - fx)
 	var n := int(t.stompBullets)
+	if w.tall():
+		w.push_wave(fx, fy)
+		_level(w, 20.0, w.player.h)
+		n = STOMP_ORBS
 	for s in n:
 		w.push_enemy_bullet(fx, fy, aim + (s / (n - 1.0) - 0.5) * 1.1, 165.0, &"enemy_orb", 6.5, 5.5)
 
@@ -749,7 +833,9 @@ func _step_maneuver(w: CyberWorld, dt: float, t: Dictionary, fury: bool, hover_y
 				w.shake(0.4)
 				w.sounds.push_back(&"stomp")
 				w.add_fx(&"stomp", x, y + FOOT_Y * 0.6)
-				_ring(w, int(t.ringCount), fury)
+				if w.tall():
+					w.push_wave(x, y + STAND_DY)
+				_ring(w, int(t.ringCount * LANDING_RING) if w.tall() else int(t.ringCount), fury)
 				if CyberWorld.dist(pl.x - x, pl.y - y) < LEAP_SPLASH + CyberWorld.PLAYER_HITBOX:
 					w.damage_player()
 		&"leap_land":

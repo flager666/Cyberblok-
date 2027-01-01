@@ -178,6 +178,7 @@ func fly(w: CyberWorld) -> CyberInput:
 	for h in w.hazards:
 		if h.kind == &"barrier" and h.y > 200:
 			goal = h.gap_x
+	i.rise = signf(sin(w.elapsed * 0.7)) if w.tall() else 0.0
 	i.move_x = clampf((goal - w.player.x) / 30.0, -1, 1)
 	i.move_y = clampf((620.0 + sin(w.elapsed * 0.6) * 60.0 - w.player.y) / 30.0, -1, 1) if lost else 0.0
 	i.fire_held = true

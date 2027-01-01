@@ -11,11 +11,15 @@ var _roll_speed := 0.0
 var _yaw := 0.0
 var _pitch := 0.0
 var _thrust := 0.0
+## nose up while it climbs, down while it dives
+var _climb := 0.0
 var _jets: Array[Jet] = []
 var _materials: Array[StandardMaterial3D] = []
 var _dome := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 var _mark_share := 0.0
+## straight under the ship where heights count: it tells how high it flies
+var _shade := MeshInstance3D.new()
 
 
 func _ready() -> void:
@@ -45,6 +49,18 @@ func _ready() -> void:
 	_mark.mesh = quad
 	_mark.material_override = preload("res://materials/hit_mark.tres")
 	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.01
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dark.albedo_color = Color(0, 0, 0, 0.5)
+	_shade.mesh = disc
+	_shade.material_override = dark
+	_shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_sibling.call_deferred(_shade)
 	# (beside the ship, not in it: the cockpit hides the ship and keeps the mark)
 	add_sibling.call_deferred(_mark)
 
@@ -62,8 +78,9 @@ func draw(f: ViewFrame, view: StringName, intro: float) -> void:
 	_yaw += (-vx * 0.14 - _yaw) * blend
 	_pitch += (vy * 0.08 - _pitch) * blend
 	_thrust += (clampf(-vy, -1, 1) - _thrust) * blend
-	position = Arena.at(pl.x, pl.y)
-	rotation = Vector3(_pitch, _yaw, roll)
+	position = Arena.at(pl.x, pl.y, f.up(pl.h))
+	_climb += (pl.vh / CyberWorld.RISE_SPEED * 0.3 - _climb) * blend
+	rotation = Vector3(_pitch + _climb, _yaw, roll)
 	visible = not w.defeated and not f.in_cockpit
 
 	for jet in _jets:
@@ -91,6 +108,11 @@ func draw(f: ViewFrame, view: StringName, intro: float) -> void:
 	# the spot that takes hits, in every view but the one from above
 	_mark_share += ((0.0 if view == &"top" else 1.0) - _mark_share) * Arena.ease_by(8, dt)
 	_mark.visible = _mark_share > 0.02 and not w.defeated and w.intro <= 0 and f.cinematic < 0.3
-	_mark.position = Vector3(position.x, Arena.PLAY_Y + 0.35 * f.low, position.z)
+	_mark.position = Vector3(position.x, position.y + 0.35 * f.low, position.z)
 	_mark.scale = Vector3.ONE * (0.8 if view == &"tilt" else 0.4 if f.in_cockpit else 0.62)
 	_mark.material_override.set_shader_parameter(&"opacity", _mark_share)
+
+	_shade.visible = f.rise > 0.05 and not w.defeated
+	_shade.position = Vector3(position.x, f.floor_y + 0.05, position.z)
+	_shade.scale = Vector3(0.95, 1, 1.15) * lerpf(1.1, 0.7, Hud.flies_at(pl.h))
+	_shade.material_override.albedo_color.a = lerpf(0.6, 0.35, Hud.flies_at(pl.h)) * f.rise

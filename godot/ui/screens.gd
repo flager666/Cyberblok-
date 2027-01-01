@@ -147,10 +147,12 @@ func _controls() -> Control:
 	var lines := [
 		"Lot: WASD, strzałki albo gałka pada. Statek strzela sam, [F] to przełącza.",
 		"Bomba EMP: X, Shift, prawy przycisk myszy albo B na padzie.",
+		"Walka z mechem: [E] w górę, [C] w dół albo prawa gałka pada.",
 		"Kamera: [V]. HUD: [H]. Pauza: [P] albo Esc.",
 	]
 	if DisplayServer.is_touchscreen_available():
-		lines = ["Lot: lewy kciuk w dowolnym miejscu. Bomba EMP: przycisk po prawej. Statek strzela sam."]
+		lines = ["Lot: lewy kciuk w dowolnym miejscu. Bomba EMP: przycisk po prawej. Statek strzela sam.",
+				"Walka z mechem: wysokość zmienia suwak nad przyciskiem EMP."]
 	var col := Kit.column(2)
 	for text: String in lines:
 		var l := Kit.label(tr(text), 12, Kit.DIM)

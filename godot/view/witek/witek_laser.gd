@@ -33,6 +33,8 @@ var _charge := 0.0
 var _shock := SHOCK_LIFE
 var _shock_at := Vector3.ZERO
 var _line: CyberBoss.CannonLine
+## where the burnt line lies
+var _floor := 0.37
 
 
 func _init() -> void:
@@ -99,6 +101,7 @@ func _quiet() -> void:
 func draw(f: ViewFrame, line: CyberBoss.CannonLine, muzzle: Vector3, effects: EffectsView) -> void:
 	var dt := f.dt
 	flash *= exp(-14 * dt)
+	_floor = lerpf(0.37, f.floor_y + 0.04, f.rise)
 	_cool_scorches(f)
 	var state := line.state if line else &"idle"
 	if state != _before:
@@ -129,9 +132,11 @@ func draw(f: ViewFrame, line: CyberBoss.CannonLine, muzzle: Vector3, effects: Ef
 func _draw_line(f: ViewFrame, line: CyberBoss.CannonLine, muzzle: Vector3, effects: EffectsView) -> float:
 	var time := f.world.elapsed
 	var boss := f.world.boss
+	var tall := f.rise > 0.02
 	var from := Arena.at(line.x0, line.y0)
-	var way := Vector3(line.dx, 0, line.dy)
-	var length := line.length * Arena.SCALE
+	var way := Vector3(line.dx, line.slope if tall else 0.0, line.dy)
+	var length := line.length * Arena.SCALE * way.length()
+	way = way.normalized()
 	var wide := line.half_width * 2 * Arena.SCALE
 	var firing := line.state == &"firing"
 	var locked := line.state == &"locked"
@@ -139,13 +144,15 @@ func _draw_line(f: ViewFrame, line: CyberBoss.CannonLine, muzzle: Vector3, effec
 	_charge += (goal - _charge) * Arena.ease_by(10, f.dt)
 
 	# seen from behind the ship the line starts a little way out, led down to from the high muzzle
-	from.y = BEAM_Y if firing else SIGHT_Y
-	var start := minf(4.5, length * 0.4) * f.low
+	from.y = f.up(line.h0) if tall else BEAM_Y if firing else SIGHT_Y
+	var start := minf(4.5, length * 0.4) * (1.0 if tall else f.low)
 	from += way * start
-	var led := f.low > 0.02
+	var led := tall or f.low > 0.02
 	# (their soft ends overlap)
 	var overlap := minf(1.0, start)
-	_beam.lay(from - way * overlap, atan2(way.x, way.z), length - start + overlap, f.low)
+	_beam.lay(from - way * overlap, atan2(way.x, way.z), length - start + overlap, maxf(f.low, f.rise))
+	if tall:
+		_beam.basis = Basis(Quaternion(Vector3.BACK, way))
 	if led:
 		var gap := from - muzzle
 		_link.lay(muzzle, 0, gap.length() + 0.4, 1.0)
@@ -183,8 +190,10 @@ func _draw_line(f: ViewFrame, line: CyberBoss.CannonLine, muzzle: Vector3, effec
 		_light.position = muzzle + Vector3(0, 0.5, 0)
 		# closing in while it tracks, small and blinking once locked
 		var size := 1.25 + 0.1 * sin(time * 40) if locked else 2.6 - 1.1 * line.progress
-		_reticle.position = Arena.at(boss.cannon_aim_x, boss.cannon_aim_y, SIGHT_Y + 0.02)
+		_reticle.position = Arena.at(boss.cannon_aim_x, boss.cannon_aim_y, f.up(boss.cannon_aim_h) if tall else SIGHT_Y + 0.02)
 		_reticle.basis = Basis(Vector3.UP, PI / 4 if locked else time * 2.2).scaled(Vector3(size, 1, size))
+		if f.low > 0.01: # it turns to the cameras behind the ship
+			_reticle.basis = Basis(Vector3.RIGHT, 1.1 * f.low * f.rise) * _reticle.basis
 		_tint(_reticle, 0xff3030, blink if locked else 0.45 + 0.45 * line.progress)
 	_draw_muzzle(muzzle, line, boss.cannon_timer, time, effects)
 	return light
@@ -251,7 +260,7 @@ func _leave_scorch() -> void:
 	var length := _line.length * Arena.SCALE
 	oldest.age = 0.0
 	oldest.strip.visible = true
-	oldest.strip.position = Arena.at(_line.x0, _line.y0, 0.37)
+	oldest.strip.position = Arena.at(_line.x0, _line.y0, _floor)
 	oldest.strip.basis = Basis(Vector3.UP, atan2(_line.dx, _line.dy)).scaled_local(Vector3(_line.half_width * 2.6 * Arena.SCALE, 1, length))
 	oldest.material.set_shader_parameter(&"beam_length", length)
 

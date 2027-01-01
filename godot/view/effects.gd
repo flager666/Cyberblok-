@@ -31,6 +31,7 @@ var _puffs: SpritePool
 var _lanes: Array[MeshInstance3D] = []
 var _wave: MeshInstance3D
 var _wave_material: ShaderMaterial
+var _walls: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
@@ -47,6 +48,19 @@ func _ready() -> void:
 		_lanes.push_back(_flat(quad, preload("res://materials/lane.tres").duplicate()))
 	_wave_material = preload("res://materials/floor_ring.tres").duplicate()
 	_wave = _flat(quad, _wave_material)
+	var wall := CylinderMesh.new()
+	wall.top_radius = 1.0
+	wall.bottom_radius = 1.0
+	wall.height = 1.0
+	wall.radial_segments = 72
+	wall.rings = 0
+	wall.cap_top = false
+	wall.cap_bottom = false
+	for i in 8:
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://shaders/wave.gdshader")
+		material.set_shader_parameter(&"half_width", Arena.W / 2 + 0.6)
+		_walls.push_back(_flat(wall, material))
 
 
 func _flat(mesh: Mesh, material: Material) -> MeshInstance3D:
@@ -81,8 +95,14 @@ func push(kind: StringName, at: Vector3, life: float, size: float, color := Colo
 func note_fx(f: ViewFrame) -> void:
 	var w := f.world
 	for fx in w.fx:
-		var at := Arena.at(fx.x, fx.y, 0.8)
-		if f.boss_stand > 0.05 and w.boss.active and fx.kind != &"stomp":
+		var at := Arena.at(fx.x, fx.y, f.up(w.player.h) + 0.45)
+		if f.boss_stand > 0.05 and w.boss.active and fx.kind == &"stomp":
+			at.y = f.floor_y + 0.1
+		elif f.boss_stand > 0.05 and w.boss.active and fx.h >= 0 and absf(fx.y - w.boss.y - CyberBoss.STAND_DY) < 90:
+			at = f.boss_stand_point.call(on_mech(w.boss, fx.x, fx.h))
+		elif fx.h >= 0:
+			at.y = f.up(fx.h) + 0.3
+		elif f.boss_stand > 0.05 and w.boss.active:
 			var boss := Arena.at(w.boss.x, w.boss.y)
 			if absf(at.x - boss.x) < 3 and absf(at.z - boss.z) < 3.2:
 				at = f.boss_stand_point.call(at) + Vector3(0, 0, 0.5)
@@ -107,6 +127,11 @@ func note_fx(f: ViewFrame) -> void:
 	w.fx.clear()
 
 
+## A spot on the front of the lying mech, at `h` of the rules above its soles.
+static func on_mech(b: CyberBoss, x: float, h: float) -> Vector3:
+	return Arena.at(x, b.y, Arena.PLAY_Y + 0.9) + Vector3(0, 0, WitekMech.HEIGHT / 2 - (h - b.leap_height() * CyberBoss.LEAP_RISE) * Arena.SCALE)
+
+
 func glow(at: Vector3, size: float, color: Color) -> void:
 	_glows.put(at, 0.0, Vector3(size, 1, size), color)
 
@@ -119,6 +144,7 @@ func draw(f: ViewFrame) -> void:
 	_draw_sprites(f)
 	_draw_warnings(f)
 	_draw_bomb(f)
+	_draw_waves(f)
 	for p: SpritePool in [_glows, _rings, _floor_rings, _puffs]:
 		p.commit()
 
@@ -158,6 +184,7 @@ func _draw_sprites(f: ViewFrame) -> void:
 func _draw_warnings(f: ViewFrame) -> void:
 	var w := f.world
 	var lanes := 0
+	var lane_y := lerpf(0.6, f.floor_y + 0.06, f.rise)
 	for lane in _lanes:
 		lane.visible = false
 	for t in w.telegraphs():
@@ -171,7 +198,7 @@ func _draw_warnings(f: ViewFrame) -> void:
 			ring(at, t.size * (2.2 - 1.5 * p), WARNING[t.tone] * (0.7 * p))
 		elif t.kind == &"landing":
 			# where the leaping mech comes down: a steady circle as big as the blast, another closing in
-			var at := Arena.at(t.x, t.y, 0.62)
+			var at := Arena.at(t.x, t.y, lerpf(0.62, f.floor_y + 0.06, f.rise))
 			var d := t.size * 2 * Arena.SCALE
 			var flicker := 0.7 + 0.3 * sin(w.elapsed * 55) if p > 0.7 else 1.0
 			_floor_rings.put(at, 0.0, Vector3(d, 1, d), DANGER * ((0.5 + 0.5 * p) * flicker))
@@ -182,8 +209,8 @@ func _draw_warnings(f: ViewFrame) -> void:
 			var lane := _lanes[lanes]
 			lanes += 1
 			lane.visible = true
-			var a := Arena.at(t.x, t.y, 0.6)
-			var b := Arena.at(t.x2, t.y2, 0.6)
+			var a := Arena.at(t.x, t.y, lane_y)
+			var b := Arena.at(t.x2, t.y2, lane_y)
 			var half := t.half_width * Arena.SCALE
 			if t.kind != &"dive": # a mech's dash runs straight across, as wide as the mech
 				b.z = a.z
@@ -204,6 +231,24 @@ func _draw_bomb(f: ViewFrame) -> void:
 	if not _wave.visible:
 		return
 	var k := 1.0 - pl.bomb_wave_timer / 0.95
-	_wave.position = Arena.at(pl.bomb_wave_x, pl.bomb_wave_y, 0.55)
+	_wave.position = Arena.at(pl.bomb_wave_x, pl.bomb_wave_y, f.up(pl.h) + 0.2)
 	_wave.scale = Vector3.ONE * (2.6 + k * 45.0)
 	_wave_material.set_shader_parameter(&"tint", Arena.color(0x38bdf8) * (1.3 * (1.0 - k)))
+
+
+## The walls of pressure from the mech's stomps, as high as the ship has to fly. They pale once it does.
+func _draw_waves(f: ViewFrame) -> void:
+	var waves := f.world.waves
+	for i in _walls.size():
+		var wall := _walls[i]
+		wall.visible = i < waves.size() and f.rise > 0.5
+		if not wall.visible:
+			continue
+		var wave := waves[i]
+		var wide := maxf(0.05, wave.r * Arena.SCALE)
+		var tall := CyberWorld.WAVE_TOP * Arena.SCALE
+		wall.position = Arena.at(wave.x, wave.y, f.floor_y + tall / 2)
+		wall.scale = Vector3(wide, tall, wide)
+		var material: ShaderMaterial = wall.material_override
+		material.set_shader_parameter(&"strength", (0.35 if f.world.player.h > CyberWorld.WAVE_TOP else 1.0) * minf(1.0, wide)
+				* (1.0 - smoothstep(0.75, 1.0, wave.r / CyberWorld.WAVE_REACH)))

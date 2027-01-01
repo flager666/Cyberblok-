@@ -39,6 +39,7 @@ func _fly(w: CyberWorld) -> CyberInput:
 			goal = h.gap_x
 	i.move_x = clampf((goal - w.player.x) / 30.0, -1, 1)
 	i.move_y = clampf((620.0 + sin(w.elapsed * 0.6) * 60.0 - w.player.y) / 30.0, -1, 1)
+	i.rise = signf(sin(w.elapsed * 0.7)) if w.tall() else 0.0
 	i.fire_held = true
 	i.bomb_pressed = fmod(w.elapsed, 25.0) < STEP
 	return i
@@ -49,6 +50,12 @@ func _process(_delta: float) -> bool:
 		_cyber.advance(STEP)
 		_time += STEP
 		_seen["stage %d" % _cyber.world.stage] = true
+		if _cyber.world.boss.form == &"mech" and not _seen.has("mech"):
+			_seen["mech"] = true
+			_check(CyberCamera.lowness(_cyber.view) == 1, "the mech is met from behind the ship")
+			_check(CyberRecords.read("settings", "view", &"top") == &"top", "the chosen camera stays chosen")
+		if _cyber.world.tall():
+			_seen["high" if _cyber.world.player.h > 180 else "low" if _cyber.world.player.h < 60 else "level"] = true
 		if _cyber.world.boss.active:
 			_seen["phase %d" % _cyber.world.boss.phase] = true
 		if _cyber.state == Cyber.State.OVER:
@@ -56,7 +63,7 @@ func _process(_delta: float) -> bool:
 			_check(_cyber.screens.is_open(), "the defeat screen opens")
 			_cyber.play(&"normal", _cyber.retry_from)
 		elif _cyber.state == Cyber.State.RESULT:
-			for s: String in ["stage 1", "stage 2", "stage 3", "phase 1", "phase 2", "phase 3"]:
+			for s: String in ["stage 1", "stage 2", "stage 3", "phase 1", "phase 2", "phase 3", "mech", "high", "low"]:
 				_check(_seen.has(s), "seen " + s)
 			_check(_cyber.screens.is_open(), "the summary opens")
 			_check(CyberRecords.best(&"normal")[0] > 0, "the score is recorded")

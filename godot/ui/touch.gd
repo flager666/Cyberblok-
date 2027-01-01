@@ -1,7 +1,7 @@
 class_name TouchControls
 extends Control
 ## Flying with the thumbs: the stick appears wherever the left thumb lands, the EMP button sits
-## under the right one. Shown from the first touch until a key or a pad is used.
+## under the right one, and over it, in the fight with the mech, a slider for the ship's height. Shown from the first touch until a key or a pad is used.
 
 signal bomb
 ## a finger came down on one of the HUD's buttons
@@ -15,6 +15,16 @@ const HAZE := Color("070c14")
 
 ## the stick, −1..1
 var move := Vector2.ZERO
+## the height asked for with the slider, 0..1, or −1 while no finger is on it
+var height := -1.0
+## heights count: the slider is there; the ship's own height, 0..1
+var heights := false:
+	set(v):
+		if heights != v:
+			heights = v
+			_lifter = -1
+			height = -1.0
+var flies_at := 0.0
 var bombs := 0
 var ready_to_fire := false
 var margins := Vector4.ZERO
@@ -36,6 +46,7 @@ var active := false:
 			release()
 
 var _finger := -1
+var _lifter := -1
 var _base := Vector2.ZERO
 var _pushed := 0.0
 
@@ -48,6 +59,8 @@ func _ready() -> void:
 
 func release() -> void:
 	_finger = -1
+	_lifter = -1
+	height = -1.0
 	move = Vector2.ZERO
 
 
@@ -60,6 +73,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index == _finger:
 			_steer(event.position)
+		elif event.index == _lifter:
+			_lift(event.position)
 	elif event is InputEventKey or event is InputEventJoypadButton:
 		used = false
 
@@ -67,12 +82,20 @@ func _input(event: InputEvent) -> void:
 func _touch(event: InputEventScreenTouch) -> void:
 	if not event.pressed or event.canceled:
 		if event.index == _finger:
-			release()
+			_finger = -1
+			move = Vector2.ZERO
+		elif event.index == _lifter:
+			_lifter = -1
+			height = -1.0
 		return
 	for b in buttons:
 		if b.is_visible_in_tree() and b.get_global_rect().grow(5).has_point(event.position):
 			pressed.emit(b)
 			return
+	if heights and _lifter < 0 and slider().grow_individual(34, 26, 34, 16).has_point(event.position):
+		_lifter = event.index
+		_lift(event.position)
+		return
 	if event.position.distance_to(_emp_at()) < EMP * 1.35:
 		_pushed = 1.0
 		bomb.emit()
@@ -92,6 +115,18 @@ func _steer(at: Vector2) -> void:
 	move = off.normalized() * clampf((push - DEAD) / (1.0 - DEAD), 0, 1)
 
 
+func _lift(at: Vector2) -> void:
+	var s := slider()
+	height = clampf((s.end.y - at.y) / s.size.y, 0, 1)
+
+
+## The slider's track, over the EMP button.
+func slider() -> Rect2:
+	var tall := clampf(size.y * 0.3, 120, 230)
+	var emp := _emp_at()
+	return Rect2(emp.x - 13, emp.y - EMP - 34 - tall, 26, tall)
+
+
 func _emp_at() -> Vector2:
 	return size - Vector2(margins.z + EMP + 26, margins.w + EMP + 26)
 
@@ -109,6 +144,8 @@ func _draw() -> void:
 	draw_circle(at, REACH, Color(HAZE, 0.3 * clear), true, -1, true)
 	draw_circle(at, REACH, Color(Kit.PALE, 0.5 * clear), false, 1.5, true)
 	draw_circle(at + move * REACH * 0.62, 25, Color(Kit.SKY, 0.6 * clear), true, -1, true)
+	if heights:
+		_draw_slider()
 	var emp := _emp_at()
 	var hue := Kit.PALE if ready_to_fire else Kit.DIM
 	draw_circle(emp, EMP * (1.0 - 0.06 * _pushed), Color(HAZE.lerp(Kit.SKY, 0.6 * _pushed), 0.55), true, -1, true)
@@ -120,3 +157,10 @@ func _draw() -> void:
 func _centred(at: Vector2, text: String, font_size: int, color: Color) -> void:
 	var wide := Kit.mono_bold.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	draw_string(Kit.mono_bold, at - Vector2(wide / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+func _draw_slider() -> void:
+	var s := slider()
+	var clear := 1.0 if _lifter >= 0 else 0.6
+	Hud.draw_heights(self, s, clear)
+	draw_circle(Vector2(s.get_center().x, s.end.y - flies_at * s.size.y), 22, Color(Kit.SKY, 0.75 * clear), true, -1, true)

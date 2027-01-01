@@ -543,16 +543,13 @@ func _swing_cannon(to: Vector3, aiming: bool, locked: bool, time: float, dt: flo
 		_aim *= Quaternion(Vector3.UP, sin(time * 90) * 0.015)
 
 
-## Standing up for the low views the barrel points out across the arena instead of down the screen.
+## Once it stands the barrel points out across the arena instead of down the screen.
 ## `upright` is the scene's transform of the standing mech, `to` the target in the scene.
 func aim_standing(upright: Transform3D, to: Vector3, aiming: bool, share: float, dt: float) -> void:
 	var spine := _moved(&"Spine02")
 	var parent := upright * transform * body.transform * spine
 	var way := to - parent * _cannon_rest
-	way.y = 0
 	way.z = maxf(way.z, 0.5)
-	way = way.normalized()
-	way.y = -0.22
 	var goal := Quaternion(_barrel_rest, (parent.basis.orthonormalized().inverse() * way).normalized())
 	_standing_aim = _standing_aim.slerp(goal, Arena.ease_by(14 if aiming else 4, dt))
 	_cannon.basis = spine.basis * Basis(_aim.slerp(_standing_aim, share))

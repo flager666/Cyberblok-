@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Godot: walka z mechem WITKA w trzech wymiarach
+- **Mech przodem do każdej kamery:** z góry lekko uniesiony, w 3/4 pochylony do kamery, w TPP i kokpicie stoi prosto. Kąty są w `CyberCamera.STAND`.
+- **Wysokość statku:** w tej walce wznosisz się [E] i opadasz [C] (pad: prawa gałka, telefon: suwak nad EMP). Kamery za statkiem idą za nim.
+- **Cele:** głowa 1,5× obrażeń, tułów zwykłe, nogi 0,4×.
+- **Ataki:** tupnięcie i lądowanie puszczają falę po podłodze, nad którą trzeba przelecieć. Wiązkę działa można ominąć w bok, górą albo dołem. Pierścienie i spirale lecą na dwóch wysokościach.
+- **Kamera:** na walkę z mechem gra przechodzi za statek. [V] działa dalej, a wybrana wcześniej kamera wraca w następnym locie.
+- **Czytelność:** cień pod statkiem, ciemniejsze obwódki kul, które lecą nad albo pod statkiem, skala wysokości w widoku z góry i 3/4.
+- **Stare zasady** zostają pod opcją `vertical` wyłączoną w `CyberWorld`: `golden_test.gd` dalej zgadza się co do kroku. Reszta lotu się nie zmieniła.
+
 ### 2027-01-01 — Godot: cała gra (`godot/`, branch `claude/godot`)
 - **Cała fabuła na silniku Godot:** tytuł, tworzenie postaci, prolog, pięć aktów, osiem lokacji, questy Danka i Kartofla, naprawa routera, stream, cyberprzestrzeń, wszystkie zakończenia i epilog. Zapisy, ustawienia, polski i angielski, pad i dotyk.
 - **Zasady 1:1:** 16 partii nagranych w starej grze daje w Godocie ten sam stan po każdym z 22 205 kroków (`godot/tests/story_test.gd`).

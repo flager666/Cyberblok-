@@ -54,6 +54,10 @@ var _low_from := 0.0
 var _blend := 1.0
 var _follow := Vector2.ZERO
 var _intro := 0.0
+## how far the low cameras have followed the ship up
+var _lift := 0.0
+var _came_down := false
+var _fought_mech := false
 
 @onready var camera: Camera3D = $Camera
 @onready var hud: Hud = $Hud
@@ -73,9 +77,7 @@ var _intro := 0.0
 
 func _ready() -> void:
 	Lang.start()
-	view = CyberRecords.read("settings", "view", &"top")
-	if view not in CyberCamera.VIEWS:
-		view = &"top"
+	view = _chosen_view()
 	_shown = view
 	hud.hidden = CyberRecords.read("settings", "hud_hidden", false)
 	hud.view = view
@@ -101,6 +103,11 @@ func _ready() -> void:
 	frame.camera = camera
 	_enemies.warm_up()
 	to_menu()
+
+
+static func _chosen_view() -> StringName:
+	var v: StringName = CyberRecords.read("settings", "view", &"top")
+	return v if v in CyberCamera.VIEWS else &"top"
 
 
 func _read_settings() -> void:
@@ -138,7 +145,7 @@ static func _tone(npc: String, s: Dictionary) -> String:
 
 
 func _new_world(level: StringName, options := {}) -> void:
-	world = CyberWorld.new(level, bonuses.merged(options))
+	world = CyberWorld.new(level, bonuses.merged({"vertical": true}).merged(options))
 	frame.world = world
 	_radio = CyberRadio.new(bonuses.get("flager", "cold"), bonuses.get("witek", "cold"))
 	_on_air = {}
@@ -148,6 +155,14 @@ func _new_world(level: StringName, options := {}) -> void:
 	_effects.clear()
 	_witek.clear()
 	frame.cinematic = 0.0
+	frame.rise = 0.0
+	_lift = 0.0
+	_came_down = false
+	_fought_mech = false
+	var chosen := _chosen_view()
+	if view != chosen: # the camera lent to the fight with the mech goes back
+		view = chosen
+		hud.view = chosen
 	_follow = Vector2(Arena.x(world.player.x), Arena.z(world.player.y))
 	_blend = 1.0
 	_intro = 0.0
@@ -272,6 +287,8 @@ func _read_input() -> CyberInput:
 		move = hud.touch.move
 	i.move_x = move.x
 	i.move_y = move.y
+	i.rise = Input.get_axis(&"dive", &"climb")
+	i.height = hud.touch.height
 	i.fire_held = _auto_fire or Input.is_action_pressed(&"fire")
 	i.bomb_pressed = _bomb
 	i.skip_intro = _skip
@@ -302,6 +319,8 @@ func advance(delta: float) -> void:
 			if RUMBLE.has(s):
 				rumble(RUMBLE[s][0], RUMBLE[s][1], RUMBLE[s][2])
 		_enemies.note_kills(world)
+		if world.tall():
+			_meet_mech()
 		if world.climax_reported:
 			_finish()
 		elif world.defeated:
@@ -314,6 +333,24 @@ func advance(delta: float) -> void:
 				screens.open_defeat(retry_from, world.difficulty, world.score)
 	frame.dt = 0.0 if state == State.PAUSED else dt
 	_draw()
+
+
+## From behind the ship the mech's height shows best, so the camera comes down there while the
+## transformation has the picture. [V] still changes it, and the player's own choice comes back with
+## the next flight.
+func _meet_mech() -> void:
+	var stands := world.boss.form == &"mech"
+	if not _came_down and (stands or frame.cinematic > 0.9):
+		_came_down = true
+		if CyberCamera.lowness(view) == 0:
+			view = &"chase"
+			hud.view = view
+	if not stands or _fought_mech:
+		return
+	_fought_mech = true
+	if not CyberRecords.read("settings", "knows_heights", false):
+		CyberRecords.write("settings", "knows_heights", true)
+		hud.teach_heights()
 
 
 func _finish() -> void:
@@ -335,7 +372,7 @@ func _draw() -> void:
 	_update_view(f)
 	_deck.draw(f, 145.0 if state == State.MENU else 0.0)
 	_ship.draw(f, _shown, _intro)
-	_ship_light.position = Vector3(_ship.position.x, 1.8, _ship.position.z)
+	_ship_light.position = Vector3(_ship.position.x, _ship.position.y + 1.45, _ship.position.z)
 	_witek.draw(f, _effects)
 	for s in _witek.sounds:
 		_sounds.play(s)
@@ -378,14 +415,21 @@ func _update_view(f: ViewFrame) -> void:
 	f.cinematic += ((WitekShow.camera_blend(show) if show >= 0 else 0.0) - f.cinematic) * Arena.ease_by(6, f.dt)
 	if f.cinematic < 1e-3:
 		f.cinematic = 0.0
-	f.floor_y = Arena.FLOOR_Y + Arena.LOW_LIFT * f.low
-	f.camera_from = _pose.pos
+	f.rise += ((1.0 if world.tall() else 0.0) - f.rise) * Arena.ease_by(2.5, f.dt)
+	if absf(f.rise - roundf(f.rise)) < 2e-3:
+		f.rise = roundf(f.rise)
+	f.stand = _pose.stand
+	# seen from above, the deck comes up to where a ship at cruising height is in the old plane
+	f.floor_y = lerpf(Arena.FLOOR_Y + Arena.LOW_LIFT * f.low,
+			lerpf(Arena.PLAY_Y - CyberWorld.CRUISE * Arena.SCALE, Arena.FLOOR_Y + Arena.LOW_LIFT, f.low), f.rise)
+	_lift += (f.up(world.player.h) - Arena.PLAY_Y - _lift) * Arena.ease_by(12.0 if _shown == &"cockpit" else 6.0, f.dt)
+	f.camera_from = _pose.pos + Vector3(0, _lift * 0.9 * f.low, 0)
 	f.in_cockpit = _shown == &"cockpit" and _blend > 0.55 and _intro < 0.3 and f.cinematic < 0.3
 
 
 func _place_camera(f: ViewFrame) -> void:
-	var at := _pose.pos
-	var look := _pose.look
+	var at := _pose.pos + Vector3(0, _lift * 0.9 * f.low, 0)
+	var look := _pose.look + Vector3(0, _lift * 0.75 * f.low, 0)
 	if f.cinematic > 0:
 		# round WITEK while he rebuilds himself, with a kick at the burst and at the landing
 		var show := Witek.show_time(world)

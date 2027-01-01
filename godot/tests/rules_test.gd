@@ -521,6 +521,139 @@ func test_plating() -> void:
 	ok(w.boss.take_shot(w, shot(w, &"vulcan", w.boss.x, w.boss.y + 130)) and w.boss.hp < hp, "in front of the core it counts")
 
 
+# --- The fight with the mech in three dimensions ---
+
+func tall_world(phase := 2, level := &"normal") -> CyberWorld:
+	var w := boss_world(phase, 0.6 if phase == 2 else 0.3, level)
+	w.vertical = true
+	w.player.invuln_timer = 0.0
+	w.boss.dash_cooldown = 99.0
+	w.boss.cannon_cooldown = 99.0
+	w.boss.attack_timer = 99.0
+	return w
+
+
+func climb(rise: float, height := -1.0) -> CyberInput:
+	var i := CyberInput.new()
+	i.rise = rise
+	i.height = height
+	return i
+
+
+func test_climbing() -> void:
+	var w := tall_world()
+	ok(w.tall(), "heights count")
+	run_for(w, 0.3, climb(1))
+	ok(w.player.h > CyberWorld.CRUISE + 30, "up")
+	run_for(w, 0.4, climb(0))
+	var h := w.player.h
+	run_for(w, 0.5, climb(0))
+	same(w.player.h, h, "holds its height")
+	run_for(w, 3, climb(1))
+	same(w.player.h, CyberWorld.HIGHEST, "ceiling")
+	run_for(w, 3, climb(-1))
+	same(w.player.h, CyberWorld.LOWEST, "floor")
+	run_for(w, 2, climb(0, 0.5))
+	ok(absf(w.player.h - lerpf(CyberWorld.LOWEST, CyberWorld.HIGHEST, 0.5)) < 1.0, "the slider sets the height itself")
+	var flat := boss_world(2)
+	run_for(flat, 0.5, climb(1))
+	same(flat.player.h, CyberWorld.CRUISE, "nothing to climb in the old rules")
+	var ship := world(&"normal", {"vertical": true})
+	ship.boss.spawn(ship)
+	run_for(ship, 0.5, climb(1))
+	same(ship.player.h, CyberWorld.CRUISE, "nor before the mech")
+
+
+func test_head_body_and_legs() -> void:
+	var lost := {}
+	for h: float in [40.0, 110.0, 168.0, 205.0]:
+		var w := tall_world()
+		var hp := w.boss.hp
+		w.player.h = h
+		var s := shot(w, &"vulcan", w.boss.x + 12, w.boss.y + CyberBoss.STAND_DY)
+		ok(w.boss.take_shot(w, s) == (h < 200), "stopped at %d" % h)
+		lost[h] = hp - w.boss.hp
+	ok(lost[40.0] > 0 and lost[40.0] < lost[110.0] * 0.5 and lost[168.0] > lost[110.0] * 1.4, "legs, body, head: %s" % lost)
+	same(lost[205.0], 0.0, "over the head")
+	var beside := tall_world()
+	beside.player.h = 168.0
+	ok(not beside.boss.take_shot(beside, shot(beside, &"vulcan", beside.boss.x + 50, beside.boss.y + CyberBoss.STAND_DY)), "past the head over the shoulder")
+
+
+func test_waves_pass_under_the_ship() -> void:
+	for h: float in [60.0, 150.0]:
+		var w := tall_world()
+		w.player.shield = 2
+		w.player.h = h
+		w.push_wave(w.boss.x, w.boss.y + 90)
+		run_for(w, 3)
+		same(w.player.shield, 1 if h < CyberWorld.WAVE_TOP else 2, "at %d" % h)
+		ok(w.waves.is_empty(), "the wave is over")
+
+
+func test_shots_have_a_height() -> void:
+	for off: float in [0.0, 40.0]:
+		var w := tall_world()
+		w.player.shield = 2
+		w.shot_from = 128.0
+		w.shot_to = w.player.h + off
+		w.push_enemy_bullet(w.player.x, w.player.y - 300, PI / 2, 250, &"enemy_needle", 5.8)
+		run_for(w, 2)
+		same(w.player.shield, 1 if off == 0 else 2, "%d px over" % off)
+	var w := tall_world()
+	w.player.h = 168.0
+	w.player.fire_cooldown = 0.0
+	var fire := CyberInput.new()
+	fire.fire_held = true
+	w.step(DT, fire)
+	same(w.bullets[0].h, 168.0, "its own shots fly level")
+
+
+func test_mech_faces_every_camera() -> void:
+	for v in CyberCamera.VIEWS:
+		var pose := CyberCamera.pose(v, 0, 9, 1.78, 20, 24.1)
+		var way := (pose.look - pose.pos).normalized()
+		# the lying mech's front looks straight up; `stand` turns it round x towards the bottom of the screen
+		var front := Vector3(0, cos(pose.stand), sin(pose.stand))
+		ok(front.dot(-way) > 0.85, "%s: seen from the front (%.2f)" % [v, front.dot(-way)])
+
+
+func test_cannon_can_be_dodged_three_ways() -> void:
+	for way: Array in [[0.0, 0.0, 1], [0.0, 1.0, 0], [0.0, -1.0, 0], [1.0, 0.0, 0]]:
+		var w := tall_world()
+		w.player.shield = 2
+		w.player.lives = 2
+		w.boss.cannon_cooldown = 0.0
+		var i := CyberInput.new()
+		for k in 60 * 4:
+			if w.boss.cannon_state == &"locked":
+				i.move_x = way[0]
+				i.rise = way[1]
+			w.boss.cannon_cooldown = maxf(w.boss.cannon_cooldown, 0.0)
+			w.step(DT, i)
+			if w.boss.cannon_state == &"firing" and w.boss.cannon_timer < 0.05:
+				break
+		same(2 - w.player.lives, way[2], "moving %s" % [way])
+
+
+func test_mech_uses_heights() -> void:
+	for phase in [2, 3]:
+		var w := boss_world(phase, 0.6 if phase == 2 else 0.3)
+		w.vertical = true
+		var waves := 0
+		var levels := {}
+		for i in 60 * 30:
+			w.player.shield = 2
+			w.player.lives = 9
+			w.step(DT, CyberInput.new())
+			waves = maxi(waves, w.waves.size())
+			for b in w.bullets:
+				if not b.from_player:
+					levels[roundi(b.to_h)] = true
+		ok(waves >= 2, "stomps send waves")
+		ok(levels.size() >= 2, "shots on more than one level: %s" % [levels.keys()])
+
+
 func test_full_fight() -> void:
 	var w := boss_world()
 	w.boss.damage_core(w, 9999)

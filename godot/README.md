@@ -1,6 +1,6 @@
 # CyberBlok na Godocie
 
-Cała gra przeniesiona ze starej wersji (React + three.js) na silnik Godot: prolog, pięć aktów, osiem lokacji, rozmowy, stream, cyberprzestrzeń z WITKIEM-OMEGĄ, wszystkie zakończenia i epilog. Fabuła, liczby, teksty i kadry są takie same. Stara wersja w `src/` zostaje jako wzór.
+Cała gra przeniesiona ze starej wersji (React + three.js) na silnik Godot: prolog, pięć aktów, osiem lokacji, rozmowy, stream, cyberprzestrzeń z WITKIEM-OMEGĄ, wszystkie zakończenia i epilog. Fabuła, liczby, teksty i kadry są takie same. Wyjątek to walka z mechem WITKA: w Godocie liczy się w niej wysokość lotu. Stara wersja w `src/` zostaje jako wzór.
 
 Nie są przeniesione: okno modeli z Google Drive, lektor AI na żywo i podglądy dla programisty. Kwestie bez nagrania mają same napisy.
 
@@ -34,6 +34,7 @@ Cyberprzestrzeń:
 | | Klawiatura i mysz | Pad | Dotyk |
 |---|---|---|---|
 | Lot | WASD, strzałki | lewa gałka, krzyżak | lewy kciuk, w dowolnym miejscu lewej połowy |
+| Wysokość (tylko walka z mechem) | E w górę, C w dół (też Page Up, Page Down) | prawa gałka góra / dół | suwak nad EMP |
 | Bomba EMP | X, B, Shift, prawy przycisk | B, X, LB, LT | przycisk EMP |
 | Strzał | sam; F wyłącza, wtedy spacja, Z, lewy przycisk | sam; Y wyłącza, wtedy A, RB, RT | sam |
 | Kamera | V | wciśnięcie prawej gałki | V |

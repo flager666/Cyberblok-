@@ -4,14 +4,14 @@ extends Node3D
 ## mech, its laser and its end.
 ##
 ## Everything is worked out for the view from above, where the mech lies in the plane of the fight
-## and faces the camera. For the views from behind the ship the finished frame is stood up on its feet.
+## and faces the camera. Once the mech fights, the finished frame is set on its feet and stood up as
+## far as suits the camera (CyberCamera.STAND).
 
 ## right after the cannon, the last part, locks in, the walking body takes over from the loose parts
 const HANDOFF := 0.885
 ## how high the assembly hangs on the core's power
 const HANG := 1.6
-## standing up: not quite upright, and this far behind the lying mech's feet
-const STAND_ANGLE := 1.5
+## this far behind the lying mech's feet it stands
 const STAND_BACK := 1.2
 const DEATH_BREAK := 0.75
 const DEATH_END := 1.9
@@ -113,12 +113,11 @@ func draw(f: ViewFrame, effects: EffectsView) -> void:
 	elif b.form == &"transforming":
 		_transform(f, show_time(f.world), effects)
 	else:
-		line = b.cannon_line()
+		line = b.cannon_line(f.world.tall())
 		_mech.walk(f, core, _marks)
 
-	# the low cameras see the mech standing on the floor
 	if b.form != &"ship" and _mech.visible:
-		f.boss_stand = f.low * (1 - f.cinematic)
+		f.boss_stand = f.rise * (1 - f.cinematic)
 		if f.boss_stand > 1e-3:
 			_stand_up(f, line)
 	f.boss_stand_point = func(p: Vector3) -> Vector3: return transform * p
@@ -132,13 +131,15 @@ func draw(f: ViewFrame, effects: EffectsView) -> void:
 func _stand_up(f: ViewFrame, line: CyberBoss.CannonLine) -> void:
 	var k := f.boss_stand
 	var soles := _mech.position + Vector3(0, 0, WitekMech.HEIGHT / 2)
+	var angle := k * f.stand
 	var down := (f.floor_y - Arena.PLAY_Y) * k
-	transform = Transform3D(Basis(Vector3.RIGHT, k * STAND_ANGLE), soles + Vector3(0, down, -STAND_BACK * k)) * Transform3D(Basis.IDENTITY, -soles)
+	transform = Transform3D(Basis(Vector3.RIGHT, angle), soles + Vector3(0, down, -STAND_BACK * sin(angle))) * Transform3D(Basis.IDENTITY, -soles)
 	if not _mech.body.visible:
 		return
-	var to := Arena.at(f.world.player.x, f.world.player.y)
+	var to := Arena.at(f.world.player.x, f.world.player.y, f.up(f.world.player.h))
 	if line:
-		to = Arena.at(line.x0 + line.dx * 900, line.y0 + line.dy * 900)
+		var far := minf(line.length, 500.0)
+		to = Arena.at(line.x0 + line.dx * far, line.y0 + line.dy * far, f.up(line.h0 + line.slope * far))
 	_mech.aim_standing(transform, to, line != null, k, f.dt)
 
 

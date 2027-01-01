@@ -33,6 +33,9 @@ var _eye: Button
 var _potato: Button
 var _view_name := Kit.label("", 14)
 var _view_left := 0.0
+## how to change height, said once
+var _lesson := Kit.label("", 18, Color("e0f2fe"), Kit.mono_bold)
+var _teach_left := 0.0
 var _stage_small := Kit.label("", 15, Color("67e8f9"))
 var _stage_big := Kit.label("", 32, Color("f8fafc"), Kit.mono_bold)
 var _radio := PanelContainer.new()
@@ -79,7 +82,7 @@ func _ready() -> void:
 	_potato.pressed.connect(func() -> void: kartofel_wanted.emit())
 	add_child(_potato)
 
-	for l: Label in [_view_name, _stage_small, _stage_big]:
+	for l: Label in [_view_name, _stage_small, _stage_big, _lesson]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.set_anchors_preset(Control.PRESET_TOP_WIDE)
 		l.add_theme_constant_override(&"outline_size", 6)
@@ -154,6 +157,13 @@ func name_view(v: StringName, seconds: float) -> void:
 	_view_left = seconds
 
 
+## The fight with the mech: how to climb and dive, for whatever the player holds.
+func teach_heights() -> void:
+	_teach_left = 6.0
+	_lesson.text = tr("WYSOKOŚĆ: suwak nad EMP") if touch.used else \
+			tr("WYSOKOŚĆ: prawy analog góra / dół") if not Input.get_connected_joypads().is_empty() else tr("WYSOKOŚĆ: [E] w górę, [C] w dół")
+
+
 func say(line: Dictionary) -> void:
 	_radio.visible = not line.is_empty()
 	if line.is_empty():
@@ -183,11 +193,20 @@ func update(f: ViewFrame, playing: bool, calm: bool) -> void:
 	_glitch.visible = glitch > 0
 	_glitch.material.set_shader_parameter(&"amount", glitch)
 	touch.bombs = w.player.bombs
+	touch.heights = w.tall() and not w.frozen_climax
+	touch.flies_at = flies_at(w.player.h)
 	touch.ready_to_fire = w.player.bombs > 0 and w.player.bomb_wave_timer <= 0
 	_buttons.position = Vector2(_canvas.size.x - _buttons.size.x - margins.z, margins.y)
 	_potato.visible = kartofel and (touch.used or not hidden)
 	# Over the EMP button on a phone, else in the corner
+	# (beside it while the height slider is there)
 	_potato.position = _canvas.size - _potato.size - Vector2(margins.z + 4, margins.w + (TouchControls.EMP * 2 + 48 if touch.used else 4.0))
+	if touch.used and touch.heights:
+		_potato.position = touch._emp_at() - Vector2(TouchControls.EMP + 18 + _potato.size.x, _potato.size.y / 2)
+	_teach_left = maxf(0.0, _teach_left - f.dt)
+	_lesson.visible = _teach_left > 0 and not hidden
+	_lesson.modulate.a = minf(1.0, _teach_left / 0.5)
+	_lesson.offset_top = margins.y + 44
 	_radio.offset_bottom = -margins.w
 
 	_view_left -= f.dt
@@ -247,6 +266,7 @@ func _paint() -> void:
 		_paint_arrows()
 	_paint_player()
 	_paint_big_enemy()
+	_paint_height()
 
 
 func _text(at: Vector2, text: String, color: Color, bold := false, size := FONT) -> void:
@@ -327,6 +347,39 @@ func _paint_big_enemy() -> void:
 		_canvas.draw_rect(Rect2(bar.position + Vector2(i * 16 - 2, 0), Vector2(2, 8)), Color(0.035, 0.047, 0.08, 0.5))
 
 
+static func flies_at(h: float) -> float:
+	return inverse_lerp(CyberWorld.LOWEST, CyberWorld.HIGHEST, h)
+
+
+## A scale of heights: the mech's legs, body and head.
+static func draw_heights(on: CanvasItem, r: Rect2, clear: float) -> void:
+	on.draw_rect(r, Color("070c14", 0.6 * clear))
+	var from := 0.0
+	for part: Array in [[CyberBoss.LEGS[0], Kit.DIM], [CyberBoss.TORSO[0], Color("e879f9")], [CyberBoss.HEAD[0], Color("fde047")]]:
+		var to := flies_at(part[0])
+		on.draw_rect(Rect2(r.position.x + 3, r.end.y - to * r.size.y + 1, r.size.x - 6, (to - from) * r.size.y - 2), Color(part[1], 0.4 * clear))
+		from = to
+	on.draw_rect(r, Color(Kit.PALE, 0.5 * clear), false, 1.0)
+
+
+## From above height does not show in the picture: a scale tells it. (A phone has it on the slider.)
+func _paint_height() -> void:
+	var w := _f.world
+	if _f.rise < 0.5 or _f.low > 0.5 or touch.used or w.frozen_climax or w.defeated or _f.cinematic > 0.3:
+		return
+	var r := Rect2(_canvas.size.x - margins.z - 16, _canvas.size.y * 0.5 - 90, 12, 180)
+	draw_heights(_canvas, r, 1.0)
+	var names := [["NOGI", 0.0, CyberBoss.LEGS[0]], ["RDZEŃ", CyberBoss.LEGS[0], CyberBoss.TORSO[0]], ["GŁOWA", CyberBoss.TORSO[0], CyberBoss.HEAD[0]]]
+	for n: Array in names:
+		var mid := (maxf(0, flies_at(n[1])) + flies_at(n[2])) / 2
+		var text := tr(n[0])
+		var wide := Kit.mono.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
+		var here: bool = w.player.h > n[1] and w.player.h <= n[2]
+		_text(Vector2(r.position.x - 20 - wide, r.end.y - mid * r.size.y + 4), text, Kit.TEXT if here else Kit.DIM, here)
+	var y := r.end.y - flies_at(w.player.h) * r.size.y
+	_canvas.draw_colored_polygon([Vector2(r.position.x + 3, y), Vector2(r.position.x - 9, y - 6), Vector2(r.position.x - 9, y + 6)], Kit.SKY)
+
+
 ## A thin dark canopy frame at the edges.
 func _paint_cockpit() -> void:
 	var s := _canvas.size / 100.0
@@ -370,19 +423,19 @@ func _paint_arrows() -> void:
 		if chief or d < FAR:
 			unseen.push_back([0.0 if chief else d, e.x, e.y, Color("ff5a4a") if chief else Color("fb923c")])
 	if w.boss.active and not w.boss.destroyed:
-		unseen.push_back([0.0, w.boss.x, w.boss.y, Color("ff5a4a")])
+		unseen.push_back([0.0, w.boss.x, w.boss.y, Color("ff5a4a"), w.boss.core_height()])
 	for b in w.bullets:
 		if b.from_player or (b.x - pl.x) * b.vx + (b.y - pl.y) * b.vy >= 0:
 			continue
 		var d := CyberWorld.dist(b.x - pl.x, b.y - pl.y)
 		if d < FAR:
-			unseen.push_back([d, b.x, b.y, Color("fde047")])
+			unseen.push_back([d, b.x, b.y, Color("fde047"), b.h])
 	unseen.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var shown := 0
 	for u in unseen:
 		if shown >= ARROWS:
 			break
-		var way := _edge(Arena.at(u[1], u[2]))
+		var way := _edge(Arena.at(u[1], u[2], _f.up(u[4]) if u.size() > 4 else Arena.PLAY_Y))
 		if way == Vector2.ZERO:
 			continue
 		shown += 1

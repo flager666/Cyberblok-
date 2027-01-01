@@ -34,6 +34,18 @@ const ORB_PACE := 0.75
 const LASER_PIERCE: Array[float] = [1.0, 0.75, 0.5]
 const DIFFICULTIES: Array[StringName] = [&"easy", &"normal", &"hard"]
 const NEVER := 1 << 30
+## The fight with the mech has a third dimension (see `tall`): px above the deck. The ship flies
+## between these, starts at CRUISE and climbs or dives at up to RISE_SPEED px/s.
+const LOWEST := 24.0
+const HIGHEST := 215.0
+const CRUISE := 100.0
+const RISE_SPEED := 230.0
+const RISE_PUSH := 1700.0
+## A mech's stomp sends a wall of pressure over the deck this fast and this high.
+const WAVE_SPEED := 340.0
+const WAVE_TOP := 105.0
+const WAVE_HALF_DEPTH := 12.0
+const WAVE_REACH := 760.0
 
 const ENEMY_STATS := {
 	&"scout": [22.0, 18.0, 170.0, 150],
@@ -89,8 +101,21 @@ class Bullet:
 	## vulcan, laser, missile, enemy_orb, enemy_needle or boss_plasma
 	var kind: StringName
 	var life: float
+	## above the deck, and the level it is on its way to at vh (only while the fight is tall)
+	var h := CRUISE
+	var to_h := CRUISE
+	var vh := 0.0
 	## enemies a laser bolt has already gone through
 	var pierced: PackedInt32Array
+
+
+## The ring of pressure from a mech's stomp: only a ship above WAVE_TOP is safe.
+class Wave:
+	var x: float
+	var y: float
+	var r := 0.0
+	## has met the ship
+	var spent := false
 
 
 class PowerUp:
@@ -111,6 +136,8 @@ class Player:
 	var y := HEIGHT - 150
 	var vx := 0.0
 	var vy := 0.0
+	var h := CRUISE
+	var vh := 0.0
 	var lives := 3
 	var max_lives := 3
 	var shield := 2
@@ -141,6 +168,8 @@ class Fx:
 	var kind: StringName
 	var x: float
 	var y: float
+	## above the deck where heights count, −1 for anything else
+	var h := -1.0
 	var color: int
 
 
@@ -148,6 +177,7 @@ class Fx:
 class Sparks:
 	var x: float
 	var y: float
+	var h := -1.0
 	var count: int
 	var color: int
 	var speed_min: float
@@ -229,6 +259,12 @@ var glitch := 0.0
 var enemies: Array[Enemy] = []
 var bullets: Array[Bullet] = []
 var power_ups: Array[PowerUp] = []
+## Height counts in the fight with the mech. Off, the rules are the old web game's to the last step.
+var vertical := false
+var waves: Array[Wave] = []
+## the heights enemy shots leave from and settle at, set by the mech before it fires
+var shot_from := CRUISE
+var shot_to := CRUISE
 var hitstop := 0.0
 var trauma := 0.0
 var next_id := 1
@@ -268,6 +304,7 @@ func _init(level := &"normal", options := {}) -> void:
 	player.skrypty = options.get("skrypty", 0)
 	player.golden_silicon = options.get("golden_silicon", false)
 	player.aegis_charges = 1 if options.get("flager_aegis", false) else 0
+	vertical = options.get("vertical", false)
 	intros_enabled = options.get("intros", false)
 	intro = STAGE_INTRO_TIME if intros_enabled else 0.0
 	checkpoint.bombs = player.bombs
@@ -380,6 +417,18 @@ func advance_to_stage(n: int) -> void:
 # --- Small helpers ------------------------------------------------------------------------------
 
 ## Math.round of the old game (halves go up).
+## True while heights count: from the start of WITEK's transformation to his end.
+func tall() -> bool:
+	return vertical and boss.active and boss.form != &"ship"
+
+
+func push_wave(x: float, y: float) -> void:
+	var wave := Wave.new()
+	wave.x = x
+	wave.y = y
+	waves.push_back(wave)
+
+
 static func jround(v: float) -> float:
 	return floorf(v + 0.5)
 
@@ -438,8 +487,9 @@ func shake(amount: float) -> void:
 	trauma = minf(1.0, trauma + amount)
 
 
-func add_fx(kind: StringName, x: float, y: float, color := 0) -> void:
+func add_fx(kind: StringName, x: float, y: float, color := 0, h := -1.0) -> void:
 	var f := Fx.new()
+	f.h = h
 	f.kind = kind
 	f.x = x
 	f.y = y
@@ -447,8 +497,9 @@ func add_fx(kind: StringName, x: float, y: float, color := 0) -> void:
 	fx.push_back(f)
 
 
-func add_sparks(x: float, y: float, count: int, color: int, speed_min: float, speed_max: float, size: float) -> void:
+func add_sparks(x: float, y: float, count: int, color: int, speed_min: float, speed_max: float, size: float, h := -1.0) -> void:
 	var s := Sparks.new()
+	s.h = h
 	s.x = x
 	s.y = y
 	s.count = count
@@ -460,6 +511,7 @@ func add_sparks(x: float, y: float, count: int, color: int, speed_min: float, sp
 
 
 func clear_enemy_bullets() -> int:
+	waves.clear()
 	var kept: Array[Bullet] = []
 	for b in bullets:
 		if b.from_player:
@@ -482,6 +534,13 @@ func _push_bullet(x: float, y: float, vx: float, vy: float, radius: float, damag
 	b.from_player = mine
 	b.kind = kind
 	b.life = life
+	if tall():
+		b.h = player.h if mine else shot_from
+		b.to_h = player.h if mine else shot_to
+		if not mine:
+			# settles at its level a little before it reaches the ship
+			var way := dist(player.x - x, player.y - y) / maxf(1.0, dist(vx, vy))
+			b.vh = absf(b.to_h - b.h) / maxf(0.35, way * 0.8)
 	bullets.push_back(b)
 	return b
 
@@ -859,6 +918,8 @@ func _shoot_down_orbs(dt: float) -> void:
 		var first: Bullet = null
 		var first_at := INF
 		for orb in orbs:
+			if tall() and absf(orb.h - shot.h) >= shot.radius + orb.radius + 8.0:
+				continue
 			var rx := orb.x - shot.x
 			var ry := orb.y - shot.y
 			var vx := (shot.vx - orb.vx) * dt
@@ -881,8 +942,8 @@ func _shoot_down_orbs(dt: float) -> void:
 	for b: Bullet in gone:
 		if b.from_player:
 			continue
-		add_fx(&"hit", b.x, b.y, 0xfb923c)
-		add_sparks(b.x, b.y, 3, 0xff9d3c, 50, 130, 1.8)
+		add_fx(&"hit", b.x, b.y, 0xfb923c, b.h if tall() else -1.0)
+		add_sparks(b.x, b.y, 3, 0xff9d3c, 50, 130, 1.8, b.h if tall() else -1.0)
 	sounds.push_back(&"orb_break")
 	bullets = bullets.filter(func(b: Bullet) -> bool: return not gone.has(b))
 
@@ -956,6 +1017,7 @@ func step(raw_dt: float, input: CyberInput) -> void:
 	_step_stage(dt)
 	_step_enemies(dt)
 	boss.step(self, dt)
+	_step_waves(dt)
 	CyberHazards.step(self, dt)
 	_shoot_down_orbs(dt)
 	_step_bullets(dt)
@@ -986,6 +1048,12 @@ func _step_player(input: CyberInput, dt: float) -> void:
 	pl.x = maxf(36.0, minf(WIDTH - 36.0, pl.x + pl.vx * dt))
 	pl.y = maxf(60.0, minf(HEIGHT - 46.0, pl.y + pl.vy * dt))
 
+	if tall():
+		_climb(input, dt)
+	else:
+		pl.h = CRUISE
+		pl.vh = 0.0
+
 	_introducing = intro > 0
 	if _introducing:
 		# The press that skips the intro does nothing else, so it never costs a bomb
@@ -994,6 +1062,31 @@ func _step_player(input: CyberInput, dt: float) -> void:
 		smart_bomb()
 	if input.fire_held and pl.fire_cooldown <= 0 and not _introducing:
 		_fire_weapons()
+
+
+## Holds its height when nothing is pressed; a touch slider gives the height itself.
+func _climb(input: CyberInput, dt: float) -> void:
+	var pl := player
+	var want := clampf(input.rise, -1.0, 1.0) * RISE_SPEED
+	if input.height >= 0:
+		want = clampf((lerpf(LOWEST, HIGHEST, input.height) - pl.h) * 9.0, -RISE_SPEED, RISE_SPEED)
+	pl.vh = move_toward(pl.vh, want, RISE_PUSH * dt)
+	var next := clampf(pl.h + pl.vh * dt, LOWEST, HIGHEST)
+	if next == LOWEST or next == HIGHEST:
+		pl.vh = 0.0
+	pl.h = next
+
+
+func _step_waves(dt: float) -> void:
+	var pl := player
+	for i in range(waves.size() - 1, -1, -1):
+		var wave := waves[i]
+		wave.r += WAVE_SPEED * dt
+		if wave.r > WAVE_REACH:
+			waves.remove_at(i)
+		elif not wave.spent and pl.h < WAVE_TOP and absf(dist(pl.x - wave.x, pl.y - wave.y) - wave.r) < WAVE_HALF_DEPTH + PLAYER_HITBOX:
+			wave.spent = true
+			damage_player()
 
 
 func _step_stage(dt: float) -> void:
@@ -1122,6 +1215,11 @@ static func impact_color(kind: StringName) -> int:
 	return 0x7dd3fc if kind == &"laser" else 0x86efac if kind == &"missile" else 0xfde68a
 
 
+## Whether a shot is at the ship's own height, within `reach`. Always, where heights do not count.
+func level_with(b: Bullet, reach: float) -> bool:
+	return not tall() or absf(player.h - b.h) < reach
+
+
 func _step_bullets(dt: float) -> void:
 	var pl := player
 	for i in range(bullets.size() - 1, -1, -1):
@@ -1131,6 +1229,11 @@ func _step_bullets(dt: float) -> void:
 		var b := bullets[i]
 		if b.kind == &"missile":
 			_steer_missile(b, dt)
+			if tall() and enemies.is_empty():
+				b.to_h = boss.core_height()
+				b.vh = 260.0
+		if tall():
+			b.h = move_toward(b.h, b.to_h, b.vh * dt)
 		b.x += b.vx * dt
 		b.y += b.vy * dt
 		b.life -= dt
@@ -1141,7 +1244,7 @@ func _step_bullets(dt: float) -> void:
 		if b.from_player:
 			if (_hit_enemies(b) or boss.take_shot(self, b)) and i < bullets.size():
 				bullets.remove_at(i)
-		elif dist(pl.x - b.x, pl.y - b.y) < b.radius + PLAYER_HITBOX:
+		elif dist(pl.x - b.x, pl.y - b.y) < b.radius + PLAYER_HITBOX and level_with(b, b.radius + PLAYER_HITBOX):
 			bullets.remove_at(i)
 			var held := pl.shield > 0 or pl.invuln_timer > 0 or pl.aegis_charges > 0
 			damage_player()
