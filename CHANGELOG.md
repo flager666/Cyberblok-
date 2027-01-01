@@ -17,6 +17,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 ### 2027-01-01 — Scout i Carrier jako modele 3D
 - **Scout** (szary myśliwiec) i **Carrier** (czerwony transportowiec z żółtą ładownią) zamiast brył, we wszystkich kamerach. Zasady, trafienia i zachowanie bez zmian, szerokość jak dotąd. To byli ostatni wrogowie z brył.
 - **Czytelność:** jaśniejsze kadłuby i świecące światła, bo szary Scout ginął na szarej podłodze. Kule dalej nie świecą.
+- **Rozmiar:** mapy wypukłości i połysku nowych przedmiotów mają 512 zamiast 1024 px, bez różnicy na ekranie. Spakowane dane gry Godot: 249 MB przed nowymi modelami, 295 MB teraz.
 - Pliki `shmup_scout.glb` i `shmup_carrier.glb`, podpięcie w `src/three/shmupModels.ts`, `scripts/godot/export-models.mjs` i `godot/view/craft.gd`.
 
 ### 2027-01-01 — Modele 3D przedmiotów fabularnych i Flager

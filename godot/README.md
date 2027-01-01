@@ -93,7 +93,7 @@ Ponowny eksport, z głównego folderu repozytorium:
 
 ```
 npm install && npm --prefix scripts/godot install
-npm --prefix scripts/godot run models       # statki i wrogowie z cyberprzestrzeni
+npm --prefix scripts/godot run models       # statki i wrogowie z cyberprzestrzeni, też świecące światła Scouta i Carriera
 npm --prefix scripts/godot run data         # liczby i teksty walki
 npm --prefix scripts/godot run story        # fabuła, mapy, tłumaczenia, nagrania
 npm --prefix scripts/godot run characters   # postacie z ruchami; można podać nazwy
