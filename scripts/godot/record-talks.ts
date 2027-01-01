@@ -28,7 +28,7 @@ const talks = Object.keys(DIALOGUES).map((start) => {
     return r && [r.shots, r.first, shots.shot];
   };
   for (let n = 0; id && n < 7; n++) {
-    const node = DIALOGUES[id];
+    const node: (typeof DIALOGUES)[string] = DIALOGUES[id];
     const said = splitSubtitles(node.text);
     const cues = rnd() < 0.7 ? said.length : 1 + Math.floor(rnd() * 4);
     const lines = matchLinesToCues(said, cues);

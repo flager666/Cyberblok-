@@ -13,6 +13,13 @@ const SAME := {&"mech_stomp": &"stomp", &"land": &"stomp", &"burst": &"explosion
 ## the least time between two of a kind, in seconds
 const GAPS := {&"orb_break": 0.05, &"explosion": 0.03, &"vulcan": 0.04, &"arc": 0.06}
 
+## Seconds until one sound behind a film gives way to the next
+const CROSS := 0.7
+const DUCKED := 0.4
+
+## Somebody speaks over what plays behind
+var ducks := false
+var _behind := &""
 var _players := {}
 var _last := {}
 var _loudness := {}
@@ -30,6 +37,32 @@ func _ready() -> void:
 		p.max_polyphony = VOICES
 		add_child(p)
 		_players[StringName(sound)] = p
+		if sound.begins_with("loop_"):
+			p.max_polyphony = 1
+			p.volume_linear = 0
+			p.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			p.stream.loop_end = roundi(p.stream.get_length() * p.stream.mix_rate)
+
+
+## What goes on behind a film from now on, "" for nothing.
+func set_behind(loop: StringName) -> void:
+	if loop == _behind:
+		return
+	_behind = loop
+	if loop:
+		_players[loop].play()
+
+
+func _process(delta: float) -> void:
+	for sound: StringName in _players:
+		var p: AudioStreamPlayer = _players[sound]
+		if not p.playing or not sound.begins_with("loop_"):
+			continue
+		var full: float = _loudness[String(sound)] * LIFT
+		var wanted := full * (DUCKED if ducks else 1.0) if sound == _behind else 0.0
+		p.volume_linear = move_toward(p.volume_linear, wanted, full * delta / CROSS)
+		if p.volume_linear <= 0 and sound != _behind:
+			p.stop()
 
 
 func set_volume(v: float) -> void:

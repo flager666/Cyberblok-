@@ -57,5 +57,12 @@
   "epilogue_gravel_bike": 0.0365,
   "epilogue_notebook_thud": 0.0693,
   "epilogue_soldering_tap": 0.0564,
-  "epilogue_lamp_out": 0.0372
+  "epilogue_lamp_out": 0.0372,
+  "crackle": 0.007,
+  "loop_prologue_exterior": 0.0799,
+  "loop_prologue_corridor": 0.0669,
+  "loop_prologue_capsule": 0.0489,
+  "loop_epilogue_day": 0.0774,
+  "loop_epilogue_evening": 0.0279,
+  "loop_epilogue_horizon": 0.0638
 }

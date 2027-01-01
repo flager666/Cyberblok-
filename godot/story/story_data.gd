@@ -13,6 +13,7 @@ static var CORE_STATS: Array = raw.core_stats
 static var STREAM_CALLERS: Array = raw.stream_callers
 static var SPEAKERS: Dictionary = raw.speakers
 static var CINEMATICS: Dictionary = raw.cinematics
+static var EPILOGUE: Array = raw.epilogue
 static var TRANSITIONS: Dictionary = raw.transitions
 static var _stat_meta: Dictionary = _by_key(raw.core_stats)
 

@@ -1,13 +1,17 @@
 /** Runs in Chromium (see export-rooms.mjs): builds the old game's rooms and hands them over as GLB. */
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EPILOGUE_BEATS } from '../../src/game/epilogue';
 import { isInteractableVisible, MAPS } from '../../src/game/maps';
 import { createInitialState } from '../../src/game/rules';
 import type { ActNumber, MapId, MapInteractable, StoryFlags, TileMapDef } from '../../src/game/types';
 import { BUNDLED_GLB_ASSETS } from '../../src/three/bundledGlbLoader';
 import { instantiateCustomGlb, registerCustomGlbFromBuffer, type GlbTargetSlot } from '../../src/three/customGlbRegistry';
+import { EpilogueSceneController } from '../../src/three/epilogueScene';
 import { getLocationLook } from '../../src/three/kit/palette';
+import { PrologueSceneController } from '../../src/three/prologueScene';
 import { createTextureBank } from '../../src/three/textures';
 import { buildPhysicalWorld3D, type BuiltWorldScene } from '../../src/three/worldScene';
 
@@ -289,6 +293,17 @@ function convert(mesh: THREE.Mesh, src: any, geo: THREE.BufferGeometry, extras: 
   return out;
 }
 
+/** All the copies of an instanced mesh as one. */
+function together(many: THREE.InstancedMesh): THREE.BufferGeometry {
+  const at = new THREE.Matrix4();
+  return mergeGeometries(
+    Array.from({ length: many.count }, (_, i) => {
+      many.getMatrixAt(i, at);
+      return many.geometry.clone().applyMatrix4(at);
+    })
+  );
+}
+
 const converted = new Map<string, THREE.Material>();
 
 /** A copy of `node` with only what Godot should get. */
@@ -305,7 +320,7 @@ function forExport(node: THREE.Object3D, tag: Map<THREE.Object3D, Record<string,
     out.name = slot;
     extras.model = slot;
   } else if (o.isMesh || o.isLineSegments) {
-    let geo = o.geometry as THREE.BufferGeometry;
+    let geo = o.isInstancedMesh ? together(o) : (o.geometry as THREE.BufferGeometry);
     const mat = Array.isArray(o.material) ? o.material : [o.material];
     if (mat.every((m: THREE.Material) => !m.visible)) return null;
     if (o.isLineSegments) {
@@ -478,6 +493,86 @@ export function planRoom(id: MapId) {
 
 export const exportFile = (i: number) => files[i]();
 
+// ── The prologue and the epilogue ────────────────────────────────────────────────────────────────
+
+/** Fog and soft light of a set, noted the way the rooms have them. */
+function lookOf(scene: THREE.Scene, hemi: THREE.HemisphereLight, sun?: THREE.DirectionalLight) {
+  const fog = scene.fog as THREE.FogExp2;
+  const back = (scene.background as THREE.Color).getHex();
+  return {
+    look: {
+      fogHex: fog.color.getHex(), fogDensity: fog.density, back, envIntensity: 1, ambient: { color: 0, intensity: 0 },
+      hemi: { sky: hemi.color.getHex(), ground: hemi.groundColor.getHex(), intensity: hemi.intensity },
+      key: { color: sun?.color.getHex() ?? 0, intensity: sun?.intensity ?? 0 },
+    },
+    key_light: [sun?.position.toArray() ?? [0, 10, 1], [0, 0, 0], 1],
+  };
+}
+
+/** The sets of both films as files; what moves in them has a name. */
+export function planFilms(): string[] {
+  files = [];
+  const names: string[] = [];
+  const nowhere = () => Object.assign(document.createElement('div'), { style: 'width:640px;height:360px' });
+  const keep = (name: string, set: THREE.Object3D, notes: Record<string, unknown>) => {
+    set.visible = true;
+    const out = forExport(set, new Map([[set, notes]]))!;
+    names.push(name);
+    keepFile(() => toGlb(out, name));
+  };
+  const light = (o: THREE.Object3D) => o as THREE.HemisphereLight & THREE.DirectionalLight;
+
+  const pro = new PrologueSceneController(nowhere()) as any;
+  pro.disposed = true;
+  for (const o of [pro.lyingAnchor, pro.standingAnchor, pro.eyeFlashGroup, pro.heroFill]) o.removeFromParent();
+  pro.corridorFlickerLight.name = 'Flicker';
+  pro.capsuleAlarmLight.name = 'Alarm';
+  pro.capsuleAlarmDiode.name = 'Diode';
+  for (const set of ['exterior', 'corridor', 'capsule'] as const) {
+    pro.applySetFog(set);
+    const group = pro[`${set}Group`] as THREE.Group;
+    const lights = group.children.map(light);
+    keep(set, group, {
+      ...lookOf(pro.scene, lights.find((l) => l.isHemisphereLight)!, lights.find((l) => l.isDirectionalLight)),
+      ...(set === 'capsule' && { bunk: { top: pro.lyingAnchor.position.y, front: pro.bedFrontX } }),
+    });
+  }
+
+  const epi = new EpilogueSceneController(nowhere(), EPILOGUE_BEATS[0], true) as any;
+  epi.disposed = true;
+  const parts: Record<string, any> = {
+    Fagatka: [epi.dayFagatka, epi.cabinFagatka], Flager: [epi.dayFlager, epi.cabinFlager], Kondzio: [epi.dayKondzio, epi.cabinKondzio],
+  };
+  for (const [who, rigs] of Object.entries(parts)) {
+    for (const rig of rigs) {
+      rig.root.name = who;
+      rig.body.name = `${who}Body`;
+      rig.head.name = `${who}Head`;
+      rig.leftLeg.name = `${who}LeftLeg`;
+      rig.rightLeg.name = `${who}RightLeg`;
+      rig.leftArm.name = `${who}LeftArm`;
+      rig.rightArm.name = `${who}RightArm`;
+      if (rig.cigaretteTip) rig.cigaretteTip.name = `${who}Ember`;
+      if (rig.backpack) rig.backpack.name = `${who}Backpack`;
+    }
+  }
+  const called: Record<string, THREE.Object3D> = {
+    Bag: epi.dayFlagerDroppedBag, Bike: epi.dayBike.group, FrontWheel: epi.dayBike.frontWheel, RearWheel: epi.dayBike.rearWheel,
+    Generator: epi.generatorGroup, Flame: epi.cabinLampFlame, Notebook: epi.cabinNotebook, Board: epi.cabinPcbArtifact,
+    Iron: epi.cabinSolderingIron, Drone: epi.nightDroneGroup, Beam: epi.nightDroneBeam, Shadows: epi.nightSilhouettes,
+  };
+  for (const [name, o] of Object.entries(called)) o.name = name;
+  epi.eveningCabinGroup.children.find((o: THREE.Object3D) => o.position.x === -0.56 && o.position.y === 0.832).name = 'Drive';
+  epi.nightHorizonGroup.children.find((o: THREE.Mesh) => o.material === epi.nightWindowMat).name = 'Window';
+  for (const [act, name, group] of [['day_farm', 'farm', epi.dayFarmGroup], ['evening_cabin', 'cabin', epi.eveningCabinGroup], ['night_horizon', 'horizon', epi.nightHorizonGroup]]) {
+    epi.applyBeat(EPILOGUE_BEATS.find((b) => b.act === act)!, true);
+    // What the story of the epilogue hides and shows is up to Godot
+    group.traverse((o: THREE.Object3D) => (o.visible = true));
+    keep(name, group, { ...lookOf(epi.scene, epi.hemiLight, epi.sunLight), exposure: epi.renderer.toneMappingExposure });
+  }
+  return names;
+}
+
 /** A shared model at its usual height, upright and centred, with its ink lines. */
 export function exportModel(slot: GlbTargetSlot): Promise<string> {
   const { root } = instantiateCustomGlb(slot, tex)!;
@@ -485,8 +580,9 @@ export function exportModel(slot: GlbTargetSlot): Promise<string> {
   return toGlb(forExport(root, new Map())!, slot);
 }
 
-/** The soft studio light the shiny things reflect: a 256×128 panorama as linear floats. */
-export function environment(): number[] {
+/** The soft studio light the shiny things reflect: a 256×128 panorama as linear floats. The rooms
+ *  have it with front and back the other way round; `turned` is the way the old game has it. */
+export function environment(turned = false): number[] {
   const scene = new RoomEnvironment();
   const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
   new THREE.CubeCamera(0.1, 100, target).update(renderer, scene);
@@ -499,7 +595,7 @@ export function environment(): number[] {
       fragmentShader: `varying vec2 vUv; uniform samplerCube cube;
         void main() {
           float a = (vUv.x - 0.5) * 6.2831853, b = (vUv.y - 0.5) * 3.14159265; // first row = top
-          vec3 d = vec3(sin(a) * cos(b), sin(-b), -cos(a) * cos(b));
+          vec3 d = vec3(sin(a) * cos(b), sin(-b), ${turned ? '' : '-'}cos(a) * cos(b));
           gl_FragColor = vec4(textureCube(cube, vec3(-d.x, d.y, d.z)).rgb, 1.0);
         }`,
     })

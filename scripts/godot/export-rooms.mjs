@@ -2,7 +2,8 @@
  * The locations, for Godot: every room, every thing in it in each state the story can put it in, and
  * the models they share, as glTF with textures next to them. The old game's own code builds them in
  * Chromium (rooms-page.ts); `godot/rooms/import_room.gd` turns them into scenes.
- *   npm --prefix scripts/godot run rooms -- capsule street      (no name: all of them)
+ *   npm --prefix scripts/godot run rooms -- capsule street      (no name: all of them; `films`: only
+ *   the sets of the prologue and the epilogue)
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ const ALL = ['capsule', 'corridor', 'basement', 'danek_den', 'street', 'alley', 
 const STILL = ['bed', 'camera', 'floor_vent', 'door', 'vending', 'old_router', 'boiler', 'hazmat_drums', 'storage_rack', 'fuse_box',
   'crypto_miner', 'kartofel_scrap', 'streetlamp', 'ewaste_pile', 'street_junction', 'shed_door', 'beer_cans'];
 const PEOPLE = ['hologram', 'npc', 'npc_melci', 'jasnowidz', 'cyber_goat'];
+const films = process.argv.includes('films');
 const rooms = process.argv.slice(2).filter((a) => ALL.includes(a));
 
 /** The cel pass keeps the materials it would replace: Godot has its own cel shader. */
@@ -104,13 +106,13 @@ const said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s
 await call('loadModels', [...STILL, ...PEOPLE]);
 said('models loaded');
 writeFileSync(`${out}studio.hdr`, hdr(await call('environment'), 256, 128));
-if (!rooms.length || !existsSync(`${out}models/bed.gltf`)) {
+if (!rooms.length && !films || !existsSync(`${out}models/bed.gltf`)) {
   for (const slot of STILL) await save(await call('exportModel', slot), `models/${slot}`);
   said('models saved');
 }
 const indexFile = `${out}rooms.json`;
 const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {};
-for (const id of rooms.length ? rooms : ALL) {
+for (const id of rooms.length || films ? rooms : ALL) {
   const plan = await call('planRoom', id);
   plan.warnings.forEach((w) => console.log(`  ! ${w}`));
   const names = [];
@@ -135,6 +137,13 @@ for (const id of rooms.length ? rooms : ALL) {
   said(`${id}: ${plan.files} files`);
 }
 writeFileSync(indexFile, `${JSON.stringify(index)}\n`);
+if (films || !rooms.length) {
+  const names = await call('planFilms');
+  mkdirSync(`${out}films`, { recursive: true });
+  writeFileSync(`${out}films/studio.hdr`, hdr(await call('environment', true), 256, 128));
+  for (const [i, name] of names.entries()) await save(await call('exportFile', i), `films/${name}`);
+  said(`films: ${names.length} files`);
+}
 await browser.close();
 await server.close();
 process.exit(0);

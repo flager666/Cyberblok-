@@ -52,6 +52,9 @@ func _play(game: Dictionary) -> void:
 		var before := story.state
 		if step[0] == "start":
 			story.start(step[1])
+			same(story.state.shell, "prologue", "the first screen")
+			# The recorded games begin after the prologue
+			story.change({"shell": "playing"})
 			before = StoryRules.initial_state(true, step[1])
 		else:
 			if step[0] in ["spend", "charge", "milk"] and before.activeModal == null:

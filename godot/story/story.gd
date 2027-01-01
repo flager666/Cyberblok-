@@ -41,7 +41,7 @@ func say(text: String, tone := "info") -> void:
 
 
 func start(build := {}) -> void:
-	set_state(StoryRules.initial_state(true, build))
+	set_state(StoryRules.with(StoryRules.initial_state(true, build), {"shell": "prologue"}))
 
 
 func node() -> Dictionary:

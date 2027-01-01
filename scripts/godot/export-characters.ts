@@ -2,7 +2,8 @@
  * The people, for Godot: every model as glTF with its textures next to it, all the movements the old
  * game bakes or carries over from other models, and the recordings Fagatka's movement is picked from.
  * `godot/characters/import_character.gd` puts the movements on the skeleton when Godot imports the model.
- *   npm --prefix scripts/godot run characters
+ * The bed of the prologue is measured by export-rooms.mjs, so that one runs first.
+ *   npm --prefix scripts/godot run characters      (names of models: only those)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { NodeIO, type Material } from '@gltf-transform/core';
@@ -12,6 +13,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import * as THREE from 'three';
 import { getCustomGlbClip, getCustomGlbSlotSummary, instantiateCustomGlb, updateCustomGlbOptions, type GlbTargetSlot } from '../../src/three/customGlbRegistry';
 import { readMotionLibrary } from '../../src/three/motionLibrary';
+import { bakeLyingClips, bakeStandUpClip } from '../../src/three/prologueChoreography';
 import { measureLocomotionClip, resolveHumanoidRig } from '../../src/three/proceduralGait';
 import { EASY_RUN_CLIP, EASY_RUN_STEP, LIVING_RUN_CLIP } from '../../src/three/livingRun';
 import { EASY_WALK_CLIP, EASY_WALK_STEP, LIVING_WALK_CLIP, LIVING_WALK_STEP } from '../../src/three/livingWalk';
@@ -58,8 +60,10 @@ function movements(slot: GlbTargetSlot, model: THREE.Object3D): Buffer {
     size += padded.length;
     return start;
   };
-  const clips = getCustomGlbSlotSummary(slot)!.animationNames.map((name) => {
-    const clip = getCustomGlbClip(slot, name, model)!;
+  const own = getCustomGlbSlotSummary(slot)!.animationNames.map((name) => getCustomGlbClip(slot, name, model)!);
+  const film = slot === 'player_underwear' ? prologue(slot) : null;
+  const clips = [...own, ...(film?.clips ?? [])].map((clip) => {
+    const { name } = clip;
     const tracks = clip.tracks.flatMap((t) => {
       const [bone, what] = t.name.split('.').length === 2 ? t.name.split('.') : [t.name.slice(0, t.name.lastIndexOf('.')), t.name.slice(t.name.lastIndexOf('.') + 1)];
       const i = at.get(bone);
@@ -83,7 +87,21 @@ function movements(slot: GlbTargetSlot, model: THREE.Object3D): Buffer {
     });
     return { name, length: clip.duration, tracks };
   });
-  return pack({ bones: bones.map((b) => b.name), clips, gait: gaitOf(slot, model) }, Buffer.concat(parts));
+  return pack({ bones: bones.map((b) => b.name), clips, gait: gaitOf(slot, model), seat_back: film?.seatBack }, Buffer.concat(parts));
+}
+
+/** Asleep, startled and getting up, made for the bunk of the prologue (prologueScene.ts). */
+function prologue(slot: GlbTargetSlot): { clips: THREE.AnimationClip[]; seatBack: number } {
+  const set = JSON.parse(readFileSync(`${root}godot/rooms/films/capsule.gltf`, 'utf8'));
+  const { top } = set.nodes.find((n: { extras?: { bunk?: unknown } }) => n.extras?.bunk).extras.bunk;
+  const fresh = () => {
+    const { root: whole, model } = instantiateCustomGlb(slot, null)!;
+    whole.updateMatrixWorld(true);
+    return [model, resolveHumanoidRig(model)!] as const;
+  };
+  const { sleep, jolt } = bakeLyingClips(...fresh());
+  const { clip, seatBack } = bakeStandUpClip(...fresh(), top);
+  return { clips: [sleep, jolt, clip], seatBack };
 }
 
 /** Stride and timing of the walks and runs the player's animator blends (customGlbRegistry.ts), in the model's units. */
@@ -187,5 +205,6 @@ function saveRecordings(): void {
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 await loadCast();
-for (const slot of CAST) await save(io, slot);
-saveRecordings();
+const wanted = CAST.filter((slot) => process.argv.includes(slot));
+for (const slot of wanted.length ? wanted : CAST) await save(io, slot);
+if (!wanted.length) saveRecordings();

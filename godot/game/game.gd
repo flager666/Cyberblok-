@@ -15,6 +15,10 @@ var cyber: Cyber
 ## The level of the flight has been picked
 var _flies := false
 
+## The prologue or the epilogue, while it runs
+var film: Film
+var _film_id := ""
+
 var _window: Control
 var _window_id := ""
 var _saves := ""
@@ -93,6 +97,7 @@ func _sync() -> void:
 	var in_net: bool = s.mode == "cyberspace" and shell in ["playing", "paused", "gameover"]
 	var walks: bool = shell in ["playing", "paused"] and not in_net
 	_enter_net(in_net)
+	_show_film(shell if shell in ["prologue", "epilogue"] else "")
 	walk.visible = walks
 	walk.process_mode = PROCESS_MODE_INHERIT if walks else PROCESS_MODE_DISABLED
 	walk.get_node(^"Grading").visible = walks
@@ -121,6 +126,61 @@ func _sync() -> void:
 		ResourceLoader.load_threaded_request(CYBER)
 
 
+## A film lights the world its own way, so the world on foot steps out meanwhile.
+func _show_film(id: String) -> void:
+	if id == _film_id:
+		return
+	_film_id = id
+	if film:
+		film.queue_free()
+		film = null
+		sounds.set_behind(&"")
+		sounds.ducks = false
+	if not id:
+		if not cyber and not walk.is_inside_tree():
+			_bring_walk_back()
+		return
+	if walk.is_inside_tree():
+		remove_child(walk)
+	if id == "prologue":
+		film = Prologue.new()
+		film.finished.connect(func() -> void: story.change({"shell": "playing"}))
+	else:
+		var e := Epilogue.new(story.state.flags.fifiQuestCompleted or story.state.snapshot != null and story.state.snapshot.flags.fifiQuestCompleted)
+		e.voice_wanted.connect(func() -> void:
+			_flip("voice")
+			e.settings_changed())
+		e.mute_wanted.connect(func() -> void:
+			_flip("muted")
+			e.settings_changed())
+		e.finished.connect(_epilogue_seen)
+		film = e
+	film.sounded.connect(sounds.play)
+	film.behind_wanted.connect(sounds.set_behind)
+	add_child(film)
+	move_child(film, 0)
+
+
+func _bring_walk_back() -> void:
+	add_child(walk)
+	move_child(walk, 0)
+	walk.camera.make_current()
+	walk.place.relight()
+
+
+func _watch_epilogue() -> void:
+	sounds.play(&"click")
+	story.change({"shell": "epilogue", "activeDialogueId": null, "activeModal": null})
+
+
+func _epilogue_seen() -> void:
+	CyberRecords.write("story", "epilogue_unlocked", true)
+	if story.state.snapshot != null:
+		story.change({"shell": "gameover"})
+	else:
+		to_title()
+
+
 ## Cyberspace takes the place of the world on foot, which would light it otherwise.
 func _enter_net(on: bool) -> void:
 	if on == (cyber != null):
@@ -128,11 +188,10 @@ func _enter_net(on: bool) -> void:
 	if not on:
 		cyber.queue_free()
 		cyber = null
-		add_child(walk)
-		move_child(walk, 0)
-		walk.camera.make_current()
+		_bring_walk_back()
 		return
-	remove_child(walk)
+	if walk.is_inside_tree():
+		remove_child(walk)
 	_flies = false
 	cyber = load(CYBER).instantiate()
 	cyber.in_story = true
@@ -182,6 +241,7 @@ func _open(id: String) -> void:
 			var w := GameOverWindow.new(story)
 			w.restarted.connect(new_game)
 			w.title_wanted.connect(to_title)
+			w.epilogue_wanted.connect(_watch_epilogue)
 			if cyber and story.state.snapshot.outcome == "defeat":
 				w.retry_label = "Powtórz walkę z WITEK-OMEGA" if cyber.retry_from.stage == CyberWorld.BOSS else "Ponów od poziomu %d" % cyber.retry_from.stage
 				w.level = CyberRecords.read("settings", "difficulty", &"normal")
@@ -249,6 +309,7 @@ func _title() -> TitleScreen:
 		get_window().content_scale_factor = 1.0
 		get_tree().auto_accept_quit = true
 		get_tree().change_scene_to_file(CYBER))
+	t.epilogue_wanted.connect(_watch_epilogue)
 	t.quit_wanted.connect(func() -> void: get_tree().quit())
 	t.language_changed.connect(func() -> void: t.redraw.call_deferred())
 	return t
@@ -404,10 +465,15 @@ func rumble(weak: float, strong: float, time: float) -> void:
 		Input.vibrate_handheld(int(time * 600))
 
 
+## Voice or sound, on or off.
+func _flip(setting: String) -> void:
+	GameSettings.put(setting, not GameSettings.value(setting))
+	_apply_settings()
+
+
 func toggle_voice() -> void:
 	sounds.play(&"click")
-	GameSettings.put("voice", not GameSettings.voice)
-	_apply_settings()
+	_flip("voice")
 	if _shell() == "playing":
 		story.say("Głos postaci włączony" if GameSettings.voice else "Głos postaci wyłączony")
 
@@ -449,6 +515,8 @@ func _fit_screen() -> void:
 func _process(delta: float) -> void:
 	if _dirty:
 		_sync()
+	if film is Epilogue:
+		sounds.ducks = film.speaks()
 	fx_shake()
 	# A scene leaves only a trace of the screen's own things
 	hud.modulate.a = move_toward(hud.modulate.a, 0.18 if overlay.line else 1.0, delta / 0.6)
@@ -478,6 +546,12 @@ func _autosave() -> void:
 	_since_save = 0.0
 	if _shell() in ["playing", "paused"]:
 		SaveSlots.save("autosave", story.state)
+
+
+## Out of the tree the world on foot isn't freed with the rest.
+func _exit_tree() -> void:
+	if not walk.is_inside_tree() and not walk.is_queued_for_deletion():
+		walk.queue_free()
 
 
 func _notification(what: int) -> void:
@@ -547,8 +621,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			open_inventory()
 	elif event.is_action(&"mute"):
-		GameSettings.put("muted", not GameSettings.muted)
-		_apply_settings()
+		_flip("muted")
 	elif event.is_action(&"voice"):
 		toggle_voice()
 	elif event.is_action(&"restart") and shell == "paused":

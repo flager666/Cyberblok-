@@ -3,7 +3,7 @@ extends "res://rooms/import_room.gd"
 ## Finishes a person made by scripts/godot/export-characters.ts: comic shading, and every movement
 ## from the `.clips` file next to the model as an animation in the `AnimationPlayer`.
 
-const GOES_ROUND := ["idle", "wait", "walk", "run", "sit_cross", "sit_trance", "idle_live", "walk_live", "walk_easy", "run_live", "run_easy"]
+const GOES_ROUND := ["idle", "wait", "walk", "run", "sit_cross", "sit_trance", "idle_live", "walk_live", "walk_easy", "run_live", "run_easy", "prolog_sen"]
 
 
 func _post_import(scene: Node) -> Object:
@@ -17,6 +17,8 @@ func _post_import(scene: Node) -> Object:
 	var header: Dictionary = JSON.parse_string(bytes.slice(4, at).get_string_from_utf8())
 	if header.get("gait"):
 		scene.set_meta(&"gait", header.gait)
+	if header.get("seat_back"):
+		scene.set_meta(&"seat_back", header.seat_back)
 	var path := str(scene.get_path_to(skeleton))
 	var library := AnimationLibrary.new()
 	for clip: Dictionary in header.clips:

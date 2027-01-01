@@ -79,8 +79,17 @@ func run() -> void:
 	expect(c.left() == 1 and c.find_child("confirm", true, false).disabled, "points left, but the game starts")
 	await click("more_" + high)
 	await click("confirm")
-	while game.story.state.shell == "prologue":
-		await key(&"skip")
+	await frames(3)
+	expect(game.film is Prologue and not game.walk.is_inside_tree(), "no prologue")
+	var seen := 0
+	while game.story.state.shell == "prologue" and seen < 2000:
+		seen += 1
+		await frames()
+		# The first game sees all of it, the others skip it
+		if randf() < 0.01 and OS.get_cmdline_user_args().slice(1, 2) != PackedStringArray(["7"]):
+			await press(KEY_ESCAPE)
+	await frames(3)
+	expect(game.film == null and game.walk.is_inside_tree(), "the prologue stays")
 	expect(game.story.state.shell == "playing" and game.talk.visible, "the first talk hasn't started")
 	var count := 0
 	while count < FRAMES and game.story.state.act < until and not _over():
@@ -88,7 +97,11 @@ func run() -> void:
 		await turn()
 		if count % 1000 == 0 and OS.has_environment("TALK"):
 			print(count, " act ", game.story.state.act, " ", game.story.state.shell, " ", game.story.state.mapId, " ", game.story.state.activeDialogueId, " ", game._window_id, " ", Array(uses.keys()).slice(-3), " ", StoryGoals.current(game.story.state.act, game.story.state.mapId, game.story.state.flags))
-	print("act %d, %s, %d turns, %d uses, %d nodes, level %d" % [game.story.state.act, game.story.state.shell, count, uses.size(), talks.size(), game.story.state.level])
+	var reached: int = game.story.state.act
+	var summary := [game.story.state.shell, game.story.state.level]
+	if _over():
+		await watch_epilogue()
+	print("act %d, %s, %d turns, %d uses, %d nodes, level %d" % [reached, summary[0], count, uses.size(), talks.size(), summary[1]])
 	for w in watch.bad.slice(0, 12):
 		print("SCRIPT ", w)
 	for w in wrong.slice(0, 12):
@@ -96,9 +109,52 @@ func run() -> void:
 	if Lang.current() == "en":
 		for m: String in Translator.missing:
 			print("NOT TRANSLATED ", m)
-	var ok: bool = watch.bad.is_empty() and wrong.is_empty() and game.story.state.act >= mini(until, 5) and Translator.missing.is_empty()
+	var ok: bool = watch.bad.is_empty() and wrong.is_empty() and reached >= mini(until, 5) and Translator.missing.is_empty()
 	print("game: ", "OK" if ok else "FAILED", " (%d checks)" % checks)
 	quit(0 if ok else 1)
+
+
+func press(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+		await frames()
+
+
+## All of it after a good ending, then again from the summary and from the title.
+func watch_epilogue() -> void:
+	var good: bool = game.story.state.flags.endingId in Story.GOOD_ENDINGS
+	expect(good == (game.story.state.shell == "epilogue"), "the wrong ending has the epilogue")
+	await frames(3)
+	if good:
+		expect(game.film is Epilogue, "no epilogue")
+		await press(KEY_M)
+		expect(GameSettings.muted, "M doesn't mute")
+		await press(KEY_M)
+		var left := 9000
+		while game.film and left > 0:
+			left -= 1
+			await frames()
+		expect(left > 0, "the epilogue never ends")
+		await frames(3)
+		expect(game._window is GameOverWindow, "no summary after the epilogue")
+		expect(await click("epilogue"), "it can't be seen again")
+		await frames(3)
+		expect(game.film is Epilogue, "no epilogue from the summary")
+		await press(KEY_ESCAPE)
+		await frames(3)
+	expect(game._window is GameOverWindow, "no summary")
+	expect(await click("title"), "no way to the title")
+	await frames(3)
+	if good:
+		expect(await click("epilogue"), "no epilogue on the title")
+		await frames(3)
+		expect(game.film is Epilogue, "no epilogue from the title")
+		await press(KEY_ESCAPE)
+		await frames(3)
+	expect(game._window is TitleScreen and game.film == null and game.walk.is_inside_tree(), "the title doesn't come back")
 
 
 ## The story has ended (a lost flight goes on).

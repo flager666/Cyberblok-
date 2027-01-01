@@ -11,6 +11,11 @@ uniform float size = 0.34;
 uniform float fall = 0.0;
 uniform float drift = 0.0;
 uniform float height = 6.0;
+// Steam goes up instead, from `low`
+uniform float rise = 0.0;
+uniform float low = 0.0;
+// Plain squares, as the films of the old game have them
+uniform bool square = false;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
@@ -18,6 +23,8 @@ void vertex() {
 		float gone = mod(height - at.y + TIME * fall, height);
 		at.y = height - gone;
 		at.x += gone / fall * drift;
+	} else if (rise > 0.0) {
+		at.y = low + mod(at.y - low + TIME * rise, height);
 	} else {
 		at.y += sin(TIME * 0.65) * 0.09;
 	}
@@ -29,13 +36,15 @@ void vertex() {
 
 void fragment() {
 	float a;
-	if (fall > 0.0) {
+	if (square) {
+		a = 1.0;
+	} else if (fall > 0.0) {
 		float y = UV.y;
 		a = step(abs(UV.x - 0.5), 0.125) * (y < 0.35 ? y / 0.35 * 0.65 : y < 0.85 ? mix(0.65, 0.95, (y - 0.35) * 2.0) : (1.0 - y) / 0.15 * 0.95);
 	} else {
 		a = pow(max(1.0 - length(UV - 0.5) * 2.0, 0.0), 1.6);
 	}
-	ALBEDO = colour.rgb * (fall > 0.0 ? vec3(0.6, 0.85, 0.98) : vec3(1.0));
+	ALBEDO = colour.rgb * (fall > 0.0 && !square ? vec3(0.6, 0.85, 0.98) : vec3(1.0));
 	ALPHA = colour.a * a;
 	FOG = room_haze(-VERTEX.z);
 }

@@ -154,10 +154,7 @@ static func load_part(file: String) -> Node3D:
 
 func _light_up(room: Node3D) -> void:
 	var look: Dictionary = room.get_meta("look")
-	var fog := _rgb(look.fogHex)
-	environment.environment.background_color = fog
-	RenderingServer.global_shader_parameter_set("room_fog", _vec(fog))
-	RenderingServer.global_shader_parameter_set("room_fog_density", look.fogDensity)
+	_haze(look)
 	var key: Array = room.get_meta("key_light")
 	var share: float = key[2]
 	_soft = {
@@ -170,6 +167,20 @@ func _light_up(room: Node3D) -> void:
 	key_light.look_at_from_position(_v3(key[0]), _v3(key[1]))
 	_still_lamps.clear()
 	_apply_dim()
+
+
+func _haze(look: Dictionary) -> void:
+	var fog := _rgb(look.fogHex)
+	environment.environment.background_color = fog
+	RenderingServer.global_shader_parameter_set("room_fog", _vec(fog))
+	RenderingServer.global_shader_parameter_set("room_fog_density", look.fogDensity)
+
+
+## A film has had the fog and the soft light, which all shaders share.
+func relight() -> void:
+	if _room:
+		_haze(_room.get_meta("look"))
+		_apply_dim()
 
 
 func _apply_dim() -> void:
@@ -187,7 +198,7 @@ func _fill_air(room: Node3D) -> void:
 	var points: Array[Vector3] = []
 	for i: int in 48:
 		points.append(Vector3(0.8 + _spread(i, 9301, 49297) * maxf(1, map.cols - 1.6), 0.3 + _spread(i, 4219, 113) * 2.1, 0.8 + _spread(i, 1723, 811) * maxf(1, map.rows - 1.6)))
-	room.add_child(_drops(points, {"colour": Color(_rgb(room.get_meta("dust")), 0.4), "size": 0.045}))
+	room.add_child(drops(points, {"colour": Color(_rgb(room.get_meta("dust")), 0.4), "size": 0.045}))
 	if not room.has_meta("rain"):
 		return
 	var rain: Dictionary = room.get_meta("rain")
@@ -196,14 +207,14 @@ func _fill_air(room: Node3D) -> void:
 	points = []
 	for i: int in int(rain.count):
 		points.append(Vector3(lerpf(low.x, high.x, _spread(i, 7919, 104729)), lerpf(low.y, high.y, _spread(i, 3571, 41)), lerpf(low.z, high.z, _spread(i, 6133, 911))))
-	room.add_child(_drops(points, {"colour": Color(_rgb(rain.color), rain.opacity), "size": rain.size, "fall": 11.2, "drift": 0.85}))
+	room.add_child(drops(points, {"colour": Color(_rgb(rain.color), rain.opacity), "size": rain.size, "fall": 11.2, "drift": 0.85}))
 
 
-func _spread(i: int, step: int, start: int) -> float:
+static func _spread(i: int, step: int, start: int) -> float:
 	return ((i * step + start) % 1000) / 1000.0
 
 
-func _drops(points: Array[Vector3], look: Dictionary) -> MultiMeshInstance3D:
+static func drops(points: Array[Vector3], look: Dictionary, box := AABB(Vector3(-3, -1, -3), Vector3(40, 12, 40))) -> MultiMeshInstance3D:
 	var quad := QuadMesh.new()
 	quad.material = ShaderMaterial.new()
 	quad.material.shader = preload("res://shaders/drops.gdshader")
@@ -218,20 +229,20 @@ func _drops(points: Array[Vector3], look: Dictionary) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(40, 12, 40))
+	node.custom_aabb = box
 	return node
 
 
-func _rgb(hex: float) -> Color:
+static func _rgb(hex: float) -> Color:
 	return Color.hex((int(hex) << 8) | 0xff)
 
 
-func _vec(c: Color) -> Vector3:
+static func _vec(c: Color) -> Vector3:
 	var l := c.srgb_to_linear()
 	return Vector3(l.r, l.g, l.b)
 
 
-func _v3(a: Array) -> Vector3:
+static func _v3(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
 
 

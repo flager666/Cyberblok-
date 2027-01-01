@@ -5,7 +5,7 @@ extends EditorScenePostImport
 
 const SHADERS := "res://shaders/room_%s.gdshader"
 ## Notes the game reads, kept on the nodes
-const KEEP := ["model", "anim", "index", "speed", "min_x", "max_x", "base_y", "tpp", "beam", "light", "look", "dust", "key_light", "rain", "thing"]
+const KEEP := ["model", "anim", "index", "speed", "min_x", "max_x", "base_y", "tpp", "beam", "light", "look", "dust", "key_light", "rain", "thing", "bunk", "exposure"]
 
 var _materials := {}
 
@@ -16,7 +16,7 @@ func _post_import(scene: Node) -> Object:
 	if scene.get_child_count() == 1:
 		var only := scene.get_child(0)
 		for key: StringName in only.get_meta_list():
-			if key in [&"look", &"dust", &"key_light", &"rain", &"thing"]:
+			if key in [&"look", &"dust", &"key_light", &"rain", &"thing", &"bunk", &"exposure"]:
 				scene.set_meta(key, only.get_meta(key))
 				only.remove_meta(key)
 	return scene
