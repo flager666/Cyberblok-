@@ -12,6 +12,7 @@ import {
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
 import { buildPropModel, createContactShadow, type BuiltProp } from './models';
 import type { TextureBank } from './textures';
+import { groundWithOpening, METRO_SHAFT } from './cityModels';
 import { addStreetTppBackdrop, collectLightBeamMaterials } from './tppDetail';
 import { createKitFloorMaterial } from './kit/interiorShell';
 import { buildInteriorKit, getInteriorStyle } from './kit/interiorDetail';
@@ -86,7 +87,9 @@ export function buildPhysicalWorld3D(
       envMapIntensity: 0.4,
     });
     const roadMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(map.cols + 36, map.rows + 36),
+      hasCustomGlbSlot('metro_entrance')
+        ? groundWithOpening(map.cols + 36, map.rows + 36, map.cols / 2, map.rows / 2, METRO_SHAFT)
+        : new THREE.PlaneGeometry(map.cols + 36, map.rows + 36),
       streetRoadMat
     );
     roadMesh.rotation.x = -Math.PI / 2;

@@ -101,9 +101,17 @@ npm --prefix scripts/godot run rooms        # lokacje; można podać nazwy albo 
 npm --prefix scripts/godot run sounds
 ```
 
+`rooms` przyjmuje też nazwę modelu, na przykład `-- store_247`.
+
 `rooms` i `sounds` wymagają Playwrighta z Chromium. Eksport nadpisuje pliki. Jeśli zmienisz je ręcznie w Godocie, nie uruchamiaj go już dla nich.
 
 Gdy po eksporcie postać ma stare ruchy, usuń folder `godot/.godot/imported` i otwórz projekt jeszcze raz.
+
+## Modele od innych autorów
+
+Sklep 24/7 (NickJArt, CC BY-NC 4.0), wejście do metra (Alt, CC BY 4.0), szyldy (Solarliu, CC BY 4.0) i blaszana wiata (Erroratten, CC BY 4.0), wszystkie ze Sketchfaba. Linki i opis zmian: [`docs/modele_licencje.md`](../docs/modele_licencje.md).
+
+**Przed publikacją lub sprzedażą wymienić:** sklep 24/7 (licencja zabrania użycia komercyjnego) i szyldy z markami (znaki towarowe).
 
 ## Testy
 

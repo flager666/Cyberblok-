@@ -72,7 +72,11 @@ func _material(from: BaseMaterial3D, notes: Dictionary) -> Material:
 	if look in ["unlit", "line"]:
 		kind = "glow" if notes.get("add") else "flat"
 	var m := ShaderMaterial.new()
-	m.shader = _shader(kind + ("_clear" if clear and kind != "glow" else ""), from.cull_mode)
+	var see := "_clear" if clear and kind != "glow" else ""
+	# Shop signs: cut out of their picture, both sides, and in front of each other as they stand
+	if kind == "pbr" and from.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR and from.cull_mode == BaseMaterial3D.CULL_DISABLED:
+		see = "_cutout"
+	m.shader = _shader(kind + see, from.cull_mode)
 	m.set_shader_parameter("albedo", from.albedo_color)
 	if from.albedo_texture:
 		m.set_shader_parameter("albedo_map", from.albedo_texture)

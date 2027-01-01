@@ -168,7 +168,6 @@ Budżet: 1–8 tys. trójkątów. Obiekty są w tle, więc mogą być uproszczon
 | # | Plik | Obiekt | Gdzie | Uwagi |
 |---|------|--------|-------|-------|
 | 31 | `delivery_van.glb` | furgonetka dostawcza (cyberpunk) | ulica | |
-| 32 | `bus_shelter.glb` | wiata przystanku | ulica | |
 | 33 | `dumpster.glb` | kontener na śmieci | ulica, zaułek | |
 | 34 | `wall_ac.glb` | klimatyzator ścienny | ulica, wnętrza | `fan` jako osobny węzeł |
 | 36 | `cctv.glb` | kamera CCTV | korytarz, ulica | |

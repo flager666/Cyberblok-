@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { instantiateCustomGlb } from './customGlbRegistry';
+import { hasCustomGlbSlot, instantiateCustomGlb } from './customGlbRegistry';
+import { METRO_SHAFT, PLAZA, placeCityModel, STORE } from './cityModels';
 import { getPavementSet } from './kit/kitTextures';
 import { surfaceMaterial } from './kit/streetKit';
 import type { TileMapDef } from '../game/types';
@@ -428,18 +429,22 @@ export function addStreetTppBackdrop(
   ];
 
   // South side of the road: continuous row of 4-7 storey blocks with shops at street level
+  // (the corner shop and the metro take a stretch of it)
+  const store = placeCityModel('store_247', tex, STORE);
+  const metro = hasCustomGlbSlot('metro_entrance');
+  const open = store && metro ? PLAZA : null;
   let x = -6;
   let i = 0;
   while (x < map.cols + 6) {
     const w = 3.2 + ((i * 37) % 17) / 10;
     const h = 5.6 + ((i * 53) % 31) / 10;
-    group.add(
-      buildFacadeBlock(
-        { x0: x, x1: Math.min(x + w, map.cols + 6), h, z: southZ, facing: -1, shop: shops[i % shops.length] },
-        101 + i * 7,
-        tex
-      )
-    );
+    let x1 = Math.min(x + w, map.cols + 6);
+    if (open && x < open[1] && x1 > open[0]) x1 = open[0];
+    if (x1 > x) {
+      group.add(
+        buildFacadeBlock({ x0: x, x1, h, z: southZ, facing: -1, shop: shops[i % shops.length] }, 101 + i * 7, tex)
+      );
+    }
     x += w + 0.15;
     i++;
   }
@@ -453,14 +458,25 @@ export function addStreetTppBackdrop(
   northSpecs.forEach((s, k) => group.add(buildFacadeBlock(s, 211 + k * 11, tex)));
 
   // Far sidewalk, curb and a row of street lamps on the far side of the road
-  const sidewalk = new THREE.Mesh(
-    new THREE.BoxGeometry(map.cols + 14, 0.1, 2.2),
-    surfaceMaterial(getPavementSet(), map.cols + 14, 2.2, { color: 0x8a8a8a })
-  );
-  sidewalk.userData.keepStandardPBR = true;
-  sidewalk.position.set(map.cols / 2, 0.05, southZ - 1.1);
-  sidewalk.receiveShadow = !isSoftwareGl;
-  group.add(sidewalk);
+  const pave = (x0: number, x1: number, z0: number, z1: number) => {
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(x1 - x0, 0.1, z1 - z0),
+      surfaceMaterial(getPavementSet(), x1 - x0, z1 - z0, { color: 0x8a8a8a })
+    );
+    slab.userData.keepStandardPBR = true;
+    slab.position.set((x0 + x1) / 2, 0.05, (z0 + z1) / 2);
+    slab.receiveShadow = !isSoftwareGl;
+    group.add(slab);
+  };
+  pave(-7, map.cols + 7, southZ - 2.2, southZ);
+  if (open) {
+    pave(open[0], METRO_SHAFT.x0, southZ, METRO_SHAFT.z1);
+    pave(METRO_SHAFT.x0, METRO_SHAFT.x1, southZ, METRO_SHAFT.z0);
+    pave(METRO_SHAFT.x1, open[1], southZ, METRO_SHAFT.z1);
+    group.add(store!);
+  }
+  const signs = placeCityModel('signs_far', tex, { x: 0, y: 0, z: southZ - 0.01, yaw: Math.PI, scale: 1 });
+  if (signs && open) group.add(signs);
   for (let lx = -3; lx <= map.cols + 4; lx += 6) {
     placeAssetStreetLamp(group, tex, lx, southZ - 1.9, Math.PI / 2);
   }

@@ -3,7 +3,7 @@
  * the models they share, as glTF with textures next to them. The old game's own code builds them in
  * Chromium (rooms-page.ts); `godot/rooms/import_room.gd` turns them into scenes.
  *   npm --prefix scripts/godot run rooms -- capsule street      (no name: all of them; `films`: only
- *   the sets of the prologue and the epilogue)
+ *   the sets of the prologue and the epilogue; the name of a model: only that model)
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,10 +21,13 @@ const ALL = ['capsule', 'corridor', 'basement', 'danek_den', 'street', 'alley', 
 /** Models without a skeleton; the characters come with their movements (export-characters.mjs). */
 const STILL = ['bed', 'camera', 'floor_vent', 'door', 'vending', 'old_router', 'boiler', 'hazmat_drums', 'storage_rack', 'fuse_box',
   'crypto_miner', 'kartofel_scrap', 'streetlamp', 'ewaste_pile', 'street_junction', 'shed_door', 'beer_cans',
-  'terminal_desk', 'ddr4_box', 'bigos_tin', 'jacket_iron', 'holo_projector', 'test_console', 'flager_console', 'swivel_chair', 'coolant_tank', 'valve_wheel', 'transformer', 'parcel_locker', 'locker_door', 'stall_frame', 'stall_goods', 'hydro_crate', 'hydro_lid', 'crt_wall', 'danek_stool', 'potted_grass', 'copper_crate'];
+  'terminal_desk', 'ddr4_box', 'bigos_tin', 'jacket_iron', 'holo_projector', 'test_console', 'flager_console', 'swivel_chair', 'coolant_tank', 'valve_wheel', 'transformer', 'parcel_locker', 'locker_door', 'stall_frame', 'stall_goods', 'hydro_crate', 'hydro_lid', 'crt_wall', 'danek_stool', 'potted_grass', 'copper_crate',
+  'store_247', 'metro_entrance', 'signs_block', 'signs_far', 'signs_alley', 'tin_shelter'];
 const PEOPLE = ['hologram', 'npc', 'npc_melci', 'jasnowidz', 'flager', 'cyber_goat'];
 const films = process.argv.includes('films');
 const rooms = process.argv.slice(2).filter((a) => ALL.includes(a));
+const models = process.argv.slice(2).filter((a) => STILL.includes(a));
+const some = rooms.length || films || models.length;
 
 /** The cel pass keeps the materials it would replace: Godot has its own cel shader. */
 function keepMaterials(code) {
@@ -107,13 +110,14 @@ const said = (s) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s  ${s
 await call('loadModels', [...STILL, ...PEOPLE]);
 said('models loaded');
 writeFileSync(`${out}studio.hdr`, hdr(await call('environment'), 256, 128));
-if (!rooms.length && !films || !existsSync(`${out}models/bed.gltf`)) {
-  for (const slot of STILL) await save(await call('exportModel', slot), `models/${slot}`);
+const slots = !some || !existsSync(`${out}models/bed.gltf`) ? STILL : models;
+if (slots.length) {
+  for (const slot of slots) await save(await call('exportModel', slot), `models/${slot}`);
   said('models saved');
 }
 const indexFile = `${out}rooms.json`;
 const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {};
-for (const id of rooms.length || films ? rooms : ALL) {
+for (const id of some ? rooms : ALL) {
   const plan = await call('planRoom', id);
   plan.warnings.forEach((w) => console.log(`  ! ${w}`));
   const names = [];
@@ -138,7 +142,7 @@ for (const id of rooms.length || films ? rooms : ALL) {
   said(`${id}: ${plan.files} files`);
 }
 writeFileSync(indexFile, `${JSON.stringify(index)}\n`);
-if (films || !rooms.length) {
+if (films || !some) {
   await call('loadModels', ['player']);
   const names = await call('planFilms');
   mkdirSync(`${out}films`, { recursive: true });

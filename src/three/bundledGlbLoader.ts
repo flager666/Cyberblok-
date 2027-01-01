@@ -14,6 +14,7 @@ import {
   type GlbTargetSlot,
 } from './customGlbRegistry';
 import { loadMotionLibrary } from './motionLibrary';
+import { CITY_MODEL_SLOTS } from './cityModels';
 import { STORY_PROP_SLOTS } from './storyProps';
 
 export interface BundledGlbAsset {
@@ -259,6 +260,12 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   // The story's props, also Tripo (see storyProps.ts)
+  ...CITY_MODEL_SLOTS.map((slot): BundledGlbAsset => ({
+    slot,
+    url: `./models/${slot}.glb`,
+    fileName: `${slot}.glb`,
+    options: { scale: 1, rotationYDeg: 0, applyCelShading: false, lockRootMotion: true, animationMode: 'paused' },
+  })),
   ...STORY_PROP_SLOTS.map((slot): BundledGlbAsset => ({
     slot,
     url: `./models/${slot}.glb`,

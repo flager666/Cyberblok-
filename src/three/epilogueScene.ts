@@ -7,6 +7,7 @@ import {
   disposeObject3DGeometryAndMaterials,
   scheduleAfterDraw,
 } from './glUtils';
+import { placeCityModel, TIN_SHELTER } from './cityModels';
 import { subscribeCustomGlbRegistry } from './customGlbRegistry';
 import { BIKE_SCALE, BOARD_TAKES, BOARD_WAITS, EpilogueHero, IRON, RIDE, eveningGoal, stageDay, stageEvening, type HeroId } from './epilogueCast';
 
@@ -964,6 +965,10 @@ export class EpilogueSceneController {
     windowPane.position.set(1.15, 1.55, 1.75);
     shack.add(windowPane);
     this.dayFarmGroup.add(shack);
+
+    // Tin shelter beside the shack
+    const shelter = placeCityModel('tin_shelter', null, TIN_SHELTER);
+    if (shelter) this.dayFarmGroup.add(shelter);
 
     // 3 Gardening Polytunnels (Paulina's lettuce farm)
     const tunnelPositions: [number, number][] = [

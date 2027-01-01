@@ -1794,6 +1794,18 @@ export const ui: Dictionary = {
     'Potted Grass',
   'Skrzynka miedzi':
     'Crate of Copper',
+  'Sklep 24/7':
+    '24/7 Store',
+  'Wejście do metra':
+    'Metro Entrance',
+  'Szyldy na CyberBloku':
+    'Signs on CyberBlok',
+  'Szyldy po drugiej stronie':
+    'Signs across the Street',
+  'Szyldy w Zaułku':
+    'Signs in the Alley',
+  'Blaszana wiata':
+    'Tin Shelter',
   'Serwerownia / Epilog':
     'Server Room / Epilogue',
   'Skrzynka bezpieczników':

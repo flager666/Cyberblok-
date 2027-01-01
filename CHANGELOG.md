@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Metro, sklep 24/7, szyldy i blaszana wiata
+- **Ulica:** po drugiej stronie jezdni stoją wejście do metra „Metro CyberBlok 4” (zamiast wiaty przystankowej z brył) i sklep 24/7 (zamiast kilku kamienic). Kamienice za nimi cofnięte, furgonetka przestawiona przed metro. To tło, nie ma tam wejścia.
+- **Szyldy:** 19 na Ulicy i 5 w Zaułku. Polskie billboardy i napisy zostają odsłonięte.
+- **Epilog:** blaszana wiata na prawo od chaty. Ujęcia bez zmian.
+- **Bez zmian:** lampy w lokacjach, pole chodzenia i trasy przechodniów. Szyldy i neon świecą tylko same z siebie.
+- **Godot:** nowy shader `room_pbr_cutout_two_sided` dla wyciętych tablic, bo tylna strona rysowała się na przedniej. Eksport `rooms` przyjmuje też nazwę pojedynczego modelu.
+- **Rozmiar:** spakowane dane gry Godot mają 304 MB (było 295 MB).
+- **Przed publikacją lub sprzedażą wymienić:** sklep 24/7 (licencja tylko niekomercyjna) i szyldy z markami (znaki towarowe). Autorzy i licencje: `docs/modele_licencje.md`.
+- Ustawienie: `src/three/cityModels.ts`, test `cityModels.test.ts`.
+
 ### 2027-01-01 — Epilog z prawdziwymi postaciami
 - **Fagatka, Flager i Kondzio** grają w epilogu swoimi modelami zamiast brył: za dnia na farmie i wieczorem w chacie. Ujęcia, teksty i czas bez zmian. Nocne sylwetki zostają.
 - **Nowe ruchy:** Fagatka siedzi na skrzynce i pali, Flager nadchodzi drogą z plecakiem i siada, Kondzio pedałuje na rowerze. Przy stole wszyscy opierają się o blat, Kondzio prowadzi ołówek po mapie, Flager kładzie notes, Fagatka wysuwa płytkę i stuka lutownicą. Kto mówi, ten gestykuluje.

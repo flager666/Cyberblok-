@@ -63,6 +63,12 @@ export type GlbTargetSlot =
   | 'danek_stool'
   | 'potted_grass'
   | 'copper_crate'
+  | 'store_247'
+  | 'metro_entrance'
+  | 'signs_block'
+  | 'signs_far'
+  | 'signs_alley'
+  | 'tin_shelter'
   | 'flager'
   | 'bed'
   | 'camera'
@@ -377,6 +383,48 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Skrzynka miedzi',
     locationHint: 'Blaszana Szopa',
     defaultHeight: 0.42,
+    celMode: 'prop',
+  },
+  {
+    slot: 'store_247',
+    label: 'Sklep 24/7',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 4.207,
+    celMode: 'prop',
+  },
+  {
+    slot: 'metro_entrance',
+    label: 'Wejście do metra',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 8.5118,
+    celMode: 'prop',
+  },
+  {
+    slot: 'signs_block',
+    label: 'Szyldy na CyberBloku',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 3.8343,
+    celMode: 'prop',
+  },
+  {
+    slot: 'signs_far',
+    label: 'Szyldy po drugiej stronie',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 4.9952,
+    celMode: 'prop',
+  },
+  {
+    slot: 'signs_alley',
+    label: 'Szyldy w Zaułku',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 3.4923,
+    celMode: 'prop',
+  },
+  {
+    slot: 'tin_shelter',
+    label: 'Blaszana wiata',
+    locationHint: 'Serwerownia / Epilog',
+    defaultHeight: 2.782,
     celMode: 'prop',
   },
   {

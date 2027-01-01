@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ActNumber, StoryFlags, TileMapDef } from '../game/types';
 import { instantiateCustomGlb, type GlbTargetSlot } from './customGlbRegistry';
+import { METRO, placeCityModel } from './cityModels';
 import { createContactShadow } from './models';
 import type { TextureBank } from './textures';
 import { getRugTexture } from './kit/kitTextures';
@@ -1701,16 +1702,24 @@ export function addStreetEnvironmentDressing(
     root.add(band);
   }
 
-  // Parked cyberpunk delivery Kei-Van along south curb (framed cleanly in street view)
+  // Parked cyberpunk delivery Kei-Van along south curb, clear of the shop opposite
   const van = buildCyberpunkDeliveryVan(mats, tex.contactShadow);
-  van.position.set(5.45, 0, 9.95);
+  van.position.set(10.85, 0, 10.25);
   van.rotation.y = 0.05;
   root.add(van);
 
-  // Cyberpunk transit shelter across the avenue facing the street
-  const shelter = buildTransitShelter(mats, tex);
-  shelter.position.set(10.8, 0, 10.35);
-  root.add(shelter);
+  // Metro entrance across the avenue facing the street (a bus shelter until its model is here)
+  const metro = placeCityModel('metro_entrance', tex, METRO);
+  if (metro) root.add(metro);
+  else {
+    const shelter = buildTransitShelter(mats, tex);
+    shelter.position.set(5.4, 0, 10.35);
+    root.add(shelter);
+  }
+
+  // Shop signs on the facade of CyberBlok 4
+  const signs = placeCityModel('signs_block', tex, { x: 0, y: 0, z: 2.01, yaw: 0, scale: 1 });
+  if (signs) root.add(signs);
 
   // Industrial dumpster tucked on western flank sidewalk (outside walkable grid x <= 0)
   const dumpster = buildStreetDumpster(mats, tex.contactShadow);
@@ -1816,8 +1825,8 @@ export function addStreetEnvironmentDressing(
   }> = [
     { x: -7.5, z: 3.5, w: 5.2, h: 12.5, d: 5.5, accentHex: 0xa855f7 },
     { x: -6.8, z: 12.2, w: 4.8, h: 10.2, d: 5.2, accentHex: 0x38bdf8 },
-    { x: 1.5, z: 18.8, w: 6.4, h: 14.5, d: 5.4, accentHex: 0x38bdf8 },
-    { x: 8.8, z: 19.6, w: 6.8, h: 16.2, d: 5.6, accentHex: 0xe879f9 },
+    { x: 1.5, z: 24.3, w: 6.4, h: 14.5, d: 5.4, accentHex: 0x38bdf8 },
+    { x: 8.8, z: 25.1, w: 6.8, h: 16.2, d: 5.6, accentHex: 0xe879f9 },
     { x: 16.4, z: 18.4, w: 6.2, h: 13.8, d: 5.4, accentHex: 0xf59e0b },
     { x: 20.8, z: 5.8, w: 5.4, h: 12.8, d: 6.0, accentHex: 0x06b6d4 },
     { x: 21.2, z: 13.4, w: 5.2, h: 11.4, d: 5.6, accentHex: 0xa855f7 },
@@ -1894,6 +1903,8 @@ export function addAlleyEnvironmentDressing(
 
   const northWallZ = 2.0;
   const eastWallX = map.cols - 1; // 11.0
+  const signs = placeCityModel('signs_alley', tex, { x: 0, y: 0, z: northWallZ + 0.01, yaw: 0, scale: 1 });
+  if (signs) root.add(signs);
 
   // 1. Rear CyberBlok 4 Concrete Wall Architectural Relief (North Wall z = 2.0)
   for (const ly of [2.65, 4.1]) {
