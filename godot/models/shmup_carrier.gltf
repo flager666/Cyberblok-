@@ -1,0 +1,176 @@
+{
+  "asset": {
+    "generator": "glTF-Transform v4.5.1",
+    "version": "2.0",
+    "extras": {
+      "AIGC": "{\"Label\":\"1\",\"ContentProducer\":\"91110108MACGQFC964\",\"ProduceID\":\"01a2d097-de10-7976-a23d-833f95035615\",\"ReservedCode1\":\"\",\"ContentPropagator\":\"91110108MACGQFC964\",\"PropagateID\":\"01a2d097-de10-7976-a23d-833f95035615\",\"ReservedCode2\":\"\"}"
+    }
+  },
+  "accessors": [
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 35466,
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 8540,
+      "max": [
+        0.7595186829566956,
+        0.23629416525363922,
+        0.8500000238418579
+      ],
+      "min": [
+        -0.7595186829566956,
+        -0.23629416525363922,
+        -0.8500000238418579
+      ],
+      "bufferView": 1,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 8540,
+      "bufferView": 1,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 8540,
+      "bufferView": 1,
+      "byteOffset": 24
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 70932,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 70932,
+      "byteLength": 273280,
+      "byteStride": 32,
+      "target": 34962
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "shmup_carrier_normal",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_carrier_normal.jpg"
+    },
+    {
+      "name": "shmup_carrier_basecolor",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_carrier_color.jpg"
+    },
+    {
+      "name": "shmup_carrier_rm",
+      "mimeType": "image/jpeg",
+      "uri": "shmup_carrier_rough.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "shmup_carrier.bin",
+      "byteLength": 344212
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_mat_01a2d097-de10-7976-a23d-833f95035615",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0.45,
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Hull",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 1,
+            "NORMAL": 2,
+            "TEXCOORD_0": 3
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 0
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Hull",
+      "mesh": 0
+    },
+    {
+      "name": "Nozzle1",
+      "translation": [
+        0.16709411319179387,
+        0.07088824745003504,
+        -0.7989999999999999
+      ]
+    },
+    {
+      "name": "Nozzle2",
+      "translation": [
+        -0.16709411319179387,
+        0.07088824745003504,
+        -0.7989999999999999
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "scene": 0
+}

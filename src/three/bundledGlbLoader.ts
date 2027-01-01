@@ -467,6 +467,30 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
     },
   },
   {
+    slot: 'shmup_scout',
+    url: './models/shmup_scout.glb',
+    fileName: 'shmup_scout.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
+    slot: 'shmup_carrier',
+    url: './models/shmup_carrier.glb',
+    fileName: 'shmup_carrier.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: 0,
+      applyCelShading: false,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  },
+  {
     slot: 'shmup_interceptor',
     url: './models/shmup_interceptor.glb',
     fileName: 'shmup_interceptor.glb',

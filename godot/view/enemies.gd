@@ -92,8 +92,6 @@ func draw(f: ViewFrame) -> void:
 			_draw_tank(craft, e, f)
 		else:
 			_draw_flyer(craft, e, f)
-		if craft.rotor:
-			craft.rotor.rotation.y = w.elapsed * 3.6 + e.id
 		craft.flash(e.hit_flash > 0)
 	for id: int in _alive.keys():
 		if seen.has(id):

@@ -519,6 +519,8 @@ interface EnemyGlbSpec {
 }
 
 const ENEMY_GLB: Partial<Record<EnemyKind, EnemyGlbSpec>> = {
+  scout: { slot: 'shmup_scout', length: 1.1, rollY: 0 },
+  carrier: { slot: 'shmup_carrier', length: 1.7, rollY: 0 },
   // modelled with its top facing +X: roll it a quarter turn so the canopy faces the camera
   interceptor: { slot: 'shmup_interceptor', length: 1.55, rollY: -Math.PI / 2 },
   heavy: { slot: 'shmup_heavy', length: 2.0, rollY: 0 },
@@ -611,6 +613,8 @@ const WRECK_EMBER = 0xff5a1f;
 const ENEMY_NOZZLES: Partial<
   Record<EnemyKind, { color: number; radius: number; len: number; at: ReadonlyArray<[number, number]> }>
 > = {
+  scout: { color: 0xf97316, radius: 0.08, len: 0.5, at: [[0, 0]] },
+  carrier: { color: 0xfde047, radius: 0.08, len: 0.45, at: [[-0.11, 0.15], [0.11, 0.15]] },
   interceptor: { color: 0xe879f9, radius: 0.085, len: 0.6, at: [[-0.087, 0], [0.087, 0]] },
   heavy: { color: 0xf97316, radius: 0.1, len: 0.66, at: [[-0.085, 0.3], [0.085, 0.3]] },
   cruiser: { color: 0x86efac, radius: 0.09, len: 0.6, at: [[-0.067, 0], [0.067, 0]] },

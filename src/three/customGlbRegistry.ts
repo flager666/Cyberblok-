@@ -77,6 +77,8 @@ export type GlbTargetSlot =
   | 'kartofel_scrap'
   | 'jasnowidz'
   | 'shmup_player'
+  | 'shmup_scout'
+  | 'shmup_carrier'
   | 'shmup_interceptor'
   | 'shmup_heavy'
   | 'shmup_turret'
@@ -474,6 +476,20 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     label: 'Myśliwiec gracza (strzelanka)',
     locationHint: 'Cyberprzestrzeń',
     defaultHeight: 2.3,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_scout',
+    label: 'Wróg: Scout (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.1,
+    celMode: 'prop',
+  },
+  {
+    slot: 'shmup_carrier',
+    label: 'Wróg: Carrier (strzelanka)',
+    locationHint: 'Cyberprzestrzeń',
+    defaultHeight: 1.7,
     celMode: 'prop',
   },
   {

@@ -14,6 +14,11 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 - **Poprawka:** w serwerowni Flager rozglądał się tylko raz, a potem gra zgłaszała błąd.
 - Ruchy i plan sceny: `src/three/epilogueCast.ts` i `godot/game/epilogue.gd`.
 
+### 2027-01-01 — Scout i Carrier jako modele 3D
+- **Scout** (szary myśliwiec) i **Carrier** (czerwony transportowiec z żółtą ładownią) zamiast brył, we wszystkich kamerach. Zasady, trafienia i zachowanie bez zmian, szerokość jak dotąd. To byli ostatni wrogowie z brył.
+- **Czytelność:** jaśniejsze kadłuby i świecące światła, bo szary Scout ginął na szarej podłodze. Kule dalej nie świecą.
+- Pliki `shmup_scout.glb` i `shmup_carrier.glb`, podpięcie w `src/three/shmupModels.ts`, `scripts/godot/export-models.mjs` i `godot/view/craft.gd`.
+
 ### 2027-01-01 — Modele 3D przedmiotów fabularnych i Flager
 - **21 nowych modeli** zamiast brył: terminal, karton DDR4, menażka, kurtka z lutownicą, projektor Kondzia, konsola testowa, biurko i fotel Flagera, zawór chłodzenia, transformator, paczkomat, kram Ryśka, skrzynka „Hydroponika”, kineskopy i słoik Danka, doniczka, skrzynka z miedzią. Bryły zostają jako zapas, gdy plik się nie wczyta.
 - **To, co zależy od fabuły, działa jak wcześniej:** kolory ekranów w aktach, zgaszone ekrany po ostatnim papierosie, kręcące się koło zaworu, skrytka 404, wieko skrzynki, zamknięty kram, czerwona wizja u Danka.

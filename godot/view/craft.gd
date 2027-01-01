@@ -8,6 +8,8 @@ const EMBER := Color(1.0, 0.353, 0.122)
 
 ## model, flame colour, flame radius and length
 const MODELS := {
+	&"scout": ["shmup_scout", 0xf97316, 0.13, 0.65],
+	&"carrier": ["shmup_carrier", 0xfde047, 0.12, 0.7],
 	&"interceptor": ["shmup_interceptor", 0xe879f9, 0.13, 0.95],
 	&"heavy": ["shmup_heavy", 0xf97316, 0.15, 1.0],
 	&"turret": ["shmup_turret"],
@@ -23,12 +25,16 @@ const REPAINT := {
 	&"bunker_purple": "res://models/shmup_bunker_color_purple.jpg",
 	&"battery_purple": "res://models/shmup_battery_color_purple.jpg",
 }
+## Small craft whose painted lights shine, to stand out from the grey deck.
+const LIGHTS := {
+	&"scout": "res://models/shmup_scout_glow.jpg",
+	&"carrier": "res://models/shmup_carrier_glow.jpg",
+}
 ## guardians brighten in their own colour when hit: a white flash would hide them all the time
 const OWN_FLASH := {&"guardian": 0x22d3ee, &"hunter": 0x38bdf8}
 
 var kind: StringName
 var gun: Node3D
-var rotor: Node3D
 var jets: Array[Jet] = []
 
 # flight measured from frame to frame, for the heading and the bank
@@ -45,23 +51,22 @@ var _glowing: Array[Color] = []
 
 func _init(enemy_kind: StringName, model: StringName, repaint := &"") -> void:
 	kind = enemy_kind
-	if MODELS.has(model):
-		var spec: Array = MODELS[model]
-		var scene: PackedScene = load("res://models/%s.gltf" % spec[0])
-		var body := scene.instantiate()
-		add_child(body)
-		gun = body.find_child("Gun", true, false)
-		_own_materials(body, repaint)
-		if spec.size() > 1:
-			for nozzle in body.find_children("Nozzle*", "Node3D", true, false):
-				var jet := Jet.new(spec[2], spec[3], Arena.color(spec[1]))
-				jet.rotation.y = PI
-				nozzle.add_child(jet)
-				jets.push_back(jet)
-	elif model == &"carrier":
-		_build_carrier()
-	else:
-		_build_scout()
+	var spec: Array = MODELS[model]
+	var scene: PackedScene = load("res://models/%s.gltf" % spec[0])
+	var body := scene.instantiate()
+	add_child(body)
+	gun = body.find_child("Gun", true, false)
+	_own_materials(body, repaint)
+	if LIGHTS.has(model):
+		for m in _materials:
+			m.emission_texture = load(LIGHTS[model])
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	if spec.size() > 1:
+		for nozzle in body.find_children("Nozzle*", "Node3D", true, false):
+			var jet := Jet.new(spec[2], spec[3], Arena.color(spec[1]))
+			jet.rotation.y = PI
+			nozzle.add_child(jet)
+			jets.push_back(jet)
 	for m in _materials:
 		_base.push_back(m.albedo_color)
 		_glowing.push_back(m.emission if m.emission_enabled else Color.BLACK)
@@ -119,28 +124,7 @@ func reset() -> void:
 		j.throttle = 1.0
 
 
-# --- The two small craft that have no model of their own ----------------------------------------
-
-func _paint(hex: int, glow := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Arena.color(hex)
-	m.metallic = 0.7
-	m.roughness = 0.35
-	if glow > 0:
-		m.emission_enabled = true
-		m.emission = Arena.color(hex)
-	_materials.push_back(m)
-	return m
-
-
-func _part(mesh: Mesh, material: Material, at: Vector3, turn := Vector3.ZERO, parent: Node3D = self) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = material
-	m.position = at
-	m.rotation = turn
-	parent.add_child(m)
-
+# --- Shapes that capsules and hazards are made of ------------------------------------------------
 
 static func _box(x: float, y: float, z: float) -> BoxMesh:
 	var b := BoxMesh.new()
@@ -166,34 +150,3 @@ static func gem(radius: float) -> SphereMesh:
 	s.radial_segments = 4
 	s.rings = 1
 	return s
-
-
-func _build_scout() -> void:
-	var hull := _paint(0x475569)
-	var light := _paint(0xf97316, 1.0)
-	_part(_cone(0.32, 0.98, 5), hull, Vector3(0, 0, 0.12), Vector3(PI / 2, 0, 0))
-	_part(_box(1.18, 0.08, 0.38), hull, Vector3(0, 0, -0.1))
-	for side: float in [-1.0, 1.0]:
-		_part(_box(0.08, 0.24, 0.36), light, Vector3(side * 0.56, 0.1, -0.12))
-	rotor = Node3D.new()
-	rotor.position.y = 0.14
-	add_child(rotor)
-	_part(gem(0.2), light, Vector3.ZERO, Vector3.ZERO, rotor)
-	var jet := Jet.new(0.13, 0.65, Arena.color(0xf97316))
-	jet.position.z = -0.32
-	jet.rotation.y = PI
-	add_child(jet)
-	jets.push_back(jet)
-
-
-func _build_carrier() -> void:
-	var hull := _paint(0x991b1b)
-	var light := _paint(0xfde047, 1.0)
-	_part(_box(0.98, 0.38, 1.28), hull, Vector3.ZERO)
-	for side: float in [-1.0, 1.0]:
-		_part(_box(0.28, 0.14, 0.92), light, Vector3(side * 0.64, 0, 0))
-	rotor = Node3D.new()
-	rotor.position.y = 0.34
-	add_child(rotor)
-	_part(gem(0.28), light, Vector3.ZERO, Vector3.ZERO, rotor)
-	_part(_box(0.78, 0.06, 0.14), light, Vector3(0, 0.18, 0), Vector3.ZERO, rotor)

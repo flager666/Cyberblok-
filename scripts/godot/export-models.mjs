@@ -18,11 +18,14 @@ const to = new URL('../../godot/models/', import.meta.url).pathname;
 /**
  * length: world units along the flight. top: axis of the file that faces up. grade: the drawn
  * texture is darkened for the shooter's light, with its red lights also repainted to other hues.
+ * glow: the painted lights also go to `<name>_glow.jpg`, for a small craft against the grey deck.
  * gun: either a cut through one mesh (file axes: x up, y forward, z sideways; see shmupGun.ts) or
  * the nodes of a model made of parts. nozzles: fractions of the craft's width and height.
  */
 const CRAFT = {
   shmup_player: { length: 1.9 * 1.22, top: 'z', player: true, nozzles: [[-0.13 / 1.9, 0], [0.13 / 1.9, 0]] },
+  shmup_scout: { length: 1.1, top: 'z', glow: true, nozzles: [[0, 0]] },
+  shmup_carrier: { length: 1.7, top: 'z', glow: true, nozzles: [[-0.11, 0.15], [0.11, 0.15]] },
   shmup_interceptor: { length: 1.55, top: 'x', nozzles: [[-0.087, 0], [0.087, 0]] },
   shmup_heavy: { length: 2.0, top: 'z', nozzles: [[-0.085, 0.3], [0.085, 0.3]] },
   shmup_cruiser: { length: 2.2, top: 'x', grade: {}, nozzles: [[-0.067, 0], [0.067, 0]] },
@@ -170,6 +173,17 @@ async function graded(image, hue) {
   return sharp(data, { raw: info }).removeAlpha().jpeg({ quality: 92 }).toBuffer();
 }
 
+/** Only the orange and yellow lights of a texture, black elsewhere. */
+async function lights(image) {
+  const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 3) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    // red paint has hardly more green than blue, a light has
+    if (r < 150 || b > r * 0.5 || g - b < r * 0.22) data[i] = data[i + 1] = data[i + 2] = 0;
+  }
+  return sharp(data, { raw: info }).resize(512, 512).jpeg({ quality: 88 }).toBuffer();
+}
+
 /**
  * WITEK's hull cracks and dissolves in a pattern that has to stay put on the plating while the mech
  * moves, so every vertex carries its place in the resting model as a colour (0..1 of the longest side).
@@ -224,6 +238,7 @@ for (const name of [...Object.keys(CRAFT), 'witek_ship', 'witek_mech']) {
       }
       t.setImage(await graded(drawn, null)).setMimeType('image/jpeg');
     }
+    if (kind === 'color' && spec?.glow) await sharp(await lights(t.getImage())).toFile(`${to}${name}_glow.jpg`);
     t.setURI(`${name}_${kind}.${t.getMimeType() === 'image/png' ? 'png' : 'jpg'}`);
   }
   await io.write(`${to}${name}.gltf`, doc);

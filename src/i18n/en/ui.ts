@@ -1826,6 +1826,10 @@ export const ui: Dictionary = {
     'Player fighter (shooter)',
   'Cyberprzestrzeń':
     'Cyberspace',
+  'Wróg: Scout (strzelanka)':
+    'Enemy: Scout (shooter)',
+  'Wróg: Carrier (strzelanka)':
+    'Enemy: Carrier (shooter)',
   'Wróg: Interceptor (strzelanka)':
     'Enemy: Interceptor (shooter)',
   'Wróg: Bombowiec Heavy (strzelanka)':

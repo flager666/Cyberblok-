@@ -88,7 +88,9 @@ Widok z góry, obiekty są małe na ekranie. Zasady:
 Średnice w tabeli są w pikselach świata gry, który ma 680 × 820 px. Pochodzą z `radius` w `cyberspaceEngine.ts`.
 
 **Gotowe (2026-12-18):** nr 4, 6, 7 i 8.
-**Gotowe (2026-12-29), z rysunków przez Tripo:** nowy nr 7, 7a, 10 i 10a. Do zrobienia zostały Scout, Carrier, Łowca z pary i kapsuły.
+**Gotowe (2026-12-29), z rysunków przez Tripo:** nowy nr 7, 7a, 10 i 10a. 
+**Gotowe (2027-01-01), z konta Tripo:** nr 5 i 9, odchudzone u nas do ok. 7 i 12 tys. trójkątów, z jaśniejszym kadłubem i bez płomienia dyszy w modelu Scouta (płomień rysuje gra). Zostały kapsuły, opcjonalnie.  
+
 Te cztery modele mają wierzch w +X, stąd `rollY: -Math.PI / 2` w `shmupModels.ts`. Działo odcina od kadłuba `src/three/shmupGun.ts` (całe osobne kawałki siatki, wymiary w `gun`). Po podmianie pliku trzeba sprawdzić oba ustawienia. Kolor świateł i przyciemnienie pancerza: `src/three/shmupLooks.ts`.
 Pliki z Tripo mogą zostać w pozie z eksportu, czyli dziobem w +Y i wierzchem w +Z: `instantiateShmupGlb` w `shmupModels.ts` sam kładzie statek płasko.
 Plik po gltfpack (meshopt) też się wczyta.
@@ -96,13 +98,13 @@ Plik po gltfpack (meshopt) też się wczyta.
 | # | Plik | Obiekt | Średnica | Kolory (korpus / akcent) | Osobne węzły |
 |---|------|--------|----------|--------------------------|--------------|
 | 4 | `shmup_player.glb` ✅ | statek gracza | ok. 44 px | biały / błękit, czerwone paski | `engine_flame` (dysze) |
-| 5 | `shmup_scout.glb` | Scout, mały szybki myśliwiec | 36 px | szary / pomarańcz | — |
+| 5 | `shmup_scout.glb` ✅ | Scout, mały szybki myśliwiec | 36 px | szary / pomarańcz | — |
 | 6 | `shmup_interceptor.glb` ✅ | Interceptor, smukły i ostry | 38 px | indygo / róż | — |
 | 7 | `shmup_turret.glb` ✅ | Turret, czołg z obrotową wieżą | 44 px | oliwka / czerwień (etap 1: zieleń) | — |
 | 7a | `shmup_bunker.glb` ✅ | co drugi Turret: kwadratowa wieżyczka z obrotowym działem | 44 px | grafit / czerwień (etap 1: fiolet) | — |
 | 7b | `shmup_battery.glb` ✅ | Bateria: wieżyczka z obrotowym działem, salwa trzech fioletowych kul | 52 px | oliwka / fiolet | — |
 | 8 | `shmup_heavy.glb` ✅ | Heavy, opancerzony | 60 px | brąz / bursztyn | — |
-| 9 | `shmup_carrier.glb` | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
+| 9 | `shmup_carrier.glb` ✅ | Carrier z hangarem | 48 px | ciemna czerwień / żółć | — |
 | 10 | `shmup_cruiser.glb` ✅ | Cruiser | 72 px | oliwka / zieleń | — |
 | 10a | `shmup_guardian.glb` ✅ | **Strażnik Zapory**, finał etapu 1: forteca z obrotową wieżą | ok. 146 px długości | oliwka / czerwień | — |
 | 10b | `shmup_hunter.glb` ✅ | **Łowca z pary**, finał etapu 2 (jeden plik na oba statki) | ok. 100 px długości | granat / błękit | — |

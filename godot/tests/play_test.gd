@@ -25,7 +25,23 @@ func _begin() -> void:
 	# (only now: becoming ready switches it on)
 	_cyber.set_process(false)
 	_check(_cyber.screens.is_open(), "the start screen opens")
+	_check_craft()
 	_cyber.play(&"normal")
+
+
+## Every craft has a hull about as big as what gets hit, and its engine flames; lights of small ones shine.
+func _check_craft() -> void:
+	for model: StringName in Craft.MODELS:
+		var craft := Craft.new(model, model)
+		root.add_child(craft)
+		var hull: MeshInstance3D = craft.find_child("Hull", true, false)
+		_check(hull != null and hull.mesh.get_aabb().get_longest_axis_size() > 1.0, "%s has a hull" % model)
+		_check(craft.jets.is_empty() == (Craft.MODELS[model].size() == 1), "%s has its flames" % model)
+		if Craft.LIGHTS.has(model):
+			var skin: StandardMaterial3D = hull.get_active_material(0)
+			_check(skin.emission_enabled and skin.emission_texture != null, "%s has its lights" % model)
+			_check(Vector3(hull.mesh.get_aabb().size).z < 1.8, "%s stays small" % model)
+		craft.free()
 
 
 ## Sweeps under the enemies and goes for chiefs and capsules; its shield is refilled so that it lives to see everything.
