@@ -440,9 +440,16 @@ export function addStreetTppBackdrop(
     const h = 5.6 + ((i * 53) % 31) / 10;
     let x1 = Math.min(x + w, map.cols + 6);
     if (open && x < open[1] && x1 > open[0]) x1 = open[0];
+    const shop = shops[i % shops.length];
+    if (x1 <= x && shop) {
+      // The shop window is gone, its light on the pavement stays
+      const light = new THREE.PointLight(shop.hex, 0.9, 4.5, 2);
+      light.position.set(x + w / 2, 1.4, southZ - 0.8);
+      group.add(light);
+    }
     if (x1 > x) {
       group.add(
-        buildFacadeBlock({ x0: x, x1, h, z: southZ, facing: -1, shop: shops[i % shops.length] }, 101 + i * 7, tex)
+        buildFacadeBlock({ x0: x, x1, h, z: southZ, facing: -1, shop }, 101 + i * 7, tex)
       );
     }
     x += w + 0.15;
