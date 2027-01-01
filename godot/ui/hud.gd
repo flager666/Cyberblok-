@@ -262,7 +262,7 @@ func _paint() -> void:
 		_paint_hit()
 	if hidden:
 		return
-	if _f.low > 0.6 and _f.world.intro <= 0 and not _f.world.defeated and _f.cinematic < 0.3:
+	if (_f.low > 0.6 or _field_hidden()) and _f.world.intro <= 0 and not _f.world.defeated and _f.cinematic < 0.3:
 		_paint_arrows()
 	_paint_player()
 	_paint_big_enemy()
@@ -412,7 +412,13 @@ func _paint_hit() -> void:
 	_canvas.draw_polygon(quad, [hot, hot, cold, cold])
 
 
-## Arrows at the rim for what is beside or behind the low cameras.
+## True when a narrow screen cuts the field off at a side.
+func _field_hidden() -> bool:
+	var y := _f.world.player.y
+	return _edge(Arena.at(40.0, y)) != Vector2.ZERO or _edge(Arena.at(Arena.WIDTH - 40.0, y)) != Vector2.ZERO
+
+
+## Arrows at the rim for what is out of the picture: threats, and in green the way through a barrier.
 func _paint_arrows() -> void:
 	var w := _f.world
 	var pl := w.player
@@ -430,7 +436,12 @@ func _paint_arrows() -> void:
 		var d := CyberWorld.dist(b.x - pl.x, b.y - pl.y)
 		if d < FAR:
 			unseen.push_back([d, b.x, b.y, Color("fde047"), b.h])
+	for h in w.hazards:
+		if h.kind == &"barrier" and h.y < pl.y:
+			unseen.push_back([0.0, h.gap_x, maxf(34.0, h.y), Color("86efac")])
 	unseen.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# an upright phone draws the same picture much smaller
+	var k := clampf(1.2 * _canvas.size.y / _canvas.size.x, 1.0, 2.4)
 	var shown := 0
 	for u in unseen:
 		if shown >= ARROWS:
@@ -441,8 +452,8 @@ func _paint_arrows() -> void:
 		shown += 1
 		var half := _canvas.size / 2
 		var at := half + way * half
-		at -= Vector2(way.x * 26, way.y * (74 if way.y < 0 else 26))
-		var turn := Transform2D(Vector2(way.x * half.x, way.y * half.y).angle() + PI / 2, at)
+		at -= Vector2(way.x * 26 * k, way.y * (74 if way.y < 0 else 26 * k))
+		var turn := Transform2D(Vector2(way.x * half.x, way.y * half.y).angle() + PI / 2, Vector2(k, k), 0.0, at)
 		var shape: PackedVector2Array = [turn * Vector2(0, -11), turn * Vector2(11, 9), turn * Vector2(0, 3.5), turn * Vector2(-11, 9)]
 		var c: Color = u[3]
 		c.a = 1.0 - 0.65 * u[0] / FAR

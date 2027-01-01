@@ -370,7 +370,7 @@ func test_curtain_gap_is_within_reach() -> void:
 			cycle = w.guardian.cycle
 			if cycle % 2 == 1:
 				opened += 1
-				ok(absf(CyberGuardians._curtain_x(w.guardian.gap) - x) < 250, "gap near the ship")
+				ok(absf(CyberGuardians._curtain_x(w, w.guardian.gap) - x) < 250, "gap near the ship")
 	ok(opened > 5, "enough curtains")
 
 
@@ -706,8 +706,115 @@ func test_radio() -> void:
 		ok((l.text as String).length() <= 80, "short enough: " + l.id)
 
 
+func wide() -> CyberWorld:
+	var w := CyberWorld.new(&"normal", {"width": CyberWorld.WIDE})
+	w.wave_cursor = CyberWorld.NEVER
+	w.hazard_cursor = CyberWorld.NEVER
+	return w
+
+
+func test_wide_field_is_used_to_its_edges() -> void:
+	var w := wide()
+	same(w.player.x, CyberWorld.WIDE / 2, "the ship starts in the middle")
+	for side: float in [-1.0, 1.0]:
+		var i := CyberInput.new()
+		i.move_x = side
+		for n in 240:
+			w.step(1 / 60.0, i)
+		same(w.player.x, 36.0 if side < 0 else CyberWorld.WIDE - 36.0, "flies to the edge")
+	for pattern: StringName in [&"spread", &"v_formation"]:
+		w.enemies.clear()
+		w.spawn_enemies(&"scout", 7, pattern)
+		var xs := w.enemies.map(func(e: CyberWorld.Enemy) -> float: return e.x)
+		ok(xs.max() - xs.min() > CyberWorld.WIDE * 0.6 and xs.min() > 50 and xs.max() < CyberWorld.WIDE - 50, "%s fills it" % pattern)
+		ok(absf(xs.max() + xs.min() - CyberWorld.WIDE) < 1, "%s in the middle" % pattern)
+	for from_left: bool in [true, false]:
+		w.enemies.clear()
+		w.spawn_enemies(&"scout", 1, &"sweep_left" if from_left else &"sweep_right")
+		var e := w.enemies[0]
+		ok(e.x < 0 if from_left else e.x > CyberWorld.WIDE, "a sweep starts outside")
+		w.player.y = 700
+		var reached := false
+		for n in 60 * 7:
+			w.player.invuln_timer = 1
+			w.step(1 / 60.0, CyberInput.new())
+			reached = reached or (e.x > CyberWorld.WIDE - 30 if from_left else e.x < 30)
+		ok(reached, "and crosses it all")
+	w = wide()
+	w.boss.spawn(w)
+	same(w.boss.x, CyberWorld.WIDE / 2, "WITEK comes in the middle")
+	same(w._extra_ships(1) + w._extra_ships(2), 0, "chiefs and capsules come as before")
+	same(CyberWorld.new()._extra_ships(7), 0, "nobody joins on the old field")
+
+
+func test_wide_curtains_leave_a_way_out() -> void:
+	for px: float in [40, 200, 360, 510, 660, 820, 980]:
+		var w := wide()
+		w.boss.spawn(w)
+		w.boss.entering = false
+		w.boss.y = w.boss.target_y
+		w.boss.pattern_index = 1
+		w.boss.attack_timer = 0.001
+		w.boss.left_turret.destroyed = true
+		w.boss.right_turret.destroyed = true
+		w.player.x = px
+		w.step(1 / 60.0, CyberInput.new())
+		var xs := w.bullets.map(func(b: CyberWorld.Bullet) -> float: return b.x)
+		xs.sort()
+		var gaps: Array[float] = []
+		for i in xs.size() - 1:
+			if xs[i + 1] - xs[i] > 120:
+				gaps.push_back((xs[i] + xs[i + 1]) / 2)
+		same(xs.size(), w.boss.curtain_cols() - 2, "two columns open")
+		ok(gaps.size() == 1 and absf(gaps[0] - px) < 340 and absf(gaps[0] - px) > 90, "WITEK's gap near %d, not over it" % px)
+		w = wide()
+		CyberGuardians.skip_to(w)
+		w.player.x = px
+		for n in 60 * 20:
+			w.player.invuln_timer = 1
+			w.step(1 / 60.0, CyberInput.new())
+			if w.guardian and w.guardian.cycle == 1:
+				break
+		var gap := CyberGuardians._curtain_x(w, w.guardian.gap)
+		ok(absf(gap - px) < 250 and absf(gap - px) > 60, "the guardian's gap near %d" % px)
+
+
+func test_wide_hazards_can_be_passed() -> void:
+	for ev: Dictionary in CyberData.HAZARDS[1]:
+		for side: float in [36.0, CyberWorld.WIDE - 36.0]:
+			var w := wide()
+			w.player.x = side
+			w.player.y = 300
+			w.player.invuln_timer = 0
+			CyberHazards._add(w, ev.items[0])
+			var h := w.hazards[0]
+			for n in 60 * 9:
+				var i := CyberInput.new()
+				i.move_x = clampf((h.gap_x - w.player.x) / 20, -1, 1)
+				w.step(1 / 60.0, i)
+			same(w.player.shield, w.player.max_shield, "from %d to the gap in time" % side)
+	for ev: Dictionary in CyberData.HAZARDS[2]:
+		var w := wide()
+		w.stage = 2
+		w.stage_timer = ev.time
+		w.hazard_cursor = CyberData.HAZARDS[2].find(ev)
+		CyberHazards.schedule(w)
+		same(w.hazards.size(), ev.items.size() + 2, "scrap joins")
+		for h in w.hazards:
+			ok(h.x > h.radius and h.x < CyberWorld.WIDE - h.radius, "inside the field")
+			for o in w.hazards:
+				ok(h == o or CyberWorld.dist(h.x - o.x, h.y - o.y) > h.radius + o.radius + 20, "scrap keeps apart at %s" % ev.time)
+		for band in 3:
+			ok(w.hazards.any(func(h: CyberHazards.Hazard) -> bool: return int(h.x / 340) == band), "no empty strip")
+	var w := CyberWorld.new()
+	w.stage = 2
+	w.stage_timer = 20.5
+	CyberHazards.schedule(w)
+	same(w.hazards.size(), 4, "the old field keeps its scrap")
+
+
 func test_cameras() -> void:
-	var aw := CyberWorld.WIDTH / 34
+	var aw := Arena.W
 	var ad := CyberWorld.HEIGHT / 34
 	for view in CyberCamera.VIEWS:
 		for aspect: float in [16 / 9.0, 20 / 9.0, 4 / 3.0, 9 / 19.5]:

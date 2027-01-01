@@ -82,9 +82,9 @@ static func _enter(w: CyberWorld, g: State) -> void:
 	var cfg: Dictionary = CyberData.GUARDIAN_STATS[kind]
 	# HP by the weapon level the player arrives with, so the fight takes about as long for everyone
 	var hp := CyberWorld.jround(cfg.hp * w.hp_scale() * CyberData.GUARDIAN_HP_BY_LEVEL[clampi(w.player.weapon_level, 1, 4) - 1])
-	var xs: Array[float] = [CyberWorld.WIDTH / 2]
+	var xs: Array[float] = [w.width / 2]
 	if g.stage == 2:
-		xs = [HUNTER_SIDE, CyberWorld.WIDTH - HUNTER_SIDE]
+		xs = [HUNTER_SIDE * w.width / CyberWorld.WIDTH, w.width - HUNTER_SIDE * w.width / CyberWorld.WIDTH]
 	g.max_hp = hp * xs.size()
 	g.cycle = 0 if g.stage == 1 else 2
 	for i in xs.size():
@@ -115,8 +115,13 @@ static func health(w: CyberWorld) -> float:
 	return hp / w.guardian.max_hp
 
 
-static func _curtain_x(col: int) -> float:
-	return 40.0 + (float(col) / (CURTAIN_COLS - 1)) * (CyberWorld.WIDTH - 80.0)
+## A wider field has more columns, about as far apart.
+static func curtain_cols(w: CyberWorld) -> int:
+	return roundi((w.width - 80.0) / (CyberWorld.WIDTH - 80.0) * (CURTAIN_COLS - 1)) + 1
+
+
+static func _curtain_x(w: CyberWorld, col: int) -> float:
+	return 40.0 + (float(col) / (curtain_cols(w) - 1)) * (w.width - 80.0)
 
 
 static func _in_gap(col: int, gap: int) -> bool:
@@ -132,7 +137,7 @@ static func _run_gate(w: CyberWorld, g: State, e: CyberWorld.Enemy, dt: float) -
 		return
 	g.timer += dt
 	e.vx = cos(g.timer * 0.55) * 82.0
-	e.x = maxf(150.0, minf(CyberWorld.WIDTH - 150.0, e.x + e.vx * dt))
+	e.x = maxf(150.0, minf(w.width - 150.0, e.x + e.vx * dt))
 	var wounded := e.hp <= e.max_hp / 2
 	if wounded:
 		g.escort -= dt
@@ -148,18 +153,19 @@ static func _run_gate(w: CyberWorld, g: State, e: CyberWorld.Enemy, dt: float) -
 		for i in n:
 			w.push_enemy_bullet(e.x, e.y + 40.0, aim + (i - (n - 1) / 2.0) * 0.14, 230.0, &"enemy_orb", 6.5, 5.0)
 		# The next curtain opens to one side of the ship, never straight over it, never far
-		var at := int(CyberWorld.jround((pl.x - 40.0) / (CyberWorld.WIDTH - 80.0) * (CURTAIN_COLS - 1)))
-		g.gap = clampi(at + (-3 if at > (CURTAIN_COLS - 1) / 2.0 else 3), 1, CURTAIN_COLS - 2)
+		var at := int(CyberWorld.jround((pl.x - 40.0) / (w.width - 80.0) * (curtain_cols(w) - 1)))
+		g.gap = clampi(at + (-3 if at > (curtain_cols(w) - 1) / 2.0 else 3), 1, curtain_cols(w) - 2)
 	else:
-		for c in CURTAIN_COLS:
+		for c in curtain_cols(w):
 			if not _in_gap(c, g.gap):
-				w.push_enemy_bullet(_curtain_x(c), e.y + 40.0, PI / 2, 190.0, &"boss_plasma", 7.0, 6.0)
+				w.push_enemy_bullet(_curtain_x(w, c), e.y + 40.0, PI / 2, 190.0, &"boss_plasma", 7.0, 6.0)
 	g.cycle += 1
 	e.fire_cooldown = (1.9 if wounded else 2.3) * fire
 
 
-static func _home(e: CyberWorld.Enemy) -> float:
-	return HUNTER_SIDE if e.pattern_phase == 0 else CyberWorld.WIDTH - HUNTER_SIDE
+static func _home(w: CyberWorld, e: CyberWorld.Enemy) -> float:
+	var side := HUNTER_SIDE * w.width / CyberWorld.WIDTH
+	return side if e.pattern_phase == 0 else w.width - side
 
 
 static func _run_hunters(w: CyberWorld, g: State, pair: Array[CyberWorld.Enemy], dt: float) -> void:
@@ -176,7 +182,7 @@ static func _run_hunters(w: CyberWorld, g: State, pair: Array[CyberWorld.Enemy],
 		g.timer = w.cool_down(g.timer, dt * pace)
 		var settled := true
 		for e in pair:
-			var want_x := _home(e) + sin(w.elapsed * 1.3 + e.pattern_phase * PI) * 60.0
+			var want_x := _home(w, e) + sin(w.elapsed * 1.3 + e.pattern_phase * PI) * 60.0
 			var want_y := HUNTER_Y + sin(w.elapsed * 1.9 + e.pattern_phase) * 18.0
 			var k := 1.0 - exp(-dt * 3.2 * pace)
 			var nx := e.x + (want_x - e.x) * k
@@ -202,7 +208,7 @@ static func _run_hunters(w: CyberWorld, g: State, pair: Array[CyberWorld.Enemy],
 		g.timer = HUNTER_WINDUP
 		for i in pair.size():
 			var e := pair[i]
-			var dx := (pl.x if i == g.cycle % pair.size() else CyberWorld.WIDTH - _home(e)) - e.x
+			var dx := (pl.x if i == g.cycle % pair.size() else w.width - _home(w, e)) - e.x
 			var dy := pl.y - e.y
 			var d := CyberWorld.dist(dx, dy)
 			# a dive always runs down the screen, never flatter than about 40 degrees
@@ -223,7 +229,7 @@ static func _run_hunters(w: CyberWorld, g: State, pair: Array[CyberWorld.Enemy],
 		return
 	# Off the bottom: they come back in from the top on their own sides
 	for e in pair:
-		e.x = _home(e)
+		e.x = _home(w, e)
 		e.y = -80.0
 		e.vx = 0.0
 		e.vy = 0.0
@@ -244,9 +250,9 @@ static func telegraphs(w: CyberWorld, out: Array[CyberWorld.Telegraph]) -> void:
 			if g.cycle % 2 == 0:
 				out.push_back(CyberWorld.muzzle(e.x, e.y + 40.0, e.fire_cooldown, 1.7, &"orb"))
 			else:
-				for c in CURTAIN_COLS:
+				for c in curtain_cols(w):
 					if not _in_gap(c, g.gap):
-						out.push_back(CyberWorld.muzzle(_curtain_x(c), e.y + 40.0, e.fire_cooldown, 0.75, &"plasma"))
+						out.push_back(CyberWorld.muzzle(_curtain_x(w, c), e.y + 40.0, e.fire_cooldown, 0.75, &"plasma"))
 		elif e.kind == &"hunter":
 			if g.move == &"windup":
 				var reach := (CyberWorld.HEIGHT + 60.0 - e.y) / maxf(1.0, e.vy)

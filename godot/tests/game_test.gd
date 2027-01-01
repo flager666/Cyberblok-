@@ -174,7 +174,7 @@ func fly(w: CyberWorld) -> CyberInput:
 		w.player.lives = 1
 		w.player.shield = 0
 		w.player.y = 80
-	var goal := CyberWorld.WIDTH / 2.0 + sin(w.elapsed * 0.9) * 210.0
+	var goal := w.width / 2 + sin(w.elapsed * 0.9) * 340.0
 	for h in w.hazards:
 		if h.kind == &"barrier" and h.y > 200:
 			goal = h.gap_x

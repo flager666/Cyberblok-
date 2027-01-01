@@ -1,0 +1,14 @@
+{
+	"extra_ships": {
+		"easy": {"4": 1, "5": 1, "6": 2, "7": 2},
+		"normal": {"4": 1, "5": 1, "6": 2, "7": 2},
+		"hard": {}
+	},
+	"debris": {
+		"2": {
+			"20.5": [{"kind": "debris", "x": 930, "dy": -170, "radius": 50}, {"kind": "debris", "x": 130, "dy": -330, "radius": 46}],
+			"46": [{"kind": "debris", "x": 560, "dy": -60, "radius": 48, "vx": 8}, {"kind": "debris", "x": 930, "dy": -260, "radius": 52, "vx": -10}],
+			"81": [{"kind": "debris", "x": 700, "dy": -60, "radius": 44, "vx": -8}, {"kind": "debris", "x": 780, "dy": -380, "radius": 52}]
+		}
+	}
+}

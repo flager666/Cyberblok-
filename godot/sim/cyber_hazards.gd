@@ -61,13 +61,15 @@ static func _add(w: CyberWorld, def: Dictionary) -> void:
 			var lo := BARRIER_HALF_GAP + 30.0
 			h.warn = BARRIER_WARN
 			h.y = -BARRIER_HALF_HEIGHT
-			h.gap_x = def.gapX
+			h.gap_x = def.gapX * w.width / CyberWorld.WIDTH
 			h.gap_v = def.get("moving", 0) * BARRIER_GAP_SPEED
 			h.gap_min = maxf(lo, h.gap_x - BARRIER_GAP_TRAVEL)
-			h.gap_max = minf(CyberWorld.WIDTH - lo, h.gap_x + BARRIER_GAP_TRAVEL)
+			h.gap_max = minf(w.width - lo, h.gap_x + BARRIER_GAP_TRAVEL)
 		&"debris":
 			h.warn = DEBRIS_WARN
 			h.x = def.x
+			if not def.has("wide"):
+				h.x *= w.width / CyberWorld.WIDTH
 			h.radius = def.radius
 			h.y = -h.radius - 10.0 + def.dy
 			h.vx = def.get("vx", 0.0)
@@ -78,7 +80,7 @@ static func _add(w: CyberWorld, def: Dictionary) -> void:
 		_:
 			var pl := w.player
 			var down: bool = def.across == "down"
-			var size := CyberWorld.WIDTH if down else CyberWorld.HEIGHT
+			var size := w.width if down else CyberWorld.HEIGHT
 			# Numbers are offsets from the ship; one that would fall outside goes to its other side
 			var own := pl.x if down else pl.y
 			var at := own
@@ -114,6 +116,9 @@ static func schedule(w: CyberWorld) -> void:
 			continue # the clock was moved past it
 		for def: Dictionary in ev.items:
 			_add(w, def)
+		if w.width > CyberWorld.WIDTH:
+			for def: Dictionary in CyberData.wide_debris(w.stage, ev.time):
+				_add(w, def.merged({"wide": true}))
 		w.sounds.push_back(&"beam_charge" if ev.items[0].kind == "beam" else &"hazard")
 		if w.stage == 3:
 			w.glitch = 0.55

@@ -1,6 +1,6 @@
 # CyberBlok na Godocie
 
-Cała gra przeniesiona ze starej wersji (React + three.js) na silnik Godot: prolog, pięć aktów, osiem lokacji, rozmowy, stream, cyberprzestrzeń z WITKIEM-OMEGĄ, wszystkie zakończenia i epilog. Fabuła, liczby, teksty i kadry są takie same. Wyjątek to walka z mechem WITKA: w Godocie liczy się w niej wysokość lotu. Stara wersja w `src/` zostaje jako wzór.
+Cała gra przeniesiona ze starej wersji (React + three.js) na silnik Godot: prolog, pięć aktów, osiem lokacji, rozmowy, stream, cyberprzestrzeń z WITKIEM-OMEGĄ, wszystkie zakończenia i epilog. Fabuła, liczby, teksty i kadry są takie same. Wyjątkiem jest cyberprzestrzeń: pole gry jest o połowę szersze, a w walce z mechem WITKA liczy się wysokość lotu. Stara wersja w `src/` zostaje jako wzór.
 
 Nie są przeniesione: okno modeli z Google Drive, lektor AI na żywo i podglądy dla programisty. Kwestie bez nagrania mają same napisy.
 
@@ -75,7 +75,7 @@ Do Google Play potrzebny jest własny klucz. Nie wrzucaj go do repozytorium.
 | `game/` | połączenie wszystkiego; też `prologue.gd` i `epilogue.gd` (ujęcia, światło, wydarzenia) |
 | `sim/`, `view/` | cyberprzestrzeń: zasady walki i jej obraz |
 | `ui/` | ekrany, HUD, rozmowy, dotyk |
-| `data/` | fabuła, teksty po polsku i angielsku, mapy, liczby do balansu walki (`cyber.json`) |
+| `data/` | fabuła, teksty po polsku i angielsku, mapy, liczby do balansu walki (`cyber.json`, dodatki szerokiego pola w `cyber_wide.json`) |
 | `rooms/`, `characters/`, `models/`, `sounds/`, `voice/` | zasoby ze starej gry |
 | `tests/` | testy |
 

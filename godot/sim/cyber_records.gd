@@ -38,9 +38,14 @@ static func write(section: String, key: String, value: Variant) -> void:
 	cfg.save(path)
 
 
+## where this version keeps its records: on the wider field there is more to shoot, so scores made on
+## the old one stay apart under "records"
+const RECORDS := "records_wide"
+
+
 ## The best flight on a difficulty: [score, grade], or [0, ""].
 static func best(level: StringName) -> Array:
-	var r: Variant = read("records", level, [0, ""])
+	var r: Variant = read(RECORDS, level, [0, ""])
 	return r if r is Array and r.size() == 2 else [0, ""]
 
 
@@ -49,5 +54,5 @@ static func best(level: StringName) -> Array:
 static func submit(run: CyberWorld.Run, score: int) -> int:
 	var previous: int = best(run.easiest)[0]
 	if score > previous:
-		write("records", run.easiest, [score, grade(run)])
+		write(RECORDS, run.easiest, [score, grade(run)])
 	return previous

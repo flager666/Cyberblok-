@@ -4,7 +4,9 @@ extends RefCounted
 ## the screen, and everything flies at PLAY_Y above it.
 
 const SCALE := 1.0 / 34.0
-const W := CyberWorld.WIDTH * SCALE
+## the field the game is played on (Cyber._new_world asks for it)
+const WIDTH := CyberWorld.WIDE
+const W := WIDTH * SCALE
 const D := CyberWorld.HEIGHT * SCALE
 const PLAY_Y := 0.35
 ## top of the deck seen from above; the views from behind the ship raise it by LOW_LIFT
@@ -13,7 +15,7 @@ const LOW_LIFT := 3.2
 
 
 static func x(px: float) -> float:
-	return (px - CyberWorld.WIDTH / 2) * SCALE
+	return (px - WIDTH / 2) * SCALE
 
 
 static func z(py: float) -> float:

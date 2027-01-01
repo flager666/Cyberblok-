@@ -441,7 +441,7 @@ func _act(b: CyberBoss, tune: Dictionary, p: MechRig.Pose, m: Move, vx: float, t
 		p.twist = -dir * 0.2
 	elif b.dash_state == &"dash":
 		# a hop on the jets across the arena: legs trailing, the whole body leaning into it
-		var k: float = through.call(b.dash_timer, tune.dashTime)
+		var k: float = through.call(b.dash_timer, b.dash_time(tune))
 		m.airborne = true
 		m.lift = sin(PI * k) * 0.9
 		m.hang = 0.3 + 0.3 * sin(PI * k)

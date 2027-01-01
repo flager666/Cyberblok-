@@ -145,7 +145,7 @@ static func _tone(npc: String, s: Dictionary) -> String:
 
 
 func _new_world(level: StringName, options := {}) -> void:
-	world = CyberWorld.new(level, bonuses.merged({"vertical": true}).merged(options))
+	world = CyberWorld.new(level, bonuses.merged({"vertical": true, "width": Arena.WIDTH}).merged(options))
 	frame.world = world
 	_radio = CyberRadio.new(bonuses.get("flager", "cold"), bonuses.get("witek", "cold"))
 	_on_air = {}

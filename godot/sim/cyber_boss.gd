@@ -91,6 +91,8 @@ class CannonLine:
 var active := false
 var entering := false
 var destroyed := false
+## the field's width, from the world
+var field := CyberWorld.WIDTH
 var x := CyberWorld.WIDTH / 2
 var y := -140.0
 var target_y := 165.0
@@ -141,11 +143,22 @@ var explosion_timer := 0.0
 
 # --- Entry and phases ---------------------------------------------------------------------------
 
+func place(at: float) -> void:
+	x = at
+	dash_from_x = at
+	dash_to_x = at
+	cannon_aim_x = at
+	maneuver_from_x = at
+	maneuver_to_x = at
+
+
 func spawn(w: CyberWorld) -> void:
 	w.hazards.clear()
 	w.intro = 0.0
 	w.stage = 3
 	w.boss = CyberBoss.new()
+	w.boss.place(w.width / 2)
+	w.boss.field = w.width
 	w.boss._enter(w)
 
 
@@ -432,7 +445,7 @@ func telegraphs(out: Array[CyberWorld.Telegraph]) -> void:
 				out.push_back(CyberWorld.muzzle(x, y + 42.0, attack_timer, 1.7, &"plasma"))
 			else:
 				# The whole row of emitters lights up (the gap is chosen when it fires)
-				for c in 10:
+				for c in curtain_cols():
 					out.push_back(CyberWorld.muzzle(_curtain_x(c), y + 46.0, attack_timer, 0.75, &"plasma"))
 		return
 	if form != &"mech":
@@ -459,8 +472,13 @@ func telegraphs(out: Array[CyberWorld.Telegraph]) -> void:
 		out.push_back(tg)
 
 
-static func _curtain_x(col: int) -> float:
-	return 95.0 + (col / 9.0) * (CyberWorld.WIDTH - 190.0)
+## Columns of the ship's curtain: a wider field has more of them, about as far apart.
+func curtain_cols() -> int:
+	return roundi((field - 190.0) / (CyberWorld.WIDTH - 190.0) * 9.0) + 1
+
+
+func _curtain_x(col: int) -> float:
+	return 95.0 + (col / (curtain_cols() - 1.0)) * (field - 190.0)
 
 
 # --- One step -----------------------------------------------------------------------------------
@@ -512,8 +530,8 @@ func _step_ship(w: CyberWorld, dt: float) -> void:
 	var desired_y := target_y + sin(phase_time * 2.3) * 24.0
 	vy = (desired_y - y) * 4.5
 	y += vy * dt
-	if x > CyberWorld.WIDTH - 175.0:
-		x = CyberWorld.WIDTH - 175.0
+	if x > w.width - 175.0:
+		x = w.width - 175.0
 		vx = -absf(vx)
 	elif x < 175.0:
 		x = 175.0
@@ -527,7 +545,7 @@ func _step_ship(w: CyberWorld, dt: float) -> void:
 		if t.fire_cooldown <= 0:
 			var tx := x + t.offset_x
 			var ty := y + t.offset_y
-			var aim_x := maxf(40.0, minf(CyberWorld.WIDTH - 40.0, pl.x + pl.vx * 0.3))
+			var aim_x := maxf(40.0, minf(w.width - 40.0, pl.x + pl.vx * 0.3))
 			var a := atan2(pl.y + pl.vy * 0.2 - ty, aim_x - tx)
 			for spread: float in [-0.14, 0.0, 0.14]:
 				w.push_enemy_bullet(tx, ty + 14.0, a + spread, 250.0, &"enemy_orb", 6.5, 4.5)
@@ -552,9 +570,11 @@ func _step_ship(w: CyberWorld, dt: float) -> void:
 			attack_timer = 1.75
 		else:
 			# A curtain with a two-column gap away from the player's column
-			var col := floori((pl.x - 90.0) / (CyberWorld.WIDTH - 180.0) * 10.0)
+			var col := floori((pl.x - 90.0) / (w.width - 180.0) * curtain_cols())
 			var gap := (col + 4) % 8 + 1
-			for c in 10:
+			if field > CyberWorld.WIDTH: # as far away, on the side that has the room
+				gap = col + 5 if col + 5 <= curtain_cols() - 3 else col - 5
+			for c in curtain_cols():
 				if c == gap or c == gap + 1:
 					continue
 				var bx := _curtain_x(c)
@@ -567,7 +587,7 @@ func _step_ship(w: CyberWorld, dt: float) -> void:
 
 func _step_transform(w: CyberWorld, dt: float) -> void:
 	transform_timer -= dt
-	vx = (CyberWorld.WIDTH / 2 - x) * 3.2
+	vx = (w.width / 2 - x) * 3.2
 	x += vx * dt
 	vy = (target_y - y) * 3.2
 	y += vy * dt
@@ -622,13 +642,13 @@ func _step_mech(w: CyberWorld, dt: float) -> void:
 		y += vy * dt
 		if dash_timer <= 0:
 			dash_state = &"dash"
-			dash_timer = t.dashTime
+			dash_timer = dash_time(t)
 			dash_from_x = x
 			w.sounds.push_back(&"dash")
 			w.shake(0.18)
 	else:
 		dash_timer -= dt
-		var next_x := dash_from_x + (dash_to_x - dash_from_x) * _ease(1.0 - maxf(0.0, dash_timer) / t.dashTime)
+		var next_x := dash_from_x + (dash_to_x - dash_from_x) * _ease(1.0 - maxf(0.0, dash_timer) / dash_time(t))
 		vx = (next_x - x) / maxf(dt, 1e-4)
 		x = next_x
 		vy = (target_y + HOVER_OFFSET - y) * 6.0
@@ -680,8 +700,13 @@ static func _ease(k: float) -> float:
 	return 2.0 * k * k if k < 0.5 else 1.0 - (-2.0 * k + 2.0) * (-2.0 * k + 2.0) / 2.0
 
 
-static func _lane(v: float) -> float:
-	return maxf(DASH_MARGIN, minf(CyberWorld.WIDTH - DASH_MARGIN, v))
+## Charges at the same speed however far the other side is.
+func dash_time(t: Dictionary) -> float:
+	return t.dashTime * (field - 2 * DASH_MARGIN) / (CyberWorld.WIDTH - 2 * DASH_MARGIN)
+
+
+func _lane(v: float) -> float:
+	return maxf(DASH_MARGIN, minf(field - DASH_MARGIN, v))
 
 
 func _step_hover(w: CyberWorld, dt: float, t: Dictionary, fury: bool, hover_y: float) -> void:
@@ -716,7 +741,7 @@ func _step_hover(w: CyberWorld, dt: float, t: Dictionary, fury: bool, hover_y: f
 		dash_state = &"windup"
 		dash_timer = t.dashWindup
 		dash_from_x = x
-		dash_to_x = CyberWorld.WIDTH - DASH_MARGIN if x < CyberWorld.WIDTH / 2 else DASH_MARGIN
+		dash_to_x = w.width - DASH_MARGIN if x < w.width / 2 else DASH_MARGIN
 
 
 ## Track → lock → one-shot beam.

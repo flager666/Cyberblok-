@@ -6,6 +6,15 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Godot: pole gry w cyberprzestrzeni szersze o połowę
+- **Pole:** 1020 zamiast 680 jednostek, we wszystkich etapach i w walkach z bossami. Długość pola, statki, kule, ich prędkości i kamery zostają, więc nic na ekranie nie zmalało.
+- **Wrogowie:** formacje zajmują całą szerokość. Na Łatwym i Normalnym w większych grupach dochodzą 1–2 statki, na Trudnym nie, bo etapy robiły się za trudne.
+- **Kurtyny kul** mają więcej kolumn w podobnym odstępie i tak samo szeroką przerwę. W etapie 2 dochodzą po dwie bryły złomu. Przerwy w zaporach są rozstawione szerzej.
+- **WITEK** patroluje i szarżuje na całej szerokości z tą samą prędkością, a fala mecha dochodzi do krawędzi.
+- **Strzałki na krawędzi ekranu** działają też z góry i w 3/4, gdy okno jest za wąskie na całe pole. Zielona pokazuje przerwę w zaporze spoza kadru.
+- **Rekordy** na nowym polu liczą się od zera. Stare zostają w pliku ustawień.
+- **Stare zasady** (pole 680) zostają jako domyślne w `CyberWorld`, więc `golden_test.gd` dalej zgadza się co do kroku. Dodatki dla szerokiego pola są w `godot/data/cyber_wide.json`.
+
 ### 2027-01-01 — Godot: walka z mechem WITKA w trzech wymiarach
 - **Mech przodem do każdej kamery:** z góry lekko uniesiony, w 3/4 pochylony do kamery, w TPP i kokpicie stoi prosto. Kąty są w `CyberCamera.STAND`.
 - **Wysokość statku:** w tej walce wznosisz się [E] i opadasz [C] (pad: prawa gałka, telefon: suwak nad EMP). Kamery za statkiem idą za nim.

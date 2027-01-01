@@ -28,18 +28,29 @@ func _begin() -> void:
 	_cyber.play(&"normal")
 
 
-## Sweeps under the enemies; its shield is refilled so that it lives to see everything.
+## Sweeps under the enemies and goes for chiefs and capsules; its shield is refilled so that it lives to see everything.
 func _fly(w: CyberWorld) -> CyberInput:
 	var i := CyberInput.new()
 	if _lost:
 		w.player.shield = w.player.max_shield
-	var goal := CyberWorld.WIDTH / 2.0 + sin(w.elapsed * 0.9) * 210.0
+	var goal := w.width / 2 + sin(w.elapsed * 0.9) * 340.0
+	# (a blind sweep of the wide field would hardly meet the chiefs and the capsules)
+	if w.boss.active:
+		goal = w.boss.x + sin(w.elapsed * 0.9) * 90.0
+		if w.boss.cannon_state in [&"locked", &"firing"]: # out of the beam, towards the middle
+			goal = w.boss.cannon_aim_x + (200.0 if w.boss.cannon_aim_x < w.width / 2 else -200.0)
+	for e in w.enemies:
+		if CyberWorld.is_guardian(e.kind) or e.kind == &"carrier":
+			goal = e.x + sin(w.elapsed * 0.9) * 60.0
+	for pu in w.power_ups:
+		goal = pu.x
 	for h in w.hazards:
 		if h.kind == &"barrier" and h.y > 200:
 			goal = h.gap_x
 	i.move_x = clampf((goal - w.player.x) / 30.0, -1, 1)
 	i.move_y = clampf((620.0 + sin(w.elapsed * 0.6) * 60.0 - w.player.y) / 30.0, -1, 1)
-	i.rise = signf(sin(w.elapsed * 0.7)) if w.tall() else 0.0
+	# mostly at the height of the mech's body, now and then right up and down
+	i.rise = clampf((120.0 + 110.0 * pow(sin(w.elapsed * 0.7), 5) - w.player.h) / 15.0, -1, 1) if w.tall() else 0.0
 	i.fire_held = true
 	i.bomb_pressed = fmod(w.elapsed, 25.0) < STEP
 	return i

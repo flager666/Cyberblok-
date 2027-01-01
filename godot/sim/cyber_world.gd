@@ -8,6 +8,8 @@ extends RefCounted
 ## What happened during a step is left in `sounds`, `kills`, `fx` and `sparks` for the scene to show.
 
 const WIDTH := 680.0
+## the field of this version's fights (`width` option): half as wide again
+const WIDE := 1020.0
 const HEIGHT := 820.0
 const PLAYER_HITBOX := 9.0
 ## Base player speed (px/s) and its multiplier while the speed capsule's boost is on.
@@ -261,6 +263,8 @@ var bullets: Array[Bullet] = []
 var power_ups: Array[PowerUp] = []
 ## Height counts in the fight with the mech. Off, the rules are the old web game's to the last step.
 var vertical := false
+## The field across. WIDTH plays by the old rules; on a wider one formations, curtains and scrap spread out.
+var width := WIDTH
 var waves: Array[Wave] = []
 ## the heights enemy shots leave from and settle at, set by the mech before it fires
 var shot_from := CRUISE
@@ -305,6 +309,10 @@ func _init(level := &"normal", options := {}) -> void:
 	player.golden_silicon = options.get("golden_silicon", false)
 	player.aegis_charges = 1 if options.get("flager_aegis", false) else 0
 	vertical = options.get("vertical", false)
+	width = options.get("width", WIDTH)
+	player.x = width / 2
+	player.bomb_wave_x = width / 2
+	boss.place(width / 2)
 	intros_enabled = options.get("intros", false)
 	intro = STAGE_INTRO_TIME if intros_enabled else 0.0
 	checkpoint.bombs = player.bombs
@@ -558,44 +566,50 @@ func push_enemy_bullet_v(x: float, y: float, vx: float, vy: float, kind: StringN
 
 # --- Enemies ------------------------------------------------------------------------------------
 
+## More company in the bigger formations of a wider field.
+func _extra_ships(count: int) -> int:
+	return int(CyberData.EXTRA_SHIPS[difficulty].get(str(count), 0)) if width > WIDTH else 0
+
+
 func spawn_enemies(kind: StringName, count: int, pattern: StringName, drop := &"") -> void:
 	var cfg: Array = ENEMY_STATS[kind]
 	var stage_diff: Dictionary = CyberData.STAGE_DIFFICULTY[stage]
 	var hp := jround(cfg[0] * stage_diff.hp * _hp)
+	var k := width / WIDTH
 	for i in count:
-		var x := WIDTH / 2
+		var x := width / 2
 		var y := -45.0 - i * 48.0
 		var vy: float = cfg[2]
 		var sweeps := false
 		var sweep_vx := 0.0
 		match pattern:
 			&"left":
-				x = 120.0 + (i % 3) * 65.0
+				x = (120.0 + (i % 3) * 65.0) * k
 			&"right":
-				x = WIDTH - 120.0 - (i % 3) * 65.0
+				x = width - (120.0 + (i % 3) * 65.0) * k
 			&"spread":
 				var frac := 0.5 if count == 1 else float(i) / (count - 1)
-				x = 115.0 + frac * (WIDTH - 230.0)
+				x = 115.0 * k + frac * (width - 230.0 * k)
 				y = -48.0 - (i % 2) * 32.0
 			&"v_formation":
 				var offset := i - (count - 1) / 2.0
-				x = WIDTH / 2 + offset * 76.0
+				x = width / 2 + offset * 76.0 * k
 				y = -50.0 - absf(offset) * 44.0
 			&"sweep_left", &"sweep_right":
 				# A stream entering from one side and crossing the screen diagonally
 				sweeps = true
 				var from_left := pattern == &"sweep_left"
-				x = -40.0 - i * 58.0 if from_left else WIDTH + 40.0 + i * 58.0
+				x = -40.0 - i * 58.0 if from_left else width + 40.0 + i * 58.0
 				y = 70.0 + i * 12.0
 				sweep_vx = 195.0 if from_left else -195.0
 				vy = 72.0
 			_:
-				x = WIDTH / 2 + (i - (count - 1) / 2.0) * 84.0
+				x = width / 2 + (i - (count - 1) / 2.0) * 84.0
 		var e := Enemy.new()
 		e.id = next_id
 		next_id += 1
 		e.kind = kind
-		e.x = x if sweeps else maxf(55.0, minf(WIDTH - 55.0, x))
+		e.x = x if sweeps else maxf(55.0, minf(width - 55.0, x))
 		e.y = y
 		e.vx = sweep_vx
 		e.vy = vy
@@ -635,7 +649,7 @@ func _destroy_enemy(index: int) -> void:
 		var pu := PowerUp.new()
 		pu.id = next_id
 		next_id += 1
-		pu.x = maxf(40.0, minf(WIDTH - 40.0, e.x))
+		pu.x = maxf(40.0, minf(width - 40.0, e.x))
 		pu.y = e.y
 		pu.kind = e.drop_kind
 		pu.weapon_color = player.weapon
@@ -691,7 +705,7 @@ func _nearest_target(px: float, py: float) -> PackedFloat64Array:
 	var best := PackedFloat64Array()
 	var best_dist := INF
 	for e in enemies:
-		if e.y < 0 or e.y > HEIGHT or e.x < 0 or e.x > WIDTH:
+		if e.y < 0 or e.y > HEIGHT or e.x < 0 or e.x > width:
 			continue
 		var d := dist(e.x - px, e.y - py)
 		if d < best_dist:
@@ -716,7 +730,7 @@ func _steer_missile(m: Bullet, dt: float) -> void:
 	var best_y := 0.0
 	var best_dist := INF
 	for e in enemies:
-		if e.y < 0 or e.y > HEIGHT or e.x < 0 or e.x > WIDTH:
+		if e.y < 0 or e.y > HEIGHT or e.x < 0 or e.x > width:
 			continue
 		var dx := e.x - m.x
 		var dy := e.y - m.y
@@ -977,8 +991,8 @@ static func muzzle(x: float, y: float, cooldown: float, size: float, tone: Strin
 
 
 ## Enemies fire only where the player can see them coming.
-static func _on_screen(e: Enemy) -> bool:
-	return e.x > 10.0 and e.x < WIDTH - 10.0 and e.y > 24.0 and e.y < HEIGHT - 170.0
+func _on_screen(e: Enemy) -> bool:
+	return e.x > 10.0 and e.x < width - 10.0 and e.y > 24.0 and e.y < HEIGHT - 170.0
 
 
 # --- One step -----------------------------------------------------------------------------------
@@ -1045,7 +1059,7 @@ func _step_player(input: CyberInput, dt: float) -> void:
 	var speed := PLAYER_SPEED * (SPEED_BOOST if pl.speed_boost else 1.0)
 	pl.vx = mx * speed
 	pl.vy = my * speed
-	pl.x = maxf(36.0, minf(WIDTH - 36.0, pl.x + pl.vx * dt))
+	pl.x = maxf(36.0, minf(width - 36.0, pl.x + pl.vx * dt))
 	pl.y = maxf(60.0, minf(HEIGHT - 46.0, pl.y + pl.vy * dt))
 
 	if tall():
@@ -1082,7 +1096,7 @@ func _step_waves(dt: float) -> void:
 	for i in range(waves.size() - 1, -1, -1):
 		var wave := waves[i]
 		wave.r += WAVE_SPEED * dt
-		if wave.r > WAVE_REACH:
+		if wave.r > WAVE_REACH * width / WIDTH:
 			waves.remove_at(i)
 		elif not wave.spent and pl.h < WAVE_TOP and absf(dist(pl.x - wave.x, pl.y - wave.y) - wave.r) < WAVE_HALF_DEPTH + PLAYER_HITBOX:
 			wave.spent = true
@@ -1103,7 +1117,7 @@ func _step_stage(dt: float) -> void:
 	var waves: Array = CyberData.WAVES[stage]
 	while wave_cursor < waves.size() and stage_timer >= waves[wave_cursor].time:
 		var w: Dictionary = waves[wave_cursor]
-		spawn_enemies(StringName(w.kind), int(w.count), StringName(w.xPattern), StringName(w.get("dropKind", "")))
+		spawn_enemies(StringName(w.kind), int(w.count) + _extra_ships(int(w.count)), StringName(w.xPattern), StringName(w.get("dropKind", "")))
 		wave_cursor += 1
 	CyberHazards.schedule(self)
 	# Stages 1 and 2 end when their guardian is down, stage 3 when its time is up
@@ -1136,18 +1150,18 @@ func _step_enemies(dt: float) -> void:
 		elif e.sweeps:
 			e.x += e.sweep_vx * dt
 			e.y += (e.vy + sin(e.age * 3.4 + e.pattern_phase) * 40.0) * dt
-			if (e.sweep_vx > 0 and e.x > WIDTH + 90.0) or (e.sweep_vx < 0 and e.x < -90.0):
+			if (e.sweep_vx > 0 and e.x > width + 90.0) or (e.sweep_vx < 0 and e.x < -90.0):
 				enemies.remove_at(i)
 				continue
 		else:
 			match e.kind:
 				&"scout":
 					e.vx = sin(e.age * 4.2 + e.pattern_phase) * 125.0
-					e.x = maxf(38.0, minf(WIDTH - 38.0, e.x + e.vx * dt))
+					e.x = maxf(38.0, minf(width - 38.0, e.x + e.vx * dt))
 					e.y += e.vy * dt
 				&"interceptor":
 					e.vx = cos(e.age * 3.6 + e.pattern_phase) * 160.0
-					e.x = maxf(38.0, minf(WIDTH - 38.0, e.x + e.vx * dt))
+					e.x = maxf(38.0, minf(width - 38.0, e.x + e.vx * dt))
 					e.y += e.vy * dt
 				&"heavy", &"cruiser":
 					if e.y < (190.0 if e.kind == &"cruiser" else 230.0):
@@ -1156,7 +1170,7 @@ func _step_enemies(dt: float) -> void:
 						e.y += e.vy * 1.4 * dt
 					else:
 						e.vx = sin(e.age * 1.8 + e.pattern_phase) * 90.0
-						e.x = maxf(65.0, minf(WIDTH - 65.0, e.x + e.vx * dt))
+						e.x = maxf(65.0, minf(width - 65.0, e.x + e.vx * dt))
 				&"turret", &"battery":
 					e.vy = scroll * GROUND_UNIT_SCROLL_FACTOR
 					e.y += e.vy * dt
@@ -1237,7 +1251,7 @@ func _step_bullets(dt: float) -> void:
 		b.x += b.vx * dt
 		b.y += b.vy * dt
 		b.life -= dt
-		if b.life <= 0 or b.x < -30.0 or b.x > WIDTH + 30.0 or b.y < -30.0 or b.y > HEIGHT + 30.0 \
+		if b.life <= 0 or b.x < -30.0 or b.x > width + 30.0 or b.y < -30.0 or b.y > HEIGHT + 30.0 \
 				or (not hazards.is_empty() and CyberHazards.stops_bullet(self, b)):
 			bullets.remove_at(i)
 			continue

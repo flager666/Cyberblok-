@@ -18,12 +18,20 @@ static var GUARDIAN_STATS: Dictionary = raw.guardian_stats
 static var GUARDIAN_HP_BY_LEVEL: Array = raw.guardian_hp_by_level
 static var HAZARDS: Array = _by_number(raw.hazards)
 static var RADIO: Array = raw.radio
+## what only a wider field adds, by hand (data/cyber.json is exported from the old game)
+static var _wide: Dictionary = load_json("res://data/cyber_wide.json")
+static var EXTRA_SHIPS: Dictionary = _wide.extra_ships
 static var _mech: Array = _by_number(raw.mech_tuning)
 
 
 ## The mech's tuning in phase 2 or 3.
 static func mech(phase: int) -> Dictionary:
 	return _mech[3 if phase == 3 else 2]
+
+
+## Scrap that joins the stage's hazards at `time` on a wider field; its x is already in that field.
+static func wide_debris(stage: int, time: float) -> Array:
+	return _wide.debris.get(str(stage), {}).get(str(time).trim_suffix(".0"), [])
 
 
 static func load_json(path: String) -> Dictionary:
