@@ -822,7 +822,26 @@ export function bakeGaitClip(
 
 const IDENTITY = new THREE.Quaternion();
 
-export type SeatedPoseId = 'sit_cross' | 'sit_trance';
+export type SeatedPoseId = 'sit_cross' | 'sit_trance' | 'sit_desk' | 'sit_rest';
+
+/** Sitting at a desk, in metres for somebody 1.72 m tall, seen from the seat: up, forward, to the side. */
+const DESK_SEAT = { hip: 0.585, feet: [0.4, 0.13], keys: [0.815, 0.43, 0.105], armrest: [0.765, 0.14, 0.255] } as const;
+const KEY_FINGERS = ['Index', 'Mid', 'Ring', 'Pinky'];
+
+/** Which finger is down on a key at `t` seconds into the loop: two runs of typing with a pause after each. */
+function keyDown(side: 1 | -1, finger: number, t: number): number {
+  let down = 0;
+  for (const [from, strokes] of [[0.35, 17], [3.5, 13]] as const) {
+    for (let k = 0; k < strokes; k++) {
+      const pick = Math.floor(gaitFract(Math.sin(k * 12.9898 + from * 78.233) * 43758.5453) * 8);
+      if (pick !== finger + (side === 1 ? 0 : 4)) continue;
+      const off = Math.abs(t - (from + k * 0.145 + (k > strokes / 2 ? 0.12 : 0)));
+      down = Math.max(down, 1 - off / 0.085);
+    }
+  }
+  return Math.max(0, down);
+}
+const gaitFract = (v: number) => v - Math.floor(v);
 
 export interface SeatedPoseInfo {
   clip: THREE.AnimationClip;
@@ -839,7 +858,8 @@ export interface SeatedPoseInfo {
 
 /**
  * Bakes a seated, looping pose for a humanoid rig: tailor sitting (legs crossed, knees out,
- * hands on the knees) or the same seat slumped in a trance (head down, hands limp in the lap).
+ * hands on the knees) or the same seat slumped in a trance (head down, hands limp in the lap);
+ * in a chair, typing (`sit_desk`) or leaning back with the arms on the armrests (`sit_rest`).
  * The loop only breathes (thorax, clavicles, head sway), so the clip can be the base of an
  * NPC that never stands up. Same pose machinery as `bakeGaitClip`: model-space delta rotations
  * per bone, converted to local quaternions, plus a `Hip.position` track lowering the pelvis.
@@ -848,7 +868,7 @@ export function bakePoseClip(
   modelRoot: THREE.Object3D,
   rig: HumanoidRig,
   pose: SeatedPoseId,
-  fps = 15
+  fps = pose === 'sit_desk' ? 30 : 15
 ): SeatedPoseInfo {
   modelRoot.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(modelRoot.matrixWorld).invert();
@@ -897,11 +917,14 @@ export function bakePoseClip(
   const groundH = Math.max(0, toeJointH - (footJointH - toeJointH) * 0.25);
 
   const trance = pose === 'sit_trance';
-  const duration = trance ? 6 : 4;
+  const typing = pose === 'sit_desk';
+  const chair = typing || pose === 'sit_rest';
+  const duration = trance || chair ? 6 : 4;
+  const metre = along(hipsPos, up) / 0.956;
   // Hip joint ~0.22 leg lengths above the seat: buttocks + pelvis depth of a seated adult.
-  const seatHipH = groundH + 0.22 * legLen;
+  const seatHipH = chair ? DESK_SEAT.hip * metre : groundH + 0.22 * legLen;
   const hipsDrop = seatHipH - along(hipsPos, up);
-  const hipsAnimPos = hipsPos.clone().addScaledVector(up, hipsDrop).addScaledVector(fwd, -0.04 * legLen);
+  const hipsAnimPos = hipsPos.clone().addScaledVector(up, hipsDrop).addScaledVector(fwd, chair ? 0 : -0.04 * legLen);
 
   const C = new Map<THREE.Object3D, THREE.Quaternion>();
   const animPos = new Map<THREE.Object3D, THREE.Vector3>();
@@ -975,11 +998,11 @@ export function bakePoseClip(
     const breath = Math.sin(2 * Math.PI * p);
     // Pelvis rolled slightly back on the seat; the slouch itself lives in the spine so seated
     // gesture composites (which replace the spine) still sit upright on a level pelvis.
-    const cHips = pitchQ(-5 * DEG);
+    const cHips = pitchQ((typing ? 4 : chair ? -8 : -5) * DEG);
     C.set(rig.hips, cHips);
     animPos.set(rig.hips, hipsAnimPos);
 
-    const slouch = trance ? 20 * DEG : 11 * DEG;
+    const slouch = (trance ? 20 : typing ? 14 : chair ? -9 : 11) * DEG;
     const thoraxC = pitchQ(slouch + breath * (trance ? 0.8 : 1.3) * DEG).multiply(
       yawQ(Math.sin(2 * Math.PI * p + 0.6) * (trance ? 0.5 : 1.5) * DEG)
     );
@@ -990,8 +1013,9 @@ export function bakePoseClip(
       ? thoraxC.clone().multiply(pitchQ(32 * DEG + breath * 1.2 * DEG)).multiply(rollQ(9 * DEG))
       : thoraxC
           .clone()
-          .multiply(pitchQ(-6 * DEG))
-          .multiply(yawQ(Math.sin(2 * Math.PI * p) * 4 * DEG));
+          .multiply(pitchQ((typing ? -9 : chair ? 9 : -6) * DEG))
+          // At the desk the eyes go from screen to screen
+          .multiply(yawQ((typing ? Math.sin(2 * Math.PI * p) * 9 + Math.sin(4 * Math.PI * p + 1) * 5 : Math.sin(2 * Math.PI * p) * 4) * DEG));
     rig.neck.forEach((bone, idx) => {
       C.set(bone, thoraxC.clone().slerp(headC, (idx + 1) / (rig.neck.length + 1)));
     });
@@ -1004,6 +1028,19 @@ export function bakePoseClip(
     for (const side of [1, -1] as const) {
       const bones = side === 1 ? rig.left : rig.right;
       const restAnkleH = along(P(bones.foot), up) - groundH;
+      if (chair) {
+        const foot = hipsAnimPos.clone()
+          .addScaledVector(up, along(P(bones.foot), up) - along(hipsAnimPos, up))
+          .addScaledVector(fwd, (DESK_SEAT.feet[0] + (side === 1 ? 0 : -0.07)) * metre)
+          .addScaledVector(left, side * DESK_SEAT.feet[1] * metre);
+        const ahead = fwd.clone().addScaledVector(up, 0.9).addScaledVector(left, side * 0.1);
+        const kneeAt = solveTwoBone(bones.thigh, bones.calf, bones.foot, foot, ahead);
+        (side === 1 ? knees.left : knees.right).copy(kneeAt);
+        (side === 1 ? ankles.left : ankles.right).copy(foot);
+        C.set(bones.foot, yawQ(side * 6 * DEG));
+        if (bones.toe) C.set(bones.toe, yawQ(side * 6 * DEG));
+        continue;
+      }
       const target = hipsAnimPos
         .clone()
         .addScaledVector(up, -along(hipsAnimPos, up) + groundH + restAnkleH * 0.75 + (side === 1 ? 0 : 0.04 * legLen))
@@ -1025,6 +1062,30 @@ export function bakePoseClip(
     });
     for (const side of [1, -1] as const) {
       const bones = side === 1 ? rig.left : rig.right;
+      if (chair) {
+        const [h, ahead, out] = typing ? DESK_SEAT.keys : DESK_SEAT.armrest;
+        const drift = typing ? Math.sin(2 * Math.PI * p * 2 + side) * 0.012 : 0;
+        const wristAt = hipsAnimPos.clone()
+          .addScaledVector(up, h * metre - along(hipsAnimPos, up) + breath * 0.002 * metre)
+          .addScaledVector(fwd, ahead * metre)
+          .addScaledVector(left, (side * out + drift) * metre);
+        const elbow = up.clone().multiplyScalar(-1).addScaledVector(left, side * (typing ? 0.45 : 0.2)).addScaledVector(fwd, -0.5);
+        solveTwoBone(bones.upperarm, bones.forearm, bones.hand, wristAt, elbow);
+        // Palms down, fingers ahead and a little inwards
+        const handAt = yawQ(-side * (typing ? 82 : 96) * DEG).multiply(rollQ(-side * (typing ? 4 : 20) * DEG));
+        handAt.premultiply(yawQ(-side * (typing ? 14 : 0) * DEG));
+        C.set(bones.hand, handAt);
+        bones.hand.traverse((b) => {
+          const m = /(Thumb|Index|Mid|Ring|Pinky)([123])$/.exec(b.name);
+          if (!m) return;
+          const joint = Number(m[2]);
+          const finger = KEY_FINGERS.indexOf(m[1]);
+          const curl = finger < 0 ? joint * 6
+            : joint * (typing ? 15 : 19) + (typing ? keyDown(side, finger, p * duration) * 11 : 0);
+          C.set(b, handAt.clone().multiply(rollQ(-side * curl * DEG)));
+        });
+        continue;
+      }
       const knee = side === 1 ? knees.left : knees.right;
       const wrist = trance
         ? hipsAnimPos

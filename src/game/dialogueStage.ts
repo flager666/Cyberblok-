@@ -44,6 +44,8 @@ declare global {
 }
 
 class DialogueStage {
+  /** Whether Flager is in front of her and not on the link; the 3D scene says. */
+  facingFlager: () => boolean = () => false;
   private listeners = new Set<Listener>();
   private cast: SpeakerId[] = [];
   /** For a viewport that mounts in the middle of a conversation. */

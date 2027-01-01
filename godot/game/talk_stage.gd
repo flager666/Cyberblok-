@@ -4,11 +4,15 @@ extends RefCounted
 ## other, lets heads follow, plays the gestures and says how the lines should be filmed. The
 ## dialogue box only reports what is on the screen.
 
-## Who speaks in which body
-const ACTORS := {"sasiad": "npc", "melci": "npc_melci", "kondzio": "hologram", "danek": "jasnowidz"}
+## Who speaks, and the thing they are found at
+const ACTORS := {"sasiad": "npc", "melci": "npc_melci", "kondzio": "hologram", "danek": "jasnowidz", "flager": "flager_desk"}
 ## Those without a skeleton, by the thing they stand at
-const FIGURES := {"rysiek": "rysiek_stall", "flager": "flager_desk"}
-const SEATED := "jasnowidz"
+const FIGURES := {"rysiek": "rysiek_stall"}
+const SEATED := ["jasnowidz", "flager_desk"]
+## Flager's chair in metres from the middle of his desk, and how far it rolls back as he turns round
+const SEAT := Vector3(-0.02, 0, 0.6)
+const SEAT_ROLL := 0.17
+const SEAT_TURN_RATE := 2.4
 const CLIPS := {"angry": "angry_01", "frustrated": "frustrated_02", "greet": "greet_03"}
 const FADE := 0.3
 ## Farther than this a voice is only a voice. Flager sits at his desk or is on the link
@@ -62,6 +66,7 @@ func line_started(node: Dictionary, note: String, lines: PackedStringArray, inde
 	_line = {"speaker": node.speaker, "strong": TalkGestures.is_strong(node, note, lines, index)}
 	_choices = false
 	_cast[ACTORS.get(node.speaker, "")] = true
+	_gestures.face_to_face = _walk.place.objects.any(func(o: Dictionary) -> bool: return o.kind == "flager_desk" and _kind(o) == "person" and _distance_to(o) <= DESK_FROM)
 	_waiting += _gestures.line_started(node, note, lines, index, _now)
 
 
@@ -121,12 +126,16 @@ func _kind(o: Dictionary) -> String:
 	return "figure" if o.kind in FIGURES.values() else "object"
 
 
+func _distance_to(o: Dictionary) -> float:
+	return _flat(Walk.middle(o)).distance_to(_flat(_walk.player.position))
+
+
 func _find_partner(speaker: String) -> void:
 	var kind: String = ACTORS.get(speaker, FIGURES.get(speaker, ""))
 	var from := DESK_FROM if speaker == "flager" else TALKS_FROM
 	var who := {}
 	for o: Dictionary in _walk.place.objects:
-		if kind and o.kind == kind and _kind(o) != "object" and _flat(Walk.middle(o)).distance_to(_flat(_walk.player.position)) <= from:
+		if kind and o.kind == kind and _kind(o) != "object" and _distance_to(o) <= from:
 			who = o
 			break
 	_remote = speaker == "flager" and not who
@@ -144,6 +153,10 @@ static func _flat(v: Vector3) -> Vector2:
 func _eyes(o: Dictionary) -> Variant:
 	var who: Actor = _walk.place.actors.get(o.id)
 	if who:
+		if o.kind == "flager_desk" and who.head >= 0:
+			# He is still turning round when the first picture is chosen
+			var at := Walk.middle(o) + SEAT + Vector3(0, 0, SEAT_ROLL)
+			return Vector3(at.x, who.eyes().y, at.z)
 		return who.eyes() if who.head >= 0 else null
 	var head := _figure.head_in(_walk.place.things[o.id]) if o.kind == "rysiek_stall" else null
 	return head.global_position + Vector3.UP * Actor.EYES if head else null
@@ -216,7 +229,7 @@ func _gather(s: TalkShots.Scene) -> void:
 		room = room.expand(s.other)
 	# As far back as a two-shot goes
 	room = room.grow(maxf(1.95, room.size.length() * 0.95 + 1.1))
-	var own: Node3D = partner_thing() if s.kind == "figure" else null
+	var own: Node3D = partner_thing() if s.kind == "figure" or _object(_partner).get("kind") == "flager_desk" else null
 	_solid.clear()
 	_solid_own.clear()
 	for m: MeshInstance3D in _walk.solid():
@@ -352,9 +365,9 @@ func _play(who: String, gesture: String) -> void:
 			continue
 		if gesture == "nod":
 			_look_of(o.id).nod()
-		elif o.kind != SEATED:
+		elif o.kind not in SEATED:
 			_walk.place.actors[o.id].play_once(clip, FADE)
-		elif not _in_trance():
+		elif o.kind != "jasnowidz" or not _in_trance():
 			_walk.place.actors[o.id].play_once("sit_" + clip, FADE)
 		return
 
@@ -380,9 +393,15 @@ func pose(dt: float) -> void:
 		var who: Actor = _walk.place.actors.get(o.id)
 		if not who or o.kind not in ACTORS.values():
 			continue
-		who.talking = _cast.has(who.model)
+		who.talking = _cast.has(o.kind)
 		var trance := false
-		if o.kind == SEATED:
+		var facing := thing.rotation.y
+		if o.kind == "flager_desk":
+			facing = _turn_seat(thing, _walk.player.position if mine else null, dt)
+			# He takes his hands off the keys when he turns round, and for good once the screens are off
+			var idle: bool = mine or _walk.flags().sharedLastCig
+			who.set_base("sit_rest" if idle else "sit_desk", ["sit_look_around"])
+		elif o.kind == "jasnowidz":
 			trance = _in_trance()
 			if trance:
 				who.set_base("sit_trance", [])
@@ -395,5 +414,23 @@ func pose(dt: float) -> void:
 			var most := TURN_RATE * dt * minf(1, 0.15 + absf(by))
 			_turned[o.id] = Locomotion.wrapped(is_turned + clampf(by, -most, most))
 			thing.rotation.y = _turned[o.id]
+			facing = _turned[o.id]
 		if who.head >= 0:
-			_look_of(o.id).turn_skeleton(who.skeleton, who.head, thing.rotation.y, her if mine and not trance else null, dt)
+			_look_of(o.id).turn_skeleton(who.skeleton, who.head, facing, her if mine and not trance else null, dt)
+
+
+## Flager turns round in his chair to whoever talks to him, and rolls back so as to clear the desk.
+## Returns the way he faces.
+func _turn_seat(desk: Node3D, to: Variant, dt: float) -> float:
+	var seat: Node3D = desk.find_child("FlagerSeat", true, false)
+	var away := Locomotion.wrapped(seat.rotation.y - PI)
+	var want := 0.0
+	if to != null:
+		var way: Vector3 = to - desk.position - SEAT
+		want = Locomotion.wrapped(atan2(way.x, way.z) - PI)
+	var by := want - away
+	var most := SEAT_TURN_RATE * dt * minf(1, 0.12 + absf(by))
+	away += clampf(by, -most, most)
+	seat.rotation.y = PI + away
+	seat.position.z = SEAT.z + SEAT_ROLL * minf(1, absf(away) / 0.5)
+	return PI + away

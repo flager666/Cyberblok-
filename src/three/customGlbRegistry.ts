@@ -42,6 +42,28 @@ export type GlbTargetSlot =
   | 'hazmat_drums'
   | 'storage_rack'
   | 'fuse_box'
+  | 'terminal_desk'
+  | 'ddr4_box'
+  | 'bigos_tin'
+  | 'jacket_iron'
+  | 'holo_projector'
+  | 'test_console'
+  | 'flager_console'
+  | 'swivel_chair'
+  | 'coolant_tank'
+  | 'valve_wheel'
+  | 'transformer'
+  | 'parcel_locker'
+  | 'locker_door'
+  | 'stall_frame'
+  | 'stall_goods'
+  | 'hydro_crate'
+  | 'hydro_lid'
+  | 'crt_wall'
+  | 'danek_stool'
+  | 'potted_grass'
+  | 'copper_crate'
+  | 'flager'
   | 'bed'
   | 'camera'
   | 'floor_vent'
@@ -207,6 +229,160 @@ export const GLB_TARGET_SLOTS: readonly GlbSlotDescriptor[] = [
     locationHint: 'Ściany wnętrz i zaułka',
     defaultHeight: 0.56,
     celMode: 'prop',
+  },
+  {
+    slot: 'terminal_desk',
+    label: 'Biurko z terminalem',
+    locationHint: 'Kapsuła 4A / Serwerownia',
+    defaultHeight: 1.25,
+    celMode: 'prop',
+  },
+  {
+    slot: 'ddr4_box',
+    label: 'Karton z pamięcią DDR4',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 0.4,
+    celMode: 'prop',
+  },
+  {
+    slot: 'bigos_tin',
+    label: 'Menażka z bigosem',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 0.3,
+    celMode: 'prop',
+  },
+  {
+    slot: 'jacket_iron',
+    label: 'Kurtka z lutownicą',
+    locationHint: 'Kapsuła 4A',
+    defaultHeight: 0.28,
+    celMode: 'prop',
+  },
+  {
+    slot: 'holo_projector',
+    label: 'Projektor hologramu',
+    locationHint: 'Kapsuła 4A / Serwerownia',
+    defaultHeight: 0.215,
+    celMode: 'prop',
+  },
+  {
+    slot: 'test_console',
+    label: 'Konsola testowa',
+    locationHint: 'Serwerownia',
+    defaultHeight: 1.42,
+    celMode: 'prop',
+  },
+  {
+    slot: 'flager_console',
+    label: 'Biurko Flagera',
+    locationHint: 'Serwerownia',
+    defaultHeight: 1.75,
+    celMode: 'prop',
+  },
+  {
+    slot: 'swivel_chair',
+    label: 'Fotel obrotowy',
+    locationHint: 'Serwerownia',
+    defaultHeight: 0.98,
+    celMode: 'prop',
+  },
+  {
+    slot: 'coolant_tank',
+    label: 'Zbiornik chłodziwa',
+    locationHint: 'Serwerownia',
+    defaultHeight: 1.55,
+    celMode: 'prop',
+  },
+  {
+    slot: 'valve_wheel',
+    label: 'Koło zaworu',
+    locationHint: 'Serwerownia',
+    defaultHeight: 0.46,
+    celMode: 'prop',
+  },
+  {
+    slot: 'transformer',
+    label: 'Transformator',
+    locationHint: 'Ulica przed CyberBlokiem 4',
+    defaultHeight: 1.65,
+    celMode: 'prop',
+  },
+  {
+    slot: 'parcel_locker',
+    label: 'Automat paczkowy',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 1.75,
+    celMode: 'prop',
+  },
+  {
+    slot: 'locker_door',
+    label: 'Drzwiczki skrytki 404',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 0.4025,
+    celMode: 'prop',
+  },
+  {
+    slot: 'stall_frame',
+    label: 'Kram: stelaż z plandeką',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 1.875,
+    celMode: 'prop',
+  },
+  {
+    slot: 'stall_goods',
+    label: 'Kram: stół i narzędzia',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 0.9465,
+    celMode: 'prop',
+  },
+  {
+    slot: 'hydro_crate',
+    label: 'Skrzynia hydroponiczna',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 0.381,
+    celMode: 'prop',
+  },
+  {
+    slot: 'hydro_lid',
+    label: 'Wieko skrzyni',
+    locationHint: 'Zaułek za CyberBlokiem 4',
+    defaultHeight: 0.081,
+    celMode: 'prop',
+  },
+  {
+    slot: 'crt_wall',
+    label: 'Regał z kineskopami',
+    locationHint: 'Dziupla Danka',
+    defaultHeight: 1.75,
+    celMode: 'prop',
+  },
+  {
+    slot: 'danek_stool',
+    label: 'Stołek ze słojem',
+    locationHint: 'Dziupla Danka',
+    defaultHeight: 0.88,
+    celMode: 'prop',
+  },
+  {
+    slot: 'potted_grass',
+    label: 'Trawa w doniczce',
+    locationHint: 'Blaszana Szopa',
+    defaultHeight: 0.62,
+    celMode: 'prop',
+  },
+  {
+    slot: 'copper_crate',
+    label: 'Skrzynka miedzi',
+    locationHint: 'Blaszana Szopa',
+    defaultHeight: 0.42,
+    celMode: 'prop',
+  },
+  {
+    slot: 'flager',
+    label: 'Flager',
+    locationHint: 'Serwerownia / Epilog',
+    defaultHeight: 1.72,
+    celMode: 'character',
   },
   {
     slot: 'bed',

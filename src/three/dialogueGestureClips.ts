@@ -575,10 +575,11 @@ export const SPEAKER_GLB_SLOTS: Partial<Record<SpeakerId, GlbTargetSlot>> = {
   melci: 'npc_melci',
   kondzio: 'hologram',
   danek: 'jasnowidz',
+  flager: 'flager',
 };
 
-/** Slots whose resting loop is seated (`sit_cross`). */
-export const SEATED_GLB_SLOTS: ReadonlySet<GlbTargetSlot> = new Set<GlbTargetSlot>(['jasnowidz']);
+/** Slots whose resting loop is seated (`sit_cross`, `sit_desk`). */
+export const SEATED_GLB_SLOTS: ReadonlySet<GlbTargetSlot> = new Set<GlbTargetSlot>(['jasnowidz', 'flager']);
 
 /** Characters who loop a clip ease into a gesture (Melcia first has to uncross her arms). */
 const GESTURE_FADE_SEC = 0.3;

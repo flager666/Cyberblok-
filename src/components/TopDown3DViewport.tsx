@@ -876,6 +876,7 @@ export function TopDown3DViewport({
     /** Fagatka's hand is at her head until then: her head stays where the hand expects it. */
     let headBusyUntil = 0;
     let castSlots = new Set<string>();
+    dialogueStage.facingFlager = () => conversation.facingFlager();
     const unsubscribeStage = dialogueStage.subscribe((ev) => {
       conversation.handle(ev);
       if (ev.type === 'gestures') pendingGestures.push(...ev.commands);
@@ -1598,6 +1599,7 @@ export function TopDown3DViewport({
       disposed = true;
       unsubscribeGlb();
       unsubscribeStage();
+      dialogueStage.facingFlager = () => false;
       cineFx?.dispose();
       cancelAnimationFrame(rafId);
       requestUseRef.current = null;

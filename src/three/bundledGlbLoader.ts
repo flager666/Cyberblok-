@@ -14,6 +14,7 @@ import {
   type GlbTargetSlot,
 } from './customGlbRegistry';
 import { loadMotionLibrary } from './motionLibrary';
+import { STORY_PROP_SLOTS } from './storyProps';
 
 export interface BundledGlbAsset {
   slot: GlbTargetSlot;
@@ -257,6 +258,19 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       animationMode: 'paused',
     },
   },
+  // The story's props, also Tripo (see storyProps.ts)
+  ...STORY_PROP_SLOTS.map((slot): BundledGlbAsset => ({
+    slot,
+    url: `./models/${slot}.glb`,
+    fileName: `${slot}.glb`,
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'paused',
+    },
+  })),
   {
     slot: 'crypto_miner',
     url: './models/crypto_miner.glb',
@@ -385,6 +399,32 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       clips: ['look_around', 'fold_arms', 'agree', 'frustrated_02', 'clap', 'greet_03', 'angry_01'],
     },
     bakedGestures: [{ basePose: 'sit_cross', clips: TALK_GESTURE_CLIPS, prefix: 'sit_' }],
+  },
+  {
+    // Flager in the swivel chair at the desk in the server room. The model has no visor: that one, and
+    // the cigarette, belong to the story (flagerFace.ts). After Danek, for the same reason as Danek.
+    slot: 'flager',
+    url: './models/flager.glb',
+    fileName: 'flager.glb',
+    options: {
+      scale: 1,
+      rotationYDeg: -90,
+      applyCelShading: true,
+      lockRootMotion: true,
+      animationMode: 'loop',
+      proceduralPoses: ['sit_desk', 'sit_rest'],
+      baseClip: 'sit_desk',
+      ambientGestures: { clips: ['sit_look_around'], minDelaySec: 14, maxDelaySec: 26 },
+    },
+    graftClips: [
+      { from: 'hologram', clips: ['idle', 'look_around', 'fold_arms', 'agree', 'clap', 'frustrated_02'] },
+      { from: 'player', clips: ['greet_03', 'angry_01', 'walk'] },
+    ],
+    seatedGestures: {
+      basePose: 'sit_desk',
+      clips: ['look_around', 'fold_arms', 'agree', 'frustrated_02', 'clap', 'greet_03', 'angry_01'],
+    },
+    bakedGestures: [{ basePose: 'sit_desk', clips: TALK_GESTURE_CLIPS, prefix: 'sit_' }],
   },
   {
     slot: 'cyber_goat',

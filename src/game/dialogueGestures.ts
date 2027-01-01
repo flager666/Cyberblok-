@@ -6,7 +6,7 @@ import type { DialogueGestureCue, DialogueGestureId, DialogueNode } from './type
  * director when a line starts (in sync with the voice, see subtitles.ts) and forwards the result
  * to the 3D scene through dialogueStage.ts. Rules, strongest first:
  * 1. hand-placed cues from the script (`node.gestures`, anchored to a fragment of the line);
- * 2. the implant link: Flager has no body and always talks over Fagatka's earpiece, so each of
+ * 2. the implant link: away from his desk Flager talks over Fagatka's earpiece, so each of
  *    his lines makes her touch it (`radio_listen`), and so does each of her own lines, or answer,
  *    in that conversation (`radio_talk`);
  * 3. the stage note on a node's first line ("kiwa głową" -> `agree`), plus `implant_touch` for
@@ -25,7 +25,7 @@ export interface GestureCommand {
   gesture: DialogueGestureId;
 }
 
-/** Speakers heard over the implant link, never seen in the room. */
+/** Speakers heard over the implant link, unless she stands in front of them (`faceToFace`). */
 export const REMOTE_SPEAKERS: ReadonlySet<SpeakerId> = new Set<SpeakerId>(['flager']);
 
 /** Speakers whose lines say nothing about the room's company (narration, the player). */
@@ -157,6 +157,8 @@ export function matchLinesToCues(lines: readonly string[], cueCount: number): st
 
 /** One per conversation: remembers who spoke before and when each character last moved. */
 export class GestureDirector {
+  /** Flager sits right in front of her: no earpiece, and his hands talk too. */
+  faceToFace = false;
   private lastNodeId: string | null = null;
   private radio = false;
   private lastRadioAt = new Map<SpeakerId, number>();
@@ -178,7 +180,7 @@ export class GestureDirector {
   lineStarted({ node, stageNote, lines, lineIdx, nowMs }: LineStart): GestureCommand[] {
     if (node.id !== this.lastNodeId) {
       this.lastNodeId = node.id;
-      if (REMOTE_SPEAKERS.has(node.speaker)) this.radio = true;
+      if (this.isRemote(node.speaker)) this.radio = true;
       else if (!NEUTRAL_SPEAKERS.has(node.speaker)) {
         this.radio = false;
         this.present = node.speaker;
@@ -201,7 +203,7 @@ export class GestureDirector {
     const line = lines[lineIdx] ?? '';
 
     // 2. Implant link.
-    if (this.radio && (REMOTE_SPEAKERS.has(speaker) || speaker === 'fagatka') && !busy.has('fagatka')) {
+    if (this.radio && (this.isRemote(speaker) || speaker === 'fagatka') && !busy.has('fagatka')) {
       const last = this.lastRadioAt.get('fagatka');
       if (last === undefined || nowMs - last >= RADIO_GESTURE_GAP_MS) {
         out.push({ actor: 'fagatka', gesture: speaker === 'fagatka' ? 'radio_talk' : 'radio_listen' });
@@ -217,7 +219,7 @@ export class GestureDirector {
       }
       return out;
     }
-    if (REMOTE_SPEAKERS.has(speaker)) return out;
+    if (this.isRemote(speaker)) return out;
     const quiet = this.quietLines.get(speaker) ?? 1;
     this.quietLines.set(speaker, quiet + 1);
     if (!busy.has(speaker)) {
@@ -246,6 +248,10 @@ export class GestureDirector {
       }
     }
     return out;
+  }
+
+  private isRemote(speaker: SpeakerId): boolean {
+    return !this.faceToFace && REMOTE_SPEAKERS.has(speaker);
   }
 
   private moved(actor: SpeakerId, gesture: DialogueGestureId, nowMs: number): void {

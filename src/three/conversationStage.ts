@@ -19,7 +19,7 @@ import type { MapInteractable, StoryFlags, TileMapDef } from '../game/types';
 import { renderedBounds } from './cameraProximity';
 import { FigureTalk, HeadLook, findHeadBone, type FigureParts } from './conversationActors';
 import { SEATED_GLB_SLOTS, SPEAKER_GLB_SLOTS } from './dialogueGestureClips';
-import type { GlbTargetSlot } from './customGlbRegistry';
+import { FLAGER_SEAT } from './storyProps';
 import type { BuiltWorldScene } from './worldScene';
 import type { Person } from './playerReactions';
 
@@ -31,8 +31,11 @@ import type { Person } from './playerReactions';
  */
 
 /** Characters without a skeleton, by the object they stand at. */
-const SPEAKER_FIGURES: Partial<Record<SpeakerId, string>> = { rysiek: 'rysiek_stall', flager: 'flager_desk' };
-const PERSON_KINDS: ReadonlySet<string> = new Set<string>(Object.values(SPEAKER_GLB_SLOTS));
+const SPEAKER_FIGURES: Partial<Record<SpeakerId, string>> = { rysiek: 'rysiek_stall' };
+/** The object somebody with a skeleton is found at: their own, and for Flager his desk. */
+const PERSON_KIND: Partial<Record<SpeakerId, string>> = { ...SPEAKER_GLB_SLOTS, flager: 'flager_desk' };
+const PERSON_KINDS: ReadonlySet<string> = new Set<string>(Object.values(PERSON_KIND));
+const SEATED_KINDS: ReadonlySet<string> = new Set<string>([...SEATED_GLB_SLOTS].map((s) => (s === 'flager' ? 'flager_desk' : s)));
 const FIGURE_KINDS: ReadonlySet<string> = new Set<string>(Object.values(SPEAKER_FIGURES));
 /** Farther than this a voice is only a voice, not somebody to turn to. */
 const TALK_DISTANCE = 5;
@@ -41,6 +44,7 @@ const DESK_DISTANCE = 2.6;
 /** An interaction starts the conversation right away or not at all. */
 const INTERACT_WINDOW_MS = 1500;
 const NPC_TURN_RATE = 3.2;
+const SEAT_TURN_RATE = 2.4;
 const EYE_ABOVE_HEAD_JOINT = 0.07;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -146,7 +150,7 @@ export class ConversationStage {
   }
 
   private castPartner(line: ConversationLine): void {
-    const slot = SPEAKER_GLB_SLOTS[line.speaker] ?? SPEAKER_FIGURES[line.speaker];
+    const slot = PERSON_KIND[line.speaker] ?? SPEAKER_FIGURES[line.speaker];
     const reach = line.speaker === 'flager' ? DESK_DISTANCE : TALK_DISTANCE;
     const speaker = slot
       ? this.deps.objects().find((o) => o.kind === slot && this.kindOf(o) !== 'object' && this.distanceTo(o) <= reach)
@@ -154,6 +158,11 @@ export class ConversationStage {
     this.remote = line.speaker === 'flager' && !speaker;
     if (speaker) this.partnerId = speaker.id;
     else if (!this.object(this.partnerId)) this.partnerId = this.object(this.interactId)?.id ?? null;
+  }
+
+  /** Flager has a body and she stands at his desk. */
+  facingFlager(): boolean {
+    return this.deps.objects().some((o) => o.kind === 'flager_desk' && this.kindOf(o) === 'person' && this.distanceTo(o) <= DESK_DISTANCE);
   }
 
   private headOf(id: string): THREE.Object3D | null {
@@ -185,6 +194,8 @@ export class ConversationStage {
       const head = this.headOf(o.id);
       if (!head) return { kind, head: [cx, 1.45, cz], radius: 0.25 };
       head.getWorldPosition(this.v1);
+      // He is still turning round when the first picture is chosen
+      if (o.kind === 'flager_desk' && kind === 'person') this.v1.set(cx + FLAGER_SEAT.x, this.v1.y, cz + FLAGER_SEAT.z + FLAGER_SEAT.roll);
       return { kind, head: [this.v1.x, this.v1.y + EYE_ABOVE_HEAD_JOINT, this.v1.z], radius: 0.25 };
     }
     const group = this.deps.world()?.propsById.get(o.id)?.group;
@@ -283,11 +294,12 @@ export class ConversationStage {
     if (dist < 0.3) return false;
     // Both ways: from inside a prop its walls only stop a ray that comes from outside.
     const far = Math.max(0.1, dist - (short ? short + 0.25 : 0.3));
+    const own = partner?.kind === 'figure' || this.object(this.partnerId)?.kind === 'flager_desk';
     this.v2.divideScalar(dist);
-    if (this.blocked(this.v1, this.v2, far, partner?.kind === 'figure')) return false;
+    if (this.blocked(this.v1, this.v2, far, own)) return false;
     this.v1.addScaledVector(this.v2, far);
     this.v2.negate();
-    if (this.blocked(this.v1, this.v2, far, partner?.kind === 'figure')) return false;
+    if (this.blocked(this.v1, this.v2, far, own)) return false;
     return true;
   }
 
@@ -411,9 +423,20 @@ export class ConversationStage {
   playNod(speaker: SpeakerId): boolean {
     if (speaker === 'fagatka') return this.playerLook.nod();
     if (speaker === 'rysiek') return this.playFigureGesture(speaker, 'nod');
-    const slot = SPEAKER_GLB_SLOTS[speaker];
+    const slot = PERSON_KIND[speaker];
     const o = slot ? this.deps.objects().find((x) => x.kind === slot) : undefined;
     return (o && this.npcLooks.get(o.id)?.nod()) ?? false;
+  }
+
+  /** Flager turns round in his chair to whoever talks to him, and rolls back so as to clear the desk. */
+  private turnSeat(seat: THREE.Object3D, desk: THREE.Vector3, to: { x: number; y: number } | null, dt: number): void {
+    const away = wrap(seat.rotation.y - Math.PI);
+    const want = to ? wrap(Math.atan2(to.x - desk.x - seat.position.x, to.y - desk.z - seat.position.z) - Math.PI) : 0;
+    const diff = want - away;
+    const step = SEAT_TURN_RATE * dt * Math.min(1, 0.12 + Math.abs(diff));
+    const next = away + THREE.MathUtils.clamp(diff, -step, step);
+    seat.rotation.y = Math.PI + next;
+    seat.position.z = FLAGER_SEAT.z + FLAGER_SEAT.roll * Math.min(1, Math.abs(next) / 0.5);
   }
 
   /** Before the animation mixers run: takes last frame's head turns off the bones. */
@@ -456,8 +479,8 @@ export class ConversationStage {
       }
       if (!prop.animatedParts?.animator) continue;
       // Danek sits on his mattress (and does not look at anybody during a vision).
-      const seated = SEATED_GLB_SLOTS.has(o.kind as GlbTargetSlot);
-      const trance = seated && /_vision$/.test(this.deps.flags().danekStage);
+      const seated = SEATED_KINDS.has(o.kind);
+      const trance = o.kind === 'jasnowidz' && /_vision$/.test(this.deps.flags().danekStage);
       if (!seated) {
         const turned = this.npcTurned.get(o.id) ?? 0;
         const want = mine ? Math.atan2(me.x - prop.group.position.x, me.y - prop.group.position.z) : 0;
@@ -470,7 +493,9 @@ export class ConversationStage {
       let look = this.npcLooks.get(o.id);
       if (!look) this.npcLooks.set(o.id, (look = new HeadLook()));
       look.setHead(this.headOf(o.id));
-      look.apply(prop.group.rotation.y, mine && !trance ? playerEye : null, dt);
+      const seat = prop.animatedParts.seat;
+      if (seat) this.turnSeat(seat, prop.group.position, mine ? me : null, dt);
+      look.apply(prop.group.rotation.y + (seat?.rotation.y ?? 0), mine && !trance ? playerEye : null, dt);
     }
   }
 }

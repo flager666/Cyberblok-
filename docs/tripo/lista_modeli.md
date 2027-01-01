@@ -1,13 +1,14 @@
 # Lista brakujących modeli 3D (GLB)
 
-Stan na 2026-12-30.
+Stan na 2027-01-01.
 
 ## Co już jest
 
-W `public/models/` jest 38 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
+W `public/models/` jest 60 plików GLB. Ładuje je `src/three/bundledGlbLoader.ts` do slotów z `GLB_TARGET_SLOTS` w `src/three/customGlbRegistry.ts`:
 
-- **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek, przechodząca dziewczyna (`passer_girl.glb`, Ulica).
+- **Postacie:** Fagatka (ubrana i w bieliźnie, `fagatka_rano.glb`: prolog i kapsuła do podniesienia kurtki), Kondzio (hologram), Sąsiad, Melci, Danek, przechodząca dziewczyna (`passer_girl.glb`, Ulica), Flager (`flager.glb`: serwerownia, siedzi przy biurku; wizjer, kolczyki i papieros są osobno, z kodu).
 - **Rzeczy i obiekty:** cyber-koza, łóżko, kamera, kratka wentylacyjna (`floor_vent.glb`: podłogi i schowki), puszki po piwie (`beer_cans.glb`), drzwi, automat, koparka, ziemniak USB, latarnia, e-odpady, skrzynka sieciowa, szopa, stary router (`old_router.glb`), kocioł (`boiler.glb`), beczki (`hazmat_drums.glb`), regał (`storage_rack.glb`), skrzynka bezpieczników (`fuse_box.glb`).
+- **Przedmioty fabularne** (`src/three/storyProps.ts`): terminal (`terminal_desk.glb`), karton DDR4 (`ddr4_box.glb`), menażka (`bigos_tin.glb`), kurtka z lutownicą (`jacket_iron.glb`), projektor Kondzia (`holo_projector.glb`), konsola testowa (`test_console.glb`), biurko i fotel Flagera (`flager_console.glb`, `swivel_chair.glb`), zbiornik i koło zaworu (`coolant_tank.glb`, `valve_wheel.glb`), transformator (`transformer.glb`), paczkomat i drzwiczki 404 (`parcel_locker.glb`, `locker_door.glb`), kram i rzeczy na nim (`stall_frame.glb`, `stall_goods.glb`), skrzynka i wieko „Hydroponiki” (`hydro_crate.glb`, `hydro_lid.glb`), kineskopy (`crt_wall.glb`), stołek ze słoikiem (`danek_stool.glb`), doniczka (`potted_grass.glb`), skrzynka z miedzią (`copper_crate.glb`). Ekrany, światełka i to, co się otwiera, zależy od fabuły i jest osobno.
 - **Cyberprzestrzeń (strzelanka):** statek gracza (`shmup_player.glb`), Interceptor (`shmup_interceptor.glb`), Heavy, czyli bombowiec (`shmup_heavy.glb`), Turret, czyli czołg (`shmup_turret.glb`), kwadratowa wieżyczka (`shmup_bunker.glb`), Bateria (`shmup_battery.glb`), Cruiser (`shmup_cruiser.glb`), Strażnik Zapory (`shmup_guardian.glb`) i Łowca z pary (`shmup_hunter.glb`).
 
 Wszystko poniżej jest dziś budowane w kodzie z prostych brył, w plikach:
@@ -34,23 +35,12 @@ Zostawić wersję z brył jako zapasową, gdy plik GLB się nie wczyta.
 
 | # | Plik | Postać | Wysokość | Gdzie | Klipy |
 |---|------|--------|----------|-------|-------|
-| 1 | `flager.glb` | **Flager** | ok. 1,80 m | serwerownia (`flager_desk`, siedzi przy biurku); epilog (farma, chata) | `sit_typing`, `sit_idle`, `idle`, `walk`, `explain` (gest tłumaczenia) |
 | 2 | `rysiek.glb` | **Rysiek „BGA”** | ok. 1,70 m | zaułek, stoi za kramem (`rysiek_stall`) | `idle`, `screwdriver_twirl`, `solder` (pochylony nad stołem), `look_around` |
 | 3 | `kondzio_body.glb` (opcjonalnie) | **Kondzio fizyczny** | ok. 1,78 m | epilog (dzień, chata); w grze jest tylko jako hologram | `idle`, `walk`, `farm_work` |
 | 3a | `przechodzien_plaszcz.glb` | **Przechodzień w płaszczu** | ok. 1,78 m | Ulica, chodzi z parasolem | bez klipów: ruch jest z nagrań w grze |
 | 3b | `przechodzien_kurierka.glb` | **Przechodząca kurierka** | ok. 1,68 m | Ulica, chodzi z parasolem | bez klipów: ruch jest z nagrań w grze |
 
 Budżet postaci: 20–30 tys. trójkątów, tekstury PBR 2K.
-
-### Prompt: Flager
-
-```
-Full-body 3D character, Polish cyberpunk 2031, tall broad-shouldered man around 40, short dark grey-brown hair,
-tired sharp eyes, stubble. Long dark charcoal coat over a tactical vest with small pouches, tactical hood that can
-sit down on the shoulders, thin cyan visor across the eyes, row of small metal studs on the neck implant, cigarette
-behind the ear. Dark cargo trousers, worn combat boots. Semi-realistic stylised, cheap worn materials, matte,
-muted colours with cyan accents. T-pose, symmetrical, clean topology for rigging, no base, no background.
-```
 
 ### Prompt: Rysiek „BGA”
 
@@ -161,30 +151,11 @@ emissive accents, readable from directly above, no base, no background.
 
 ---
 
-## Priorytet 3 — przedmioty fabularne (gracz podchodzi i ogląda)
+## Priorytet 3 — przedmioty fabularne
 
-Budżet: 3–15 tys. trójkątów, PBR 1K–2K. Wysokość jak `defaultHeight` slotu, a gdy slotu nie ma, z obecnej wersji z brył.
+Wszystkie są już w grze (lista na górze). Prompty nie miały znaków prawdziwych firm ani napisów; jeśli któryś model ma być robiony od nowa, trzymaj się tego.
 
-| # | Plik | Obiekt | `kind` | Wysokość | Lokacja | Uwagi |
-|---|------|--------|--------|----------|---------|-------|
-| 14 | `terminal.glb` | terminal z naklejkami | `terminal` | 1,38 m | kapsuła, serwerownia | ekran jako osobny materiał (świeci) |
-| 16 | `test_console.glb` | główna konsola testowa | `console` | ok. 1,3 m | serwerownia | kilka ekranów |
-| 17 | `flager_desk.glb` | biurko Flagera z dwoma fotelami | `flager_desk` | ok. 1,1 m | serwerownia | bez postaci, Flager osobno (nr 1) |
-| 18 | `coolant_valve.glb` | zawór awaryjnego chłodzenia azotem | `coolant_valve` | ok. 1,4 m | serwerownia | `wheel` jako osobny węzeł (kręci się) |
-| 19 | `transformer.glb` | rdzewiejąca stacja transformatorowa | `transformer_station` | ok. 2,2 m | ulica | |
-| 20 | `inpost_locker.glb` | paczkomat „InPost-2026” | `inpost_locker` | 2,1 m | zaułek | slot już jest; drzwiczki skrytki 404 jako osobny węzeł |
-| 21 | `rysiek_stall.glb` | kram Ryśka (stolik, plandeka, skrzynki, stacja BGA) | `rysiek_stall` | 2,05 m | zaułek | slot już jest; bez postaci i bez karty GPU |
-| 22 | `hydro_crate.glb` | skrzynka „Hydroponika – wersja beta” | `paulina_crate` | ok. 0,7 m | zaułek | `lid` jako osobny węzeł (zamknięte i otwarte), ziemniak w środku osobno |
-| 23 | `crt_wall.glb` | ściana kineskopów | `crt_stack` | ok. 1,6 m | dziupla Danka | ekrany jako osobny materiał |
-| 24 | `danek_jar.glb` | słoik z grzałką USB | `danek_jar` | ok. 0,35 m | dziupla Danka | |
-| 25 | `ddr4_box.glb` | karton ze starymi DDR4 | `ddr4` | ok. 0,35 m | kapsuła | |
-| 26 | `bigos_tin.glb` | wgnieciona menażka z bigosem | `bigos` | ok. 0,2 m | kapsuła | |
-| 27 | `jacket_iron.glb` | kurtka i lutownica | `jacket` | ok. 0,4 m | kapsuła | |
-| 28 | `synth_grass.glb` | doniczka z syntetyczną trawą | `synth_grass` | ok. 0,5 m | szopa | |
-| 29 | `copper_wires.glb` | wiązka miedzianych kabli | `copper_wires` | ok. 0,3 m | szopa | |
-| 30 | `holo_projector.glb` | projektor holograficzny (sama podstawa) | `hologram` | ok. 0,3 m | kapsuła, serwerownia | postać Kondzia już jest GLB |
-
-Tablica Apokalipsy (`apocalypse_board`) i przejście do zaułka (`alley_passage`) zostają z brył: to głównie tekstura i geometria ściany.
+Tablica Apokalipsy (`apocalypse_board`), przejście do zaułka (`alley_passage`) i karta GTX na kramie zostają z brył.
 
 ---
 
@@ -199,7 +170,6 @@ Budżet: 1–8 tys. trójkątów. Obiekty są w tle, więc mogą być uproszczon
 | 33 | `dumpster.glb` | kontener na śmieci | ulica, zaułek | |
 | 34 | `wall_ac.glb` | klimatyzator ścienny | ulica, wnętrza | `fan` jako osobny węzeł |
 | 36 | `cctv.glb` | kamera CCTV | korytarz, ulica | |
-| 37 | `office_chair.glb` | fotel biurowy | serwerownia | wspólny z biurkiem Flagera |
 | 40 | `workbench.glb` | stół warsztatowy | szopa | |
 | 42 | `trash_bin.glb` | kosz przemysłowy | korytarz | |
 

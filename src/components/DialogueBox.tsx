@@ -259,6 +259,7 @@ export function DialogueBox({
     gestureKeyRef.current = key;
     const start = { node, stageNote, lines: gestureLines, lineIdx: cueIdx, nowMs: performance.now() };
     dialogueStage.publishLine({ nodeId: node.id, lineIdx: cueIdx, speaker: node.speaker, strong: isStrongLine(start) });
+    gestureDirectorRef.current!.faceToFace = dialogueStage.facingFlager();
     dialogueStage.publishGestures(gestureDirectorRef.current!.lineStarted(start));
   }, [node, fullText, stageNote, lines, gestureLines, cueIdx]);
   useEffect(() => {

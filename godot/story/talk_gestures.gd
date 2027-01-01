@@ -1,7 +1,7 @@
 class_name TalkGestures
 extends RefCounted
 ## Body language for every subtitle of a talk. Strongest first: gestures placed by hand in the
-## script; the implant link (Flager has no body: her hand goes to the earpiece); the stage note;
+## script; the implant link (away from his desk Flager is a voice: her hand goes to the earpiece); the stage note;
 ## a greeting, a "yes", a curse; hands that go with the words, on about every second line. Whoever
 ## listens nods now and then. Nothing is random. Words are matched in Polish, whatever is on screen.
 
@@ -48,6 +48,8 @@ static var _talk := [
 ]
 
 var radio := false
+## Flager sits right in front of her: no earpiece, and his hands talk too
+var face_to_face := false
 var _node := ""
 ## Who she talks to in the room, "" for nobody so far
 var _present := ""
@@ -139,7 +141,7 @@ func line_started(node: Dictionary, note: String, lines: PackedStringArray, inde
 	var speaker: String = node.speaker
 	if node.id != _node:
 		_node = node.id
-		if speaker in REMOTE:
+		if _is_remote(speaker):
 			radio = true
 		elif speaker not in NEUTRAL:
 			radio = false
@@ -155,7 +157,7 @@ func line_started(node: Dictionary, note: String, lines: PackedStringArray, inde
 	if node.get("autoGestures") == false:
 		return out
 	var line := lines[index]
-	if radio and (speaker in REMOTE or speaker == "fagatka") and not busy.has("fagatka") and now - _radio_at >= RADIO_GAP:
+	if radio and (_is_remote(speaker) or speaker == "fagatka") and not busy.has("fagatka") and now - _radio_at >= RADIO_GAP:
 		out.append(["fagatka", "radio_talk" if speaker == "fagatka" else "radio_listen"])
 		_radio_at = now
 		busy.fagatka = true
@@ -163,7 +165,7 @@ func line_started(node: Dictionary, note: String, lines: PackedStringArray, inde
 		if index == 0 and (_implant.search(note) or _implant.search(line)) and not busy.has("fagatka"):
 			_play(out, "fagatka", "implant_touch", now)
 		return out
-	if speaker in REMOTE:
+	if _is_remote(speaker):
 		return out
 	var quiet: int = _quiet.get(speaker, 1)
 	_quiet[speaker] = quiet + 1
@@ -199,6 +201,10 @@ func choice_made(now: float) -> Array:
 	elif _present and _play(out, "fagatka", _talking("", _last.get("fagatka", ""), _turn), now):
 		_turn += 1
 	return out
+
+
+func _is_remote(speaker: String) -> bool:
+	return speaker in REMOTE and not face_to_face
 
 
 func _note_move(who: String, gesture: String, now: float) -> void:

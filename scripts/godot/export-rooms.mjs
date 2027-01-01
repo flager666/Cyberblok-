@@ -20,8 +20,9 @@ const out = `${root}godot/rooms/`;
 const ALL = ['capsule', 'corridor', 'basement', 'danek_den', 'street', 'alley', 'shed', 'server_room'];
 /** Models without a skeleton; the characters come with their movements (export-characters.mjs). */
 const STILL = ['bed', 'camera', 'floor_vent', 'door', 'vending', 'old_router', 'boiler', 'hazmat_drums', 'storage_rack', 'fuse_box',
-  'crypto_miner', 'kartofel_scrap', 'streetlamp', 'ewaste_pile', 'street_junction', 'shed_door', 'beer_cans'];
-const PEOPLE = ['hologram', 'npc', 'npc_melci', 'jasnowidz', 'cyber_goat'];
+  'crypto_miner', 'kartofel_scrap', 'streetlamp', 'ewaste_pile', 'street_junction', 'shed_door', 'beer_cans',
+  'terminal_desk', 'ddr4_box', 'bigos_tin', 'jacket_iron', 'holo_projector', 'test_console', 'flager_console', 'swivel_chair', 'coolant_tank', 'valve_wheel', 'transformer', 'parcel_locker', 'locker_door', 'stall_frame', 'stall_goods', 'hydro_crate', 'hydro_lid', 'crt_wall', 'danek_stool', 'potted_grass', 'copper_crate'];
+const PEOPLE = ['hologram', 'npc', 'npc_melci', 'jasnowidz', 'flager', 'cyber_goat'];
 const films = process.argv.includes('films');
 const rooms = process.argv.slice(2).filter((a) => ALL.includes(a));
 

@@ -10,6 +10,8 @@ import {
 import { getPrintoutMaterial } from './kit/interiorDetail';
 import { PlayerBody } from './playerBody';
 import { buildVentGrate } from './floorVent';
+import { buildFlagerFace, flagerVisorOff, wearOnHead } from './flagerFace';
+import { buildFlagerDesk, buildStall, buildStoryProp, FLAGER_SEAT, placeModel, PROJECTOR_TOP } from './storyProps';
 import type { TextureBank } from './textures';
 
 export interface CharacterRig {
@@ -465,6 +467,8 @@ export interface BuiltProp {
     npcArms?: { left: THREE.Object3D; right: THREE.Object3D };
     steamGroup?: THREE.Group;
     animator?: CustomGlbAnimator;
+    /** Flager's swivel chair, him included. */
+    seat?: THREE.Group;
   };
 }
 
@@ -643,6 +647,25 @@ export function buildPropModel(
       group.add(shadow);
       customProp.root.position.y += seatLift;
       group.add(customProp.root);
+      if (obj.kind === 'hologram' && hasCustomGlbSlot('holo_projector')) {
+        // Kondzio stands on his projector; the lamp in its middle shows whether he was found out
+        customProp.root.position.y += PROJECTOR_TOP;
+        shadow.scale.setScalar(1.25);
+        group.add(placeModel('holo_projector', tex, [0, 0, 0], [1, 0.35, 1]));
+        const lamp = new THREE.Mesh(
+          new THREE.CircleGeometry(0.2, 28),
+          new THREE.MeshBasicMaterial({
+            color: flags.kondzioExposed ? 0xf97316 : 0x38bdf8,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        lamp.rotation.x = -Math.PI / 2;
+        lamp.position.y = PROJECTOR_TOP + 0.006;
+        group.add(lamp);
+      }
       if (customProp.animator) {
         animatedParts.animator = customProp.animator;
       }
@@ -682,7 +705,15 @@ export function buildPropModel(
     metalness: 0.16,
   });
 
-  switch (obj.kind) {
+  const modelled = buildStoryProp(obj, group, animatedParts, act, flags, {
+    tex,
+    darkSteel,
+    brushedMetal,
+    shadow: (radius) => createContactShadow(radius, tex.contactShadow),
+    fan: createSpinningFan,
+    vision: () => isDanekVision(flags),
+  });
+  if (!modelled) switch (obj.kind) {
     case 'terminal': {
       group.add(createContactShadow(0.65, tex.contactShadow));
       const top = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.065, 0.7), darkSteel);
@@ -2031,121 +2062,136 @@ export function buildPropModel(
 
     case 'flager_desk': {
       group.add(createContactShadow(1.35, tex.contactShadow));
-      const deskMat = new THREE.MeshStandardMaterial({
-        color: 0x262c36,
-        roughness: 0.65,
-        metalness: 0.35,
-      });
-      const mainDeskTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.06, 0.78), deskMat);
-      mainDeskTop.position.set(0, 0.74, 0.05);
-      group.add(mainDeskTop);
-
-      const leftWingTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.92), deskMat);
-      leftWingTop.position.set(-0.62, 0.74, 0.45);
-      group.add(leftWingTop);
-
-      for (const [tx, tz] of [
-        [-0.72, 0.78],
-        [-0.28, 0.62],
-        [0.64, 0.12],
-      ]) {
-        const pcTower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.44), darkSteel);
-        pcTower.position.set(tx, 0.24, tz);
-        group.add(pcTower);
+      const seat = buildFlagerDesk(group, tex, act, flags);
+      if (seat && hasCustomGlbSlot('flager')) {
+        // Nothing left on the screens after the last cigarette: he leans back
+        const done = act === 5 && flags.sharedLastCig;
+        const flager = instantiateCustomGlb('flager', tex, undefined, done ? { baseClip: 'sit_rest' } : {})!;
+        const face = buildFlagerFace(act, flags);
+        wearOnHead(flager.root, face.root);
+        seat.add(flager.root);
+        animatedParts.seat = seat;
+        if (flager.animator) animatedParts.animator = flager.animator;
+        if (face.visor) animatedParts.beaconMesh = face.visor;
+        break;
       }
-
-      const isOff = act === 5 && flags.sharedLastCig;
-      const arcCols = [-0.62, -0.21, 0.21, 0.62];
-      for (let tier = 0; tier < 3; tier++) {
-        arcCols.forEach((mx, cIdx) => {
-          if (tier === 2 && (cIdx === 0 || cIdx === 3)) return;
-          const is2025Log = tier === 0 && cIdx === 0;
-          const screenHex = isOff
-            ? 0x111827
-            : is2025Log
-              ? 0xfacc15
-              : act === 5
-                ? 0xdc2626
-                : cIdx === 3
-                  ? 0x818cf8
-                  : 0x3b82f6;
-          const monFrame = new THREE.Mesh(
-            new THREE.BoxGeometry(0.38, 0.26, 0.045),
-            new THREE.MeshStandardMaterial({
-              map: tex.crtScreen,
-              color: is2025Log ? 0xfef08a : 0xdbeafe,
-              emissive: screenHex,
-              emissiveMap: tex.crtScreen,
-              emissiveIntensity: isOff ? 0.06 : 2.35,
-              roughness: 0.15,
-            })
-          );
-          const curveZ = -0.18 + Math.pow(Math.abs(mx) * 1.15, 2) * 0.55;
-          monFrame.position.set(mx, 0.92 + tier * 0.28, curveZ);
-          monFrame.rotation.y = -mx * 0.62;
-          monFrame.rotation.x = tier * 0.08;
-          group.add(monFrame);
+      if (!seat) {
+        const deskMat = new THREE.MeshStandardMaterial({
+          color: 0x262c36,
+          roughness: 0.65,
+          metalness: 0.35,
         });
-      }
+        const mainDeskTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.06, 0.78), deskMat);
+        mainDeskTop.position.set(0, 0.74, 0.05);
+        group.add(mainDeskTop);
 
-      const oscBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), brushedMetal);
-      oscBox.position.set(0.66, 0.88, 0.18);
-      oscBox.rotation.y = -0.35;
-      group.add(oscBox);
+        const leftWingTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.92), deskMat);
+        leftWingTop.position.set(-0.62, 0.74, 0.45);
+        group.add(leftWingTop);
 
-      const oscScreen = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.13, 0.02),
-        new THREE.MeshStandardMaterial({
-          color: 0x4ade80,
-          emissive: 0x22c55e,
-          emissiveIntensity: isOff ? 0.15 : 2.6,
-        })
-      );
-      oscScreen.position.set(-0.04, 0.02, 0.135);
-      oscBox.add(oscScreen);
+        for (const [tx, tz] of [
+          [-0.72, 0.78],
+          [-0.28, 0.62],
+          [0.64, 0.12],
+        ]) {
+          const pcTower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.48, 0.44), darkSteel);
+          pcTower.position.set(tx, 0.24, tz);
+          group.add(pcTower);
+        }
 
-      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.16), darkSteel);
-      kb.position.set(-0.05, 0.785, 0.22);
-      group.add(kb);
+        const isOff = act === 5 && flags.sharedLastCig;
+        const arcCols = [-0.62, -0.21, 0.21, 0.62];
+        for (let tier = 0; tier < 3; tier++) {
+          arcCols.forEach((mx, cIdx) => {
+            if (tier === 2 && (cIdx === 0 || cIdx === 3)) return;
+            const is2025Log = tier === 0 && cIdx === 0;
+            const screenHex = isOff
+              ? 0x111827
+              : is2025Log
+                ? 0xfacc15
+                : act === 5
+                  ? 0xdc2626
+                  : cIdx === 3
+                    ? 0x818cf8
+                    : 0x3b82f6;
+            const monFrame = new THREE.Mesh(
+              new THREE.BoxGeometry(0.38, 0.26, 0.045),
+              new THREE.MeshStandardMaterial({
+                map: tex.crtScreen,
+                color: is2025Log ? 0xfef08a : 0xdbeafe,
+                emissive: screenHex,
+                emissiveMap: tex.crtScreen,
+                emissiveIntensity: isOff ? 0.06 : 2.35,
+                roughness: 0.15,
+              })
+            );
+            const curveZ = -0.18 + Math.pow(Math.abs(mx) * 1.15, 2) * 0.55;
+            monFrame.position.set(mx, 0.92 + tier * 0.28, curveZ);
+            monFrame.rotation.y = -mx * 0.62;
+            monFrame.rotation.x = tier * 0.08;
+            group.add(monFrame);
+          });
+        }
 
-      const floorCableMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.75 });
-      for (let c = 0; c < 5; c++) {
-        const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(-0.7 + c * 0.32, 0.72, -0.22),
-          new THREE.Vector3(-0.85 + c * 0.35, 0.03, 0.35 + (c % 2) * 0.25),
-          new THREE.Vector3(-0.95 + c * 0.42, 0.025, 1.05)
+        const oscBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.26), brushedMetal);
+        oscBox.position.set(0.66, 0.88, 0.18);
+        oscBox.rotation.y = -0.35;
+        group.add(oscBox);
+
+        const oscScreen = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.13, 0.02),
+          new THREE.MeshStandardMaterial({
+            color: 0x4ade80,
+            emissive: 0x22c55e,
+            emissiveIntensity: isOff ? 0.15 : 2.6,
+          })
         );
-        group.add(
-          new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.026, 7, false), floorCableMat)
-        );
+        oscScreen.position.set(-0.04, 0.02, 0.135);
+        oscBox.add(oscScreen);
+
+        const kb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.16), darkSteel);
+        kb.position.set(-0.05, 0.785, 0.22);
+        group.add(kb);
+
+        const floorCableMat = new THREE.MeshStandardMaterial({ color: 0x11151c, roughness: 0.75 });
+        for (let c = 0; c < 5; c++) {
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(-0.7 + c * 0.32, 0.72, -0.22),
+            new THREE.Vector3(-0.85 + c * 0.35, 0.03, 0.35 + (c % 2) * 0.25),
+            new THREE.Vector3(-0.95 + c * 0.42, 0.025, 1.05)
+          );
+          group.add(
+            new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.026, 7, false), floorCableMat)
+          );
+        }
+
+        const buildSwivelChair = (cx: number, cz: number, rotY: number, leatherHex: number) => {
+          const cg = new THREE.Group();
+          cg.position.set(cx, 0, cz);
+          cg.rotation.y = rotY;
+          const chairMat = new THREE.MeshStandardMaterial({ color: leatherHex, roughness: 0.62 });
+          const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.38, 8), darkSteel);
+          ped.position.y = 0.2;
+          cg.add(ped);
+          const baseCross = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 5), darkSteel);
+          baseCross.position.y = 0.04;
+          cg.add(baseCross);
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.42), chairMat);
+          seat.position.y = 0.42;
+          cg.add(seat);
+          const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.48, 0.07), chairMat);
+          backrest.position.set(0, 0.68, -0.18);
+          backrest.rotation.x = -0.1;
+          cg.add(backrest);
+          group.add(cg);
+        };
+
+        buildSwivelChair(-0.06, 0.56, Math.PI, 0x2b2623);
+        buildSwivelChair(0.58, 0.78, -0.45, 0x3d2b1f);
       }
-
-      const buildSwivelChair = (cx: number, cz: number, rotY: number, leatherHex: number) => {
-        const cg = new THREE.Group();
-        cg.position.set(cx, 0, cz);
-        cg.rotation.y = rotY;
-        const chairMat = new THREE.MeshStandardMaterial({ color: leatherHex, roughness: 0.62 });
-        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.38, 8), darkSteel);
-        ped.position.y = 0.2;
-        cg.add(ped);
-        const baseCross = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 5), darkSteel);
-        baseCross.position.y = 0.04;
-        cg.add(baseCross);
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.42), chairMat);
-        seat.position.y = 0.42;
-        cg.add(seat);
-        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.48, 0.07), chairMat);
-        backrest.position.set(0, 0.68, -0.18);
-        backrest.rotation.x = -0.1;
-        cg.add(backrest);
-        group.add(cg);
-      };
-
-      buildSwivelChair(-0.06, 0.56, Math.PI, 0x2b2623);
-      buildSwivelChair(0.58, 0.78, -0.45, 0x3d2b1f);
 
       const flagerRig = new THREE.Group();
-      flagerRig.position.set(-0.06, 0.02, 0.52);
+      flagerRig.position.set(seat ? FLAGER_SEAT.x : -0.06, 0.02, seat ? FLAGER_SEAT.z : 0.52);
       flagerRig.rotation.y = Math.PI;
       const coatMat = new THREE.MeshStandardMaterial({
         color: 0x181e26,
@@ -2194,7 +2240,7 @@ export function buildPropModel(
       tacticalHood.position.set(0, 0.02, -0.02);
       fHeadGroup.add(tacticalHood);
 
-      const visorOff = act === 5 || flags.flagerVisorOff || flags.bossDefeated;
+      const visorOff = flagerVisorOff(act, flags);
       const visorColor = visorOff
         ? 0x0f172a
         : flags.thermalCrisisActive
@@ -3888,42 +3934,46 @@ export function buildPropModel(
         metalness: 0.02,
       });
 
-      // Leaning improvised work-lamp pole + rear support strut + patched rain tarp canopy
-      const lampPole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.024, 0.028, 2.02, 8),
-        darkSteel
-      );
-      lampPole.position.set(-0.56, 1.01, -0.34);
-      lampPole.rotation.z = -0.04;
-      group.add(lampPole);
+      // The frame, the table and the tools are models; null: boxes instead
+      const mat = buildStall(group, tex, isClosed);
+      if (mat === null) {
+        // Leaning improvised work-lamp pole + rear support strut + patched rain tarp canopy
+        const lampPole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.028, 2.02, 8),
+          darkSteel
+        );
+        lampPole.position.set(-0.56, 1.01, -0.34);
+        lampPole.rotation.z = -0.04;
+        group.add(lampPole);
 
-      const rightPole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.022, 0.026, 1.94, 8),
-        darkSteel
-      );
-      rightPole.position.set(0.62, 0.97, -0.34);
-      rightPole.rotation.z = 0.04;
-      group.add(rightPole);
+        const rightPole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022, 0.026, 1.94, 8),
+          darkSteel
+        );
+        rightPole.position.set(0.62, 0.97, -0.34);
+        rightPole.rotation.z = 0.04;
+        group.add(rightPole);
 
-      // Sloped dark waterproof tarp awning keeping acid drizzle off Rysiek's BGA hardware
-      const tarpRoof = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.028, 0.88), tarpMat);
-      tarpRoof.position.set(0.03, 1.98, -0.02);
-      tarpRoof.rotation.x = 0.16;
-      tarpRoof.rotation.z = -0.03;
-      group.add(tarpRoof);
+        // Sloped dark waterproof tarp awning keeping acid drizzle off Rysiek's BGA hardware
+        const tarpRoof = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.028, 0.88), tarpMat);
+        tarpRoof.position.set(0.03, 1.98, -0.02);
+        tarpRoof.rotation.x = 0.16;
+        tarpRoof.rotation.z = -0.03;
+        group.add(tarpRoof);
 
-      // Violet/amber patch stripe & hanging string of diagnostic LED bulbs under tarp front edge
-      const tarpPatch = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.032, 0.34),
-        new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.8 })
-      );
-      tarpPatch.position.set(-0.24, 1.99, 0.08);
-      tarpPatch.rotation.x = 0.16;
-      group.add(tarpPatch);
+        // Violet/amber patch stripe & hanging string of diagnostic LED bulbs under tarp front edge
+        const tarpPatch = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.032, 0.34),
+          new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.8 })
+        );
+        tarpPatch.position.set(-0.24, 1.99, 0.08);
+        tarpPatch.rotation.x = 0.16;
+        group.add(tarpPatch);
 
-      const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.03), brushedMetal);
-      lampArm.position.set(-0.28, 1.84, -0.18);
-      group.add(lampArm);
+        const lampArm = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.03, 0.03), brushedMetal);
+        lampArm.position.set(-0.28, 1.84, -0.18);
+        group.add(lampArm);
+      }
 
       const ledLampMat = new THREE.MeshStandardMaterial({
         color: isClosed ? 0x334155 : 0xe0f2fe,
@@ -3935,32 +3985,34 @@ export function buildPropModel(
       lampHead.position.set(-0.04, 1.8, -0.12);
       group.add(lampHead);
 
-      // Wire-mesh hardware display rack behind Rysiek with hanging salvaged motherboards & heatsinks
-      const backGrid = new THREE.Mesh(
-        new THREE.BoxGeometry(1.06, 0.86, 0.025),
-        new THREE.MeshStandardMaterial({
-          color: 0x334155,
-          roughness: 0.55,
-          metalness: 0.75,
-          transparent: true,
-          opacity: 0.55,
-        })
-      );
-      backGrid.position.set(0.03, 1.24, -0.38);
-      group.add(backGrid);
+      if (mat === null) {
+        // Wire-mesh hardware display rack behind Rysiek with hanging salvaged motherboards & heatsinks
+        const backGrid = new THREE.Mesh(
+          new THREE.BoxGeometry(1.06, 0.86, 0.025),
+          new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            roughness: 0.55,
+            metalness: 0.75,
+            transparent: true,
+            opacity: 0.55,
+          })
+        );
+        backGrid.position.set(0.03, 1.24, -0.38);
+        group.add(backGrid);
 
-      const hangingPcb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 0.2, 0.025),
-        new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.45, metalness: 0.4 })
-      );
-      hangingPcb.position.set(-0.32, 1.32, -0.36);
-      hangingPcb.rotation.z = 0.12;
-      group.add(hangingPcb);
+        const hangingPcb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.2, 0.025),
+          new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.45, metalness: 0.4 })
+        );
+        hangingPcb.position.set(-0.32, 1.32, -0.36);
+        hangingPcb.rotation.z = 0.12;
+        group.add(hangingPcb);
 
-      const hangingCooler = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.05), brushedMetal);
-      hangingCooler.position.set(0.34, 1.28, -0.35);
-      hangingCooler.rotation.z = -0.08;
-      group.add(hangingCooler);
+        const hangingCooler = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.05), brushedMetal);
+        hangingCooler.position.set(0.34, 1.28, -0.35);
+        hangingCooler.rotation.z = -0.08;
+        group.add(hangingCooler);
+      }
 
       // Broken purple billboard reflection strip on back edge
       const purpleSpill = new THREE.Mesh(
@@ -3975,15 +4027,17 @@ export function buildPropModel(
       purpleSpill.position.set(0, 0.03, -0.42);
       group.add(purpleSpill);
 
-      // Beer crate with old PSUs & colorful SATA cables (always remains as alley clutter)
-      const leftCrate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.26), crateMat);
-      leftCrate.position.set(-0.5, 0.13, 0.16);
-      group.add(leftCrate);
+      if (mat === null) {
+        // Beer crate with old PSUs & colorful SATA cables (always remains as alley clutter)
+        const leftCrate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.26), crateMat);
+        leftCrate.position.set(-0.5, 0.13, 0.16);
+        group.add(leftCrate);
 
-      const oldPsu = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.11, 0.16), darkSteel);
-      oldPsu.position.set(-0.5, 0.29, 0.16);
-      oldPsu.rotation.y = 0.28;
-      group.add(oldPsu);
+        const oldPsu = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.11, 0.16), darkSteel);
+        oldPsu.position.set(-0.5, 0.29, 0.16);
+        oldPsu.rotation.y = 0.28;
+        group.add(oldPsu);
+      }
 
       if (isClosed) {
         // Rysiek packed up after Kartofel-Bank spoof — only torn mat scrap remains
@@ -3994,39 +4048,41 @@ export function buildPropModel(
         break;
       }
 
-      // Folding plastic camping table with steel X-braces
-      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.05, 0.58), plasticTableMat);
-      tableTop.position.set(0, 0.68, 0.14);
-      group.add(tableTop);
+      if (mat === null) {
+        // Folding plastic camping table with steel X-braces
+        const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.05, 0.58), plasticTableMat);
+        tableTop.position.set(0, 0.68, 0.14);
+        group.add(tableTop);
 
-      for (const [lx, lz] of [
-        [-0.44, -0.08],
-        [0.44, -0.08],
-        [-0.44, 0.36],
-        [0.44, 0.36],
-      ]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.68, 6), brushedMetal);
-        leg.position.set(lx, 0.34, lz);
-        group.add(leg);
+        for (const [lx, lz] of [
+          [-0.44, -0.08],
+          [0.44, -0.08],
+          [-0.44, 0.36],
+          [0.44, 0.36],
+        ]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.68, 6), brushedMetal);
+          leg.position.set(lx, 0.34, lz);
+          group.add(leg);
+        }
+        const crossBrace = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.025), darkSteel);
+        crossBrace.position.set(0, 0.22, 0.14);
+        group.add(crossBrace);
+
+        // Worn teal antistatic mat across table + hot-air BGA rework station, oscilloscope & yellow multimeter
+        const matMesh = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.014, 0.44), antistaticMat);
+        matMesh.position.set(-0.02, 0.712, 0.14);
+        group.add(matMesh);
+
+        const bgaStation = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.19), darkSteel);
+        bgaStation.position.set(-0.35, 0.78, 0.04);
+        group.add(bgaStation);
+        const bgaReadout = new THREE.Mesh(
+          new THREE.BoxGeometry(0.095, 0.038, 0.015),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 2.5 })
+        );
+        bgaReadout.position.set(-0.35, 0.8, 0.14);
+        group.add(bgaReadout);
       }
-      const crossBrace = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.025), darkSteel);
-      crossBrace.position.set(0, 0.22, 0.14);
-      group.add(crossBrace);
-
-      // Worn teal antistatic mat across table + hot-air BGA rework station, oscilloscope & yellow multimeter
-      const matMesh = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.014, 0.44), antistaticMat);
-      matMesh.position.set(-0.02, 0.712, 0.14);
-      group.add(matMesh);
-
-      const bgaStation = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.19), darkSteel);
-      bgaStation.position.set(-0.35, 0.78, 0.04);
-      group.add(bgaStation);
-      const bgaReadout = new THREE.Mesh(
-        new THREE.BoxGeometry(0.095, 0.038, 0.015),
-        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 2.5 })
-      );
-      bgaReadout.position.set(-0.35, 0.8, 0.14);
-      group.add(bgaReadout);
 
       // Solder flux tin with animated rising solder-smoke rings
       const fluxTin = new THREE.Mesh(
@@ -4052,31 +4108,33 @@ export function buildPropModel(
       group.add(smokeGroup);
       animatedParts.steamGroup = smokeGroup;
 
-      const multimeter = new THREE.Mesh(
-        new THREE.BoxGeometry(0.095, 0.032, 0.145),
-        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42 })
-      );
-      multimeter.position.set(0.33, 0.73, 0.24);
-      multimeter.rotation.y = -0.32;
-      group.add(multimeter);
+      if (mat === null) {
+        const multimeter = new THREE.Mesh(
+          new THREE.BoxGeometry(0.095, 0.032, 0.145),
+          new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.42 })
+        );
+        multimeter.position.set(0.33, 0.73, 0.24);
+        multimeter.rotation.y = -0.32;
+        group.add(multimeter);
 
-      // Right-side stacked beer crates packed with radiators & SATA cables
-      const rightCrate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.26), crateMat);
-      rightCrate.position.set(0.56, 0.14, 0.06);
-      group.add(rightCrate);
+        // Right-side stacked beer crates packed with radiators & SATA cables
+        const rightCrate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.26), crateMat);
+        rightCrate.position.set(0.56, 0.14, 0.06);
+        group.add(rightCrate);
 
-      const sataCable = new THREE.Mesh(
-        new THREE.TorusGeometry(0.085, 0.016, 6, 12),
-        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 })
-      );
-      sataCable.position.set(0.56, 0.31, 0.06);
-      sataCable.rotation.x = Math.PI / 2.2;
-      group.add(sataCable);
+        const sataCable = new THREE.Mesh(
+          new THREE.TorusGeometry(0.085, 0.016, 6, 12),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 })
+        );
+        sataCable.position.set(0.56, 0.31, 0.06);
+        sataCable.rotation.x = Math.PI / 2.2;
+        group.add(sataCable);
+      }
 
       // Massive triple-fan GTX 1080 Ti resting on the antistatic mat (until acquired!)
       if (!gpuSold) {
         const gpuBox = new THREE.Group();
-        gpuBox.position.set(-0.04, 0.76, 0.15);
+        gpuBox.position.set(-0.04, (mat ?? 0.72) + 0.04, 0.15);
         gpuBox.rotation.y = 0.22;
         group.add(gpuBox);
 
@@ -4119,7 +4177,7 @@ export function buildPropModel(
       } else {
         // Handheld payment terminal + small soldering spool after GPU is sold
         const payTerm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.16), darkSteel);
-        payTerm.position.set(0.18, 0.735, 0.18);
+        payTerm.position.set(0.18, (mat ?? 0.715) + 0.02, 0.18);
         group.add(payTerm);
       }
 

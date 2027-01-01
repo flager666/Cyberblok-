@@ -5,7 +5,7 @@ extends EditorScenePostImport
 
 const SHADERS := "res://shaders/room_%s.gdshader"
 ## Notes the game reads, kept on the nodes
-const KEEP := ["model", "anim", "index", "speed", "min_x", "max_x", "base_y", "tpp", "beam", "light", "look", "dust", "key_light", "rain", "thing", "bunk", "exposure"]
+const KEEP := ["model", "anim", "index", "speed", "min_x", "max_x", "base_y", "tpp", "beam", "light", "look", "dust", "key_light", "rain", "thing", "bunk", "exposure", "wear"]
 
 var _materials := {}
 

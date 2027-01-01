@@ -147,7 +147,12 @@ async function save(io: NodeIO, slot: GlbTargetSlot): Promise<void> {
   // Stands on the floor at its height
   const inner = model.parent!;
   const scene = r.listScenes()[0];
-  const stand = doc.createNode('Stand').setTranslation(inner.position.toArray()).setScale(inner.scale.toArray());
+  // (`inner` stands in a node that only turns it round to face +z)
+  const turn = inner.parent!.quaternion;
+  const stand = doc.createNode('Stand')
+    .setTranslation(inner.position.clone().applyQuaternion(turn).toArray())
+    .setRotation(turn.toArray() as [number, number, number, number])
+    .setScale(inner.scale.toArray());
   for (const c of scene.listChildren()) stand.addChild(c);
   scene.addChild(stand);
   void whole;

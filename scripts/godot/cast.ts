@@ -6,7 +6,7 @@ import {
 } from '../../src/three/customGlbRegistry';
 import { modelBuffer, PLAYERS } from '../../src/three/playerTestKit';
 
-export const CAST = ['player', 'player_underwear', 'hologram', 'npc', 'passer_girl', 'npc_melci', 'jasnowidz', 'cyber_goat'] as const satisfies readonly GlbTargetSlot[];
+export const CAST = ['player', 'player_underwear', 'hologram', 'npc', 'passer_girl', 'npc_melci', 'jasnowidz', 'flager', 'cyber_goat'] as const satisfies readonly GlbTargetSlot[];
 const FROM_KONDZIO = ['agree', 'fold_arms', 'frustrated_02', 'clap'];
 
 export const fileOf = (slot: GlbTargetSlot) => BUNDLED_GLB_ASSETS.find((a) => a.slot === slot)!.fileName;

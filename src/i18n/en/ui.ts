@@ -1748,6 +1748,54 @@ export const ui: Dictionary = {
     'Hazmat Drums',
   'Regał magazynowy':
     'Storage Rack',
+  'Biurko z terminalem':
+    'Desk with the Terminal',
+  'Karton z pamięcią DDR4':
+    'Box of DDR4 Memory',
+  'Menażka z bigosem':
+    'Mess Tin of Bigos',
+  'Kurtka z lutownicą':
+    'Jacket with a Soldering Iron',
+  'Projektor hologramu':
+    'Hologram Projector',
+  'Konsola testowa':
+    'Test Console',
+  'Serwerownia':
+    'Server Room',
+  'Biurko Flagera':
+    "Flager's Desk",
+  'Fotel obrotowy':
+    'Swivel Chair',
+  'Zbiornik chłodziwa':
+    'Coolant Tank',
+  'Koło zaworu':
+    'Valve Wheel',
+  'Transformator':
+    'Transformer',
+  'Automat paczkowy':
+    'Parcel Locker',
+  'Drzwiczki skrytki 404':
+    'Door of Box 404',
+  'Kram: stelaż z plandeką':
+    'Stall: Frame with the Tarp',
+  'Kram: stół i narzędzia':
+    'Stall: Table and Tools',
+  'Skrzynia hydroponiczna':
+    'Hydroponic Crate',
+  'Wieko skrzyni':
+    'Lid of the Crate',
+  'Regał z kineskopami':
+    'Rack of CRTs',
+  'Dziupla Danka':
+    "Danek's Den",
+  'Stołek ze słojem':
+    'Stool with the Jar',
+  'Trawa w doniczce':
+    'Potted Grass',
+  'Skrzynka miedzi':
+    'Crate of Copper',
+  'Serwerownia / Epilog':
+    'Server Room / Epilogue',
   'Skrzynka bezpieczników':
     'Fuse Box',
   'Ściany wnętrz i zaułka':

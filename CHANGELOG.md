@@ -6,6 +6,13 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-01 — Modele 3D przedmiotów fabularnych i Flager
+- **21 nowych modeli** zamiast brył: terminal, karton DDR4, menażka, kurtka z lutownicą, projektor Kondzia, konsola testowa, biurko i fotel Flagera, zawór chłodzenia, transformator, paczkomat, kram Ryśka, skrzynka „Hydroponika”, kineskopy i słoik Danka, doniczka, skrzynka z miedzią. Bryły zostają jako zapas, gdy plik się nie wczyta.
+- **To, co zależy od fabuły, działa jak wcześniej:** kolory ekranów w aktach, zgaszone ekrany po ostatnim papierosie, kręcące się koło zaworu, skrytka 404, wieko skrzynki, zamknięty kram, czerwona wizja u Danka.
+- **Flager siedzi przy biurku jako postać:** oddycha, pisze na klawiaturze, rozgląda się. W rozmowie obraca się w fotelu do Fagatki i gestykuluje, a Fagatka nie dotyka już słuchawki, skoro Flager jest obok.
+- **Poprawka:** karta zamontowana przy terminalu nie pokazywała się w wersji na Godota.
+- Zmienia się tylko wygląd, też w wersji w przeglądarce na tym branchu (`src/three/storyProps.ts`, `src/three/flagerFace.ts`).
+
 ### 2027-01-01 — Godot: pole gry w cyberprzestrzeni szersze o połowę
 - **Pole:** 1020 zamiast 680 jednostek, we wszystkich etapach i w walkach z bossami. Długość pola, statki, kule, ich prędkości i kamery zostają, więc nic na ekranie nie zmalało.
 - **Wrogowie:** formacje zajmują całą szerokość. Na Łatwym i Normalnym w większych grupach dochodzą 1–2 statki, na Trudnym nie, bo etapy robiły się za trudne.

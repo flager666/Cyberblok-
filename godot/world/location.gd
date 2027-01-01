@@ -9,7 +9,7 @@ const INDEX_FILE := "res://rooms/rooms.json"
 ## Things that throw their own coloured light; the first two in a room do
 const MAX_ACCENTS := 2
 ## Models of people and the goat, which the actors bring themselves
-const ACTORS := ["hologram", "npc", "npc_melci", "jasnowidz", "cyber_goat"]
+const ACTORS := ["hologram", "npc", "npc_melci", "jasnowidz", "flager", "cyber_goat"]
 
 static var _index: Dictionary = {}
 
@@ -133,6 +133,7 @@ func _place_actor(id: String, who: Actor) -> void:
 				who.free()
 				who = null
 			actors[id] = who if who else Actor.new(model)
+			actors[id].put_on(spot.get_children())
 			spot.add_child(actors[id])
 			return
 	actors.erase(id)

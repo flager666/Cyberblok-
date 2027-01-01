@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { isInteractableVisible } from '../game/maps';
 import type { ActNumber, MapInteractable, StoryFlags, TileMapDef } from '../game/types';
 import { applyToonAndOutlines } from './celStyle';
-import { instantiateCustomGlb, type CustomGlbAnimator } from './customGlbRegistry';
+import { hasCustomGlbSlot, instantiateCustomGlb, type CustomGlbAnimator } from './customGlbRegistry';
 import { buildVentGrate } from './floorVent';
 import {
   addAlleyEnvironmentDressing,
@@ -1238,7 +1238,9 @@ export function buildPhysicalWorld3D(
       if (col !== 0x000000) {
         const baseInt = obj.kind === 'hologram' ? 3.1 : obj.kind === 'cyber_goat' ? 2.4 : 2.1;
         const propLight = new THREE.PointLight(col, baseInt, 7.2, 1.8);
-        propLight.position.set(px, 1.35, pz + 0.35);
+        // The modelled terminal reaches up to where the light hung: that one hangs clear of it
+        if (obj.kind === 'terminal' && hasCustomGlbSlot('terminal_desk')) propLight.position.set(px, 1.5, pz + 0.72);
+        else propLight.position.set(px, 1.35, pz + 0.35);
         root.add(propLight);
         flickerLights.push({
           light: propLight,

@@ -38,6 +38,7 @@ const VALUES: Record<string, unknown[]> = {
   shedDoorMethod: ['locked', 'tech', 'forced'],
   goatState: ['locked', 'hacked', 'calmed', 'forced'],
   redPixelOutcome: ['none', 'patched_dns', 'soldered_clean', 'hijacked_ads', 'taped_over'],
+  gpuOutcome: ['none', 'mounted', 'sold', 'gifted_flager'],
   danekStage: ['unmet', 'c1_gather', 'c1_vision', 'c1_target', 'c1_rest', 'c2_gather', 'c2_vision', 'c2_target', 'c2_rest', 'c3_gather', 'c3_vision', 'c3_target', 'complete'],
 };
 const defaults = createInitialState().flags as unknown as Record<string, unknown>;
@@ -373,6 +374,17 @@ function forExport(node: THREE.Object3D, tag: Map<THREE.Object3D, Record<string,
   if (slot) {
     const ratio = node.children[0].children[0].scale.x / slotScale[slot];
     out.scale.multiplyScalar(ratio);
+    // What somebody wears hangs on a bone: Godot hangs it on the same one
+    node.traverse((c) => {
+      if (!c.userData.wear) return;
+      const worn = forExport(c, tag);
+      if (!worn) return;
+      worn.position.set(0, 0, 0);
+      worn.quaternion.identity();
+      worn.scale.setScalar(1 / out.scale.x);
+      worn.userData.wear = c.userData.wear;
+      out.add(worn);
+    });
   } else {
     for (const c of node.children) {
       const child = forExport(c, tag);

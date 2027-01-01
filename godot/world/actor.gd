@@ -11,6 +11,7 @@ const EYES := 0.07
 const LIFE := {
 	"hologram": {"base": "idle"}, "npc": {"base": "wait"}, "npc_melci": {"base": "idle"},
 	"jasnowidz": {"base": "sit_cross", "extras": ["sit_look_around", "sit_fold_arms", "sit_agree", "sit_frustrated_02"]},
+	"flager": {"base": "sit_desk", "extras": ["sit_look_around"]},
 }
 const EXTRAS_EVERY := [12.0, 22.0]
 
@@ -29,6 +30,7 @@ var head := -1
 
 var _moves: AnimationPlayer
 var _base := ""
+var _worn: Array[Node] = []
 var _extras: Array = []
 var _last_extra := ""
 var _next_extra := INF
@@ -44,12 +46,49 @@ func _ready() -> void:
 	add_child(body)
 	skeleton = body.find_children("*", "Skeleton3D", true, false).pop_front()
 	head = skeleton.find_bone("Head") if skeleton else -1
+	if skeleton:
+		_dress()
 	_moves = body.get_node_or_null("Moves")
 	if not _moves:
 		return
 	_moves.animation_finished.connect(_gesture_ended)
 	live()
 	_moves.seek(randf() * _moves.current_animation_length, true)
+
+
+## What the place has for them to wear instead of what they have on: nodes that name a bone, made
+## round its joint in metres and looking the way the actor does.
+func put_on(things: Array[Node]) -> void:
+	for old in _worn:
+		old.free()
+	_worn.assign(things.filter(func(n: Node) -> bool: return n.has_meta("wear")))
+	for n in _worn:
+		n.owner = null
+		n.get_parent().remove_child(n)
+	if skeleton:
+		_dress()
+
+
+func _dress() -> void:
+	for n: Node3D in _worn:
+		var bone := skeleton.find_bone(n.get_meta("wear"))
+		var hanger := BoneAttachment3D.new()
+		hanger.bone_idx = bone
+		skeleton.add_child(hanger)
+		hanger.bone_name = skeleton.get_bone_name(bone)
+		var rest := _inside(skeleton) * skeleton.get_bone_global_rest(bone)
+		n.transform = rest.affine_inverse() * Transform3D(Basis.IDENTITY, rest.origin)
+		hanger.add_child(n)
+		_worn[_worn.find(n)] = hanger
+
+
+## Where a part of the body is in the actor.
+func _inside(part: Node3D) -> Transform3D:
+	var at := Transform3D.IDENTITY
+	while part != self:
+		at = part.transform * at
+		part = part.get_parent()
+	return at
 
 
 func knows(clip: String) -> bool:

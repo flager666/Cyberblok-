@@ -44,6 +44,17 @@ test('rozmowa przez łącze: Fagatka dotyka słuchawki przy każdym zdaniu Flage
   assert.deepEqual(d.choiceMade(9000), [{ actor: 'fagatka', gesture: 'radio_talk' }]);
 });
 
+test('przy biurku Flagera rozmowa jest twarzą w twarz: bez słuchawki, a gest z opisu ma też on', () => {
+  const d = new GestureDirector();
+  d.faceToFace = true;
+  const flager = { id: 'f1', speaker: 'flager' as const, text: 'Wstawaj, Misio. Robota jest, hajs się sam nie zrobi.' };
+  const own = { id: 'g1', speaker: 'fagatka' as const, text: 'Znowu?! Przysięgam, te drony mają algorytm Witka.' };
+  const moves = [start(d, flager, 0, 0), start(d, flager, 1, 5000), start(d, own, 0, 10000), d.choiceMade(15000)].flat();
+  assert.ok(moves.every((m) => !m.gesture.startsWith('radio')), JSON.stringify(moves));
+  assert.ok(!d.inRadioConversation);
+  assert.ok(moves.some((m) => m.actor === 'flager'));
+});
+
 test('szybkie przeklikiwanie nie powtarza dotknięcia częściej niż co 1.2 s', () => {
   const d = new GestureDirector();
   const flager = { id: 'f1', speaker: 'flager' as const, text: 'Pierwsze zdanie jest tutaj. Drugie zdanie leci zaraz potem.' };
