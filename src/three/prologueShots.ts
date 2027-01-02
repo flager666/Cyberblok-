@@ -32,9 +32,9 @@ export const PROLOGUE_SHOTS: readonly PrologueShot[] = [
   { id: 'sleep', set: 'capsule', from: 22.7, to: 27.7, cam: [[-0.55, 1.05, 0.35], [0.02, 0.92, -0.3]], look: [[1.1, 0.56, -0.5], [1.12, 0.6, -0.85]], follow: [0.35, -0.04] },
   { id: 'diode', set: 'capsule', from: 27.7, to: 29.1, cam: [[-0.95, 1.62, 0.42], [-0.82, 1.72, 0.28]], look: [[-0.12, 2.22, -0.55], [-0.14, 2.24, -0.55]] },
   { id: 'face', set: 'capsule', from: 29.1, to: 33.1, cam: [[0.12, 0.86, -0.36], [0.24, 0.98, -0.46]], look: [[1.08, 0.62, -0.98], [1.06, 0.72, -0.92]], follow: [0.85, -0.03], fadeOut: 0.35 },
-  { id: 'implant', set: 'capsule', from: 33.1, to: 36.3, cam: [[0.62, 0.84, -0.9], [0.5, 0.95, -0.84]], look: [[-0.3, 1.75, -0.7], [-1.4, 1.02, -1.05]] },
-  { id: 'wake', set: 'capsule', from: 36.3, to: 42.9, cam: [[-0.95, 0.95, 0.62], [-0.62, 1.18, 0.42]], look: [[0.62, 0.78, -0.45], [0.45, 1.1, -0.45]], follow: [0.6, -0.05], fadeIn: 0.35 },
-  { id: 'finale', set: 'capsule', from: 42.9, to: 47.3, cam: [[-0.62, 1.18, 0.42], [-1.55, 1.55, -0.3]], look: [[0.45, 1.1, -0.45], [0.4, 1, -0.45]], follow: [0.55, -0.05], fadeOut: 1.6 },
+  { id: 'implant', set: 'capsule', from: 33.1, to: 40.1, cam: [[0.62, 0.84, -0.9], [0.5, 0.95, -0.84]], look: [[-0.3, 1.75, -0.7], [-1.4, 1.02, -1.05]] },
+  { id: 'wake', set: 'capsule', from: 40.1, to: 46.7, cam: [[-0.95, 0.95, 0.62], [-0.62, 1.18, 0.42]], look: [[0.62, 0.78, -0.45], [0.45, 1.1, -0.45]], follow: [0.6, -0.05], fadeIn: 0.35 },
+  { id: 'finale', set: 'capsule', from: 46.7, to: 51.1, cam: [[-0.62, 1.18, 0.42], [-1.55, 1.55, -0.3]], look: [[0.45, 1.1, -0.45], [0.4, 1, -0.45]], follow: [0.55, -0.05], fadeOut: 1.6 },
 ];
 
 const shotAt = (id: string) => PROLOGUE_SHOTS.find((s) => s.id === id)!;
@@ -74,16 +74,16 @@ export const PROLOGUE_STROLLS: ReadonlyArray<{ at: number; x: number; z: number;
 export type Keys = ReadonlyArray<readonly [number, number]>;
 export const IMPLANT = {
   /** How far the eyelids are open. */
-  lids: [[0, 0], [0.28, 0.42], [0.46, 0.06], [0.62, 0.1], [0.95, 0.88], [1.72, 1], [1.8, 0.1], [1.92, 1], [2.85, 1], [3.15, 0]] as Keys,
+  lids: [[0, 0], [0.35, 0.42], [0.6, 0.05], [0.85, 0.12], [1.4, 0.85], [2.3, 1], [3.2, 1], [3.28, 0.08], [3.42, 1], [6.6, 1], [6.95, 0]] as Keys,
   /** The cold blue impulse that runs down the picture (0..1, outside that nothing). */
-  pulse: [[0.3, -0.1], [1.05, 1.1]] as Keys,
+  pulse: [[0.45, -0.1], [1.5, 1.1]] as Keys,
   /** Interference. */
-  noise: [[0, 1], [0.5, 0.35], [0.95, 0.9], [1.2, 0.2], [1.75, 0.25], [1.85, 1], [2.05, 0.2], [2.7, 0.3], [3, 1]] as Keys,
-  /** The message, and how much of the update is done. */
-  text: [[0.8, 0], [0.95, 1]] as Keys,
-  done: [[1.05, 0], [1.6, 0.31], [1.95, 0.34], [2.75, 1]] as Keys,
+  noise: [[0, 1], [0.7, 0.35], [1.4, 0.85], [1.75, 0.2], [3.15, 0.2], [3.28, 1], [3.6, 0.15], [5, 0.2], [5.3, 0.9], [5.6, 0.1], [6.4, 0.2], [6.8, 1]] as Keys,
+  /** The message, and how much of the update is done; after it she sees the room clear for a moment. */
+  text: [[1.3, 0], [1.5, 1], [5.3, 1], [5.45, 0]] as Keys,
+  done: [[1.7, 0], [2.7, 0.31], [3.5, 0.34], [4.5, 0.99], [5, 0.99], [5.1, 1]] as Keys,
   /** The eye sees sharp only after a while. */
-  blur: [[0, 1], [0.9, 0.75], [1.9, 0]] as Keys,
+  blur: [[0, 1], [1.2, 0.8], [3.2, 0.25], [3.9, 0]] as Keys,
 };
 
 export const IMPLANT_TEXTS = {

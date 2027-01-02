@@ -11,7 +11,7 @@ test('prologueShots: the shots follow each other without a gap', () => {
     assert.ok((s.fadeIn ?? 0) + (s.fadeOut ?? 0) < s.to - s.from, s.id);
     assert.equal(PROLOGUE_SHOTS[shotIndexAt((s.from + s.to) / 2)], s);
   }
-  assert.ok(PROLOGUE_TIMES.length > 42 && PROLOGUE_TIMES.length < 50, `${PROLOGUE_TIMES.length} s`);
+  assert.ok(PROLOGUE_TIMES.length > 42 && PROLOGUE_TIMES.length < 54, `${PROLOGUE_TIMES.length} s`);
 });
 
 test('prologueShots: it starts and ends in black, and every change of place goes through black', () => {
@@ -38,9 +38,15 @@ test('prologueShots: the eye opens, reads the message and closes again', () => {
   for (const keys of Object.values(IMPLANT)) keys.slice(1).forEach(([t], i) => assert.ok(t > keys[i][0]));
   // Long enough to read it with the eye open
   let open = 0;
-  for (let t = 0; t < to - from; t += 0.01) if (keyedAt(IMPLANT.text, t) > 0.5 && keyedAt(IMPLANT.lids, t) > 0.6) open += 0.01;
-  assert.ok(open > 1.7, `${open.toFixed(2)} s`);
-  assert.equal(keyedAt(IMPLANT.done, 3), 1);
+  let clear = 0;
+  for (let t = 0; t < to - from; t += 0.01) {
+    if (keyedAt(IMPLANT.lids, t) < 0.6) continue;
+    if (keyedAt(IMPLANT.text, t) > 0.5) open += 0.01;
+    else if (t > 2) clear += 0.01;
+  }
+  assert.ok(open > 3.5, `${open.toFixed(2)} s`);
+  assert.ok(clear > 1, `the room without the message for ${clear.toFixed(2)} s`);
+  assert.equal(keyedAt(IMPLANT.done, 5.2), 1);
 });
 
 test('prologueShots: Godot has the same plan', { skip: !existsSync('godot/data/prologue.json') }, () => {
