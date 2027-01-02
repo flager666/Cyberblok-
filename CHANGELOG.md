@@ -6,6 +6,12 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-02 — Dłonie nie wchodzą w biodra
+- **Dłonie i przedramiona Fagatki** nie przenikają już przez biodra i uda. Przedtem w staniu, chodzie i biegu wchodziły w ciało na 6–8 cm. Teraz dłoń wciska się najwyżej na 1,5 cm, a miękki rękaw kurtki na 2,1 cm, w każdej klatce i w obu strojach.
+- **Jak:** po ułożeniu całego ciała ręka odchyla się w barku tylko o tyle, ile brakuje. Dłoń skierowana w ciało kładzie się wzdłuż niego, obraca się do niego wnętrzem i lekko zgina palce. Przy oparciu rąk o biodra dłonie leżą na biodrach.
+- **Nie działa** na rękę, która czegoś dotyka, ani w rozmowach i scenach z własnymi ruchami.
+- Obie wersje gry: `ReachLayer.keepClear` w `src/three/reach.ts` i `_keep_clear` w `godot/body/reach_layer.gd`. Nowy test na siatce modelu: `src/three/handsClear.test.ts`.
+
 ### 2027-01-01 — Potknięcia i potrącenia z nagrań
 - **Potknięcie i potrącenie** Fagatki pochodzą teraz z nagrania aktora (CMU `104_13`, można go użyć w grze na sprzedaż), a nie z samego kodu. Przy potknięciu tułów leci do przodu, a ręce szukają równowagi. Przy potrąceniu ciało odchyla się od tej osoby i ramię wylatuje w górę.
 - **Nogi** biegną dalej po swojemu, więc stopy nie ślizgają się bardziej niż dotąd. Droga, prędkość i moment potknięcia bez zmian, a nowy ruch gracza dalej od razu przerywa reakcję.

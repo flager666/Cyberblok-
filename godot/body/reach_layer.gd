@@ -5,7 +5,7 @@ extends RefCounted
 ## Also carries her posture (stoop, shrug, arms close or wide). Runs on top of any pose.
 
 ## Which way the upper arm and the forearm point: out from the body, up, ahead
-const GUARD: Array[Vector3] = [Vector3(0.14, -1, -0.1), Vector3(-0.16, -0.62, 0.77)]
+const GUARD: Array[Vector3] = [Vector3(0.14, -1, -0.04), Vector3(-0.3, -0.5, 0.82)]
 const WIDE: Array[Vector3] = [Vector3(0.72, -0.68, 0.06), Vector3(0.5, -0.55, 0.6)]
 ## The arm bends to reach; closer to straight than this the trunk helps instead
 const COMFORT := 0.9
@@ -27,6 +27,33 @@ const SHAPES := {
 	&"flat": [Vector3(2, 5, 4), Vector3(4, 6, 5), Vector3(0, 0, 0)],
 }
 
+## What her arms must not go into: the hips and both thighs, each round a line between two joints. So
+## wide to the side of it, so much narrower from half way on (for the whole length), and so far from it
+## to the front and the back there is nothing any more (share of her height; taken from the mesh, clothes
+## included)
+const HIPS := Vector3(0.108, 0.03, 0.12)
+const THIGH := Vector3(0.055, 0, 0.077)
+## How thick the forearm is so far along from the elbow to the wrist, the sleeve pressed in, then the
+## palm, the thumb and its ball
+const FOREARM: Array[Vector2] = [Vector2(0.15, 0.024), Vector2(0.45, 0.026), Vector2(0.75, 0.023), Vector2(1, 0.024)]
+const HAND_THICK := 0.017
+const THUMB_THICK := 0.011
+const BALL_THICK := 0.02
+## How fast she gives her arms to a gesture, and takes them back (1/s)
+const CLEAR_RATE := 7.0
+## So much of its last bone but one a finger goes on past its last joint
+const PAST_LAST := 0.8
+## The arm starts to give way so far off already (share of her height)
+const SOFT := 0.01
+## Nothing as close below the shoulder as this can be got out of the way by turning the arm (share of her height)
+const LEVER := 0.1
+## So far the palm turns to her to get the thumb out of the way
+const ROLL_MAX := deg_to_rad(80)
+## And the fingers close round her so much on the way (1: as round a handle)
+const WRAP := 0.6
+## From her shoulders to her hips it is this share of her height
+const TRUNK := 0.27
+
 class Shape:
 	## Rotations of the finger bones against their parents
 	var turns: Array[Quaternion] = []
@@ -43,10 +70,48 @@ class Arm:
 	var axes: Basis
 	var shapes := {}
 
+## Her hips and thighs as they are this frame, seen from one arm.
+class Trunk:
+	var tall: float
+	var shoulder: Vector3
+	## To the arm's side, and up from the hips
+	var out: Vector3
+	var up: Vector3
+	var from: Array[Vector3]
+	var lines: Array[Vector3]
+
+	## How much further out the point belongs.
+	func missing(p: Vector3, thick: float) -> float:
+		var most := 0.0
+		for j: int in 3:
+			var size := HIPS if j == 0 else THIGH
+			# Seen from the side: how far from the line, and where on it
+			var line := lines[j]
+			var flat := line - out * line.dot(out)
+			var off := p - from[j]
+			var sideways := off.dot(out)
+			off -= out * sideways
+			var k := clampf(off.dot(flat) / maxf(1e-6, flat.length_squared()), 0, 1)
+			var near := 1.0 - (off - flat * k).length_squared() / pow((size.z + thick) * tall, 2)
+			if near <= 0.0:
+				continue
+			var wide := size.x - size.y * maxf(0, k - 0.5) + thick
+			var lacks := k * line.dot(out) + wide * tall * near * (1.5 - near / 2.0) - sideways + SOFT * tall
+			if lacks <= 0.0:
+				continue
+			var soft := 4.0 * SOFT * tall
+			# Where the body ends in front and behind this comes to nothing gradually
+			most = maxf(most, (lacks * lacks / soft if lacks < soft / 2.0 else lacks - soft / 4.0) * smoothstep(0, 1, near * 4.0))
+		return most
+
 var _pose: BonePose
 var _rig: Rig
 var _left: Arm
 var _right: Arm
+## Her height (tiles)
+var _size: float
+## How much her arms keep clear of her body (0..1)
+var _clear := 1.0
 var _lean := 0.0
 var _twist := 0.0
 
@@ -57,6 +122,16 @@ func _init(pose: BonePose, rig: Rig) -> void:
 	_rig = rig
 	_left = _read_arm(1, rig.left)
 	_right = _read_arm(-1, rig.right)
+	_size = (pose.at[rig.left.upper].y - pose.at[rig.left.thigh].y) / TRUNK
+
+
+## The finger bones that have to be right in the pose's world.
+func fingers_watched() -> PackedInt32Array:
+	var all := PackedInt32Array()
+	for arm: Arm in [_left, _right]:
+		for chain: PackedInt32Array in [arm.bones.fingers[1], arm.bones.thumb]:
+			all.append_array(chain)
+	return all
 
 
 func _read_arm(side: int, s: Rig.Half) -> Arm:
@@ -127,8 +202,9 @@ func contact(side: int, grip: StringName) -> Vector3:
 	return _pose.at[hand] + _pose.turn[hand] * (arm.rest.inverse() * arm.shapes[grip].contact)
 
 
-## `yaw`: where she faces. The pose's world must be right.
-func apply(dt: float, yaw: float, reaches: Array[BodyWish.Reach], posture: BodyWish.Posture) -> void:
+## `yaw`: where she faces. The pose's world must be right. `gesturing`: a clip has her arms, and she
+## may well lay a hand on herself in it.
+func apply(dt: float, yaw: float, reaches: Array[BodyWish.Reach], posture: BodyWish.Posture, gesturing := false) -> void:
 	var lean := 0.0
 	var twist := 0.0
 	var goals: Array[Transform3D] = []
@@ -159,6 +235,102 @@ func apply(dt: float, yaw: float, reaches: Array[BodyWish.Reach], posture: BodyW
 	for i: int in reaches.size():
 		if reaches[i].weight > 0.0:
 			_move_arm(_arm(reaches[i].side), reaches[i].grip, goals[i], minf(1, reaches[i].weight), yaw)
+	_clear += ((0.0 if gesturing else 1.0) - _clear) * (1.0 - exp(-CLEAR_RATE * dt))
+	for arm: Arm in [_left, _right]:
+		var most := 0.0
+		for r: BodyWish.Reach in reaches:
+			if r.side == arm.side:
+				most = maxf(most, clampf(r.weight, 0, 1))
+		# A hand that lets go of something comes to it gently
+		_keep_clear(arm, _clear * (1.0 - most) ** 2)
+
+
+## Keeps a forearm and a hand out of her hips and thighs: the arm swings out from the shoulder, and a
+## hand whose fingers point into her lies down along her instead of pushing the whole arm away.
+func _keep_clear(arm: Arm, share: float) -> void:
+	if share <= 0.0:
+		return
+	var at := _pose.at
+	var bones := arm.bones
+	var body := Trunk.new()
+	var left := at[_rig.left.thigh]
+	var right := at[_rig.right.thigh]
+	var middle := (left + right) * 0.5
+	var waist := at[_rig.spine[mini(1, _rig.spine.size() - 1)]]
+	body.tall = _size
+	body.shoulder = at[bones.upper]
+	var out := (left - right).normalized() * arm.side
+	body.out = out
+	var up := waist - middle
+	body.up = (up - out * up.dot(out)).normalized()
+	body.from = [middle, left, right]
+	body.lines = [waist - middle, at[_rig.left.calf] - left, at[_rig.right.calf] - right]
+	var elbow := at[bones.fore]
+	var wrist := at[bones.hand]
+	var points := PackedVector3Array()
+	var thick := PackedFloat64Array()
+	for k: Vector2 in FOREARM:
+		points.append(elbow.lerp(wrist, k.x))
+		thick.append(k.y)
+	_swing_out(arm, body, points, thick, share)
+
+	var tip := _tip(bones.fingers[1])
+	var fingers := tip - _pose.at[bones.hand]
+	var long := fingers.length()
+	fingers /= long
+	var inwards := -fingers.dot(out)
+	if inwards > 0.0:
+		var angle := minf(asin(minf(1, inwards)), atan2(body.missing(tip, HAND_THICK), long * sqrt(maxf(0.05, 1.0 - inwards * inwards))))
+		if angle > 1e-5:
+			var turn := Quaternion(fingers.cross(out).normalized(), angle * share)
+			_pose.turn_bone(bones.hand, turn)
+			fingers = turn * fingers
+			_pose.update(bones.hand)
+	# A thumb that points into her: the palm turns to her, half of it from the elbow
+	var thumb := _tip(bones.thumb)
+	var lacks := body.missing(thumb, THUMB_THICK)
+	if lacks > 0.0:
+		var inner := fingers * out.dot(fingers) - out
+		var slant := inner.length()
+		inner = inner.normalized()
+		var over := (fingers.cross(out) * arm.side).normalized()
+		var stands := thumb - _pose.at[bones.hand]
+		var a := stands.dot(inner)
+		var b := stands.dot(over)
+		var reach := maxf(1e-6, Vector2(a, b).length())
+		var wanted := acos(clampf(a / reach - lacks / (reach * maxf(0.2, slant)), -1, 1))
+		var roll := clampf(wanted - atan2(b, a), 0, ROLL_MAX) * smoothstep(0, 1, lacks / (2.0 * SOFT * _size)) * smoothstep(0, 1, (slant - 0.2) / 0.5) * share
+		var held := Quaternion(inner.cross(over).normalized(), roll) * _pose.turn[bones.hand]
+		_pose.turn_bone(bones.fore, Quaternion((_pose.at[bones.hand] - _pose.at[bones.fore]).normalized(), -arm.side * roll * FOREARM_TWIST))
+		_pose.refresh(bones.fore)
+		_pose.rot[bones.hand] = (_pose.turn[bones.fore].inverse() * held).normalized()
+		var turns: Array[Quaternion] = arm.shapes[&"grip"].turns
+		for i: int in arm.fingers.size():
+			var f := arm.fingers[i]
+			_pose.rot[f] = _pose.rot[f].slerp(turns[i], WRAP * roll / ROLL_MAX)
+		_pose.update(bones.fore)
+	at = _pose.at
+	points = [at[bones.fingers[1][0]], _tip(bones.fingers[1]), _tip(bones.thumb), at[bones.thumb[0]], at[bones.thumb[1]]]
+	_swing_out(arm, body, points, [HAND_THICK, HAND_THICK, THUMB_THICK, BALL_THICK, BALL_THICK], share)
+
+
+## Turns the arm out from the shoulder until none of these is inside her.
+func _swing_out(arm: Arm, body: Trunk, points: PackedVector3Array, thick: PackedFloat64Array, share: float) -> void:
+	var angle := 0.0
+	for i: int in points.size():
+		var drop := (body.shoulder - points[i]).dot(body.up)
+		if drop > 0.0:
+			angle = maxf(angle, atan2(body.missing(points[i], thick[i]), maxf(drop, LEVER * _size)))
+	if angle < 1e-5:
+		return
+	_pose.turn_bone(arm.bones.upper, Quaternion(body.out.cross(body.up).normalized(), angle * share))
+	_pose.update(arm.bones.upper)
+
+
+## The last bone of a finger ends before its tip.
+func _tip(chain: PackedInt32Array) -> Vector3:
+	var end := _pose.at[chain[-1]]
+	return end + (end - _pose.at[chain[-2]]) * PAST_LAST
 
 
 ## Both shoulders up; the arms hang from them as before.

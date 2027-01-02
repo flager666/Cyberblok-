@@ -49,7 +49,7 @@ interface ArmPose {
   upper: readonly [number, number, number];
   fore: readonly [number, number, number];
 }
-const GUARD: ArmPose = { upper: [0.14, -1, -0.1], fore: [-0.16, -0.62, 0.77] };
+const GUARD: ArmPose = { upper: [0.14, -1, -0.04], fore: [-0.3, -0.5, 0.82] };
 const WIDE: ArmPose = { upper: [0.72, -0.68, 0.06], fore: [0.5, -0.55, 0.6] };
 
 const DEG = Math.PI / 180;
@@ -75,6 +75,31 @@ const SHAPES: Record<Grip, { index: number[]; others: number[]; thumb: number[] 
   flat: { index: [2, 5, 4], others: [4, 6, 5], thumb: [0, 0, 0] },
 };
 
+/**
+ * What her arms must not go into: the hips and both thighs, each round a line between two joints. So
+ * wide to the side of it, and so far from it to the front and the back there is nothing any more
+ * (share of her height; taken from the mesh, clothes included). `taper`: and so much narrower from
+ * half way on (for the whole length).
+ */
+const HIPS = { wide: 0.108, taper: 0.03, deep: 0.12 };
+const THIGH = { wide: 0.055, taper: 0, deep: 0.077 };
+/** And how thick the forearm (from the elbow to the wrist, the sleeve pressed in), the palm and the thumb are around their bones. */
+const THICK = { forearm: [[0.15, 0.024], [0.45, 0.026], [0.75, 0.023], [1, 0.024]], hand: 0.017, thumb: 0.011, ball: 0.02 } as const;
+/** How fast she gives her arms to a gesture, and takes them back (1/s). */
+const CLEAR_RATE = 7;
+/** So much of its last bone but one a finger goes on past its last joint. */
+const PAST_LAST = 0.8;
+/** The arm starts to give way so far off already (share of her height). */
+const SOFT = 0.01;
+/** Nothing as close below the shoulder as this can be got out of the way by turning the arm (share of her height). */
+const LEVER = 0.1;
+/** So far the palm turns to her to get the thumb out of the way. */
+const ROLL_MAX = THREE.MathUtils.degToRad(80);
+/** And the fingers close round her so much on the way (1: as round a handle). */
+const WRAP = 0.6;
+/** From her shoulders to her hips it is this share of her height. */
+const TRUNK = 0.27;
+
 const UP = new THREE.Vector3(0, 1, 0);
 const IDENTITY = new THREE.Quaternion();
 
@@ -95,6 +120,8 @@ interface Arm {
   rest: THREE.Quaternion;
   axes: THREE.Matrix4;
   shapes: Record<Grip, Shape>;
+  /** The knuckles, the fingertips, the tip of the thumb and two at its ball: a joint, and the one before it if the tip lies beyond. */
+  ends: Array<{ bone: THREE.Bone; from: THREE.Bone | null; thick: number }>;
 }
 
 const smooth = (x: number) => {
@@ -107,6 +134,10 @@ export class ReachLayer {
   readonly bones: THREE.Object3D[];
   private readonly left: Arm;
   private readonly right: Arm;
+  /** Her height (tiles). */
+  private readonly size: number;
+  /** How much her arms keep clear of her body (0..1). */
+  private clear = 1;
   private lean = 0;
   private twist = 0;
 
@@ -131,6 +162,8 @@ export class ReachLayer {
     pivot.updateWorldMatrix(true, true);
     this.left = this.readArm(1, pivot);
     this.right = this.readArm(-1, pivot);
+    const at = (o: THREE.Object3D) => this.v1.setFromMatrixPosition(o.matrixWorld).y;
+    this.size = (at(this.left.upper) - at(rig.left.thigh)) / TRUNK;
     this.bones = [this.left, this.right].flatMap((a) => [
       ...(a.clavicle ? [a.clavicle] : []), a.upper, a.fore, a.hand, ...a.fingers,
     ]);
@@ -191,6 +224,14 @@ export class ReachLayer {
       })
     ) as Record<Grip, Shape>;
 
+    const middle = named.middle ?? named.index!;
+    const ends = [
+      { bone: middle[0], from: null, thick: THICK.hand },
+      ...[middle, ...(s.thumb ? [s.thumb] : [])].map((chain) => ({
+        bone: chain[chain.length - 1], from: chain[chain.length - 2] ?? null, thick: chain === middle ? THICK.hand : THICK.thumb,
+      })),
+      ...(s.thumb ?? []).slice(0, 2).map((bone) => ({ bone, from: null, thick: THICK.ball })),
+    ];
     const parent = s.upperarm.parent;
     return {
       clavicle: parent && !this.rig.spine.includes(parent as THREE.Bone) ? parent : null,
@@ -201,6 +242,7 @@ export class ReachLayer {
       rest: s.hand.getWorldQuaternion(new THREE.Quaternion()).premultiply(inv),
       axes: new THREE.Matrix4().makeBasis(finger, across, cross).invert(),
       shapes,
+      ends,
     };
   }
 
@@ -220,8 +262,11 @@ export class ReachLayer {
     return arm.shapes[grip].contact.clone().applyQuaternion(turn).add(this.v1.setFromMatrixPosition(arm.hand.matrixWorld));
   }
 
-  /** The bones' world matrices must be those of the pose to start from. `yaw`: where she faces. */
-  apply(dt: number, yaw: number, inputs: readonly ReachInput[], posture: Posture | null = null): void {
+  /**
+   * The bones' world matrices must be those of the pose to start from. `yaw`: where she faces.
+   * `gesturing`: a clip has her arms, and she may well lay a hand on herself in it.
+   */
+  apply(dt: number, yaw: number, inputs: readonly ReachInput[], posture: Posture | null = null, gesturing = false): void {
     const follow = 1 - Math.exp(-TRUNK_RATE * dt);
     let lean = 0;
     let twist = 0;
@@ -245,6 +290,108 @@ export class ReachLayer {
     if (posture?.guard) this.holdArms(yaw + posture.turn, GUARD, posture.guard);
     if (posture?.wide) this.holdArms(yaw + posture.turn, WIDE, posture.wide);
     for (const { input, w, arm, wrist, turn } of busy) this.moveArm(arm, input, wrist, turn, w, yaw);
+    this.clear += ((gesturing ? 0 : 1) - this.clear) * (1 - Math.exp(-CLEAR_RATE * dt));
+    for (const [arm, side] of [[this.left, 1], [this.right, -1]] as const) {
+      // A hand that lets go of something comes to it gently
+      const free = 1 - busy.reduce((most, b) => (b.arm === arm ? Math.max(most, b.w) : most), 0);
+      this.keepClear(arm, side, this.clear * free ** 2);
+    }
+  }
+
+  /**
+   * Keeps a forearm and a hand out of her hips and thighs: the arm swings out from the shoulder, and a
+   * hand whose fingers point into her lies down along her instead of pushing the whole arm away.
+   */
+  private keepClear(arm: Arm, side: 1 | -1, share: number): void {
+    if (share <= 0) return;
+    const at = (o: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+    const { left, right, spine } = this.rig;
+    const tall = this.size;
+    const legs = [at(left.thigh), at(right.thigh)];
+    const middle = legs[0].clone().add(legs[1]).multiplyScalar(0.5);
+    const waist = at(spine[Math.min(1, spine.length - 1)]);
+    const shoulder = at(arm.upper);
+    const out = legs[0].clone().sub(legs[1]).normalize().multiplyScalar(side);
+    const up = waist.clone().sub(middle);
+    up.addScaledVector(out, -up.dot(out)).normalize();
+    const bodies = [
+      { from: middle, to: waist, ...HIPS },
+      { from: legs[0], to: at(left.calf), ...THIGH },
+      { from: legs[1], to: at(right.calf), ...THIGH },
+    ];
+    /** How much further out the point belongs. */
+    const missing = ({ p, thick }: { p: THREE.Vector3; thick: number }): number => {
+      let most = 0;
+      for (const { from, to, wide, taper, deep } of bodies) {
+        // Seen from the side: how far from the line, and where on it.
+        const line = to.clone().sub(from);
+        const flat = line.clone().addScaledVector(out, -line.dot(out));
+        const off = p.clone().sub(from);
+        const sideways = off.dot(out);
+        off.addScaledVector(out, -sideways);
+        const k = THREE.MathUtils.clamp(off.dot(flat) / Math.max(1e-6, flat.lengthSq()), 0, 1);
+        const near = 1 - off.addScaledVector(flat, -k).lengthSq() / ((deep + thick) * tall) ** 2;
+        if (near <= 0) continue;
+        const lacks = k * line.dot(out) + (wide - taper * Math.max(0, k - 0.5) + thick) * tall * near * (1.5 - near / 2) - sideways + SOFT * tall;
+        if (lacks <= 0) continue;
+        const soft = 4 * SOFT * tall;
+        // Where the body ends in front and behind this comes to nothing gradually.
+        most = Math.max(most, (lacks < soft / 2 ? lacks ** 2 / soft : lacks - soft / 4) * smooth(near * 4));
+      }
+      return most;
+    };
+    const swing = (points: Array<{ p: THREE.Vector3; thick: number }>) => {
+      const angle = Math.max(...points.map((point) => {
+        const drop = shoulder.clone().sub(point.p).dot(up);
+        return drop <= 0 ? 0 : Math.atan2(missing(point), Math.max(drop, LEVER * tall));
+      }));
+      if (angle < 1e-5) return;
+      this.turnBone(arm.upper, this.q3.setFromAxisAngle(new THREE.Vector3().crossVectors(out, up).normalize(), angle * share));
+      arm.upper.updateMatrixWorld(true);
+    };
+    const elbow = at(arm.fore);
+    const wrist = at(arm.hand);
+    swing(THICK.forearm.map(([k, thick]) => ({ p: elbow.clone().lerp(wrist, k), thick })));
+
+    const ends = () => arm.ends.map(({ bone, from, thick }) => {
+      const p = at(bone);
+      return { p: from ? p.lerp(at(from), -PAST_LAST) : p, thick };
+    });
+    const [, tip] = ends();
+    const fingers = tip.p.clone().sub(at(arm.hand));
+    const long = fingers.length();
+    const inwards = -fingers.divideScalar(long).dot(out);
+    if (inwards > 0) {
+      const angle = Math.min(Math.asin(Math.min(1, inwards)), Math.atan2(missing(tip), long * Math.sqrt(Math.max(0.05, 1 - inwards ** 2))));
+      if (angle > 1e-5) {
+        const turn = this.q3.setFromAxisAngle(new THREE.Vector3().crossVectors(fingers, out).normalize(), angle * share);
+        this.turnBone(arm.hand, turn);
+        fingers.applyQuaternion(turn);
+        arm.hand.updateMatrixWorld(true);
+      }
+    }
+    // A thumb that points into her: the palm turns to her, half of it from the elbow.
+    const thumb = ends()[2];
+    const lacks = thumb ? missing(thumb) : 0;
+    if (lacks > 0) {
+      const inner = out.clone().addScaledVector(fingers, -out.dot(fingers)).negate();
+      const slant = inner.length();
+      inner.normalize();
+      const over = new THREE.Vector3().crossVectors(fingers, out).multiplyScalar(side).normalize();
+      const stands = thumb.p.clone().sub(at(arm.hand));
+      const [a, b] = [stands.dot(inner), stands.dot(over)];
+      const reach = Math.max(1e-6, Math.hypot(a, b));
+      const wanted = Math.acos(THREE.MathUtils.clamp(a / reach - lacks / (reach * Math.max(0.2, slant)), -1, 1));
+      const roll = THREE.MathUtils.clamp(wanted - Math.atan2(b, a), 0, ROLL_MAX) * smooth(lacks / (2 * SOFT * tall)) * smooth((slant - 0.2) / 0.5) * share;
+      const held = arm.hand.getWorldQuaternion(new THREE.Quaternion()).premultiply(this.q3.setFromAxisAngle(inner.cross(over), roll));
+      this.turnBone(arm.fore, this.q3.setFromAxisAngle(at(arm.hand).sub(at(arm.fore)).normalize(), -side * roll * FOREARM_TWIST));
+      arm.fore.updateMatrixWorld(true);
+      this.turnBone(arm.hand, held.multiply(arm.hand.getWorldQuaternion(this.q3).invert()));
+      const { turns } = arm.shapes.grip;
+      arm.fingers.forEach((f, i) => f.quaternion.slerp(turns[i], (WRAP * roll) / ROLL_MAX));
+      arm.hand.updateMatrixWorld(true);
+    }
+    swing(ends());
   }
 
   /** Both shoulders up; the arms hang from them as before. */

@@ -192,6 +192,8 @@ export function perform(
     tired = false,
     manner = 'free' as Manner,
     /** What is around her; without it she does not react to anything. */
+    /** Shown the finished pose of every frame. */
+    watch = null as ((model: THREE.Object3D, t: number) => void) | null,
     around = null as Partial<Pick<Surroundings, 'people' | 'bumped' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
   } = {}
 ): Moment[] {
@@ -301,6 +303,7 @@ export function perform(
       }
       ground.updateMatrixWorld(true);
       t += dt;
+      watch?.(model, t);
       const sides = [rig.left, rig.right];
       out.push({
         t,

@@ -524,7 +524,7 @@ export class PlayerBody {
       f.last.copy(f.at);
     }
     this.placeLegs(dt, input);
-    this.hands?.apply(dt, yaw, [...(input.reach ? [input.reach] : []), ...(input.brace ?? [])], input.posture);
+    this.hands?.apply(dt, yaw, [...(input.reach ? [input.reach] : []), ...(input.brace ?? [])], input.posture, input.feetBusy);
   }
 
   private lastYaw = 0;

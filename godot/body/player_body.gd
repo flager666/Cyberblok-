@@ -233,7 +233,9 @@ func _init(her: BonePose) -> void:
 	hands = ReachLayer.new(pose, rig)
 	shift = WeightShift.new(pose, rig.hips, [rig.left.thigh, rig.right.thigh], leg_length)
 	recorded = RecordedMotion.new(pose, leg_length, (feet[0].rest_ball.y + feet[1].rest_ball.y) / 2.0)
-	pose.follow_only(rig.main_bones())
+	var bones := rig.main_bones()
+	bones.append_array(hands.fingers_watched())
+	pose.follow_only(bones)
 
 
 ## Forget where the feet stand (another room, another model).
@@ -340,7 +342,7 @@ func _after(dt: float, wish: BodyWish, feet_busy: bool) -> void:
 	if wish.reach:
 		reaches.append(wish.reach)
 	reaches.append_array(wish.brace)
-	hands.apply(dt, yaw, reaches, wish.posture)
+	hands.apply(dt, yaw, reaches, wish.posture, feet_busy)
 
 
 ## Nothing is left of the place she was in.
