@@ -26,7 +26,7 @@ export interface TakeSource {
 }
 
 /** At a walk her arms swing beside her, clear of the jacket, and do not cross in front of her. */
-const HANG = { upper: 18, fore: 9, drift: { upper: 0.3, fore: 0.2 } };
+const HANG = { upper: 24, fore: 12, drift: { upper: 0.3, fore: 0.2 } };
 /** The regular walk leans a hint forward and looks ahead, not at the floor of the studio. */
 const WALK: Partial<Style> = { chestLean: 5, headLean: 0, hang: HANG };
 /** He strolls where Fagatka walks: with this her usual pace is his. */

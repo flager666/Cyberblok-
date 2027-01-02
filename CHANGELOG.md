@@ -9,7 +9,7 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 ### 2027-01-02 — Naturalne stanie i ręce w chodzie
 - **Stanie:** Fagatka stoi prosto, z ciężarem trochę na jednej nodze i rękami luźno wzdłuż ciała. Przedtem stała w wygiętej pozie z biodrem wypchniętym o 12 cm, przechyloną o 14° miednicą i łokciami za plecami. Teraz miednica przechyla się najwyżej o 3°, a biodra wychodzą na bok najwyżej o 5 cm. Dalej oddycha, rozgląda się i przenosi ciężar z nogi na nogę.
 - **Ręce na biodrach** opiera czasem na kilka sekund, na zmianę z rozglądaniem się, gdy postoi 14–24 s. Ciało się przy tym nie wygina, a każdy ruch gracza od razu to przerywa.
-- **Chód:** ramiona trzymają stały odstęp od ciała (co najmniej 10°, zwykle 16–18°) i nie zachodzą przed brzuch. Wymach zostaje. Dotyczy też startu, zatrzymania i zakrętów.
+- **Chód:** ramiona trzymają stały odstęp od ciała (co najmniej 14°, zwykle 22–24°), więc rękaw nie leży na kurtce, i nie zachodzą przed brzuch. Wymach zostaje. Dotyczy też startu, zatrzymania i zakrętów.
 - **Zawracanie w chodzie** nie używa już ujęć z biegu, więc nie ma głębokiego przysiadu.
 - **Rozglądanie się:** prawa dłoń nie wchodzi już w biodro (było do 6 cm).
 - **Schylanie się po rzecz:** poprawiony skok w połowie ruchu, gdy stopy były jeszcze w drodze.

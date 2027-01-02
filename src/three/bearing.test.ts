@@ -88,8 +88,8 @@ for (const slot of PLAYERS) {
       const upper = told(`${slot} walks: upper arm ${i}`, found.map((f) => f.upper[i]));
       const fore = told(`${slot} walks: forearm ${i}`, found.map((f) => f.fore[i]));
       told(`${slot} walks: wrist ${i}`, found.map((f) => f.wrist[i]));
-      assert.ok(upper.least >= 10, `an upper arm only ${upper.least.toFixed(1)}° out`);
-      assert.ok(upper.middle >= 15 && upper.middle <= 22, `an upper arm ${upper.middle.toFixed(1)}° out on the whole`);
+      assert.ok(upper.least >= 14, `an upper arm only ${upper.least.toFixed(1)}° out`);
+      assert.ok(upper.middle >= 19 && upper.middle <= 26, `an upper arm ${upper.middle.toFixed(1)}° out on the whole`);
       assert.ok(fore.least >= -15, `a forearm ${(-fore.least).toFixed(1)}° across her`);
     }
   });
