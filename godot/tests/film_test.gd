@@ -107,21 +107,41 @@ func prologue() -> void:
 	film.set_process(false)
 	var shown := {}
 	var t := 0.0
-	while t < Prologue.LENGTH:
+	while t < Prologue.TIMES.length:
 		film.show_at(t)
-		shown[film.shot] = film.on_show
+		var shot: Dictionary = Prologue.PLAN.shots[film.shot]
+		shown[shot.id] = film.on_show
 		expect(film.fade >= 0 and film.fade <= 1, "fade %s at %s" % [film.fade, t])
 		expect(film.camera.global_position.is_finite(), "no camera at %s" % t)
 		# Whoever plays is in the picture, somewhere in its middle part
-		if film.shot >= 3 and film.fade < 1:
-			var who := film.lying if t < Prologue.WAKE else film.standing
+		if shot.has("follow") and film.fade < 1:
+			var who := film.lying if t < Prologue.TIMES.wake else film.standing
+			expect(who.node.visible, "nobody there at %s" % t)
 			var seen := film.camera.unproject_position(who.at(who.eye)) / film.get_viewport().get_visible_rect().size
 			expect(not film.camera.is_position_behind(who.at(who.eye)) and Rect2(0.1, 0.08, 0.8, 0.84).has_point(seen), "the face is at %s at %s s" % [seen, t])
+		# Out of her own eye: the message, and nothing of herself
+		var looks: bool = shot.id == "implant"
+		expect(film._view._implant.visible == looks and (film.implant_age >= 0) == looks, "the view of the implant at %s" % t)
+		if looks:
+			expect(not film.lying.node.visible and not film.standing.node.visible, "she sees herself at %s" % t)
+		if shot.id == "street":
+			expect(film._crowd.visible and film._crowd.walkers.walkers.size() == 3, "nobody in the street at %s" % t)
+		if film.on_show == "capsule":
+			expect(film._clock[0].visible == (t < Prologue.TIMES.clock) and film._clock[1].visible == (t >= Prologue.TIMES.clock), "the clock at %s" % t)
 		t += 0.05
-	expect(shown == {0: "exterior", 1: "corridor", 2: "capsule", 3: "capsule", 4: "capsule", 5: "capsule", 6: "capsule"}, "the sets %s" % shown)
+	var planned := {}
+	for s: Dictionary in Prologue.PLAN.shots:
+		planned[s.id] = s.set
+	expect(shown == planned and shown.size() == 13, "the sets %s" % shown)
+	for part: Node3D in film._moving:
+		expect(part != null, "something that moves is missing")
+	# One mesh can be lit by eight lamps at most
+	for id: String in film._sets:
+		var lamps: int = film._sets[id].find_children("*", "OmniLight3D", true, false).size()
+		expect(lamps <= (8 if id != "capsule" else 9), "%d lamps in %s" % [lamps, id])
 	expect(heard == Array([&"eye_flash", &"glitch", &"radio_chirp"], TYPE_STRING_NAME, &"", null), "the sounds %s" % [heard])
 	expect(behind == Array([&"loop_prologue_exterior", &"loop_prologue_corridor", &"loop_prologue_capsule"], TYPE_STRING_NAME, &"", null), "what is behind %s" % [behind])
-	film.show_at(Prologue.LENGTH)
+	film.show_at(Prologue.TIMES.length)
 	expect(film.fade == 1, "it ends in black")
 	film.set_process(true)
 	film.skip()

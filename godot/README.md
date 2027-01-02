@@ -85,7 +85,7 @@ Do Google Play potrzebny jest własny klucz. Nie wrzucaj go do repozytorium.
 - **Zasady questa, ceny, punkty:** `story/story_rules.gd` i dane w `data/story.json`.
 - **Pokój:** pliki w `rooms/` powstają ze starej gry i ponowny eksport je nadpisuje. Żeby zmienić coś na stałe w Godocie, kliknij plik pokoju prawym przyciskiem, wybierz **New Inherited Scene**, zapisz ją jako `.tscn` i wczytaj w `world/location.gd` zamiast pliku `.gltf`. Nie zmieniaj nazw przedmiotów: gra szuka ich po nazwie.
 - **Jasność i kolory lokacji:** `scenes/room_environment.tres`. Światło każdego pokoju jest zapisane w jego pliku.
-- **Filmy:** sekundy, kamery i światła są na początku `game/prologue.gd` i `game/epilogue.gd`.
+- **Filmy:** plan prologu (sekundy, kamery, teksty) jest w `src/three/prologueShots.ts`, a do gry trafia przez `npm --prefix scripts/godot run data`. Epilog ma swój na początku `game/epilogue.gd`.
 
 ## Zasoby ze starej gry
 

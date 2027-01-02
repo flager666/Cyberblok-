@@ -1,11 +1,12 @@
 class_name PrologueScreen
 extends Control
-## Over the prologue: cinema bars with a way out and the time gone by, the black between two shots
-## and the title of the first one.
+## Over the prologue: cinema bars with a way out and the time gone by, the black between two shots,
+## the title of the first one and what the implant shows.
 
 signal skipped
 
 var _veil := ColorRect.new()
+var _implant := ImplantView.new()
 var _title := Kit.column(2)
 var _done := ColorRect.new()
 var _bars: Array[ColorRect] = []
@@ -14,6 +15,7 @@ var _bars: Array[ColorRect] = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_implant)
 	_veil.color = Color.BLACK
 	_veil.mouse_filter = MOUSE_FILTER_IGNORE
 	_veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -66,5 +68,8 @@ func _ready() -> void:
 
 func show_film(film: Prologue) -> void:
 	_veil.color.a = film.fade
-	_done.anchor_right = clampf(film.elapsed / Prologue.LENGTH, 0, 1)
+	_implant.visible = film.implant_age >= 0
+	if _implant.visible:
+		_implant.show_at(film.implant_age)
+	_done.anchor_right = clampf(film.elapsed / Prologue.TIMES.length, 0, 1)
 	_title.modulate.a = move_toward(_title.modulate.a, 1.0 if film.shows_title else 0.0, get_process_delta_time() / 0.7)

@@ -26,20 +26,26 @@ import { buildFagatkaCharacter } from './models';
 import { createGradingPass } from './kit/gradingPass';
 import { BLOOM, NEON, getLocationLook } from './kit/palette';
 import { createTextureBank, type TextureBank } from './textures';
+import { loadMotionLibrary } from './motionLibrary';
+import { StreetCrowd } from './pedestrians';
+import { Strollers } from './prologueStroll';
+import {
+  CORRIDOR_STEAM,
+  PROLOGUE_RAIN,
+  STREET_STEAM,
+  buildCapsuleSet,
+  buildCorridorSet,
+  buildExteriorSet,
+  placeWaitingModels,
+  rainDrop,
+  rainStreakTexture,
+  steamPuff,
+  steamTexture,
+  type PrologueSet,
+} from './prologueSets';
+import { PROLOGUE_MOVES, PROLOGUE_SHOTS, PROLOGUE_STROLLS, PROLOGUE_TIMES, fadeAt, shotIndexAt, type PrologueSetId, type V3 } from './prologueShots';
 
-export const PROLOGUE_TOTAL_SECONDS = 34.0;
-
-/** Beats of the capsule part of the prologue (seconds from the start). */
-const PRO_T = {
-  /** Implant flash in Fagatka's eye; she jolts awake. */
-  flash: 19.45,
-  /** Cut to her sitting on the bunk edge; she stands up. */
-  wake: 23.0,
-  /** Mocap look-around once she is on her feet. */
-  lookAround: 30.0,
-  /** Last shot: she looks around, the camera pulls back and the picture fades. */
-  finale: 29.6,
-} as const;
+const PRO_T = PROLOGUE_TIMES;
 /** Seated hips this far inside the bunk's open edge, and along the bunk at this Z. */
 const PRO_SEAT_INSET = 0.3;
 const PRO_SEAT_Z = -0.45;
@@ -67,39 +73,14 @@ export interface PrologueProgressSnapshot {
   shotIndex: number;
   fadeOpacity: number;
   showTitleCard: boolean;
+  /** Seconds into the view out of her eye; null in every other shot. */
+  implantAge: number | null;
 }
 
 interface PrologueControllerOptions {
   onProgress?: (snap: PrologueProgressSnapshot) => void;
   onCue?: (cue: PrologueCue) => void;
   onComplete?: () => void;
-}
-
-function makeNeonSignTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#090c14';
-    ctx.fillRect(0, 0, 256, 512);
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 236, 492);
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 44px monospace';
-    ctx.textAlign = 'center';
-    const letters = ['C', 'Y', 'B', 'E', 'R', 'B', 'L', 'O', 'K', '4'];
-    letters.forEach((ch, idx) => {
-      if (ch === '4') {
-        ctx.fillStyle = '#f43f5e';
-      }
-      ctx.fillText(ch, 128, 58 + idx * 46);
-    });
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function makeRedFlareTexture(): THREE.CanvasTexture {
@@ -144,8 +125,8 @@ function buildFallbackBed(): THREE.Group {
 
 function lerpV3(
   out: THREE.Vector3,
-  a: [number, number, number],
-  b: [number, number, number],
+  a: V3,
+  b: V3,
   t: number
 ): void {
   const k = THREE.MathUtils.clamp(t, 0, 1);
@@ -158,9 +139,9 @@ function lerpV3(
 }
 
 /**
- * Silent cinematic 3D prologue director ("NOWA WARSZAWA 2031 · 06:30").
- * 7 shots (~31s): rainy CyberBlok 4 exterior -> Level -2 corridor -> Capsule 4A ->
- * Fagatka lying on bed -> 3D red retinal eye flash -> wake-up beside bed -> fade into gameplay.
+ * Silent cinematic 3D prologue director ("NOWA WARSZAWA 2031 · 06:30"): CyberBlok 4 in the rain ->
+ * Level -2 corridor -> Capsule 4A -> Fagatka asleep -> red flash in the eye -> the view out of it ->
+ * she gets up -> fade into gameplay. The plan is in prologueShots.ts, the sets in prologueSets.ts.
  */
 export class PrologueSceneController {
   private container: HTMLElement;
@@ -170,7 +151,7 @@ export class PrologueSceneController {
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private gradingPass: ReturnType<typeof createGradingPass> | null = null;
-  private fogSet: 'exterior' | 'corridor' | 'capsule' | null = null;
+  private fogSet: PrologueSetId | null = null;
   private scene: THREE.Scene;
   private envTex: THREE.Texture;
   private texBank: TextureBank;
@@ -178,15 +159,14 @@ export class PrologueSceneController {
   private resizeObserver: ResizeObserver;
   private extraTextures: THREE.Texture[] = [];
 
-  private exteriorGroup: THREE.Group;
-  private corridorGroup: THREE.Group;
-  private capsuleGroup: THREE.Group;
-
-  private rainPoints!: THREE.Points;
-  private steamPoints!: THREE.Points;
-  private corridorFlickerLight!: THREE.PointLight;
-  private capsuleAlarmLight!: THREE.PointLight;
-  private capsuleAlarmDiode!: THREE.Mesh;
+  private readonly sets: Record<PrologueSetId, PrologueSet>;
+  /** What moves or blinks in the sets, by name. */
+  private readonly parts = new Map<string, THREE.Object3D>();
+  private rain!: THREE.Points;
+  private steam: Array<{ set: PrologueSetId; points: THREE.Points; high: number }> = [];
+  /** The people under the block, as on the Street. */
+  private readonly crowd: StreetCrowd;
+  private strolledTo = -1;
 
   private bedAnchor = new THREE.Group();
   private lyingAnchor = new THREE.Group();
@@ -279,13 +259,14 @@ export class PrologueSceneController {
       this.gradingPass = gradingPass;
     }
 
-    this.exteriorGroup = this.buildExteriorSet();
-    this.corridorGroup = this.buildCorridorSet();
-    this.capsuleGroup = this.buildCapsuleSet();
-
-    this.scene.add(this.exteriorGroup);
-    this.scene.add(this.corridorGroup);
-    this.scene.add(this.capsuleGroup);
+    this.crowd = new StreetCrowd(0, false, undefined, new Strollers());
+    void loadMotionLibrary();
+    this.sets = { exterior: buildExteriorSet(this.texBank), corridor: buildCorridorSet(this.texBank), capsule: buildCapsuleSet(this.texBank) };
+    for (const set of Object.values(this.sets)) this.scene.add(set.group);
+    this.addCast(this.sets.capsule.group);
+    this.addAir();
+    this.sets.exterior.group.add(this.crowd.root);
+    for (const set of Object.values(this.sets)) set.group.traverse((o) => o.name && this.parts.set(o.name, o));
 
     this.syncCustomGlbModels();
     this.unsubscribeGlb = subscribeCustomGlbRegistry(() => {
@@ -332,297 +313,8 @@ export class PrologueSceneController {
     this.options.onCue?.(cue);
   }
 
-  private buildExteriorSet(): THREE.Group {
-    const group = new THREE.Group();
-
-    const hemi = new THREE.HemisphereLight(0x3b4d71, 0x0b0e14, 0.65);
-    group.add(hemi);
-
-    const moonLight = new THREE.DirectionalLight(0x60a5fa, 0.85);
-    moonLight.position.set(-10, 20, 14);
-    group.add(moonLight);
-
-    // Wet street plane
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(50, 50),
-      new THREE.MeshStandardMaterial({ color: 0x0c1118, roughness: 0.25, metalness: 0.65 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    group.add(ground);
-
-    // Main brutalist CyberBlok 4 tower
-    const towerMat = new THREE.MeshStandardMaterial({
-      color: 0x161c24,
-      roughness: 0.86,
-      metalness: 0.22,
-    });
-    const mainTower = new THREE.Mesh(new THREE.BoxGeometry(9.5, 22, 7.5), towerMat);
-    mainTower.position.set(0, 11, -3);
-    group.add(mainTower);
-
-    // Side concrete wings in fog
-    const leftBlock = new THREE.Mesh(new THREE.BoxGeometry(7, 16, 6), towerMat);
-    leftBlock.position.set(-11, 8, -7);
-    group.add(leftBlock);
-    const rightBlock = new THREE.Mesh(new THREE.BoxGeometry(8, 19, 6), towerMat);
-    rightBlock.position.set(11.5, 9.5, -8);
-    group.add(rightBlock);
-
-    // Lit apartment windows grid
-    const winBlue = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const winAmber = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-    const winDim = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-    const winGeo = new THREE.PlaneGeometry(0.62, 0.42);
-    for (let row = 0; row < 12; row++) {
-      for (let col = 0; col < 6; col++) {
-        const hash = (row * 17 + col * 31) % 11;
-        const mat = hash === 0 ? winAmber : hash <= 2 ? winBlue : winDim;
-        const m = new THREE.Mesh(winGeo, mat);
-        m.position.set(-3.3 + col * 1.32, 2.8 + row * 1.5, 0.78);
-        group.add(m);
-      }
-    }
-
-    // Vertical neon CYBERBLOK 4 sign
-    const signTex = makeNeonSignTexture();
-    this.extraTextures.push(signTex);
-    const signMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.75, 4.4),
-      new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false })
-    );
-    signMesh.position.set(3.9, 10.5, 0.9);
-    group.add(signMesh);
-
-    const signGlow = new THREE.PointLight(0x38bdf8, 2.2, 12, 1.5);
-    signGlow.position.set(4.1, 10.5, 2.2);
-    group.add(signGlow);
-
-    const basementBeacon = new THREE.PointLight(0xf43f5e, 1.8, 8, 1.8);
-    basementBeacon.position.set(0, 1.4, 1.6);
-    group.add(basementBeacon);
-
-    // Falling acid rain particles
-    const rainCount = 420;
-    const rainPos = new Float32Array(rainCount * 3);
-    for (let i = 0; i < rainCount; i++) {
-      rainPos[i * 3] = (((i * 7919) % 1000) / 1000 - 0.5) * 24;
-      rainPos[i * 3 + 1] = (((i * 3571) % 1000) / 1000) * 22;
-      rainPos[i * 3 + 2] = (((i * 1993) % 1000) / 1000) * 18 - 4;
-    }
-    const rainGeo = new THREE.BufferGeometry();
-    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-    this.rainPoints = new THREE.Points(
-      rainGeo,
-      new THREE.PointsMaterial({
-        color: 0x7dd3fc,
-        size: 0.08,
-        transparent: true,
-        opacity: 0.55,
-      })
-    );
-    group.add(this.rainPoints);
-
-    return group;
-  }
-
-  private buildCorridorSet(): THREE.Group {
-    const group = new THREE.Group();
-
-    const corridorLook = getLocationLook('corridor', 1, {});
-    const hemi = new THREE.HemisphereLight(corridorLook.hemi.sky, corridorLook.hemi.ground, 0.45);
-    group.add(hemi);
-
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x1a2029,
-      roughness: 0.85,
-      metalness: 0.25,
-    });
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x11161e,
-      roughness: 0.4,
-      metalness: 0.5,
-    });
-    const pipeMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4452,
-      roughness: 0.45,
-      metalness: 0.78,
-    });
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 16), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0, -4);
-    group.add(floor);
-
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 16), wallMat);
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, 2.7, -4);
-    group.add(ceiling);
-
-    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.7), wallMat);
-    leftWall.rotation.y = Math.PI / 2;
-    leftWall.position.set(-1.7, 1.35, -4);
-    group.add(leftWall);
-
-    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.7), wallMat);
-    rightWall.rotation.y = -Math.PI / 2;
-    rightWall.position.set(1.7, 1.35, -4);
-    group.add(rightWall);
-
-    // Overhead industrial pipes + ribs
-    for (let x of [-1.25, 1.25]) {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16, 10), pipeMat);
-      pipe.rotation.x = Math.PI / 2;
-      pipe.position.set(x, 2.45, -4);
-      group.add(pipe);
-    }
-
-    // Ceiling fluorescent strips
-    const tubeMat = new THREE.MeshBasicMaterial({ color: NEON.coldWhite, toneMapped: false });
-    for (let z = 1; z >= -9; z -= 3.3) {
-      const tube = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.14), tubeMat);
-      tube.position.set(0, 2.64, z);
-      group.add(tube);
-    }
-
-    this.corridorFlickerLight = new THREE.PointLight(NEON.coldWhite, 1.8, 9, 1.7);
-    this.corridorFlickerLight.position.set(0, 2.35, -3.2);
-    group.add(this.corridorFlickerLight);
-
-    // Steel Capsule 4A door at end of corridor
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.45, 2.2, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0x262f3b, roughness: 0.5, metalness: 0.72 })
-    );
-    door.position.set(0, 1.1, -11.8);
-    group.add(door);
-
-    const doorLed = new THREE.Mesh(
-      new THREE.SphereGeometry(0.06, 10, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff2233, toneMapped: false })
-    );
-    doorLed.position.set(0.55, 1.45, -11.68);
-    group.add(doorLed);
-
-    const doorLight = new THREE.PointLight(0xff2233, 1.4, 5, 1.8);
-    doorLight.position.set(0.55, 1.45, -11.2);
-    group.add(doorLight);
-
-    // Drifting steam wisps
-    const steamCount = 90;
-    const steamPos = new Float32Array(steamCount * 3);
-    for (let i = 0; i < steamCount; i++) {
-      steamPos[i * 3] = (((i * 2333) % 1000) / 1000 - 0.5) * 2.8;
-      steamPos[i * 3 + 1] = (((i * 6113) % 1000) / 1000) * 2.2 + 0.15;
-      steamPos[i * 3 + 2] = -(((i * 4211) % 1000) / 1000) * 11;
-    }
-    const steamGeo = new THREE.BufferGeometry();
-    steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
-    this.steamPoints = new THREE.Points(
-      steamGeo,
-      new THREE.PointsMaterial({
-        color: 0x94a3b8,
-        size: 0.14,
-        transparent: true,
-        opacity: 0.22,
-      })
-    );
-    group.add(this.steamPoints);
-
-    return group;
-  }
-
-  private buildCapsuleSet(): THREE.Group {
-    const group = new THREE.Group();
-
-    const capsuleLook = getLocationLook('capsule', 1, {});
-    const hemi = new THREE.HemisphereLight(capsuleLook.hemi.sky, capsuleLook.hemi.ground, 0.55);
-    group.add(hemi);
-
-    const coolDeskLight = new THREE.PointLight(NEON.cyanSoft, 0.75, 5.5, 1.8);
-    coolDeskLight.position.set(-1.3, 1.5, -0.8);
-    group.add(coolDeskLight);
-
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x1b222c,
-      roughness: 0.88,
-      metalness: 0.2,
-    });
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x131820,
-      roughness: 0.72,
-      metalness: 0.28,
-    });
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.6), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    group.add(floor);
-
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.6), wallMat);
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.y = 2.45;
-    group.add(ceiling);
-
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.45), wallMat);
-    backWall.position.set(0, 1.225, -2.1);
-    group.add(backWall);
-
-    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.45), wallMat);
-    rightWall.rotation.y = -Math.PI / 2;
-    rightWall.position.set(2.4, 1.225, 0);
-    group.add(rightWall);
-
-    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.45), wallMat);
-    leftWall.rotation.y = Math.PI / 2;
-    leftWall.position.set(-2.4, 1.225, 0);
-    group.add(leftWall);
-
-    // Desk + CRT monitor + taped cable bundle on left wall
-    const desk = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 0.74, 0.72),
-      new THREE.MeshStandardMaterial({ color: 0x222934, roughness: 0.65, metalness: 0.55 })
-    );
-    desk.position.set(-1.55, 0.37, -1.45);
-    group.add(desk);
-
-    const crt = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.44, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0x161b23, roughness: 0.5, metalness: 0.5 })
-    );
-    crt.position.set(-1.55, 0.96, -1.52);
-    group.add(crt);
-
-    const crtScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.46, 0.34),
-      new THREE.MeshBasicMaterial({ color: 0x0c2d48 })
-    );
-    crtScreen.position.set(-1.55, 0.96, -1.305);
-    group.add(crtScreen);
-
-    // Ceiling cables & duct tape strips
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x111418, roughness: 0.8 });
-    const tapeMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6 });
-    for (let i = 0; i < 3; i++) {
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 4.2, 8), cableMat);
-      cable.rotation.z = Math.PI / 2;
-      cable.position.set(0, 2.38 - i * 0.03, -1.2 + i * 0.45);
-      group.add(cable);
-      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.14), tapeMat);
-      tape.position.set(-0.6 + i * 0.7, 2.4, -1.2 + i * 0.45);
-      group.add(tape);
-    }
-
-    // Blinking red emergency ceiling diode
-    this.capsuleAlarmDiode = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0xff1e2d, toneMapped: false })
-    );
-    this.capsuleAlarmDiode.position.set(0.85, 2.36, -0.4);
-    group.add(this.capsuleAlarmDiode);
-
-    this.capsuleAlarmLight = new THREE.PointLight(0xff1e2d, 0.8, 6.5, 1.8);
-    this.capsuleAlarmLight.position.set(0.85, 2.1, -0.4);
-    group.add(this.capsuleAlarmLight);
-
+  /** What only Fagatka's shots need in the capsule: the bunk, her two places, the flash and its light. */
+  private addCast(group: THREE.Group): void {
     // Bed anchor along right wall
     this.bedAnchor.position.set(1.15, 0, -0.35);
     group.add(this.bedAnchor);
@@ -688,7 +380,6 @@ export class PrologueSceneController {
     this.heroFill.position.set(0.05, 1.0, -0.55);
     group.add(this.heroFill);
 
-    return group;
   }
 
   /**
@@ -720,6 +411,8 @@ export class PrologueSceneController {
   }
 
   private syncCustomGlbModels(): void {
+    for (const set of Object.values(this.sets)) placeWaitingModels(set);
+
     // 1. Bed model (bed.glb or fallback)
     if (!this.hasGlbBed) {
       const glbBed = instantiateCustomGlb('bed', this.texBank);
@@ -840,18 +533,18 @@ export class PrologueSceneController {
   }
 
   /**
-   * The exterior shot keeps its dense rain fog (direction); the corridor and capsule use the
+   * The exterior keeps its dense, bluish rain fog (direction); the corridor and capsule use the
    * same fog as the playable locations they show.
    */
-  private applySetFog(set: 'exterior' | 'corridor' | 'capsule'): void {
+  private applySetFog(set: PrologueSetId): void {
     if (this.fogSet === set) return;
     this.fogSet = set;
     const fog = this.scene.fog as THREE.FogExp2;
     const bg = this.scene.background as THREE.Color;
     if (set === 'exterior') {
-      bg.setHex(0x05070c);
-      fog.color.setHex(0x060911);
-      fog.density = 0.055;
+      bg.setHex(0x0a111f);
+      fog.color.setHex(0x0b1322);
+      fog.density = 0.036;
       return;
     }
     const look = getLocationLook(set, 1, {});
@@ -860,79 +553,102 @@ export class PrologueSceneController {
     fog.density = look.fogDensity + 0.012;
   }
 
+  /** Rain and steam: points that only move up or down. */
+  private addAir(): void {
+    const points = (n: number, place: (i: number) => V3, look: THREE.PointsMaterialParameters) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n }, (_, i) => place(i)).flat(), 3));
+      this.extraTextures.push(look.map!);
+      const made = new THREE.Points(geo, new THREE.PointsMaterial({ transparent: true, depthWrite: false, ...look }));
+      made.frustumCulled = false;
+      return made;
+    };
+    this.rain = points(PROLOGUE_RAIN.count, rainDrop, { map: rainStreakTexture(), size: 0.5, opacity: 0.45, color: 0xcfefff });
+    this.sets.exterior.group.add(this.rain);
+    for (const [set, from, count, high, size, opacity] of [
+      ['exterior', STREET_STEAM, 42, 2.6, 1.5, 0.055],
+      ['corridor', CORRIDOR_STEAM, 48, 2.1, 1.1, 0.05],
+    ] as const) {
+      const cloud = points(count, (i) => steamPuff(from, i, high), { map: steamTexture(), size, opacity, color: 0xb9cbd6 });
+      this.sets[set].group.add(cloud);
+      this.steam.push({ set, points: cloud, high });
+    }
+  }
+
+  private blowAir(set: PrologueSetId, dt: number): void {
+    const shift = (points: THREE.Points, by: number, high: number) => {
+      const pos = points.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, THREE.MathUtils.euclideanModulo(pos.getY(i) + by, high));
+      pos.needsUpdate = true;
+    };
+    if (set === 'exterior') shift(this.rain, -dt * PROLOGUE_RAIN.fall, PROLOGUE_RAIN.height);
+    for (const s of this.steam) if (s.set === set) shift(s.points, dt * 0.35, s.high);
+  }
+
+  private part<T extends THREE.Object3D>(name: string): T {
+    return this.parts.get(name) as T;
+  }
+
+  /** The life in the sets: drones, people, lamps that flicker, the clock and the alarm. */
+  private moveSets(set: PrologueSetId, t: number, dt: number): void {
+    this.blowAir(set, dt);
+    for (const m of PROLOGUE_MOVES) {
+      if (m.set !== set) continue;
+      const k = THREE.MathUtils.clamp((t - m.from) / (m.to - m.from), 0, 1);
+      this.part(m.part).position.fromArray(m.way[0]).lerp(this.tmpV.fromArray(m.way[1]), k);
+    }
+    if (set === 'exterior') {
+      // The letter that has given up takes some of the light with it now and then
+      const on = Math.sin(t * 31) * Math.sin(t * 2.3 + 1) > 0.72 ? 0.35 : 1;
+      this.part<THREE.PointLight>('NeonLight').intensity = 3.4 * on;
+      (this.part<THREE.Mesh>('Neon').material as THREE.MeshStandardMaterial).emissiveIntensity = 1.25 * (0.4 + 0.6 * on);
+      this.stroll(t);
+    } else if (set === 'corridor') {
+      const off = Math.sin(t * 27) > 0.65;
+      this.part<THREE.PointLight>('Flicker').intensity = off ? 0.35 : 1.75;
+      this.part('Tube').visible = !off;
+      this.part<THREE.PointLight>('Lock').intensity = 1.5 * (Math.sin(t * 6) > -0.3 ? 1 : 0.35);
+    } else {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 5.2);
+      this.part<THREE.PointLight>('Alarm').intensity = 0.45 + pulse * 0.95;
+      this.part('Diode').scale.setScalar(0.85 + pulse * 0.35);
+      this.part('ClockWas').visible = t < PRO_T.clock;
+      this.part('ClockIs').visible = t >= PRO_T.clock;
+    }
+  }
+
+  /** The people walk from the second they come into the picture. */
+  private stroll(t: number): void {
+    const start = PROLOGUE_STROLLS[0].at;
+    if (t < start) {
+      this.crowd.leave();
+      this.strolledTo = -1;
+      return;
+    }
+    const dt = Math.min(0.05, this.strolledTo < 0 ? 0.016 : Math.max(0, t - this.strolledTo));
+    this.strolledTo = t;
+    this.crowd.update(dt, { player: { x: 99, z: 99, vx: 0, vz: 0 }, free: () => true }, this.camera, this.texBank);
+  }
+
   private updateShotState(t: number, dt: number): void {
-    // Animate rain in Shot 1
-    if (t < 5.2 && this.rainPoints) {
-      const pos = this.rainPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) - dt * 13.5;
-        if (y < 0) y += 22;
-        pos.setY(i, y);
-      }
-      pos.needsUpdate = true;
-    }
-
-    // Animate corridor steam & fluorescent flicker in Shot 2
-    if (t >= 4.8 && t < 9.7) {
-      const pos = this.steamPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) + dt * 0.22;
-        if (y > 2.5) y = 0.15;
-        pos.setY(i, y);
-      }
-      pos.needsUpdate = true;
-      const flicker = Math.sin(t * 27) > 0.65 ? 0.35 : 1.75;
-      this.corridorFlickerLight.intensity = flicker;
-    }
-
-    // Animate capsule red alarm LED (Shots 3-7)
-    if (t >= 9.3) {
-      const alarmPulse = 0.5 + 0.5 * Math.sin(t * 5.2);
-      this.capsuleAlarmLight.intensity = 0.45 + alarmPulse * 0.95;
-      this.capsuleAlarmDiode.scale.setScalar(0.85 + alarmPulse * 0.35);
-    }
-
-    let shotIndex = 0;
-    let fadeOpacity = 0;
+    const shotIndex = shotIndexAt(t);
+    const shot = PROLOGUE_SHOTS[shotIndex];
     let flashStrength = 0;
     let flashEye: THREE.Object3D | null = null;
-    const showTitleCard = t >= 0.4 && t <= 4.7;
+    this.applySetFog(shot.set);
+    for (const [id, set] of Object.entries(this.sets)) set.group.visible = id === shot.set;
+    this.fireCue(`phase_${shot.set}`);
+    this.moveSets(shot.set, t, dt);
+    const p = (t - shot.from) / (shot.to - shot.from);
+    lerpV3(this.camPos, ...shot.cam, p);
+    lerpV3(this.camLook, ...shot.look, p);
 
-    if (t < 5.0) {
-      // SHOT 1: Exterior rainy CyberBlok 4
-      shotIndex = 0;
-      this.applySetFog('exterior');
-      this.exteriorGroup.visible = true;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = false;
-      const p = t / 5.0;
-      lerpV3(this.camPos, [-4.5, 13.5, 15.0], [1.6, 5.2, 8.8], p);
-      lerpV3(this.camLook, [0.4, 10.2, -2.5], [0.2, 5.0, -2.5], p);
-      if (t < 0.7) fadeOpacity = 1 - t / 0.7;
-      else if (t > 4.55) fadeOpacity = (t - 4.55) / 0.45;
-    } else if (t < 9.5) {
-      // SHOT 2: Level -2 corridor approach to Capsule 4A
-      shotIndex = 1;
-      this.fireCue('phase_corridor');
-      this.applySetFog('corridor');
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = true;
-      this.capsuleGroup.visible = false;
-      const p = (t - 5.0) / 4.5;
-      lerpV3(this.camPos, [0.05, 1.45, 2.2], [-0.08, 1.28, -7.8], p);
-      lerpV3(this.camLook, [0, 1.22, -11.5], [0.1, 1.25, -11.8], p);
-      if (t < 5.4) fadeOpacity = 1 - (t - 5.0) / 0.4;
-      else if (t > 9.1) fadeOpacity = (t - 9.1) / 0.4;
-    } else {
-      // SHOTS 3-7: Capsule 4A. Fagatka lies on the lower bunk until the cut at PRO_T.wake, then
-      // sits on its edge and stands up; both bodies play baked cutscene clips by absolute time.
-      this.fireCue('phase_capsule');
-      this.applySetFog('capsule');
-      this.exteriorGroup.visible = false;
-      this.corridorGroup.visible = false;
-      this.capsuleGroup.visible = true;
+    if (shot.set === 'capsule') {
+      // Fagatka lies on the lower bunk until the cut at PRO_T.wake, then sits on its edge and stands
+      // up; both bodies play baked cutscene clips by absolute time.
       const lying = t < PRO_T.wake;
-      this.lyingAnchor.visible = lying;
+      // Out of her own eye there is nothing to see of her
+      this.lyingAnchor.visible = lying && shot.id !== 'implant';
       this.standingAnchor.visible = !lying;
       if (lying) this.lyingSeq?.update(t);
       else this.standingSeq?.update(t);
@@ -940,83 +656,48 @@ export class PrologueSceneController {
       if (lying) this.heroFill.position.set(0.05, 1.0, -0.55);
       else this.heroFill.position.set(-0.45, 1.45, -0.15);
       this.heroFill.intensity = lying ? 1.15 : 0.95;
-      this.capsuleGroup.updateMatrixWorld(true);
-
-      if (t < 14.0) {
-        // SHOT 3: establishing shot from the room corner, settling on the sleeper in the bunk
-        shotIndex = 2;
-        const p = (t - 9.5) / 4.5;
-        lerpV3(this.camPos, [-2.05, 1.78, 1.95], [-0.9, 1.18, 0.78], p);
-        lerpV3(this.camLook, [0.35, 0.9, -0.75], [0.95, 0.62, -0.55], p);
-        if (t < 9.95) fadeOpacity = 1 - (t - 9.5) / 0.45;
-      } else if (t < 19.0) {
-        // SHOT 4: slow push-in from the room side, past the bunk's edge, on her breathing in her sleep
-        shotIndex = 3;
-        const p = (t - 14.0) / 5.0;
-        lerpV3(this.camPos, [-0.55, 1.05, 0.35], [0.02, 0.92, -0.3], p);
-        lerpV3(this.camLook, [1.1, 0.56, -0.5], [1.12, 0.6, -0.85], p);
-        this.trackBone(this.lyingFocus, 0.35, -0.04);
-      } else if (t < PRO_T.wake) {
-        // SHOT 5: close-up on her face; the red implant flash; she jolts up onto her elbow
-        shotIndex = 4;
-        const p = (t - 19.0) / 4.0;
-        lerpV3(this.camPos, [0.12, 0.86, -0.36], [0.24, 0.98, -0.46], p);
-        lerpV3(this.camLook, [1.08, 0.62, -0.98], [1.06, 0.72, -0.92], p);
-        this.trackBone(this.lyingFocus, 0.85, -0.03);
-        if (t >= PRO_T.flash) {
-          this.fireCue('eye_flash');
-          const flashAge = t - PRO_T.flash;
-          // Sharp initial spike -> pulsing red retinal glow
-          const spike = Math.exp(-flashAge * 2.8);
-          const pulse = 0.55 + 0.45 * Math.sin(flashAge * 18);
-          flashStrength = Math.min(1, spike * 1.4 + pulse * 0.55);
-          flashEye = this.lyingEye;
-          this.capsuleAlarmLight.intensity = 1.2 + flashStrength * 1.6;
-          if (!this.lyingSeq) {
-            // Fallback rig: the old whole-body jolt
-            const jolt = flashAge < 0.45 ? Math.sin(flashAge * 42) * Math.exp(-flashAge * 6) * 0.035 : 0;
-            this.lyingAnchor.position.x = 1.15 + jolt;
-            this.lyingAnchor.rotation.z = jolt * 1.4;
-          }
-        }
-        if (t > 22.65) fadeOpacity = (t - 22.65) / 0.35;
-      } else if (t < PRO_T.finale) {
-        // SHOT 6: cut - she sits on the bunk edge clutching the eye, pushes herself up and steadies
-        shotIndex = 5;
-        if (!this.firedCues.has('wake_up')) {
-          this.fireCue('wake_up');
-          if (!this.standingSeq) this.standingAnimator?.playOneShot?.(/angry_01/i);
-        }
-        if (!this.standingSeq) {
-          if (t > 25.6 && !this.wakeSecondaryAnimFired) {
-            this.wakeSecondaryAnimFired = true;
-            this.standingAnimator?.playOneShot?.(/look_around/i);
-          }
-          this.standingAnimator?.update(dt, false, 0);
-        }
-        const p = (t - PRO_T.wake) / (PRO_T.finale - PRO_T.wake);
-        lerpV3(this.camPos, [-0.95, 0.95, 0.62], [-0.62, 1.18, 0.42], p);
-        lerpV3(this.camLook, [0.62, 0.78, -0.45], [0.45, 1.1, -0.45], p);
-        this.trackBone(this.standingFocus, 0.6, -0.05);
-        // The implant still flickers for a moment after the cut
-        const glitchAge = t - PRO_T.wake;
-        if (glitchAge < 1.4) {
-          flashStrength = 0.55 * Math.exp(-glitchAge * 2.2) * (Math.sin(glitchAge * 47) > -0.2 ? 1 : 0.15);
-          flashEye = this.standingEye;
-        }
-        if (t < PRO_T.wake + 0.35) fadeOpacity = 1 - (t - PRO_T.wake) / 0.35;
-      } else {
-        // SHOT 7: she looks around the capsule; radio chirp; the camera swings in front of her,
-        // pulls back, and the picture fades into gameplay
-        shotIndex = 6;
-        this.fireCue('radio_chirp');
-        if (!this.standingSeq) this.standingAnimator?.update(dt, false, 0);
-        const p = (t - PRO_T.finale) / (PROLOGUE_TOTAL_SECONDS - PRO_T.finale);
-        lerpV3(this.camPos, [-0.62, 1.18, 0.42], [-1.55, 1.55, -0.3], p);
-        lerpV3(this.camLook, [0.45, 1.1, -0.45], [0.4, 1.0, -0.45], p);
-        this.trackBone(this.standingFocus, 0.55, -0.05);
-        fadeOpacity = THREE.MathUtils.clamp((t - (PROLOGUE_TOTAL_SECONDS - 1.6)) / 1.6, 0, 1);
+      this.sets.capsule.group.updateMatrixWorld(true);
+      if (shot.follow) this.trackBone(lying ? this.lyingFocus : this.standingFocus, ...shot.follow);
+    }
+    const alarm = this.part<THREE.PointLight>('Alarm');
+    if (shot.id === 'face' && t >= PRO_T.flash) {
+      // The red implant flash; she jolts up onto her elbow
+      this.fireCue('eye_flash');
+      const flashAge = t - PRO_T.flash;
+      // Sharp initial spike -> pulsing red retinal glow
+      const spike = Math.exp(-flashAge * 2.8);
+      const pulse = 0.55 + 0.45 * Math.sin(flashAge * 18);
+      flashStrength = Math.min(1, spike * 1.4 + pulse * 0.55);
+      flashEye = this.lyingEye;
+      alarm.intensity = 1.2 + flashStrength * 1.6;
+      if (!this.lyingSeq) {
+        // Fallback rig: the old whole-body jolt
+        const jolt = flashAge < 0.45 ? Math.sin(flashAge * 42) * Math.exp(-flashAge * 6) * 0.035 : 0;
+        this.lyingAnchor.position.x = 1.15 + jolt;
+        this.lyingAnchor.rotation.z = jolt * 1.4;
       }
+    } else if (shot.id === 'wake') {
+      if (!this.firedCues.has('wake_up')) {
+        this.fireCue('wake_up');
+        if (!this.standingSeq) this.standingAnimator?.playOneShot?.(/angry_01/i);
+      }
+      if (!this.standingSeq) {
+        if (t > PRO_T.wake + 2.6 && !this.wakeSecondaryAnimFired) {
+          this.wakeSecondaryAnimFired = true;
+          this.standingAnimator?.playOneShot?.(/look_around/i);
+        }
+        this.standingAnimator?.update(dt, false, 0);
+      }
+      // The implant still flickers for a moment after the cut
+      const glitchAge = t - PRO_T.wake;
+      if (glitchAge < 1.4) {
+        flashStrength = 0.55 * Math.exp(-glitchAge * 2.2) * (Math.sin(glitchAge * 47) > -0.2 ? 1 : 0.15);
+        flashEye = this.standingEye;
+      }
+    } else if (shot.id === 'finale') {
+      // She looks around the capsule; the camera swings in front of her and pulls back
+      this.fireCue('radio_chirp');
+      if (!this.standingSeq) this.standingAnimator?.update(dt, false, 0);
     }
     this.camera.position.copy(this.debugCam?.pos ?? this.camPos);
     this.camera.lookAt(this.debugCam?.look ?? this.camLook);
@@ -1025,10 +706,11 @@ export class PrologueSceneController {
 
     this.options.onProgress?.({
       elapsed: t,
-      progress: THREE.MathUtils.clamp(t / PROLOGUE_TOTAL_SECONDS, 0, 1),
+      progress: THREE.MathUtils.clamp(t / PRO_T.length, 0, 1),
       shotIndex,
-      fadeOpacity,
-      showTitleCard,
+      fadeOpacity: fadeAt(shot, t),
+      showTitleCard: t >= PRO_T.title[0] && t <= PRO_T.title[1],
+      implantAge: shot.id === 'implant' ? t - shot.from : null,
     });
   }
 
@@ -1079,7 +761,7 @@ export class PrologueSceneController {
         this.renderer.render(this.scene, this.camera);
       }
 
-      if (this.elapsed >= PROLOGUE_TOTAL_SECONDS && !this.completed) {
+      if (this.elapsed >= PRO_T.length && !this.completed) {
         this.completed = true;
         this.options.onComplete?.();
         return;
@@ -1110,6 +792,7 @@ export class PrologueSceneController {
     if (this.disposed) return;
     this.disposed = true;
     this.unsubscribeGlb?.();
+    this.crowd.dispose();
     this.lyingSeq?.dispose();
     this.standingSeq?.dispose();
     cancelAnimationFrame(this.rafId);

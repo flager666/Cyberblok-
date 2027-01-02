@@ -7,6 +7,7 @@ import {
   type PrologueProgressSnapshot,
 } from '../three/prologueScene';
 import { t } from '../i18n';
+import { ImplantView } from './ImplantView';
 
 interface PrologueCutsceneProps {
   muted: boolean;
@@ -22,6 +23,7 @@ export function PrologueCutscene({ muted, onComplete }: PrologueCutsceneProps) {
     shotIndex: 0,
     fadeOpacity: 1,
     showTitleCard: false,
+    implantAge: null,
   });
 
   const finishPrologue = useCallback(() => {
@@ -109,6 +111,8 @@ export function PrologueCutscene({ muted, onComplete }: PrologueCutsceneProps) {
     >
       {/* Full-Viewport 3D Prologue Canvas */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
+
+      {snap.implantAge !== null && <ImplantView age={snap.implantAge} />}
 
       {/* Subtle transition veil between shots and at intro/outro */}
       <div

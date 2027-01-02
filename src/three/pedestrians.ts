@@ -186,10 +186,10 @@ export class StreetCrowd {
   private unseen = false;
   private waited = 0;
 
-  constructor(count: number, private readonly shadows: boolean, seed?: number) {
+  constructor(count: number, private readonly shadows: boolean, seed?: number, walkers?: StreetWalkers) {
     this.root.name = 'street_crowd';
     this.root.visible = false;
-    this.walkers = new StreetWalkers(count, seed);
+    this.walkers = walkers ?? new StreetWalkers(count, seed);
     this.bodies = this.walkers.walkers.map(() => null);
   }
 

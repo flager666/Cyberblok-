@@ -14,8 +14,8 @@ uniform float height = 6.0;
 // Steam goes up instead, from `low`
 uniform float rise = 0.0;
 uniform float low = 0.0;
-// Plain squares, as the films of the old game have them
-uniform bool square = false;
+// At most this large for every metre from the camera
+uniform float near_most = 1000.0;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
@@ -29,22 +29,21 @@ void vertex() {
 		at.y += sin(TIME * 0.65) * 0.09;
 	}
 	vec4 seen = VIEW_MATRIX * vec4(at, 1.0);
-	seen.xy += VERTEX.xy * size / PROJECTION_MATRIX[1][1];
+	// Right before the lens one would fill the picture
+	seen.xy += VERTEX.xy * min(size, -seen.z * near_most) / PROJECTION_MATRIX[1][1];
 	POSITION = PROJECTION_MATRIX * seen;
 	VERTEX = seen.xyz;
 }
 
 void fragment() {
 	float a;
-	if (square) {
-		a = 1.0;
-	} else if (fall > 0.0) {
+	if (fall > 0.0) {
 		float y = UV.y;
 		a = step(abs(UV.x - 0.5), 0.125) * (y < 0.35 ? y / 0.35 * 0.65 : y < 0.85 ? mix(0.65, 0.95, (y - 0.35) * 2.0) : (1.0 - y) / 0.15 * 0.95);
 	} else {
 		a = pow(max(1.0 - length(UV - 0.5) * 2.0, 0.0), 1.6);
 	}
-	ALBEDO = colour.rgb * (fall > 0.0 && !square ? vec3(0.6, 0.85, 0.98) : vec3(1.0));
+	ALBEDO = colour.rgb * (fall > 0.0 ? vec3(0.6, 0.85, 0.98) : vec3(1.0));
 	ALPHA = colour.a * a;
 	FOG = room_haze(-VERTEX.z);
 }

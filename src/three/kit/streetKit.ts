@@ -42,7 +42,7 @@ function plane(w: number, h: number, mat: THREE.Material, x: number, y: number, 
  * Upper storeys of a prefab block (TPP): lit window grid, balconies with railings, AC units,
  * satellite dishes, parapet and antennas.
  */
-function prefabTower(
+export function prefabTower(
   group: THREE.Group,
   batch: GeometryBatcher,
   k: KitMats,

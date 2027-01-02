@@ -630,6 +630,14 @@ export const ui: Dictionary = {
     'RECORDS EXAMINED:',
   'Zamknij logi i odpowiedz':
     'Close the logs and answer',
+  'IMPLANT SIATKÓWKI · PRAWE OKO':
+    'RETINAL IMPLANT · RIGHT EYE',
+  'PRZYMUSOWA AKTUALIZACJA':
+    'MANDATORY UPDATE',
+  'Nieopłacona od 3 miesięcy. Odmowa niedostępna.':
+    'Unpaid for 3 months. Refusal unavailable.',
+  'Nie zamykaj oczu':
+    'Do not close your eyes',
   'PROLOG · 06:30':
     'PROLOGUE · 06:30',
   'Pomiń':

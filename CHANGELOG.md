@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-02 — Bogatsze intro
+- **Scenografie od nowa:** blok z wielkiej płyty z oknami, balkonami, praniem i klimatyzatorami; pod nim ulica z wejściem do CyberBloku 4, latarniami, automatem, szyldami i sklepem; w tle miasto. Korytarz na poziomie −2 i kapsuła 4A są z tych samych elementów i modeli co lokacje w grze.
+- **Zbliżenia między dotychczasowymi ujęciami:** neon w deszczu (jedna litera nie świeci), ulica pod blokiem, tabliczka 4A z zamkiem i wezwaniem do zapłaty, zegar przeskakujący z 06:29 na 06:30, dioda w kablach oklejonych taśmą.
+- **Życie na zewnątrz:** troje przechodniów z parasolami, drony, ktoś z kubkiem w oknie, para z kratek, smugi świateł na mokrej jezdni. Deszcz i para zamiast kwadracików.
+- **Widok z implantu** po błysku w oku: powieki, rozmyty pokój, zakłócenia i komunikat o przymusowej aktualizacji siatkówki, nieopłaconej od 3 miesięcy. Po polsku i po angielsku.
+- **Długość:** 47 s (było 34 s), 13 ujęć zamiast 7. Dotychczasowe ujęcia mają te same kamery, a dźwięki są te same, tylko przesunięte do nowych sekund.
+- **Jeden plan dla obu wersji gry:** `src/three/prologueShots.ts` (ujęcia, czasy, teksty), eksport do `godot/data/prologue.json`; scenografie w `src/three/prologueSets.ts`. Nowy test `prologueShots.test.ts`.
+
 ### 2027-01-02 — Naturalne stanie i ręce w chodzie
 - **Stanie:** Fagatka stoi prosto, z ciężarem trochę na jednej nodze i rękami luźno wzdłuż ciała. Przedtem stała w wygiętej pozie z biodrem wypchniętym o 12 cm, przechyloną o 14° miednicą i łokciami za plecami. Teraz miednica przechyla się najwyżej o 3°, a biodra wychodzą na bok najwyżej o 5 cm. Dalej oddycha, rozgląda się i przenosi ciężar z nogi na nogę.
 - **Ręce na biodrach** opiera czasem na kilka sekund, na zmianę z rozglądaniem się, gdy postoi 14–24 s. Ciało się przy tym nie wygina, a każdy ruch gracza od razu to przerywa.

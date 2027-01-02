@@ -63,7 +63,7 @@ func _dress(node: MeshInstance3D, notes: Dictionary) -> void:
 
 
 func _material(from: BaseMaterial3D, notes: Dictionary) -> Material:
-	var key := [from, notes.get("look"), notes.get("add"), notes.get("normal_uv"), notes.get("order"), notes.get("env")]
+	var key := [from, notes.get("look"), notes.get("add"), notes.get("normal_uv"), notes.get("order"), notes.get("env"), notes.get("no_fog")]
 	if key in _materials:
 		return _materials[key]
 	var clear := from.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -78,6 +78,8 @@ func _material(from: BaseMaterial3D, notes: Dictionary) -> Material:
 		see = "_cutout"
 	m.shader = _shader(kind + see, from.cull_mode)
 	m.set_shader_parameter("albedo", from.albedo_color)
+	if notes.get("no_fog") and kind == "flat":
+		m.set_shader_parameter("fogged", 0.0)
 	if from.albedo_texture:
 		m.set_shader_parameter("albedo_map", from.albedo_texture)
 	if kind in ["cel", "pbr"]:

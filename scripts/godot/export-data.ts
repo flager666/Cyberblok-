@@ -5,6 +5,7 @@ import * as E from '../../src/game/cyberspaceEngine';
 import * as G from '../../src/game/cyberGuardians';
 import * as H from '../../src/game/cyberHazards';
 import * as R from '../../src/game/cyberRadio';
+import * as P from '../../src/three/prologueShots';
 
 const out = new URL('../../godot/data/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
@@ -24,6 +25,11 @@ const data = {
   radio: R.RADIO_LINES,
 };
 writeFileSync(`${out}cyber.json`, `${JSON.stringify(data, null, 1)}\n`);
+
+writeFileSync(
+  `${out}prologue.json`,
+  `${JSON.stringify({ shots: P.PROLOGUE_SHOTS, times: P.PROLOGUE_TIMES, moves: P.PROLOGUE_MOVES, strolls: P.PROLOGUE_STROLLS, implant: P.IMPLANT, texts: P.IMPLANT_TEXTS }, null, 1)}\n`
+);
 
 // Every text the Godot project shows is a Polish string from the old game or one listed in
 // texts-pl.json; the English ones come from the old translation, new texts from texts-en.json.

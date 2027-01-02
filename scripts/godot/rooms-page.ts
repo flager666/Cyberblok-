@@ -537,12 +537,9 @@ export function planFilms(): string[] {
   const pro = new PrologueSceneController(nowhere()) as any;
   pro.disposed = true;
   for (const o of [pro.lyingAnchor, pro.standingAnchor, pro.eyeFlashGroup, pro.heroFill]) o.removeFromParent();
-  pro.corridorFlickerLight.name = 'Flicker';
-  pro.capsuleAlarmLight.name = 'Alarm';
-  pro.capsuleAlarmDiode.name = 'Diode';
   for (const set of ['exterior', 'corridor', 'capsule'] as const) {
     pro.applySetFog(set);
-    const group = pro[`${set}Group`] as THREE.Group;
+    const group = pro.sets[set].group as THREE.Group;
     const lights = group.children.map(light);
     keep(set, group, {
       ...lookOf(pro.scene, lights.find((l) => l.isHemisphereLight)!, lights.find((l) => l.isDirectionalLight)),

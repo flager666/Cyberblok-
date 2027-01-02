@@ -85,7 +85,8 @@ func leave(for_scene := false) -> void:
 
 func update(dt: float, now: StreetWalkers.Now, camera: Camera3D) -> void:
 	if not _bodies:
-		walkers = StreetWalkers.new(_count, randi())
+		if not walkers:
+			walkers = StreetWalkers.new(_count, randi())
 		for i: int in walkers.walkers.size():
 			_bodies.append(_make(walkers.walkers[i], LOOKS[i % LOOKS.size()]))
 	if not _here:
