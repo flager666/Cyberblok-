@@ -111,17 +111,21 @@ interface Body {
 }
 
 /** The lit shaft as the shader sees it: its two ends before the camera, and its colour. */
-interface Shaft {
+export interface Shaft {
   low: THREE.Vector3;
   high: THREE.Vector3;
   light: THREE.Color;
+  /** How fast its light fades with the distance. */
+  falls: number;
 }
+/** By default only whoever holds the umbrella is lit. */
+const SHAFT_FALLS = 36;
 
 /**
  * Dyes a model's own (cloned) material without touching its textures, and lets the umbrella's
  * shaft shine on it: no real light, so nothing else on the Street gets darker or slower for it.
  */
-function dressUp(material: THREE.Material, look: Look, shaft: Shaft, veil: Veil): void {
+export function dressUp(material: THREE.Material, look: Pick<Look, 'dye' | 'brighter' | 'fade'>, shaft: Shaft, veil: Veil): void {
   if (!('color' in material)) return;
   const dye = new THREE.Color(look.dye).multiplyScalar(look.brighter);
   material.onBeforeCompile = (shader) => {
@@ -131,6 +135,7 @@ function dressUp(material: THREE.Material, look: Look, shaft: Shaft, veil: Veil)
       uShaftLow: { value: shaft.low },
       uShaftHigh: { value: shaft.high },
       uShaftLight: { value: shaft.light },
+      uShaftFalls: { value: shaft.falls },
       uVeil: veil,
     });
     shader.fragmentShader = shader.fragmentShader
@@ -141,7 +146,8 @@ uniform vec3 uDye;
 uniform float uFade;
 uniform vec3 uShaftLow;
 uniform vec3 uShaftHigh;
-uniform vec3 uShaftLight;`
+uniform vec3 uShaftLight;
+uniform float uShaftFalls;`
       )
       .replace('#include <clipping_planes_fragment>', VEIL_TEST)
       .replace(
@@ -158,7 +164,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126,
   vec3 toShaft = uShaftLow + along * at + vViewPosition;
   float off = max(length(toShaft), 0.04);
   float lit = clamp(dot(normal, toShaft / off) * 0.8 + 0.2, 0.0, 1.0);
-  totalEmissiveRadiance += diffuseColor.rgb * uShaftLight * lit / (1.0 + 36.0 * off * off);
+  totalEmissiveRadiance += diffuseColor.rgb * uShaftLight * lit / (1.0 + uShaftFalls * off * off);
 }`
       );
   };
@@ -375,7 +381,7 @@ export class StreetCrowd {
     const head = findHeadBone(inst.root);
     const rig = resolveHumanoidRig(inst.root);
     if (!body?.hands || !head || !rig) return null;
-    const shaft: Shaft = { low: new THREE.Vector3(), high: new THREE.Vector3(0, 1, 0), light: new THREE.Color(look.light).multiplyScalar(SHINE) };
+    const shaft: Shaft = { low: new THREE.Vector3(), high: new THREE.Vector3(0, 1, 0), light: new THREE.Color(look.light).multiplyScalar(SHINE), falls: SHAFT_FALLS };
     const veil: Veil = { value: 0 };
     inst.root.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;

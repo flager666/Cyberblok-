@@ -30,6 +30,9 @@ import {
   type KitMats,
 } from './kit/props';
 import { prefabTower, surfaceMaterial } from './kit/streetKit';
+import { WindowRooms, buildLivedInTower } from './kit/towerWindows';
+import { buildFigure } from './kit/windowFigures';
+import { FIGURES, FLATS, TOWER } from './tenants';
 import type { TextureBank } from './textures';
 
 /**
@@ -427,9 +430,7 @@ function drone(k: KitMats, beam: boolean): THREE.Group {
   return g;
 }
 
-/** Where a tower of three-metre panels has its windows: on the front, in this floor and column. */
-const FRONT = 0.75;
-const TOWER = { x0: -6, x1: 6, y0: 3.1, floors: 7 };
+const FRONT = TOWER.z;
 
 export function buildExteriorSet(tex: TextureBank): PrologueSet {
   const s = new Stage(tex);
@@ -485,24 +486,23 @@ export function buildExteriorSet(tex: TextureBank): PrologueSet {
   plane(44, 30, town, 41, 13.2, 0, -1.15);
 
   // CyberBlok 4: a plinth of tiles, seven floors of panels, and their neighbours in the fog
-  const { x0, x1, y0, floors } = TOWER;
+  const { x0, x1, y0 } = TOWER;
   plane(x1 - x0, y0, surfaceMaterial(getPlinthSet(), x1 - x0, y0, { color: 0xa0a0a0, envMapIntensity: 0.4 }), 0, y0 / 2, FRONT);
-  prefabTower(group, s.solid, k, x0, x1, FRONT, y0, floors, 404);
+  const rooms = new WindowRooms(s.solid, k);
+  buildLivedInTower(s.solid, s.over, rooms, k, { x0, y0, z: FRONT, flats: FLATS, stairs: [2] });
+  rooms.flush(group);
   p.box(x1 - x0, 0.12, 0.14, k.concrete, 0, y0, FRONT + 0.06);
   prefabTower(group, s.solid, k, -16.5, -7.5, -4, 2.5, 5, 77);
   prefabTower(group, s.solid, k, 7.5, 16.5, -5, 4.2, 5, 118);
   plane(9, 2.5, surfaceMaterial(getBrickSet(), 9, 2.5, { color: 0x77706c }), -12, 1.25, -3.99);
   // Behind the windows
-  const windows = lit(windowsTexture(), 1.1);
+  const windows = lit(windowsTexture(), 0.55);
   const r = mulberry32(2031);
   const pane = (x: number, y: number, z: number, cell: number) => {
     const u = (cell % 4) / 4;
     const v = cell < 4 ? 0.5 : 0;
     s.solid.add(quad(1.76, 1.46, u + 0.001, v + 0.002, u + 0.249, v + 0.498), windows, { x, y, z });
   };
-  for (let f = 0; f < floors; f++) {
-    for (let c = 0; c < 4; c++) pane(x0 + 1.5 + c * 3, y0 + f * 3 + 1.65, FRONT + 0.012, f === 0 && c === 2 ? 6 : Math.floor(r() * WINDOW_CELLS));
-  }
   for (let f = 0; f < 5; f++) {
     for (let c = 0; c < 3; c++) {
       if (r() < 0.6) pane(-15 + c * 3, 2.5 + f * 3 + 1.65, -3.988, Math.floor(r() * WINDOW_CELLS));
@@ -568,29 +568,7 @@ export function buildExteriorSet(tex: TextureBank): PrologueSet {
     p.cyl(0.02, 0.06, 0.12, k.plasticBlack, x, 0.1 + h * 1.12, z);
   }
 
-  // Who passes the lit room on the first floor
-  const someone = new THREE.Group();
-  const dark = new THREE.MeshBasicMaterial({ color: 0x0a0604 });
-  // Half a figure against the light: head, shoulders, one arm up with a mug
-  const figure = new THREE.Shape();
-  figure.moveTo(-0.2, -0.6);
-  figure.bezierCurveTo(-0.24, -0.3, -0.25, -0.1, -0.21, 0.02);
-  figure.bezierCurveTo(-0.18, 0.1, -0.08, 0.11, -0.05, 0.15);
-  figure.lineTo(0.05, 0.15);
-  figure.bezierCurveTo(0.08, 0.11, 0.18, 0.1, 0.22, 0.02);
-  figure.lineTo(0.3, -0.16);
-  figure.lineTo(0.24, -0.02);
-  figure.lineTo(0.29, 0.06);
-  figure.lineTo(0.36, 0.05);
-  figure.lineTo(0.38, -0.2);
-  figure.bezierCurveTo(0.34, -0.28, 0.28, -0.26, 0.21, -0.14);
-  figure.lineTo(0.2, -0.6);
-  const torso = new THREE.Mesh(new THREE.ShapeGeometry(figure), dark);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.1, 22), dark);
-  head.scale.set(0.9, 1.15, 1);
-  head.position.y = 0.24;
-  someone.add(torso, head);
-  s.part(someone, 'Someone', 1.02, 4.64, FRONT + 0.03);
+  for (const f of FIGURES) if (f.place === 'exterior') s.part(buildFigure(f), f.name, ...f.at);
   s.part(drone(k, true), 'DroneA', -15, 12.6, 3.2);
   s.part(drone(k, false), 'DroneB', 13.5, 12.4, -2.5);
   s.part(drone(k, true), 'DroneC', 9, 17.5, -9);

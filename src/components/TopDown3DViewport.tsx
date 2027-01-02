@@ -33,6 +33,7 @@ import { buildFagatkaCharacter, type CharacterRig } from '../three/models';
 import { MOVING_SPEED } from '../three/playerBody';
 import { PlayerReactions } from '../three/playerReactions';
 import { LOOKS as PASSERS_BY, StreetCrowd } from '../three/pedestrians';
+import { TenantFolk } from '../three/tenantFolk';
 import { findTouchFor, TOUCH_LATEST, USE_MOTIONS, UseAction } from '../three/useActions';
 import { PointLightPool, defaultLightPoolSize } from '../three/lightPool';
 import { CinematicFxDirector } from '../three/cinematicFx';
@@ -515,6 +516,8 @@ export function TopDown3DViewport({
     const reactions = new PlayerReactions();
     const crowd = new StreetCrowd(isCompactMobileViewport() ? 2 : 3, !isCompactMobileViewport());
     scene.add(crowd.root);
+    const folk = new TenantFolk('street');
+    scene.add(folk.root);
     const cineState = {
       /** The hand-made cutscene cue of the node on screen; the conversation camera waits for it. */
       wanted: null as { nodeId: string; cue: CinematicCue } | null,
@@ -915,6 +918,8 @@ export function TopDown3DViewport({
 
     const updateCrowd = (dt: number) => {
       const { mapId, act, flags } = propsRef.current;
+      folk.root.visible = mapId === 'street';
+      if (folk.root.visible && builtWorld) folk.update(elapsed, camera, builtWorld.root, texBank);
       const scene = cineState.wanted !== null;
       if (mapId !== 'street' || scene) {
         crowd.leave(scene);

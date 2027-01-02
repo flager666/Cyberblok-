@@ -349,14 +349,8 @@ export function buildPhysicalWorld3D(
         if (cell === 1) {
           // Only North facade (y <= 1) is the towering brutalist CyberBlok 4 wall!
           if (y <= 1) {
+            // (its wall, with the rooms behind the windows, comes with the Street's kit)
             const facadeHeight = 6.2;
-            const facadeWall = new THREE.Mesh(
-              new THREE.BoxGeometry(1, facadeHeight, 1),
-              wallMat
-            );
-            facadeWall.position.set(wx, facadeHeight / 2, wz);
-            root.add(facadeWall);
-
             // Brutalist concrete buttress ribs every 3 tiles (skip entrance sign bay x = 1..4)
             if (y === 1 && x % 3 === 0 && (x < 1 || x > 4)) {
               const rib = new THREE.Mesh(
@@ -581,41 +575,6 @@ export function buildPhysicalWorld3D(
     );
     alleyEntryCone.position.set(14.3, 1.15, 5.2);
     root.add(alleyEntryCone);
-
-    // Deep 3D recessed upper-floor CyberBlok 4 apartment windows with frames & concrete sills
-    const winColors = [0x38bdf8, 0xa855f7, 0xf59e0b, 0x22d3ee];
-    const winFrameMat = new THREE.MeshStandardMaterial({
-      color: 0x111722,
-      roughness: 0.62,
-      metalness: 0.55,
-    });
-    for (let wxIdx = 1; wxIdx < map.cols - 1; wxIdx += 2) {
-      for (let wy = 3.45; wy <= 5.05; wy += 1.5) {
-        if (wxIdx === 3 && wy < 3.6) continue;
-        const lit = (wxIdx * 3 + Math.round(wy)) % 3 !== 0;
-        const wCol = winColors[(wxIdx + Math.round(wy)) % winColors.length];
-
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.54, 0.08), winFrameMat);
-        frame.position.set(wxIdx + 0.5, wy, 2.02);
-        root.add(frame);
-
-        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 0.16), cutawayWallMat);
-        sill.position.set(wxIdx + 0.5, wy - 0.28, 2.06);
-        root.add(sill);
-
-        const winMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.78, 0.4),
-          new THREE.MeshStandardMaterial({
-            color: lit ? wCol : 0x0b0f17,
-            emissive: lit ? wCol : 0x000000,
-            emissiveIntensity: lit ? 0.92 : 0,
-            roughness: 0.16,
-          })
-        );
-        winMesh.position.set(wxIdx + 0.5, wy, 2.065);
-        root.add(winMesh);
-      }
-    }
 
     // Flickering cold streetlamp PointLight casting an uneven chilly pool over Melci
     const lampLight = new THREE.PointLight(0xb8ecff, 5.4, 12.5, 1.5);

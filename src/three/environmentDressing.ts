@@ -1608,7 +1608,7 @@ export function addStreetEnvironmentDressing(
       polygonOffsetFactor: -1,
     })
   );
-  graffitiMesh.position.set(7.92, 1.38, 2.035);
+  graffitiMesh.position.set(7.67, 1.38, 2.035);
   root.add(graffitiMesh);
 
   // Two large illuminated Cyberpunk Neon Billboards framed prominently for the 3/4 isometric camera

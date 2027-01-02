@@ -12,6 +12,8 @@ uniform float normal_scale = 1.0;
 uniform vec3 dye = vec3(1.0);
 uniform float fade = 0.0;
 uniform vec3 shaft_light = vec3(0.0);
+// How fast that light fades with the distance
+uniform float shaft_falls = 36.0;
 // The two ends of the shaft in the world
 instance uniform vec3 shaft_low = vec3(0.0);
 instance uniform vec3 shaft_high = vec3(0.0, 1.0, 0.0);
@@ -31,7 +33,7 @@ void fragment() {
 	vec3 to_shaft = shaft_low + along * clamp(dot(at - shaft_low, along) / dot(along, along), 0.0, 1.0) - at;
 	float off = max(length(to_shaft), 0.04);
 	float lit = clamp(dot(up, to_shaft / off) * 0.8 + 0.2, 0.0, 1.0);
-	EMISSION = c.rgb * (soft_light(up) + shaft_light * lit / (1.0 + 36.0 * off * off));
+	EMISSION = c.rgb * (soft_light(up) + shaft_light * lit / (1.0 + shaft_falls * off * off));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	FOG = room_haze(-VERTEX.z);

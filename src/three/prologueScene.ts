@@ -29,6 +29,7 @@ import { createTextureBank, type TextureBank } from './textures';
 import { loadMotionLibrary } from './motionLibrary';
 import { StreetCrowd } from './pedestrians';
 import { Strollers } from './prologueStroll';
+import { TenantFolk } from './tenantFolk';
 import {
   CORRIDOR_STEAM,
   PROLOGUE_RAIN,
@@ -166,6 +167,7 @@ export class PrologueSceneController {
   private steam: Array<{ set: PrologueSetId; points: THREE.Points; high: number }> = [];
   /** The people under the block, as on the Street. */
   private readonly crowd: StreetCrowd;
+  private readonly folk = new TenantFolk('exterior');
   private strolledTo = -1;
 
   private bedAnchor = new THREE.Group();
@@ -564,7 +566,7 @@ export class PrologueSceneController {
       return made;
     };
     this.rain = points(PROLOGUE_RAIN.count, rainDrop, { map: rainStreakTexture(), size: 0.5, opacity: 0.45, color: 0xcfefff });
-    this.sets.exterior.group.add(this.rain);
+    this.sets.exterior.group.add(this.rain, this.folk.root);
     for (const [set, from, count, high, size, opacity] of [
       ['exterior', STREET_STEAM, 42, 2.6, 1.5, 0.055],
       ['corridor', CORRIDOR_STEAM, 48, 2.1, 1.1, 0.05],
@@ -602,6 +604,7 @@ export class PrologueSceneController {
       const on = Math.sin(t * 31) * Math.sin(t * 2.3 + 1) > 0.72 ? 0.35 : 1;
       this.part<THREE.PointLight>('NeonLight').intensity = 3.4 * on;
       (this.part<THREE.Mesh>('Neon').material as THREE.MeshStandardMaterial).emissiveIntensity = 1.25 * (0.4 + 0.6 * on);
+      this.folk.update(t, this.camera, this.sets.exterior.group, this.texBank);
       this.stroll(t);
     } else if (set === 'corridor') {
       const off = Math.sin(t * 27) > 0.65;

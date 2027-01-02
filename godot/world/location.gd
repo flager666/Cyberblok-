@@ -23,6 +23,8 @@ var things := {}
 var objects: Array[Dictionary] = []
 ## Who is here: id of the thing → Actor
 var actors := {}
+## Who lives behind the windows, where there are any
+var tenants: Tenants
 ## Whether the camera stands in the room (then there is a ceiling and a street around)
 var closed := true:
 	set(value):
@@ -88,6 +90,13 @@ func show_place(id: String, act: int, flags: Dictionary) -> void:
 			_room.free()
 		_room = load_part(file)
 		add_child(_room)
+		if tenants:
+			tenants.queue_free()
+			tenants = null
+		if id == "street":
+			tenants = Tenants.new(id)
+			add_child(tenants)
+			tenants.find_figures(_room)
 		_light_up(_room)
 		_fill_air(_room)
 		changed = true
@@ -348,6 +357,8 @@ func animate(t: float, delta: float) -> void:
 				n.rotation.y = t * 1.4
 			"drone":
 				_fly(n, t, delta)
+	if tenants:
+		tenants.show_at(t, get_viewport().get_camera_3d())
 
 
 func _fly(n: Node3D, t: float, delta: float) -> void:

@@ -48,6 +48,7 @@ var _clock: Array[Node3D] = []
 ## What goes from one place to another: [set, from, to, place, place]
 var _moving := {}
 var _crowd := StreetCrowd.new(0, false)
+var _tenants := Tenants.new("exterior")
 var _strolled := -1.0
 var _fill := Film.lamp(0x9db8e8, 0.0, 2.8, 1.6)
 var _spark := Node3D.new()
@@ -72,6 +73,8 @@ func _ready() -> void:
 	_neon_face = _own_material(exterior.find_child("Neon", true, false))
 	_crowd.walkers = Strollers.new(PLAN.strolls)
 	exterior.add_child(_crowd)
+	exterior.add_child(_tenants)
+	_tenants.find_figures(exterior)
 	# The flash so close to the face would drown it in its glow
 	environment.environment.glow_hdr_luminance_cap = 1.5
 	environment.environment.glow_intensity = 0.24
@@ -245,6 +248,7 @@ func _move_sets(room: String, t: float) -> void:
 			var on := 0.35 if sin(t * 31) * sin(t * 2.3 + 1) > 0.72 else 1.0
 			_neon.light_energy = 3.4 * on / PI
 			_neon_face.set_shader_parameter(&"emission_energy", 1.25 * (0.4 + 0.6 * on))
+			_tenants.show_at(t, camera)
 			_stroll(t)
 		"corridor":
 			var off := sin(t * 27) > 0.65

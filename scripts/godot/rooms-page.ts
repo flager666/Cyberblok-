@@ -536,7 +536,7 @@ export function planFilms(): string[] {
 
   const pro = new PrologueSceneController(nowhere()) as any;
   pro.disposed = true;
-  for (const o of [pro.lyingAnchor, pro.standingAnchor, pro.eyeFlashGroup, pro.heroFill]) o.removeFromParent();
+  for (const o of [pro.lyingAnchor, pro.standingAnchor, pro.eyeFlashGroup, pro.heroFill, pro.folk.root]) o.removeFromParent();
   for (const set of ['exterior', 'corridor', 'capsule'] as const) {
     pro.applySetFog(set);
     const group = pro.sets[set].group as THREE.Group;

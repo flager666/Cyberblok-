@@ -6,6 +6,14 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-02 — CyberBlok 4 z zewnątrz: prawdziwe okna i lokatorzy
+- **Okna z głębią:** zamiast płaskich obrazków są otwory w ścianie, a za nimi pokoje. Przy ruchu kamery wnętrze przesuwa się względem ramy. Jest 16 rodzajów pokoi (kuchnia, biblioteka, koparki, uprawa, warsztat, akwarium, impreza, okno zabite deskami…) i żadne dwa sąsiednie mieszkania nie są takie same.
+- **Elewacja w intrze:** luksfery klatki schodowej, kratki, kable, parapety z zaciekami, skrzynki z roślinami, kraty, klimatyzatory, anteny oraz balkony z żebrami, blachą albo listwami, na nich pranie, rower, krzesło i lampki.
+- **Lokatorzy:** w najbliższych oknach modele postaci z gry (kłótnia w kuchni, ktoś przy książkach, ktoś przy koparkach), w dalszych małe ruchome figurki (palacz na balkonie, para na imprezie, rozmowa przez telefon, gotowanie, praca przy ekranach, kot).
+- **Nowe ujęcie w intrze** (5–8 s): kamera mija z bliska okna drugiego piętra. Intro trwa 54 s i ma 14 ujęć. Dotychczasowe kadry bez zmian, przesunięte o 3 s.
+- **Ulica:** 11 takich okien w ścianie CyberBloku 4: trzy zakratowane na parterze i osiem wyżej, a w nich dwie postacie 3D i dwie figurki. Ruszają się tylko w kadrze. Okna świecą same, bez nowych lamp. Około 8% więcej trójkątów w najcięższym ujęciu, ale mniej wywołań rysowania. Napis „ZERO ZASIĘGU” przesunięty o 25 cm, żeby nie zasłaniał go parapet.
+- Obie wersje gry: `src/three/kit/towerWindows.ts`, `src/three/kit/windowFigures.ts`, `src/three/tenants.ts` (jeden plan, eksport do `godot/data/tenants.json`), `src/three/tenantFolk.ts` i `godot/world/tenants.gd`. Nowy test `tenants.test.ts`.
+
 ### 2027-01-02 — Bogatsze intro
 - **Scenografie od nowa:** blok z wielkiej płyty z oknami, balkonami, praniem i klimatyzatorami; pod nim ulica z wejściem do CyberBloku 4, latarniami, automatem, szyldami i sklepem; w tle miasto. Korytarz na poziomie −2 i kapsuła 4A są z tych samych elementów i modeli co lokacje w grze.
 - **Zbliżenia między dotychczasowymi ujęciami:** neon w deszczu (jedna litera nie świeci), ulica pod blokiem, tabliczka 4A z zamkiem i wezwaniem do zapłaty, zegar przeskakujący z 06:29 na 06:30, dioda w kablach oklejonych taśmą.

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { TileMapDef } from '../../game/types';
 import { GeometryBatcher, quad } from './batcher';
 import { getBrickSet, getPavementSet, getPlinthSet, getPrefabFacadeSet, getRadialFalloff, mulberry32, type PbrSet } from './kitTextures';
+import { FIGURES, STREET_WINDOWS } from '../tenants';
+import { WindowRooms, wallWithHoles } from './towerWindows';
+import { buildFigure } from './windowFigures';
 import { Placer, createKitMaterials, signMaterial, worldFrame, type KitMats } from './props';
 
 function repeatTex(t: THREE.Texture, rx: number, ry: number, ox = 0, oy = 0): THREE.Texture {
@@ -158,15 +161,13 @@ export function buildStreetKit(root: THREE.Group, map: TileMapDef, isSoftwareGl:
   ];
   for (const [a, b] of segments) {
     const w = b - a;
-    both.add(plane(w, plinthH, surfaceMaterial(plinth, w, plinthH, { color: 0xb0b0b0, envMapIntensity: 0.35 }), (a + b) / 2, plinthH / 2, faceZ));
-    const upperH = facadeH - plinthH;
-    both.add(
-      plane(w, upperH, surfaceMaterial(panels, w, upperH * 2, { color: 0x9a9a9a }), (a + b) / 2, plinthH + upperH / 2, faceZ)
-    );
+    wallWithHoles(bothBatch, surfaceMaterial(plinth, w, plinthH, { color: 0xb0b0b0, envMapIntensity: 0.35 }), [a, 0, b, plinthH], faceZ, STREET_WINDOWS, (x, y) => [(x - a) / w, y / plinthH]);
     // plinth cap + kerb at the foot of the wall
     pb.box(w, 0.08, 0.1, k.concrete, (a + b) / 2, plinthH, faceZ + 0.05);
     pb.box(w, 0.22, 0.06, k.darkSteel, (a + b) / 2, 0.17, faceZ + 0.03);
   }
+  const upperH = facadeH - plinthH;
+  wallWithHoles(bothBatch, surfaceMaterial(panels, map.cols, upperH * 2, { color: 0x9a9a9a }), [0, plinthH, map.cols, facadeH], faceZ, STREET_WINDOWS, (x, y) => [x / map.cols, (y - plinthH) / upperH]);
   // door recess (tile 2,1): side walls + back wall in plinth tiles, lintel band
   const recessMat = surfaceMaterial(plinth, 1, plinthH, { color: 0x9a9a9a });
   both.add(plane(1, plinthH, recessMat, 2.006, plinthH / 2, 1.5, Math.PI / 2));
@@ -178,13 +179,17 @@ export function buildStreetKit(root: THREE.Group, map: TileMapDef, isSoftwareGl:
   const streetMat = signMaterial('ul. Pionierów\nCyfrowych', '#ffffff', '#1e3a8a', 0, 512, 192, 'bold 56px sans-serif');
   pb.plane(0.26, 0.26, numberMat, 1.62, 2.25, faceZ + 0.012);
   pb.plane(0.9, 0.34, streetMat, 4.0, 2.95, faceZ + 0.012);
-  // ground-floor windows with steel grilles (between the props)
-  for (const wx of [5.0, 9.0, 12.3]) {
-    pb.box(1.1, 0.8, 0.02, k.glassDark, wx, 1.75, faceZ + 0.01);
-    pb.box(1.18, 0.06, 0.12, k.concrete, wx, 1.32, faceZ + 0.06);
-    for (let i = 0; i < 7; i++) pb.box(0.02, 0.85, 0.02, k.darkSteel, wx - 0.5 + i * (1 / 6), 1.75, faceZ + 0.06);
-    pb.box(1.12, 0.02, 0.02, k.darkSteel, wx, 1.45, faceZ + 0.06);
-    pb.box(1.12, 0.02, 0.02, k.darkSteel, wx, 2.05, faceZ + 0.06);
+  // The block behind that skin: windows with rooms in them, and who lives there
+  pb.box(map.cols, 0.06, 2, k.concrete, map.cols / 2, facadeH - 0.03, 1);
+  for (const x of [0.03, map.cols - 0.03]) pb.box(0.06, facadeH, 2, k.concrete, x, facadeH / 2, 1);
+  const rooms = new WindowRooms(bothBatch, k);
+  for (const o of STREET_WINDOWS) rooms.open(o);
+  rooms.flush(both);
+  for (const f of FIGURES) {
+    if (f.place !== 'street') continue;
+    const figure = buildFigure(f);
+    figure.position.set(...f.at);
+    both.add(figure);
   }
 
   // --- pavement & curb -------------------------------------------------------------------

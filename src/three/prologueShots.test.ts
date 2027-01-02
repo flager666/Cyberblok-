@@ -11,7 +11,7 @@ test('prologueShots: the shots follow each other without a gap', () => {
     assert.ok((s.fadeIn ?? 0) + (s.fadeOut ?? 0) < s.to - s.from, s.id);
     assert.equal(PROLOGUE_SHOTS[shotIndexAt((s.from + s.to) / 2)], s);
   }
-  assert.ok(PROLOGUE_TIMES.length > 42 && PROLOGUE_TIMES.length < 54, `${PROLOGUE_TIMES.length} s`);
+  assert.ok(PROLOGUE_TIMES.length > 42 && PROLOGUE_TIMES.length < 58, `${PROLOGUE_TIMES.length} s`);
 });
 
 test('prologueShots: it starts and ends in black, and every change of place goes through black', () => {

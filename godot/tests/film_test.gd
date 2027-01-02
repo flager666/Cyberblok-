@@ -132,7 +132,7 @@ func prologue() -> void:
 	var planned := {}
 	for s: Dictionary in Prologue.PLAN.shots:
 		planned[s.id] = s.set
-	expect(shown == planned and shown.size() == 13, "the sets %s" % shown)
+	expect(shown == planned and shown.size() == 14, "the sets %s" % shown)
 	for part: Node3D in film._moving:
 		expect(part != null, "something that moves is missing")
 	# One mesh can be lit by eight lamps at most
