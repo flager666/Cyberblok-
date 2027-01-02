@@ -25,15 +25,17 @@ export interface TakeSource {
   style?: Partial<Style>;
 }
 
+/** At a walk her arms swing beside her, clear of the jacket, and do not cross in front of her. */
+const HANG = { upper: 18, fore: 9, drift: { upper: 0.3, fore: 0.2 } };
 /** The regular walk leans a hint forward and looks ahead, not at the floor of the studio. */
-const WALK: Partial<Style> = { chestLean: 5, headLean: 0 };
+const WALK: Partial<Style> = { chestLean: 5, headLean: 0, hang: HANG };
 /** He strolls where Fagatka walks: with this her usual pace is his. */
 const STROLL = 1.2;
 /** Fagatka sets off and stops at once when the player says so. */
 const HURRY = 1.7;
 /** This subject was recorded at 60 frames a second, not at the 120 his files say; and a bit faster. */
 const FIGURE_EIGHT = 0.5 * 1.25;
-const BRISK: Partial<Style> = { chestLean: 7, headLean: 0 };
+const BRISK: Partial<Style> = { chestLean: 7, headLean: 0, hang: HANG };
 /** Sure of herself: the chest up, the chin with it, the head calm; his arms hang, hers swing. */
 const BOLD: Partial<Style> = { chestLean: 1, headLean: -3, swing: 1.6, headStill: 0.5 };
 const JOG: Partial<Style> = { chestLean: 17, headLean: 2 };

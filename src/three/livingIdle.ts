@@ -3,15 +3,14 @@ import type { HumanoidRig } from './proceduralGait';
 import { bakeKeyedClip, type PoseContext } from './prologueChoreography';
 
 /**
- * Living stand for the player, baked over Fagatka's mocap `wait` (hands on hips, weight on the
- * right leg). The mocap sways the body a little but locks the head (0.1° over 6 s) and never
- * breathes, so a standing Fagatka read as a paused frame. Layered on top, every motion periodic
- * within the loop so it repeats without a seam:
+ * Living stand for the player, baked over her relaxed stand (see calmStand.ts), which sways a little
+ * but never breathes. Layered on top, every motion periodic within the loop so it repeats without a
+ * seam:
  * - breathing, three breaths per 12 s (in-breath shorter than the out-breath): the chest lifts and
  *   opens, the shoulders rise; the head stays level;
  * - the gaze wanders slowly (yaw ±5°, a little pitch and tilt), shared between neck and head;
- * - the hands stay where the mocap rests them on the hips: the arms re-reach every frame, keeping
- *   the mocap's own elbow and upper-arm roll.
+ * - the hands stay where the stand has them: the arms re-reach every frame, keeping its own elbow
+ *   and upper-arm roll.
  */
 
 export const LIVING_IDLE_CLIP = 'idle_live';
@@ -55,16 +54,13 @@ function keepHand(ctx: PoseContext, side: 1 | -1, target: THREE.Vector3, rotatio
 }
 
 /**
- * Bakes the living stand over `base` (a whole number of base loops, ~12 s). `handsOut`: the wrists
- * stay at least this far to the side of the middle of the hips (share of the height of the hips),
- * for a mocap that puts a hand into the hip instead of on it.
+ * Bakes the living stand over `base` (a whole number of base loops, ~12 s).
  */
 export function bakeLivingIdleClip(
   model: THREE.Object3D,
   rig: HumanoidRig,
   base: THREE.AnimationClip,
-  name = LIVING_IDLE_CLIP,
-  handsOut = 0
+  name = LIVING_IDLE_CLIP
 ): THREE.AnimationClip {
   const baseDur = Math.max(base.duration, 0.5);
   const duration = baseDur * Math.max(1, Math.round(12 / baseDur));
@@ -85,13 +81,10 @@ export function bakeLivingIdleClip(
     FPS,
     true,
     (ctx, t) => {
-      // Where the mocap rests the hands, before the chest moves the shoulders.
+      // Where the stand has the hands, before the chest moves the shoulders.
       const hands = ([1, -1] as const).map((side) => {
         const s = side === 1 ? rig.left : rig.right;
-        const wrist = ctx.pos(s.hand);
-        const hips = ctx.pos(rig.hips);
-        if (handsOut) wrist.x += side * Math.max(0, handsOut * hips.y - side * (wrist.x - hips.x));
-        return { side, wrist, rotation: ctx.rotation(s.hand) };
+        return { side, wrist: ctx.pos(s.hand), rotation: ctx.rotation(s.hand) };
       });
 
       // Breathing: chest lifts (top back), shoulders rise.

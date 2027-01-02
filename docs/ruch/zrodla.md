@@ -61,6 +61,8 @@ Prawie wszystko to jeden aktor (osoba 104), żeby styl się nie zmieniał. Lista
 | `stumble` | potknięcie: tułów, głowa i ręce, tylko na żądanie | `cmu:104_13` | StumbleWalk | 0,4–2 s | 1× |
 | `bump` | potrącenie: tułów, głowa i ręce, tylko na żądanie | `cmu:104_13` | StumbleWalk | 1,1–2,6 s | 1× |
 
+Aktor trzyma w chodzie ramiona blisko ciała, a przedramiona przed brzuchem, co przy kurtce Fagatki wygląda sztywno. Ustawienie `hang` w `takes.ts` odsuwa je: średnio o tyle stopni, ile podano, i z małą częścią wahań z nagrania. Wymach w przód i w tył zostaje bez zmian. Dotyczy `walk*` i `turn_steps*`.
+
 Nagrania biegu mają tylko półtora kroku długości. W ujęciach `jog`, `jog_2`, `run` i `run_2` skrypt wybiera z nich najlepszy podwójny krok i zamyka go w pętlę (`scripts/mocap/loop.ts`).
 
 W nagraniach biegu osoby 104 stopa co krok na ok. 0,2 s odwraca się tyłem do przodu, a kolano się za nią przestawia. To błąd samych plików. Skrypt znajduje te miejsca i prowadzi przez nie nogę płynnie (`scripts/mocap/mend.ts`).

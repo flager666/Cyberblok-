@@ -6,6 +6,16 @@ Wszystkie istotne zmiany w projekcie są zapisywane w tym pliku po każdej modyf
 
 ## [Niepublikowane / Po APK z 2026-12-03]
 
+### 2027-01-02 — Naturalne stanie i ręce w chodzie
+- **Stanie:** Fagatka stoi prosto, z ciężarem trochę na jednej nodze i rękami luźno wzdłuż ciała. Przedtem stała w wygiętej pozie z biodrem wypchniętym o 12 cm, przechyloną o 14° miednicą i łokciami za plecami. Teraz miednica przechyla się najwyżej o 3°, a biodra wychodzą na bok najwyżej o 5 cm. Dalej oddycha, rozgląda się i przenosi ciężar z nogi na nogę.
+- **Ręce na biodrach** opiera czasem na kilka sekund, na zmianę z rozglądaniem się, gdy postoi 14–24 s. Ciało się przy tym nie wygina, a każdy ruch gracza od razu to przerywa.
+- **Chód:** ramiona trzymają stały odstęp od ciała (co najmniej 10°, zwykle 16–18°) i nie zachodzą przed brzuch. Wymach zostaje. Dotyczy też startu, zatrzymania i zakrętów.
+- **Zawracanie w chodzie** nie używa już ujęć z biegu, więc nie ma głębokiego przysiadu.
+- **Rozglądanie się:** prawa dłoń nie wchodzi już w biodro (było do 6 cm).
+- **Schylanie się po rzecz:** poprawiony skok w połowie ruchu, gdy stopy były jeszcze w drodze.
+- **Rozmowy i epilog** korzystają z nowej pozy. **Bez zmian:** prolog, bieg i pozostałe postacie.
+- Obie wersje gry: `calmStand.ts`, `handsOnHips.ts`, `motionMatching.ts`, `scripts/mocap/retarget.ts` (`hang`), a w Godocie `gait_animator.gd` i `recorded_motion.gd`. Nowy test `bearing.test.ts` pilnuje postawy, `handsClear.test.ts` obejmuje też oba gesty.
+
 ### 2027-01-02 — Dłonie nie wchodzą w biodra
 - **Dłonie i przedramiona Fagatki** nie przenikają już przez biodra i uda. Przedtem w staniu, chodzie i biegu wchodziły w ciało na 6–8 cm. Teraz dłoń wciska się najwyżej na 1,5 cm, a miękki rękaw kurtki na 2,1 cm, w każdej klatce i w obu strojach.
 - **Jak:** po ułożeniu całego ciała ręka odchyla się w barku tylko o tyle, ile brakuje. Dłoń skierowana w ciało kładzie się wzdłuż niego, obraca się do niego wnętrzem i lekko zgina palce. Przy oparciu rąk o biodra dłonie leżą na biodrach.

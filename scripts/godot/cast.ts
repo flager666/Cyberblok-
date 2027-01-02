@@ -1,7 +1,7 @@
 /** The people of the game with every movement the old game gives them, loaded in Node as `preloadBundledGlbModels` does. */
 import { BUNDLED_GLB_ASSETS } from '../../src/three/bundledGlbLoader';
 import {
-  addBakedGestureClips, addLivingIdleClip, addLivingRunClip, addLivingWalkClips, addSeatedGestureComposites,
+  addBakedGestureClips, addCalmStandClips, addHandsOnHipsClip, addLivingIdleClip, addLivingRunClip, addLivingWalkClips, addSeatedGestureComposites,
   graftAnimationClipBetweenSlots, isPlayerSlot, registerCustomGlbFromBuffer, type GlbTargetSlot,
 } from '../../src/three/customGlbRegistry';
 import { modelBuffer, PLAYERS } from '../../src/three/playerTestKit';
@@ -26,7 +26,8 @@ export async function loadCast(slots: readonly GlbTargetSlot[] = CAST): Promise<
     for (const g of a.graftClips ?? []) for (const clip of g.clips) graftAnimationClipBetweenSlots(g.from, slot, new RegExp(`^${clip}$`));
     if (isPlayerSlot(slot)) addLivingWalkClips(slot);
     if (a.seatedGestures) addSeatedGestureComposites(slot, a.seatedGestures.basePose, a.seatedGestures.clips);
-    if (a.livingIdleOver) addLivingIdleClip(slot, a.livingIdleOver.clip, a.livingIdleOver.handsOut);
+    if (a.calmStandFrom && addCalmStandClips(slot, a.calmStandFrom)) addHandsOnHipsClip(slot);
+    if (a.livingIdleOver) addLivingIdleClip(slot, a.livingIdleOver);
     for (const set of a.bakedGestures ?? []) await addBakedGestureClips(slot, set.basePose, set.clips, { prefix: set.prefix });
   }
 }

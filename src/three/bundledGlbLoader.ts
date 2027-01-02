@@ -1,7 +1,11 @@
 import { BAKED_GESTURE_CLIPS, TALK_GESTURE_CLIPS, type BakedGestureClip } from './dialogueGestureClips';
+import { CALM_LOOK_CLIP, CALM_STAND_CLIP } from './calmStand';
+import { HANDS_ON_HIPS_CLIP } from './handsOnHips';
 import { LIVING_IDLE_CLIP } from './livingIdle';
 import {
   addBakedGestureClips,
+  addCalmStandClips,
+  addHandsOnHipsClip,
   addLivingIdleClip,
   addLivingRunClip,
   addLivingWalkClips,
@@ -33,14 +37,16 @@ export interface BundledGlbAsset {
   /** Conversation gestures baked over an idle clip after grafting (see dialogueGestureClips.ts). */
   bakedGestures?: ReadonlyArray<{ basePose: string; clips: readonly BakedGestureClip[]; prefix?: string }>;
   /** Living stand (`idle_live`: breathing, wandering gaze) baked over this idle (see livingIdle.ts). */
-  livingIdleOver?: { clip: string; handsOut?: number };
+  livingIdleOver?: string;
+  /** A relaxed stand (`stand_calm`) and `look_calm` baked from this mocap; the two above and `hands_on_hips` go over the stand. */
+  calmStandFrom?: string;
 }
 
-/** Hands on her hips: the mocap has the right one inside the hip. */
-const FAGATKA_STANDS = { clip: 'wait', handsOut: 0.232 };
+/** At ease, not in the thrust-out pose of her mocap `wait` (see calmStand.ts). */
+const FAGATKA_STANDS = { calmStandFrom: 'look_around', livingIdleOver: CALM_STAND_CLIP } as const;
 
 /** Fagatka's conversation gestures: touching the implant earpiece and the temple, talking hands. */
-const FAGATKA_GESTURES = [{ basePose: 'wait', clips: BAKED_GESTURE_CLIPS }] as const;
+const FAGATKA_GESTURES = [{ basePose: CALM_STAND_CLIP, clips: BAKED_GESTURE_CLIPS }] as const;
 
 /** Kondzio's mocap gestures Fagatka's file lacks; copied once his model is in (he loads later). */
 const KONDZIO_CLIPS_FOR_FAGATKA = ['agree', 'fold_arms', 'frustrated_02', 'clap'] as const;
@@ -61,13 +67,13 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'auto',
-      // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
+      // Stands in the baked living idle, not the mocap `wait` (a pose, head locked, no breathing).
       baseClip: LIVING_IDLE_CLIP,
-      // Looks around after standing a while (never in a conversation: the viewport marks it busy).
-      ambientGestures: { clips: ['look_around'], minDelaySec: 14, maxDelaySec: 24 },
+      // Looks around or puts her hands on her hips after standing a while (never in a conversation: the viewport marks it busy).
+      ambientGestures: { clips: [CALM_LOOK_CLIP, HANDS_ON_HIPS_CLIP], minDelaySec: 14, maxDelaySec: 24 },
     },
     bakedGestures: FAGATKA_GESTURES,
-    livingIdleOver: FAGATKA_STANDS,
+    ...FAGATKA_STANDS,
   },
   {
     // Fagatka in underwear: the game opens with her (prologue and Capsule 4A until she takes
@@ -82,16 +88,16 @@ export const BUNDLED_GLB_ASSETS: readonly BundledGlbAsset[] = [
       applyCelShading: true,
       lockRootMotion: true,
       animationMode: 'auto',
-      // Stands in the baked living idle, not the mocap `wait` (head locked, no breathing).
+      // Stands in the baked living idle, not the mocap `wait` (a pose, head locked, no breathing).
       baseClip: LIVING_IDLE_CLIP,
-      // Looks around after standing a while (never in a conversation: the viewport marks it busy).
-      ambientGestures: { clips: ['look_around'], minDelaySec: 14, maxDelaySec: 24 },
+      // Looks around or puts her hands on her hips after standing a while (never in a conversation: the viewport marks it busy).
+      ambientGestures: { clips: [CALM_LOOK_CLIP, HANDS_ON_HIPS_CLIP], minDelaySec: 14, maxDelaySec: 24 },
     },
     graftClips: [
       { from: 'player', clips: ['wait', 'walk', 'look_around', 'greet_03', 'angry_01', 'cry'] },
     ],
     bakedGestures: FAGATKA_GESTURES,
-    livingIdleOver: FAGATKA_STANDS,
+    ...FAGATKA_STANDS,
   },
   {
     slot: 'bed',
@@ -736,7 +742,8 @@ export function preloadBundledGlbModels(): Promise<void> {
         if (asset.seatedGestures) {
           addSeatedGestureComposites(asset.slot, asset.seatedGestures.basePose, asset.seatedGestures.clips);
         }
-        if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver.clip, asset.livingIdleOver.handsOut);
+        if (asset.calmStandFrom && addCalmStandClips(asset.slot, asset.calmStandFrom)) addHandsOnHipsClip(asset.slot);
+        if (asset.livingIdleOver) addLivingIdleClip(asset.slot, asset.livingIdleOver);
         for (const set of asset.bakedGestures ?? []) {
           await addBakedGestureClips(asset.slot, set.basePose, set.clips, {
             prefix: set.prefix,

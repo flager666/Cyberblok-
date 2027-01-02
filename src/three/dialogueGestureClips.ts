@@ -537,7 +537,7 @@ const CLIP_NAMES: Record<DialogueGestureId, readonly string[]> = {
   angry: ['angry_01'],
   frustrated: ['frustrated_02'],
   fold_arms: ['fold_arms'],
-  look_around: ['look_around'],
+  look_around: ['look_calm', 'look_around'],
   greet: ['greet_03'],
   cry: ['cry'],
   clap: ['clap'],

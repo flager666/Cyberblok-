@@ -19,7 +19,7 @@ import {
 const SEARCH_EVERY = 0.12;
 /** A search does not leave the recording that plays for less than this gain. */
 const STAY = 0.9;
-/** What a run costs while she walks, and a walk while she runs. */
+/** What a walk costs while she runs. */
 const WRONG_GAIT = 14;
 /** The same take again so soon costs this much, less and less over so many seconds. */
 const AGAIN = 1.4;
@@ -434,7 +434,7 @@ export class RecordedMotion {
     this.bones[0].bone.updateWorldMatrix(true, true);
   }
 
-  private acting: { side: number; rising: boolean; first: number } | null = null;
+  private acting: { side: number; rising: boolean; first: number; low: number } | null = null;
 
   /** Puts her as far into a bend as she is, over her own feet. */
   private perform(dt: number, take: MotionTake, act: ActWish, yaw: number, stance: { x: number; z: number } | null): void {
@@ -480,7 +480,9 @@ export class RecordedMotion {
       first = low;
       while (first < take.end - 2 && height(first) < now) first++;
     }
-    const at = rising ? first + (take.end - 1.001 - first) * smooth(act.up) : first + (there - first) * smooth(act.down);
+    // While her feet are still on their way it changes with every step how deep that is.
+    const deep = begun ? this.acting!.low + (there - this.acting!.low) * (1 - Math.exp(-FEET_RATE * dt)) : there;
+    const at = rising ? first + (take.end - 1.001 - first) * smooth(act.up) : first + (deep - first) * smooth(act.down);
     const was = begun ? this.frame : first;
     this.rate = Math.max(0, at - was) / (dt * lib.fps);
     this.frame = at;
@@ -498,7 +500,7 @@ export class RecordedMotion {
       this.frame = was;
       this.jump(BLEND);
     }
-    this.acting = { side: act.side, rising, first };
+    this.acting = { side: act.side, rising, first, low: deep };
   }
 
   // ---- Choosing ------------------------------------------------------------------------------
@@ -604,9 +606,11 @@ export class RecordedMotion {
       if (!isHers(take, wish)) continue;
       if (take.tag === 'act' || (take.tag === 'cut' && !sharp)) continue;
       const ran = !WALKS.has(take.tag);
+      // At a walk nobody throws the arms about as at a run, however well the legs would fit.
+      if (ran && !running) continue;
       const since = mayStay && k === playing ? Infinity : this.time - (this.playedAt[k] ?? -Infinity);
       const often = AGAIN * Math.max(0, 1 - since / AGAIN_FOR) + (k === playing ? tedium : 0);
-      const base = (ran === running ? 0 : WRONG_GAIT) + uneven[k] + often;
+      const base = (ran || !running ? 0 : WRONG_GAIT) + uneven[k] + often;
       const first = take.start + take.stride;
       const last = take.stride ? first + take.stride : take.end - TAIL;
       for (let f = first; f < last; f++) {

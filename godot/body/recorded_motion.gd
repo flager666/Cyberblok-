@@ -9,7 +9,7 @@ extends RefCounted
 const SEARCH_EVERY := 0.12
 ## A search does not leave the recording that plays for less than this gain
 const STAY := 0.9
-## What a run costs while she walks, and a walk while she runs
+## What a walk costs while she runs
 const WRONG_GAIT := 14.0
 ## The same take again so soon costs this much, less and less over so many seconds
 const AGAIN := 1.4
@@ -135,6 +135,7 @@ var _shares: PackedFloat32Array
 var _act_side := 0
 var _act_rising := false
 var _act_first := 0
+var _act_low := 0.0
 
 
 ## Call while the pose is at rest. `leg` and `ball_height` in tiles.
@@ -355,7 +356,9 @@ func _perform(dt: float, take: MotionLibrary.Take, act: BodyWish.Bend, yaw: floa
 		first = low
 		while first < take.end - 2 and lib.shoulders[first * 2 + arm].y < now:
 			first += 1
-	var at := first + (take.end - 1.001 - first) * smoothstep(0, 1, act.up) if rising else first + (there - first) * smoothstep(0, 1, act.down)
+	# While her feet are still on their way it changes with every step how deep that is
+	_act_low = _act_low + (there - _act_low) * (1.0 - exp(-FEET_RATE * dt)) if begun else float(there)
+	var at := first + (take.end - 1.001 - first) * smoothstep(0, 1, act.up) if rising else first + (_act_low - first) * smoothstep(0, 1, act.down)
 	var was := _frame if begun else float(first)
 	_rate = maxf(0, at - was) / (dt * lib.fps)
 	_frame = at
@@ -479,9 +482,13 @@ func _search(wish: BodyWish, may_stay: bool) -> bool:
 		var take := lib.takes[k]
 		if not _is_hers(take, wish) or take.tag == "act" or (take.tag == "cut" and not sharp):
 			continue
+		# At a walk nobody throws the arms about as at a run, however well the legs would fit.
+		var ran := take.tag not in WALKS
+		if ran and not running:
+			continue
 		var stays := may_stay and k == playing_take
 		var since := INF if stays else _time - _played_at[k]
-		var base := (0.0 if (take.tag not in WALKS) == running else WRONG_GAIT) + _uneven(take, steady, own_walk)
+		var base := (0.0 if ran or not running else WRONG_GAIT) + _uneven(take, steady, own_walk)
 		base += AGAIN * maxf(0, 1.0 - since / AGAIN_FOR) + (tedium if k == playing_take else 0.0)
 		if base >= best:
 			continue

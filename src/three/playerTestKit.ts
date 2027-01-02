@@ -191,9 +191,11 @@ export function perform(
     busy = false,
     tired = false,
     manner = 'free' as Manner,
-    /** What is around her; without it she does not react to anything. */
+    /** A gesture she makes as it begins. */
+    gesture = null as string | null,
     /** Shown the finished pose of every frame. */
     watch = null as ((model: THREE.Object3D, t: number) => void) | null,
+    /** What is around her; without it she does not react to anything. */
     around = null as Partial<Pick<Surroundings, 'people' | 'bumped' | 'rain' | 'busy' | 'walkable' | 'probe'>> | null,
   } = {}
 ): Moment[] {
@@ -216,6 +218,7 @@ export function perform(
   const toeRest = Math.min(at(rig.left.toe!).y, at(rig.right.toe!).y);
   const body = figurine ? null : PlayerBody.create(pivot, root)!;
   const loco = createLocomotionState(0);
+  if (gesture) assert.ok(animator!.playOneShot!(new RegExp(`^${gesture}$`)), `${slot} has no ${gesture}`);
   const dt = 1 / fps;
   const out: Moment[] = [];
   let smoothed = 0;

@@ -5,6 +5,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyToonAndOutlines } from './celStyle';
 import { bakeDialogueGestureClips, type BakedGestureClip } from './dialogueGestureClips';
 import { disposeObject3DGeometryAndMaterials } from './glUtils';
+import { bakeCalmLookClip, bakeCalmStandClip, CALM_LOOK_CLIP, CALM_STAND_CLIP } from './calmStand';
+import { bakeHandsOnHipsClip, HANDS_ON_HIPS_CLIP } from './handsOnHips';
 import { bakeLivingIdleClip, LIVING_IDLE_CLIP } from './livingIdle';
 import { bakeLivingRunClip, EASY_RUN_CLIP, EASY_RUN_STEP, LIVING_RUN_CLIP } from './livingRun';
 import { bakeLivingTurnClips, PIVOT_CLIPS, TURN_CLIPS } from './livingTurns';
@@ -17,6 +19,7 @@ import {
   refreshAuthoredWalk,
   resolveHumanoidRig,
   type GaitClipInfo,
+  type HumanoidRig,
   type LocomotionCycleInfo,
   type ProceduralGaitSet,
   type SeatedPoseId,
@@ -2014,18 +2017,37 @@ export async function addBakedGestureClips(
   return names.map((n) => `${prefix}${n}`).filter((n) => entry.animations.some((c) => c.name === n));
 }
 
+/** Bakes her putting her hands on her hips (`hands_on_hips`) over the relaxed stand, see handsOnHips.ts. */
+export function addHandsOnHipsClip(slot: GlbTargetSlot): boolean {
+  return addBakedClip(slot, HANDS_ON_HIPS_CLIP, CALM_STAND_CLIP, bakeHandsOnHipsClip);
+}
+
+/** Bakes the relaxed stand (`stand_calm`, `look_calm`) from a slot's mocap `look_around`, see calmStand.ts. Returns true once it is on the slot. */
+export function addCalmStandClips(slot: GlbTargetSlot, from: string): boolean {
+  return addBakedClip(slot, CALM_STAND_CLIP, from, bakeCalmStandClip) && addBakedClip(slot, CALM_LOOK_CLIP, from, bakeCalmLookClip);
+}
+
 /**
  * Bakes the living stand (`idle_live`: breathing, a wandering gaze) over a slot's idle `basePose`,
  * see livingIdle.ts. Returns true once the clip is on the slot.
  */
-export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string, handsOut = 0): boolean {
+export function addLivingIdleClip(slot: GlbTargetSlot, basePose: string): boolean {
+  return addBakedClip(slot, LIVING_IDLE_CLIP, basePose, bakeLivingIdleClip);
+}
+
+function addBakedClip(
+  slot: GlbTargetSlot,
+  name: string,
+  from: string,
+  bake: (model: THREE.Object3D, rig: HumanoidRig, base: THREE.AnimationClip) => THREE.AnimationClip
+): boolean {
   const entry = slotEntries.get(slot);
   if (!entry) return false;
-  if (entry.animations.some((c) => c.name === LIVING_IDLE_CLIP)) return true;
-  const base = entry.animations.find((c) => c.name === basePose);
+  if (entry.animations.some((c) => c.name === name)) return true;
+  const base = entry.animations.find((c) => c.name === from);
   const rig = base ? resolveHumanoidRig(entry.template) : null;
   if (!base || !rig) return false;
-  entry.animations = [...entry.animations, bakeLivingIdleClip(entry.template, rig, base, LIVING_IDLE_CLIP, handsOut)];
+  entry.animations = [...entry.animations, bake(entry.template, rig, base)];
   entry.hasAnimations = true;
   entry.animationCount = entry.animations.length;
   entry.animationNames = entry.animations.map((c, idx) => c.name || `Klip ${idx + 1}`);

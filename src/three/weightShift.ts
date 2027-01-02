@@ -5,8 +5,8 @@ import { mirrorName } from './mocapCycle';
 /**
  * Nobody stands on the same leg for long. The standing clip has Fagatka's weight on her right leg;
  * every now and then she moves it over to the left one and back again. The other side is the clip
- * seen in a mirror that stands between her feet, so hips, shoulders and the hands on her hips agree
- * with each other all the way across. The feet stay where they are (see PlayerBody.placeLegs).
+ * seen in a mirror that stands between her feet, so hips, shoulders and hands agree with each
+ * other all the way across. The feet stay where they are (see PlayerBody.placeLegs).
  */
 
 /** Seconds on one leg: the first time after she has come to a stand, and then. */

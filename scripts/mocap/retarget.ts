@@ -73,6 +73,11 @@ export interface Style {
   armsIn: number;
   /** How far the arms swing fore and aft (1 keeps the actor's). */
   swing: number;
+  /**
+   * How the arms hang at her sides, degrees out from straight down; null keeps the actor's. His go in
+   * and out with every step, close to a body slimmer than her jacket: of that only `drift` stays.
+   */
+  hang: { upper: number; fore: number; drift: { upper: number; fore: number } } | null;
   /** How much of the head's own rocking and turning goes (0 keeps it all). */
   headStill: number;
   /** Feet turned out at rest, degrees; the actor's own mean is replaced. */
@@ -81,7 +86,7 @@ export interface Style {
   narrow: number;
 }
 
-export const STYLE: Style = { chestLean: null, headLean: null, armsIn: 0, swing: 1, headStill: 0, toesOut: 7, narrow: 1 };
+export const STYLE: Style = { chestLean: null, headLean: null, armsIn: 0, swing: 1, hang: null, headStill: 0, toesOut: 7, narrow: 1 };
 
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -239,6 +244,26 @@ export function retarget(actor: Actor, sk: Skeleton, style: Partial<Style> = {})
         for (const j of ['upper', 'fore', 'hand'] as const) w[ix[`${j}${s}`]].premultiply(q);
       }
     });
+  }
+
+  if (st.hang) {
+    const { upper, fore, drift } = st.hang;
+    for (const [s, out] of [['L', 1], ['R', -1]] as const) {
+      // Of the forearm what is left after the upper arm has taken it along.
+      for (const [from, to, want, moves] of [['upper', 'fore', upper, ['upper', 'fore', 'hand']], ['fore', 'hand', fore, ['fore', 'hand']]] as const) {
+        const rest = sk.rest[ix[`${to}${s}`]].clone().sub(sk.rest[ix[`${from}${s}`]]).normalize();
+        const ways = turns.map((w, i) => rest.clone().applyQuaternion(w[ix[`${from}${s}`]]).applyAxisAngle(Y, -yaw[i]));
+        const aside = ways.map((d) => Math.asin(Math.max(-1, Math.min(1, d.x * out))));
+        const middle = mean(aside);
+        turns.forEach((w, i) => {
+          const d = ways[i];
+          const goal = want * DEG + (aside[i] - middle) * drift[from];
+          const axis = new THREE.Vector3().crossVectors(d, X).normalize().applyAxisAngle(Y, yaw[i]);
+          const q = about(axis, (goal - aside[i]) * out);
+          for (const j of moves) w[ix[`${j}${s}`]].premultiply(q);
+        });
+      }
+    }
   }
 
   // Feet: when is a foot down? By the actor's own toes.

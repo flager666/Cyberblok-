@@ -352,6 +352,8 @@ func act() -> void:
 func _play(who: String, gesture: String) -> void:
 	var clip: String = CLIPS.get(gesture, gesture)
 	if who == "fagatka":
+		if gesture == "look_around":
+			clip = "look_calm"
 		if gesture == "nod":
 			_walk.player.look.nod()
 		elif _walk.player.animator.play(clip) and (clip.begins_with("radio_") or clip.begins_with("implant_") or clip == "think"):

@@ -7,8 +7,8 @@ extends RefCounted
 ## Phase (0: left foot furthest forward) at which the left foot has just left the ground
 const LEAD_PHASE := 0.7
 const LIVING_WALK_STEP := 1.16
-## She looks around when she has stood for this long (seconds)
-const LOOKS_AROUND := "look_around"
+## When she has stood for this long (seconds) she looks around or puts her hands on her hips, never the same twice running
+const WHILES_AWAY := ["look_calm", "hands_on_hips"]
 const LOOKS_AFTER := [14.0, 24.0]
 
 class Gear:
@@ -53,6 +53,7 @@ var _one_goal := 0.0
 var _bored := 0.0
 var _bored_at := 0.0
 var _looks := false
+var _last := -1
 
 
 ## Without a `gait` they only ever stand: the recordings do the walking.
@@ -215,7 +216,7 @@ func _share(i: int) -> float:
 	return maxf(0, 1.0 - absf(_gear - i))
 
 
-## Having stood for a while she looks around; it fades out as soon as she moves or talks.
+## Having stood for a while she does one of these; it fades out as soon as she moves or talks.
 func _look_around(dt: float, stands: bool) -> void:
 	var gestures := _one != null and _one_goal > 0.0
 	var stops := false
@@ -234,5 +235,6 @@ func _look_around(dt: float, stands: bool) -> void:
 	if _bored >= _bored_at:
 		_wait_again()
 		_looks = true
-		chance.call()
-		_start(LOOKS_AROUND)
+		var next := mini(WHILES_AWAY.size() - 1, int(chance.call() * WHILES_AWAY.size()))
+		_last = (next + 1) % WHILES_AWAY.size() if next == _last else next
+		_start(WHILES_AWAY[_last])

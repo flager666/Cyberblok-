@@ -23,7 +23,9 @@ const bumped = (left: number) => {
 };
 type Options = NonNullable<Parameters<typeof perform>[2]>;
 const SCENES: Array<[string, () => [Leg[], Options?]]> = [
-  ['stands', () => [[stand(6)]]],
+  ['stands', () => [[stand(16)]]],
+  ['puts her hands on them', () => [[stand(7.5)], { gesture: 'hands_on_hips' }]],
+  ['looks around', () => [[stand(11)], { gesture: 'look_calm' }]],
   ['walks and stops', () => [[stand(0.5), go(0, WALK, 4), stand(2)]]],
   ['runs and stops', () => [[stand(0.5), go(0, RUN, 4), stand(2)]]],
   ['walks round bends', () => [[go(0, WALK, 1), bend(90, WALK), bend(-90, WALK)]]],
